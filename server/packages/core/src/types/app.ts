@@ -93,7 +93,7 @@ export type RequiredKeys<T> = {
 }[keyof T];
 
 // 统一的接口返回结构类型
-export type ResJson<T = any> = {
+export type ResJson<T = unknown> = {
   ok: boolean;
   data: T;
   message: string;
