@@ -10,8 +10,6 @@
 
 | 行数 | 文件 | 建议拆分方向 |
 | --- | --- | --- |
-| 1194 | `platform/apps/enterprise/src/pages/executive/workflow/index.tsx` | 拆出节点属性面板、画布工具栏、工作流运行日志抽屉 |
-| 1122 | `server/packages/admin/src/mobile/client-deployment/service.ts` | 拆分清单发布校验、包元数据解析与服务接口组装 |
 | 906 | `server/packages/enterprise/src/asset/repository.ts` | 按资产主体、测点绑定与租户关联查询拆分子仓储 |
 | 792 | `platform/apps/enterprise/src/features/asset-management/AssetDetails.tsx` | 拆出标识列表、分派记录与测点绑定三个独立 Tab 组件 |
 | 769 | `server/packages/enterprise/src/asset/repository.pg.ts` | 同 SQLite 仓储同步拆分以保持 PG/D1 映射对齐 |
@@ -24,6 +22,8 @@
 > 第一批已摘除大文件：`ContractFormRenderer.tsx`（845 → 423 行，已抽离 `remoteOptions`、`useDynamicSubSchemas`、`ContractComplexWidgets`）。
 >
 > 第二批已摘除大文件：`SchemaCrudPage.tsx`（1005 → 588 行，已抽离 `useCrudSchemas`、`useCrudDelete`、`CrudRowActions`、`useCrudForm`、`useCrudFilters`）。
+>
+> 第三批已摘除全部超千行大文件：`workflow/index.tsx`（1194 → 372 行，已抽离 `types`、`useWorkflowHistory`、`FlowEditorCanvas`、`WorkflowNodeConfigPanel`、`WorkflowLogsDialog`、`WorkflowListView`）与 `client-deployment/service.ts`（1122 → 16 行，已拆出 `storage-validation`、`upload-ticket`、`release-service`、`environment-service`、`deployment-service`）；全仓 > 1000 行非生成源文件至此清零。
 
 ---
 
