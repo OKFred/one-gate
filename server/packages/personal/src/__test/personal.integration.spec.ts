@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import db from "@hodor/core/db/index";
 import { setupTestDb, clearTestData } from "@hodor/core/db/testHelper";
 import healthService from "../health/service.js";
@@ -292,7 +292,7 @@ describe("Personal 个人应用全模块集成测试与 Mock 数据验证", () =
   describe("Social 人脉与关系图谱模块", () => {
     it("联系人管理与图谱节点导向", async () => {
       // 1. 添加联系人
-      const c1 = await socialService.contactAdd.service(
+      await socialService.contactAdd.service(
         {
           realName: "陈志远",
           relationCircle: "close_friend",
@@ -305,7 +305,7 @@ describe("Personal 个人应用全模块集成测试与 Mock 数据验证", () =
         },
         userObj
       );
-      const c2 = await socialService.contactAdd.service(
+      await socialService.contactAdd.service(
         {
           realName: "赵悦",
           relationCircle: "colleague",

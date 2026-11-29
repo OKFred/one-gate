@@ -3,7 +3,7 @@ import { SearchReq, SearchRes } from "./model";
 import { bodyAdapter } from "@hodor/core/middleware/encapsulation/adapter";
 import type { API } from "@hodor/core/middleware/encapsulation";
 import { initialMenuData } from "@hodor/core/db/initMenu";
-import { runAiChat, runAiEmbedding } from "../driver";
+import { runAiChat } from "../driver";
 
 /**
  * Interface representing internal indexable item for search.

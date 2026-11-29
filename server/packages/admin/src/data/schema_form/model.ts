@@ -55,7 +55,7 @@ const SchemaFormBasePO = {
   },
 } as const satisfies Partial<Record<keyof SchemaFormPOLike, JSONSchema>>;
 
-const SchemaFormPO = {
+const _SchemaFormPO = {
   ...IndexPO,
   ...SchemaFormBasePO,
   ...AuditPO,

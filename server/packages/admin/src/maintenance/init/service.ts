@@ -2,7 +2,6 @@ import type { FromSchema, JSONSchema } from "json-schema-to-ts";
 import type { API } from "@hodor/core/middleware/encapsulation";
 import type { Context } from "@hodor/core/types/app";
 import { initDatabase } from "@hodor/core/db/init";
-import { getEnv } from "@hodor/core/utils/env";
 import {
   BusinessError,
   BusinessErrorCode,

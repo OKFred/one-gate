@@ -1,10 +1,5 @@
 import type { JSONSchema } from "json-schema-to-ts";
-import {
-  IndexPO,
-  IndexVO,
-  IndexKey,
-  type IndexKeyLike,
-} from "@hodor/core/db/common/schema";
+import { IndexPO, IndexVO, IndexKey } from "@hodor/core/db/common/schema";
 import { type RequiredKeys } from "@hodor/core/types/app";
 
 //----------------- Base PO ----------------//

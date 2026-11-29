@@ -44,8 +44,6 @@ describe("System Auth 模块全链路集成测试", () => {
     "mail_recipient",
   ];
 
-  const adminUserObj = { userId: 1, langCode: "zh-CN" } as unknown as UserObj;
-
   beforeAll(async () => {
     initAdminRegistry();
     await setupTestDb(db, [

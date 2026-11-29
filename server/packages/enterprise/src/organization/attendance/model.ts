@@ -54,7 +54,7 @@ export const AttendanceBasePO = {
   },
 } as const satisfies Partial<Record<keyof AttendancePOLike, JSONSchema>>;
 
-const AttendancePO = {
+const _AttendancePO = {
   ...IndexPO,
   ...AttendanceBasePO,
   ...AuditPO,

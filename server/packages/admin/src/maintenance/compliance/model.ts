@@ -100,7 +100,7 @@ const ComplianceArchiveBasePO = {
   },
 } as const satisfies Partial<Record<keyof ComplianceArchivePOLike, JSONSchema>>;
 
-const ComplianceArchivePO = {
+const _ComplianceArchivePO = {
   ...IndexPO,
   ...ComplianceArchiveUniquePO,
   ...ComplianceArchiveBasePO,

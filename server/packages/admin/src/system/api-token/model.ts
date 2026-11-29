@@ -1,5 +1,5 @@
 import { sqliteTable, integer, text } from "drizzle-orm/sqlite-core";
-import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
+import type { InferSelectModel } from "drizzle-orm";
 import type { JSONSchema } from "json-schema-to-ts";
 import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
 import {
@@ -11,7 +11,6 @@ import {
   AuditKeys,
   type IndexKeyLike,
   type AuditAddOmitKeyLike,
-  type AuditUpdateOmitKeyLike,
 } from "@hodor/core/db/common/schema";
 import { type RequiredKeys } from "@hodor/core/types/app";
 
@@ -80,7 +79,7 @@ const ApiTokenBasePO = {
   },
 } as const satisfies Partial<Record<keyof ApiTokenPOLike, JSONSchema>>;
 
-const ApiTokenPO = {
+const _ApiTokenPO = {
   ...IndexPO,
   ...ApiTokenUniquePO,
   ...ApiTokenBasePO,
@@ -88,15 +87,10 @@ const ApiTokenPO = {
 } as const satisfies Record<keyof ApiTokenPOLike, JSONSchema>;
 
 export type ApiTokenPOLike = InferSelectModel<typeof apiTokenTable>;
-type ApiTokenInsertPOLike = InferInsertModel<typeof apiTokenTable>;
 type ApiTokenAddPOLike = Omit<
   ApiTokenPOLike,
   IndexKeyLike | AuditAddOmitKeyLike | "lastUsedTimeUtc"
 >;
-type ApiTokenUpdatePOLike = Partial<
-  Omit<ApiTokenInsertPOLike, IndexKeyLike | AuditUpdateOmitKeyLike>
-> &
-  Pick<ApiTokenPOLike, IndexKeyLike>;
 
 //----------------- VO ----------------//
 export { IndexVO };

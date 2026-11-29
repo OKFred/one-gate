@@ -80,7 +80,7 @@ const listAllRes = {
 } as const satisfies JSONSchema;
 async function onListAll(
   params: FromSchema<typeof listAllReq>,
-  userObj?: UserObj
+  _userObj?: UserObj
 ): Promise<FromSchema<typeof listAllRes>> {
   return await departmentRepository.findAll(params);
 }
@@ -118,7 +118,7 @@ const listRes = {
 } as const satisfies JSONSchema;
 async function onList(
   params: FromSchema<typeof listReq>,
-  userObj?: UserObj
+  _userObj?: UserObj
 ): Promise<FromSchema<typeof listRes>> {
   const { orderBy = "id", descend = true, pageNo = 1, pageSize = 10 } = params;
   const finalPageSize = pageSize > 1000 ? 1000 : pageSize;
@@ -358,7 +358,7 @@ const getRes = {
 } as const satisfies JSONSchema;
 async function onGet(
   params: FromSchema<typeof getReq>,
-  userObj?: UserObj
+  _userObj?: UserObj
 ): Promise<FromSchema<typeof getRes> | null> {
   const { id } = params;
   const row = await departmentRepository.findById(id);
@@ -410,8 +410,8 @@ const treeRes = {
   items: departmentTreeItemSchema,
 } as const satisfies JSONSchema;
 async function onTree(
-  params: FromSchema<typeof treeReq>,
-  userObj: UserObj
+  _params: FromSchema<typeof treeReq>,
+  _userObj: UserObj
 ): Promise<DepartmentTreeItem[]> {
   // 获取所有部门
   const allDepartments = await departmentRepository.getTreeData();

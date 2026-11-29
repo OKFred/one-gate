@@ -1,13 +1,8 @@
 import { sqliteTable, integer, text, index } from "drizzle-orm/sqlite-core";
-import { type InferSelectModel, type InferInsertModel } from "drizzle-orm";
+import { type InferSelectModel } from "drizzle-orm";
 import { type JSONSchema } from "json-schema-to-ts";
 import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
-import {
-  IndexPO,
-  IndexVO,
-  IndexKey,
-  type IndexKeyLike,
-} from "@hodor/core/db/common/schema";
+import { IndexVO } from "@hodor/core/db/common/schema";
 import { type RequiredKeys } from "@hodor/core/types/app";
 
 //----------------- Base Fields ----------------//

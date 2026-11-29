@@ -77,7 +77,7 @@ export const UserBasePO = {
     },
   },
 } as const satisfies Partial<Record<keyof UserPOLike, JSONSchema>>;
-const UserPO = {
+const _UserPO = {
   ...IndexPO,
   ...UserUniquePO,
   ...UserPasswordPO,

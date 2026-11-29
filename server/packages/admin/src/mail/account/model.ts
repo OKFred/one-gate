@@ -80,7 +80,7 @@ const MailAccountBasePO = {
   },
 } as const satisfies Partial<Record<keyof MailAccountPOLike, JSONSchema>>;
 
-const MailAccountPO = {
+const _MailAccountPO = {
   ...IndexPO,
   ...MailAccountUniquePO,
   ...MailAccountBasePO,

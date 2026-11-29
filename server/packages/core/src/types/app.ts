@@ -52,7 +52,6 @@ export interface UserObj {
   _isLoaded?: boolean;
   ensureLoaded: () => Promise<void>;
 }
-import type { StorageProvider } from "../utils/storage/types";
 export type RawRouteConfig = RouteConfig & {
   method: Exclude<RouteConfig["method"], "head" | "trace">;
   request?: {

@@ -1,10 +1,5 @@
 import db from "@hodor/core/db/index";
-import {
-  workflowTable,
-  workflowLogTable,
-  type WorkflowPOLike,
-  type WorkflowLogPOLike,
-} from "./model";
+import { workflowTable, workflowLogTable, type WorkflowPOLike } from "./model";
 import { eq, and, or, like, asc, desc, count, type SQL } from "drizzle-orm";
 import type { InferInsertModel } from "drizzle-orm";
 import hasValue from "@hodor/core/utils/hasValue";

@@ -3,9 +3,7 @@ import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
 import type { JSONSchema } from "json-schema-to-ts";
 import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
 import {
-  IndexPO,
   IndexVO,
-  AuditPO,
   AuditVO,
   IndexKey,
   AuditKeys,
@@ -161,7 +159,6 @@ export const WorkflowLogVO = {
 } as const satisfies Partial<Record<keyof WorkflowLogVOLike, JSONSchema>>;
 
 export type WorkflowLogPOLike = InferSelectModel<typeof workflowLogTable>;
-type WorkflowLogSelectPOLike = InferInsertModel<typeof workflowLogTable>;
 export type WorkflowLogAddPOLike = Omit<
   WorkflowLogPOLike,
   IndexKeyLike | "createTimeUtc"

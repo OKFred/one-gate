@@ -48,7 +48,7 @@ const DepartmentBasePO = {
     maxLength: 500,
   },
 } as const satisfies Partial<Record<keyof DepartmentPOLike, JSONSchema>>;
-const DepartmentPO = {
+const _DepartmentPO = {
   ...IndexPO,
   ...DepartmentBasePO,
   ...AuditPO,

@@ -1,15 +1,6 @@
 import db from "@hodor/core/db/index";
 import { mailRecipientTable, type MailRecipientPOLike } from "./model";
-import {
-  eq,
-  asc,
-  desc,
-  count,
-  and,
-  like,
-  notInArray,
-  type SQL,
-} from "drizzle-orm";
+import { eq, asc, desc, count, and, like, type SQL } from "drizzle-orm";
 import type { InferInsertModel } from "drizzle-orm";
 
 export async function insertRecipient(

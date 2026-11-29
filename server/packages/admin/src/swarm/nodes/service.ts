@@ -1,4 +1,4 @@
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
+import type { FromSchema } from "json-schema-to-ts";
 import type { API } from "@hodor/core/middleware/encapsulation";
 import { bodyAdapter } from "@hodor/core/middleware/encapsulation/adapter";
 import {
@@ -12,7 +12,7 @@ import { listReq, listRes } from "./model";
  * 1. 列出所有节点及其资源分配负载情况
  */
 async function onList(
-  params: FromSchema<typeof listReq>
+  _params: FromSchema<typeof listReq>
 ): Promise<FromSchema<typeof listRes>> {
   // 1. 获取所有 Swarm 节点
   const nodes = await dockerClient.listNodes();

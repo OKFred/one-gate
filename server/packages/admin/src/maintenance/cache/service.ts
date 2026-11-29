@@ -5,7 +5,6 @@ import { kv } from "@hodor/core/middleware/cache";
 import {
   CacheKeyVO,
   GetValueVO,
-  StatsVO,
   RequestParamFields,
   ResponseFields,
 } from "./model";

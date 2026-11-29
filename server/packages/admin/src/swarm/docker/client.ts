@@ -1,4 +1,4 @@
-import { getEnv, getAllEnv } from "@hodor/core/utils/env";
+import { getAllEnv } from "@hodor/core/utils/env";
 import {
   BusinessError,
   BusinessErrorCode,

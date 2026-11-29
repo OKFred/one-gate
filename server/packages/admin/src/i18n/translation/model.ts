@@ -75,7 +75,7 @@ const TranslationBasePO = {
     examples: [true, false],
   },
 } as const satisfies Partial<Record<keyof TranslationPOLike, JSONSchema>>;
-const TranslationPO = {
+const _TranslationPO = {
   ...IndexPO,
   ...TranslationUniquePO,
   ...TranslationBasePO,

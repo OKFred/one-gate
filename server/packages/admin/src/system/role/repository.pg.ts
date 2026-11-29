@@ -271,8 +271,6 @@ export class RoleRepository {
   }
   async verifyRoleExists(id: number): Promise<boolean> {
     return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
       return (await this.findById(id)) !== null;
     });
   }
