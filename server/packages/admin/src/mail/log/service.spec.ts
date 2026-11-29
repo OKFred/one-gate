@@ -1,6 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import mailLogService from "./service";
 import { registry } from "../../common/registry";
+import type { UserObj } from "@hodor/core/types/app";
+
+type BizLogListResult = Awaited<ReturnType<typeof registry.base.log.biz.list>>;
+type BizLogAddResult = Awaited<ReturnType<typeof registry.base.log.biz.add>>;
+type BizLogDetailResult = Awaited<
+  ReturnType<typeof registry.base.log.biz.detail>
+>;
 
 vi.mock("../../common/registry", () => {
   return {
@@ -43,7 +50,7 @@ describe("Mail Log Service 单元测试", () => {
       vi.mocked(registry.base.log.biz.list).mockResolvedValue({
         list: mockList,
         total: 1,
-      } as any);
+      } as unknown as BizLogListResult);
 
       const params = {};
       const res = await mailLogService.listAll.service(params);
@@ -78,7 +85,7 @@ describe("Mail Log Service 单元测试", () => {
       vi.mocked(registry.base.log.biz.list).mockResolvedValue({
         list: mockList,
         total: 1,
-      } as any);
+      } as unknown as BizLogListResult);
 
       const params = { pageNo: 1, pageSize: 10 };
       const res = await mailLogService.list.service(params);
@@ -97,7 +104,9 @@ describe("Mail Log Service 单元测试", () => {
 
   describe("onAdd", () => {
     it("应该正确组装数据并返回新插入的 ID", async () => {
-      vi.mocked(registry.base.log.biz.add).mockResolvedValue(100 as any);
+      vi.mocked(registry.base.log.biz.add).mockResolvedValue(
+        100 as unknown as BizLogAddResult
+      );
 
       const params = {
         title: "Test",
@@ -109,7 +118,7 @@ describe("Mail Log Service 单元测试", () => {
         id: 2,
         username: "user",
         realName: "User Name",
-      } as any;
+      } as unknown as UserObj;
 
       const res = await mailLogService.add.service(params, userObj);
 
@@ -140,7 +149,7 @@ describe("Mail Log Service 单元测试", () => {
         createTimeUtc: 1234567,
       };
       vi.mocked(registry.base.log.biz.detail).mockResolvedValue(
-        mockRecord as any
+        mockRecord as unknown as BizLogDetailResult
       );
 
       const params = { id: 1 };

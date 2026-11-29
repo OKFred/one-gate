@@ -56,7 +56,7 @@ describe("Cache 全链路集成测试", () => {
     // 如果 iterator 正常运行（在某些支持的 Store 里），可以检查具体项数
     // 如果不支持迭代，至少不应该抛出错误并且 keys 为数组
     if (listRes.keys.length > 0) {
-      const names = listRes.keys.map((k: any) => k.name);
+      const names = listRes.keys.map((k) => k.name);
       expect(names).toContain("prefix_k1");
       expect(names).toContain("prefix_k2");
       expect(names).not.toContain("other_k3");

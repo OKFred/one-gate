@@ -1,6 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import mailAccountService, { utils } from "./service";
 import * as mailAccountRepository from "./repository";
+import type { UserObj } from "@hodor/core/types/app";
+
+type MailAccountList = Awaited<
+  ReturnType<typeof mailAccountRepository.findPage>
+>["list"];
+type MailAccountRecord = NonNullable<
+  Awaited<ReturnType<typeof mailAccountRepository.findById>>
+>;
 
 vi.mock("./repository", () => {
   return {
@@ -60,7 +68,7 @@ describe("Mail Account Service 单元测试", () => {
       ];
       vi.mocked(mailAccountRepository.findPage).mockResolvedValue({
         total: 1,
-        list: mockList as any,
+        list: mockList as unknown as MailAccountList,
       });
 
       const params = { pageNo: 1, pageSize: 10, keyword: "test" };
@@ -97,7 +105,7 @@ describe("Mail Account Service 单元测试", () => {
 
       const res = await mailAccountService.add.service(addData, {
         userId: 99,
-      } as any);
+      } as unknown as UserObj);
 
       expect(mailAccountRepository.onInsert).toHaveBeenCalledWith({
         mailAddress: "new@example.com",
@@ -117,7 +125,7 @@ describe("Mail Account Service 单元测试", () => {
     it("应该正确解密密码（如提供），更新并返回 id", async () => {
       vi.mocked(mailAccountRepository.onUpdate).mockResolvedValue({
         id: 5,
-      } as any);
+      } as unknown as MailAccountRecord);
 
       const base64Password = Buffer.from("new_plain").toString("base64");
       const updateData = {
@@ -128,7 +136,7 @@ describe("Mail Account Service 单元测试", () => {
 
       const res = await mailAccountService.update.service(updateData, {
         userId: 100,
-      } as any);
+      } as unknown as UserObj);
 
       expect(mailAccountRepository.onUpdate).toHaveBeenCalledWith(
         5,
@@ -147,11 +155,11 @@ describe("Mail Account Service 单元测试", () => {
     it("应该正确删除并返回 id", async () => {
       vi.mocked(mailAccountRepository.onDelete).mockResolvedValue({
         id: 8,
-      } as any);
+      } as unknown as MailAccountRecord);
 
       const res = await mailAccountService.delete.service({ id: 8 }, {
         userId: 100,
-      } as any);
+      } as unknown as UserObj);
 
       expect(mailAccountRepository.onDelete).toHaveBeenCalledWith(8);
       expect(res).toBe(8);
@@ -162,7 +170,7 @@ describe("Mail Account Service 单元测试", () => {
     it("应该正确获取账号详情", async () => {
       const mockDetail = { id: 3, mailAddress: "detail@example.com" };
       vi.mocked(mailAccountRepository.findById).mockResolvedValue(
-        mockDetail as any
+        mockDetail as unknown as MailAccountRecord
       );
 
       const res = await mailAccountService.get.service({ id: 3 });

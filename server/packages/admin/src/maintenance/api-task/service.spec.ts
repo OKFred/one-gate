@@ -4,6 +4,13 @@ import * as apiTaskRepository from "./repository";
 import { executeApiTask } from "../cron/executor";
 import type { UserObj } from "@hodor/core/types/app";
 
+type ApiTaskList = Awaited<
+  ReturnType<typeof apiTaskRepository.findPage>
+>["list"];
+type ApiTaskRecord = NonNullable<
+  Awaited<ReturnType<typeof apiTaskRepository.findById>>
+>;
+
 vi.mock("./repository", () => {
   return {
     findPage: vi.fn(),
@@ -40,7 +47,7 @@ describe("API Task Service 单元测试", () => {
       ];
       vi.mocked(apiTaskRepository.findPage).mockResolvedValue({
         total: 1,
-        list: mockList as any,
+        list: mockList as unknown as ApiTaskList,
       });
 
       const params = { pageNo: 1, pageSize: 10, isEnabled: true };
@@ -65,7 +72,7 @@ describe("API Task Service 单元测试", () => {
       vi.mocked(apiTaskRepository.findByKey).mockResolvedValue({
         id: 1,
         taskKey: "duplicate_key",
-      } as any);
+      } as unknown as ApiTaskRecord);
 
       const addData = {
         taskKey: "duplicate_key",
@@ -111,11 +118,11 @@ describe("API Task Service 单元测试", () => {
       vi.mocked(apiTaskRepository.findById).mockResolvedValue({
         id: 2,
         taskKey: "old_key",
-      } as any);
+      } as unknown as ApiTaskRecord);
       vi.mocked(apiTaskRepository.findByKey).mockResolvedValue({
         id: 3,
         taskKey: "conflict_key",
-      } as any);
+      } as unknown as ApiTaskRecord);
 
       const updateData = {
         id: 2,
@@ -133,12 +140,12 @@ describe("API Task Service 单元测试", () => {
         taskKey: "old_key",
       };
       vi.mocked(apiTaskRepository.findById).mockResolvedValue(
-        mockRecord as any
+        mockRecord as unknown as ApiTaskRecord
       );
       vi.mocked(apiTaskRepository.findByKey).mockResolvedValue(null);
       vi.mocked(apiTaskRepository.onUpdate).mockResolvedValue({
         id: 2,
-      } as any);
+      } as unknown as ApiTaskRecord);
 
       const updateData = {
         id: 2,
@@ -171,10 +178,10 @@ describe("API Task Service 单元测试", () => {
     it("记录存在时删除并返回删除记录的 id", async () => {
       vi.mocked(apiTaskRepository.findById).mockResolvedValue({
         id: 99,
-      } as any);
+      } as unknown as ApiTaskRecord);
       vi.mocked(apiTaskRepository.onDelete).mockResolvedValue({
         id: 99,
-      } as any);
+      } as unknown as ApiTaskRecord);
 
       const res = await apiTaskService.delete.service({ id: 99 }, userObj);
 
@@ -187,7 +194,7 @@ describe("API Task Service 单元测试", () => {
     it("应该正确返回记录详情", async () => {
       const mockRecord = { id: 10, name: "Detail Task" };
       vi.mocked(apiTaskRepository.findById).mockResolvedValue(
-        mockRecord as any
+        mockRecord as unknown as ApiTaskRecord
       );
 
       const res = await apiTaskService.get.service({ id: 10 }, userObj);
@@ -197,7 +204,9 @@ describe("API Task Service 单元测试", () => {
 
   describe("onRunTest", () => {
     it("参数非 JSON 时应抛出参数错误", async () => {
-      vi.mocked(apiTaskRepository.findById).mockResolvedValue({ id: 5 } as any);
+      vi.mocked(apiTaskRepository.findById).mockResolvedValue({
+        id: 5,
+      } as unknown as ApiTaskRecord);
 
       await expect(
         apiTaskService.runTest.service(
@@ -215,7 +224,9 @@ describe("API Task Service 单元测试", () => {
           properties: { status: { type: "string" } },
         }),
       };
-      vi.mocked(apiTaskRepository.findById).mockResolvedValue(mockTask as any);
+      vi.mocked(apiTaskRepository.findById).mockResolvedValue(
+        mockTask as unknown as ApiTaskRecord
+      );
       vi.mocked(executeApiTask).mockResolvedValue({
         success: true,
         statusCode: 200,
@@ -242,7 +253,7 @@ describe("API Task Service 单元测试", () => {
     it("应该批量添加任务并正确返回成功与失败个数", async () => {
       vi.mocked(apiTaskRepository.findByKey)
         .mockResolvedValueOnce(null) // 第一个 unique
-        .mockResolvedValueOnce({ id: 10 } as any); // 第二个 duplicate
+        .mockResolvedValueOnce({ id: 10 } as unknown as ApiTaskRecord); // 第二个 duplicate
 
       vi.mocked(apiTaskRepository.onInsert).mockResolvedValue(100);
 
