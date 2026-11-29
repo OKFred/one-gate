@@ -107,7 +107,9 @@ describe("I18n Region Service 单元测试", () => {
 
       const updateData = { id: 2, alpha3Code: "USA" };
       const res = await regionService.update.service(
-        updateData as any,
+        updateData as unknown as Parameters<
+          typeof regionService.update.service
+        >[0],
         userObj
       );
 

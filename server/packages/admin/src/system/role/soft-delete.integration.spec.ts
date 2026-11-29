@@ -34,7 +34,7 @@ import {
 import { roleTable } from "./model";
 import { RoleDeletionError } from "./errors";
 import { ErrorCodes } from "./prevention";
-import service, { restoreDeletedRole, undoDeletedRole } from "./service";
+import service, { restoreDeletedRole } from "./service";
 import { roleRecycleBinAdapter } from "./recycle-bin";
 import { createRecycleBinHandlers } from "../../maintenance/recycle-bin/service";
 import { departmentRepository } from "../department/repository";

@@ -61,7 +61,7 @@ const PermissionBasePO = {
   },
 } as const satisfies Partial<Record<keyof PermissionPOLike, JSONSchema>>;
 
-const PermissionPO = {
+const _PermissionPO = {
   ...IndexPO,
   ...PermissionUniquePO,
   ...PermissionBasePO,

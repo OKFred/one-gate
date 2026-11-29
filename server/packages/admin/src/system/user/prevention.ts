@@ -1,7 +1,4 @@
-import {
-  BusinessError,
-  BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
+import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
 import { SUPER_ADMIN_ROLE_ID } from "@hodor/core/db/init";
 import { utils as departmentUtils } from "../department/service";
 import { utils as roleUtils } from "../role/service";

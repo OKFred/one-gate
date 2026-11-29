@@ -78,7 +78,7 @@ const MailTemplateBasePO = {
   },
 } as const satisfies Partial<Record<keyof MailTemplatePOLike, JSONSchema>>;
 
-const MailTemplatePO = {
+const _MailTemplatePO = {
   ...IndexPO,
   ...MailTemplateUniquePO,
   ...MailTemplateBasePO,

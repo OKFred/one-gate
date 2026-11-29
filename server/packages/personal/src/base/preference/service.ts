@@ -1,4 +1,4 @@
-import type { UserObj, RequiredKeys } from "@hodor/core/types/app";
+import type { UserObj } from "@hodor/core/types/app";
 import type { FromSchema, JSONSchema } from "json-schema-to-ts";
 import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
 import type { API } from "@hodor/core/middleware/encapsulation";

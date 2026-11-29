@@ -15,7 +15,6 @@ import {
 } from "drizzle-orm";
 import type { UserObj } from "@hodor/core/types/app";
 
-import type { PgSelect } from "drizzle-orm/pg-core";
 import type { InferInsertModel } from "drizzle-orm";
 
 import { baseSysConfigTable } from "./schema.pg";

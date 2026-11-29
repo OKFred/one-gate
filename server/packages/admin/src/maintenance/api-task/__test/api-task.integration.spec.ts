@@ -191,7 +191,8 @@ describe("API Task 全链路集成测试", () => {
         ok: true,
         text: async () => JSON.stringify({ code: 200, message: "success" }),
         headers: {
-          forEach: (cb: any) => cb("application/json", "content-type"),
+          forEach: (cb: (value: string, key: string) => void) =>
+            cb("application/json", "content-type"),
         },
         statusText: "OK",
         url: "http://93.184.216.34/test",

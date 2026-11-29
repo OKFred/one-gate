@@ -1,4 +1,4 @@
-import { sqliteTable, integer, text } from "drizzle-orm/sqlite-core";
+import { sqliteTable, integer } from "drizzle-orm/sqlite-core";
 import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
 import type { JSONSchema } from "json-schema-to-ts";
 import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
@@ -29,7 +29,7 @@ const RolePermissionBasePO = {
   },
 } as const satisfies Partial<Record<keyof RolePermissionPOLike, JSONSchema>>;
 
-const RolePermissionPO = {
+const _RolePermissionPO = {
   ...IndexPO,
   ...RolePermissionBasePO,
   ...AuditPO,

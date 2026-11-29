@@ -1,14 +1,9 @@
 import db from "./index";
 import { menuTable } from "../../../admin/src/system/menu/model";
-import { permissionTable } from "../../../admin/src/system/permission/model";
 import { sql, inArray } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { SUPER_ADMIN_ID } from "./init";
 import { BusinessKey } from "../types/business";
-import { initialTranslationData } from "./initTranslation";
-import { getEnv } from "../utils/env";
-
-const LOCALE = getEnv("LOCALE") || "zh-CN";
 
 // name 字段使用多语言键，前端需要根据该键获取对应的翻译
 export const initialMenuData = [

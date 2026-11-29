@@ -1,11 +1,5 @@
 import type { JSONSchema } from "json-schema-to-ts";
-import {
-  IndexVO,
-  AuditVO,
-  IndexKey,
-  AuditKeys,
-} from "@hodor/core/db/common/schema";
-import { type RequiredKeys } from "@hodor/core/types/app";
+import { IndexVO, AuditVO, IndexKey } from "@hodor/core/db/common/schema";
 
 //----------------- PO ----------------//
 const SwarmDockerConfigBasePO = {

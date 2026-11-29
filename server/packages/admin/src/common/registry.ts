@@ -71,7 +71,7 @@ export const registry = new Proxy(
     ownKeys: () => {
       return Object.keys(getActiveRegistry()["services"]);
     },
-    getOwnPropertyDescriptor: (target, prop) => {
+    getOwnPropertyDescriptor: (_target, _prop) => {
       return {
         enumerable: true,
         configurable: true,

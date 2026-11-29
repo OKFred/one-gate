@@ -13,6 +13,16 @@ import recipientSql from "@hodor/core/db/sql/mail_recipient.sql?raw";
 import logSql from "@hodor/core/db/sql/base_biz_log.sql?raw";
 
 import { initAdminRegistry } from "../../register";
+import type { UserObj } from "@hodor/core/types/app";
+
+export interface MailTestEnv {
+  TEST_MAIL_ADDRESS?: string;
+  TEST_MAIL_PASSWORD?: string;
+  TEST_MAIL_HOST?: string;
+  TEST_MAIL_PORT?: string | number;
+  TEST_MAIL_RECEIVER?: string;
+  TEST_MAIL_WRONG_PASSWORD?: string;
+}
 
 export function runMailActionIntegrationTests({
   runtime,
@@ -20,7 +30,7 @@ export function runMailActionIntegrationTests({
   beforeAllHook,
 }: {
   runtime: "Workers" | "Node.js";
-  getEnv: () => any;
+  getEnv: () => MailTestEnv;
   beforeAllHook?: () => Promise<void> | void;
 }) {
   const testTables = [
@@ -70,7 +80,7 @@ export function runMailActionIntegrationTests({
       });
 
       // 3. 调用 send action
-      const userObj = { userId: 1 } as any;
+      const userObj = { userId: 1 } as unknown as UserObj;
       const sendRes = await mailActionService.send.service(
         {
           accountId: accountId!,
@@ -157,7 +167,7 @@ export function runMailActionIntegrationTests({
           subject: `OkFred Integrations Test Mail (${runtime})`,
           html: `<h3>Hello! This is a test mail from OkFred ${runtime} Integration.</h3>`,
         },
-        { userId: 1 } as any
+        { userId: 1 } as unknown as UserObj
       );
 
       expect(sendRes.accepted.length).toBeGreaterThan(0);
@@ -167,7 +177,7 @@ export function runMailActionIntegrationTests({
       const log = await registry.base.log.biz.detail(sendRes.logId);
       expect(log).not.toBeNull();
       expect(log!.status).toBe(1);
-      const logValue = log!.logValue as any;
+      const logValue = log!.logValue as Record<string, unknown>;
       expect(logValue.mailFrom).toBe(realAddress);
     });
 

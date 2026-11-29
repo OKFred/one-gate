@@ -100,7 +100,12 @@ describe("I18n Translation Service 单元测试", () => {
         valueHash: "hash",
       };
 
-      const res = await translationService.add.service(addData as any, userObj);
+      const res = await translationService.add.service(
+        addData as unknown as Parameters<
+          typeof translationService.add.service
+        >[0],
+        userObj
+      );
 
       expect(translationRepository.onInsert).toHaveBeenCalledWith({
         ...addData,
@@ -127,7 +132,12 @@ describe("I18n Translation Service 单元测试", () => {
         valueHash: "hash",
       };
 
-      const res = await translationService.add.service(addData as any, userObj);
+      const res = await translationService.add.service(
+        addData as unknown as Parameters<
+          typeof translationService.add.service
+        >[0],
+        userObj
+      );
 
       expect(kv.put).not.toHaveBeenCalled();
       expect(res).toBe(101);
@@ -157,7 +167,9 @@ describe("I18n Translation Service 单元测试", () => {
 
       const updateData = { id: 2, application: "backend", tValue: "新值" };
       const res = await translationService.update.service(
-        updateData as any,
+        updateData as unknown as Parameters<
+          typeof translationService.update.service
+        >[0],
         userObj
       );
 
@@ -196,7 +208,9 @@ describe("I18n Translation Service 单元测试", () => {
 
       const updateData = { id: 3, application: "frontend" };
       const res = await translationService.update.service(
-        updateData as any,
+        updateData as unknown as Parameters<
+          typeof translationService.update.service
+        >[0],
         userObj
       );
 

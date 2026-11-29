@@ -19,7 +19,6 @@ import {
   BusinessErrorCode,
 } from "@hodor/core/middleware/errorHandler/businessError";
 
-import type { PgSelect } from "drizzle-orm/pg-core";
 import type { InferInsertModel } from "drizzle-orm";
 
 import { baseUserConfigTable } from "./schema.pg";

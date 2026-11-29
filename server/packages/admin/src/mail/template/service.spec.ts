@@ -1,6 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import mailTemplateService from "./service";
 import * as mailTemplateRepository from "./repository";
+import type { UserObj } from "@hodor/core/types/app";
+
+type MailTemplateList = Awaited<
+  ReturnType<typeof mailTemplateRepository.findPage>
+>["list"];
+type MailTemplateRecord = NonNullable<
+  Awaited<ReturnType<typeof mailTemplateRepository.findById>>
+>;
 
 vi.mock("./repository", () => {
   return {
@@ -61,7 +69,7 @@ describe("Mail Template Service 单元测试", () => {
       ];
       vi.mocked(mailTemplateRepository.findPage).mockResolvedValue({
         total: 1,
-        list: mockList as any,
+        list: mockList as unknown as MailTemplateList,
       });
 
       const params = { pageNo: 1, pageSize: 10, keyword: "test" };
@@ -96,7 +104,7 @@ describe("Mail Template Service 单元测试", () => {
 
       const res = await mailTemplateService.add.service(addData, {
         userId: 5,
-      } as any);
+      } as unknown as UserObj);
 
       expect(mailTemplateRepository.onInsert).toHaveBeenCalledWith({
         name: "welcome",
@@ -115,7 +123,7 @@ describe("Mail Template Service 单元测试", () => {
     it("应该更新并返回 id", async () => {
       vi.mocked(mailTemplateRepository.onUpdate).mockResolvedValue({
         id: 2,
-      } as any);
+      } as unknown as MailTemplateRecord);
 
       const updateData = {
         id: 2,
@@ -125,7 +133,7 @@ describe("Mail Template Service 单元测试", () => {
 
       const res = await mailTemplateService.update.service(updateData, {
         userId: 6,
-      } as any);
+      } as unknown as UserObj);
 
       expect(mailTemplateRepository.onUpdate).toHaveBeenCalledWith(
         2,
@@ -144,11 +152,11 @@ describe("Mail Template Service 单元测试", () => {
     it("应该删除并返回 id", async () => {
       vi.mocked(mailTemplateRepository.onDelete).mockResolvedValue({
         id: 3,
-      } as any);
+      } as unknown as MailTemplateRecord);
 
       const res = await mailTemplateService.delete.service({ id: 3 }, {
         userId: 6,
-      } as any);
+      } as unknown as UserObj);
 
       expect(mailTemplateRepository.onDelete).toHaveBeenCalledWith(3);
       expect(res).toBe(3);
@@ -159,7 +167,7 @@ describe("Mail Template Service 单元测试", () => {
     it("应该获取模板详情", async () => {
       const mockDetail = { id: 4, name: "get_tmpl" };
       vi.mocked(mailTemplateRepository.findById).mockResolvedValue(
-        mockDetail as any
+        mockDetail as unknown as MailTemplateRecord
       );
 
       const res = await mailTemplateService.get.service({ id: 4 });

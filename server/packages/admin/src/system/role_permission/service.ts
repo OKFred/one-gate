@@ -17,7 +17,6 @@ import {
   type RolePermissionUpdateVOLike,
   type RolePermissionDeleteVOLike,
   type RolePermissionGetVOLike,
-  RolePermissionBaseVO,
 } from "./model";
 import { preventMissingRecord, preventMissingRole } from "./prevention";
 import { utils as roleUtils } from "../role/service";
@@ -310,7 +309,7 @@ const deleteRes = {
 } as const satisfies JSONSchema;
 async function onDelete(
   obj: FromSchema<typeof deleteReq>,
-  userObj: UserObj
+  _userObj: UserObj
 ): Promise<FromSchema<typeof deleteRes> | null> {
   const { id } = obj;
 
@@ -359,7 +358,7 @@ const batchDeleteRes = {
 } as const satisfies JSONSchema;
 async function onBatchDelete(
   obj: FromSchema<typeof batchDeleteReq>,
-  userObj: UserObj
+  _userObj: UserObj
 ): Promise<FromSchema<typeof batchDeleteRes>> {
   const { roleId, permissionIds } = obj;
 

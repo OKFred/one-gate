@@ -71,7 +71,7 @@ export default [
       ],
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unused-vars": [
-        "warn",
+        "error",
         {
           argsIgnorePattern: "^_",
           varsIgnorePattern: "^_",
@@ -98,16 +98,4 @@ export default [
         },
       ]
     : []),
-  {
-    files: [
-      "**/*.spec.ts",
-      "**/*.test.ts",
-      "**/*.contract-tests.ts",
-      "**/__test/**",
-      "test/**",
-    ],
-    rules: {
-      "@typescript-eslint/no-explicit-any": "warn",
-    },
-  },
 ];

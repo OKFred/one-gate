@@ -64,7 +64,7 @@ const MenuBasePO = {
     description: "是否启用",
   },
 } as const satisfies Partial<Record<keyof MenuPOLike, JSONSchema>>;
-const MenuPO = {
+const _MenuPO = {
   ...IndexPO,
   ...MenuBasePO,
   ...AuditPO,

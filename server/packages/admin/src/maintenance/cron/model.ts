@@ -58,7 +58,7 @@ const CronBasePO = {
   },
 } as const satisfies Partial<Record<keyof CronPOLike, JSONSchema>>;
 
-const CronPO = {
+const _CronPO = {
   ...IndexPO,
   ...CronBasePO,
   ...AuditPO,

@@ -2,7 +2,6 @@ import {
   sqliteTable,
   integer,
   text,
-  index,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
@@ -93,7 +92,7 @@ const RegionBasePO = {
     maxLength: 500,
   },
 } as const satisfies Partial<Record<keyof RegionPOLike, JSONSchema>>;
-const RegionPO = {
+const _RegionPO = {
   ...IndexPO,
   ...RegionUniquePO,
   ...RegionBasePO,

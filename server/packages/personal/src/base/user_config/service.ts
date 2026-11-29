@@ -108,7 +108,7 @@ async function onList(params: FromSchema<typeof listReq>, userObj: UserObj) {
   const userId = userObj.userId;
   if (!userId) throw new Error("Missing userId");
 
-  const { orderBy = "id", descend = true, pageNo = 1, pageSize = 10 } = params;
+  const { pageNo = 1, pageSize = 10 } = params;
   const maxPageSize = 1000;
   const finalPageSize = pageSize > maxPageSize ? maxPageSize : pageSize;
 

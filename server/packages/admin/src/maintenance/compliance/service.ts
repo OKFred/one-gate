@@ -1,26 +1,18 @@
 import {
-  IndexVO,
   ComplianceArchiveVO,
   ComplianceArchiveListVO,
   ComplianceArchiveListKeys,
-  ComplianceArchiveDetailKeys,
-  ComplianceArchiveGetKeys,
   ComplianceArchiveSortableKeys,
   type ComplianceArchivePOLike,
-  type ComplianceArchiveVOLike,
-  type ComplianceArchiveGetVOLike,
 } from "./model";
 import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import type { UserObj, RequiredKeys } from "@hodor/core/types/app";
+import type { RequiredKeys } from "@hodor/core/types/app";
 import {
   listReqBase,
   listResponseWrapper,
   orderByWrapper,
 } from "@hodor/core/middleware/encapsulation/common.schema";
-import {
-  bodyAdapter,
-  bodyUserAdapter,
-} from "@hodor/core/middleware/encapsulation/adapter";
+import { bodyAdapter } from "@hodor/core/middleware/encapsulation/adapter";
 import type { API } from "@hodor/core/middleware/encapsulation";
 import * as complianceRepository from "./repository";
 
@@ -56,8 +48,7 @@ const listRes = {
 async function onList(
   params: FromSchema<typeof listReq>
 ): Promise<FromSchema<typeof listRes>> {
-  const { orderBy = "id", descend = true, pageNo = 1, pageSize = 10 } = params;
-  const offset = (pageNo - 1) * pageSize;
+  const { pageNo = 1, pageSize = 10 } = params;
   const maxPageSize = 1000;
   const finalPageSize = pageSize > maxPageSize ? maxPageSize : pageSize;
 
@@ -79,7 +70,7 @@ async function onList(
   };
 }
 
-const listApi = {
+const _listApi = {
   req: listReq,
   res: listRes,
   pathInfo: {

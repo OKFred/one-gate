@@ -25,12 +25,6 @@ const CONTACT_SCHEMA = JSON.stringify({
 });
 
 describe("System SchemaForm & SchemaFormData 全链路集成测试", () => {
-  const testTables = [
-    "system_schema_form",
-    "system_schema_form_data",
-    "system_user",
-  ];
-
   const adminUserObj = { userId: 1, langCode: "zh-CN" } as unknown as UserObj;
 
   beforeAll(async () => {

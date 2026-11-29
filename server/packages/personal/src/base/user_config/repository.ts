@@ -13,7 +13,6 @@ import {
 } from "drizzle-orm";
 import type { UserObj } from "@hodor/core/types/app";
 import db from "@hodor/core/db/index";
-import type { SQLiteSelect } from "drizzle-orm/sqlite-core";
 import type { InferInsertModel } from "drizzle-orm";
 
 import {

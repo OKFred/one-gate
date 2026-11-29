@@ -2,7 +2,6 @@ import {
   sqliteTable,
   integer,
   text,
-  index,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
@@ -55,7 +54,7 @@ const LanguageBasePO = {
     maxLength: 500,
   },
 } as const satisfies Partial<Record<keyof LanguagePOLike, JSONSchema>>;
-const LanguagePO = {
+const _LanguagePO = {
   ...IndexPO,
   ...LanguageUniquePO,
   ...LanguageBasePO,

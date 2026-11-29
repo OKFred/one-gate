@@ -25,10 +25,7 @@ import {
   type TenantContext,
 } from "../tenant/context";
 import {
-  assetTable,
   assetIdentifierTable,
-  assetAssignmentTable,
-  assetMeasurementBindingTable,
   AssetAddReq,
   AssetUpdateReq,
   IdentifierAddReq,

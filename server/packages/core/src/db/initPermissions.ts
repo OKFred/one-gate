@@ -7,7 +7,7 @@ import db from "./index";
 import { permissionTable } from "../../../admin/src/system/permission/model";
 import { rolePermissionTable } from "../../../admin/src/system/role_permission/model";
 import { initialTranslationData } from "./initTranslation";
-import { SUPER_ADMIN_ID, SUPER_ADMIN_ROLE_ID } from "./init";
+import { SUPER_ADMIN_ID } from "./init";
 import { getEnv } from "../utils/env";
 import { sql, inArray, type InferInsertModel } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";

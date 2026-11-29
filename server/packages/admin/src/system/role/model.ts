@@ -60,7 +60,7 @@ const RoleBasePO = {
     description: "自定义部门ID列表（JSON序列化，仅 dataScope=custom 时有效）",
   },
 } as const satisfies Partial<Record<keyof RolePOLike, JSONSchema>>;
-const RolePO = {
+const _RolePO = {
   ...IndexPO,
   ...RoleUniquePO,
   ...RoleBasePO,

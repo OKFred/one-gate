@@ -3,6 +3,14 @@ import cronService from "./service";
 import * as cronRepository from "./repository";
 import type { UserObj } from "@hodor/core/types/app";
 
+type CronPageResult = Awaited<ReturnType<typeof cronRepository.findPage>>;
+type CronRecord = NonNullable<
+  Awaited<ReturnType<typeof cronRepository.findById>>
+>;
+type CronLogsPageResult = Awaited<
+  ReturnType<typeof cronRepository.findLogsPage>
+>;
+
 vi.mock("./repository", () => {
   return {
     findPage: vi.fn(),
@@ -43,7 +51,9 @@ describe("Cron Service 单元测试", () => {
         total: 1,
         list: [{ id: 1, jobKey: "k1", name: "Job 1", status: true }],
       };
-      vi.mocked(cronRepository.findPage).mockResolvedValue(mockResult as any);
+      vi.mocked(cronRepository.findPage).mockResolvedValue(
+        mockResult as unknown as CronPageResult
+      );
 
       const res = await cronService.list.service(
         { pageNo: 1, pageSize: 10, status: true },
@@ -143,9 +153,11 @@ describe("Cron Service 单元测试", () => {
         cronExpression: "0 0 * * *",
         status: false,
         nextRunTimeUtc: null,
-      } as any);
+      } as unknown as CronRecord);
 
-      vi.mocked(cronRepository.onUpdate).mockResolvedValue({ id: 200 } as any);
+      vi.mocked(cronRepository.onUpdate).mockResolvedValue({
+        id: 200,
+      } as unknown as CronRecord);
 
       const res = await cronService.update.service(
         {
@@ -171,8 +183,12 @@ describe("Cron Service 单元测试", () => {
 
   describe("onDelete", () => {
     it("应该成功调用 repository.onDelete 进行级联删除", async () => {
-      vi.mocked(cronRepository.findById).mockResolvedValue({ id: 300 } as any);
-      vi.mocked(cronRepository.onDelete).mockResolvedValue({ id: 300 } as any);
+      vi.mocked(cronRepository.findById).mockResolvedValue({
+        id: 300,
+      } as unknown as CronRecord);
+      vi.mocked(cronRepository.onDelete).mockResolvedValue({
+        id: 300,
+      } as unknown as CronRecord);
 
       const res = await cronService.delete.service({ id: 300 }, userObj);
 
@@ -184,7 +200,9 @@ describe("Cron Service 单元测试", () => {
   describe("onGet", () => {
     it("应该正确返回详情", async () => {
       const mockDetail = { id: 400, name: "Detail" };
-      vi.mocked(cronRepository.findById).mockResolvedValue(mockDetail as any);
+      vi.mocked(cronRepository.findById).mockResolvedValue(
+        mockDetail as unknown as CronRecord
+      );
 
       const res = await cronService.get.service({ id: 400 }, userObj);
       expect(res).toEqual(mockDetail);
@@ -206,7 +224,9 @@ describe("Cron Service 单元测试", () => {
           },
         ],
       };
-      vi.mocked(cronRepository.findLogsPage).mockResolvedValue(mockLogs as any);
+      vi.mocked(cronRepository.findLogsPage).mockResolvedValue(
+        mockLogs as unknown as CronLogsPageResult
+      );
 
       const res = await cronService.listLogs.service(
         { jobId: 100, pageNo: 1, pageSize: 10 },

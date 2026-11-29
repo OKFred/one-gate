@@ -65,7 +65,9 @@ describe("Audit Login Service 单元测试", () => {
         ],
       };
       vi.mocked(registry.base.log.sys.list).mockResolvedValue(
-        mockResult as any
+        mockResult as unknown as Awaited<
+          ReturnType<typeof registry.base.log.sys.list>
+        >
       );
 
       const params = { pageNo: 1, pageSize: 10, userId: 123 };
