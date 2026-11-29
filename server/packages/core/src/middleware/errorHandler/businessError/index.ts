@@ -12,11 +12,17 @@ export const BusinessErrorCode = GlobalBusinessErrorCodeMap;
 // 扩展错误码类型，支持业务模块定义的自定义字符串（通常是 i18nKey）
 export type BusinessErrorCode = GlobalBusinessErrorCode | (string & {});
 
+export interface BusinessErrorDetail {
+  type: string;
+  message: string;
+  params?: Record<string, unknown>;
+}
+
 export class BusinessError extends Error {
   code: BusinessErrorCode;
-  meta?: Record<string, any>;
+  meta?: Record<string, unknown>;
 
-  constructor(code: BusinessErrorCode, meta?: Record<string, any>) {
+  constructor(code: BusinessErrorCode, meta?: Record<string, unknown>) {
     super(code);
     this.code = code;
     this.meta = meta;
@@ -35,28 +41,37 @@ export function toHttpException(error: BusinessError) {
   };
 
   // 归一化 details 详细错误数组
-  const details: {
-    type: string;
-    message: string;
-    params?: Record<string, any>;
-  }[] = [];
+  const details: BusinessErrorDetail[] = [];
 
   if (error.meta) {
     if (Array.isArray(error.meta.details)) {
-      details.push(...error.meta.details);
+      details.push(...(error.meta.details as BusinessErrorDetail[]));
     } else if (Array.isArray(error.meta.fields)) {
-      error.meta.fields.forEach((f: any) => {
+      error.meta.fields.forEach((f: unknown) => {
+        const rec = (f && typeof f === "object" ? f : {}) as {
+          field?: unknown;
+          type?: unknown;
+          error?: unknown;
+          message?: unknown;
+          params?: Record<string, unknown>;
+        };
         details.push({
-          type: f.field || f.type || "field_error",
-          message: f.error || f.message || "",
-          params: f.params,
+          type: String(rec.field || rec.type || "field_error"),
+          message: String(rec.error || rec.message || ""),
+          params: rec.params,
         });
       });
     } else if (typeof error.meta.message === "string") {
       details.push({
-        type: error.meta.type || "detail_error",
+        type:
+          typeof error.meta.type === "string" && error.meta.type
+            ? error.meta.type
+            : "detail_error",
         message: error.meta.message,
-        params: error.meta.params,
+        params:
+          error.meta.params && typeof error.meta.params === "object"
+            ? (error.meta.params as Record<string, unknown>)
+            : undefined,
       });
     }
   }

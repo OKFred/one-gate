@@ -70,7 +70,7 @@ export type routeLike = {
 
 export type AppBindings = {
   Variables: {
-    bodyObj?: any;
+    bodyObj?: unknown;
     userObj?: UserObj;
     timing?: TimingVariables;
     requestId: string;

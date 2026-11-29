@@ -9,7 +9,8 @@ import { rolePermissionTable } from "../../../admin/src/system/role_permission/m
 import { initialTranslationData } from "./initTranslation";
 import { SUPER_ADMIN_ID, SUPER_ADMIN_ROLE_ID } from "./init";
 import { getEnv } from "../utils/env";
-import { sql, notInArray, inArray, eq } from "drizzle-orm";
+import { sql, inArray, type InferInsertModel } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import { permissionSeeds } from "../constants/permissions";
 import { actionTranslations } from "./translation/shared";
 
@@ -26,19 +27,20 @@ export async function preparePermissions(options?: { reset?: boolean }) {
     skipped: 0,
   };
 
-  const queries: any[] = [];
+  const queries: BatchItem<"sqlite">[] = [];
 
   const creatorId = SUPER_ADMIN_ID; // 系统初始化
 
   // 1. 递归生成打平后的权限数据
-  const mappedData: any[] = [];
+  const mappedData: InferInsertModel<typeof permissionTable>[] = [];
   const seenCodes = new Set<string>();
 
-  function traverse(node: any, pathParts: string[]) {
+  function traverse(node: unknown, pathParts: string[]) {
     if (Array.isArray(node)) {
       const business = pathParts.filter(Boolean).join(".");
       for (const action of node) {
-        const code = `${business}:${action}`;
+        const actionKey = String(action);
+        const code = `${business}:${actionKey}`;
         if (seenCodes.has(code)) {
           throw new Error(
             `❌ [initPermissions] 检测到重复的权限 Code: ${code}，请检查 permissionSeeds 配置！`
@@ -55,8 +57,8 @@ export async function preparePermissions(options?: { reset?: boolean }) {
           const prefix = trans?.langCodes?.[LOCALE];
 
           const actionTrans =
-            actionTranslations[action as keyof typeof actionTranslations];
-          const actionName = actionTrans?.[LOCALE] || action;
+            actionTranslations[actionKey as keyof typeof actionTranslations];
+          const actionName = actionTrans?.[LOCALE] || actionKey;
 
           // 有前缀翻译则拼前缀，否则以 code-动作名 进行优雅回退
           return prefix ? `${prefix}-${actionName}` : `${code}-${actionName}`;
@@ -130,7 +132,7 @@ export async function preparePermissions(options?: { reset?: boolean }) {
     queries.push(
       db
         .insert(permissionTable)
-        .values(batch as any)
+        .values(batch)
         .onConflictDoUpdate({
           target: permissionTable.code,
           set: {
@@ -147,7 +149,7 @@ export async function preparePermissions(options?: { reset?: boolean }) {
   queries.push(
     db.run(
       sql`INSERT OR IGNORE INTO system_role_permission (role_id, permission_id) SELECT 1, id FROM system_permission`
-    )
+    ) as unknown as BatchItem<"sqlite">
   );
 
   stats.created = mappedData.length;
