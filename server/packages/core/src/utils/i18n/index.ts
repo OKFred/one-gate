@@ -27,12 +27,17 @@ export const getTranslator = async (c: Context) => {
 /**
  * 创建翻译函数（异步）
  * @param langCode - 目标语言代码
- * @returns 异步翻译函数 (key: string, params?: Record<string, any>) => Promise<string>
+ * @returns 异步翻译函数 (key: string, params?: Record<string, unknown>) => Promise<string>
  */
 const createTranslator = async (
   langCode?: string
-): Promise<(key: string, params?: Record<string, any>) => Promise<string>> => {
-  return async (key: string, params?: Record<string, any>): Promise<string> => {
+): Promise<
+  (key: string, params?: Record<string, unknown>) => Promise<string>
+> => {
+  return async (
+    key: string,
+    params?: Record<string, unknown>
+  ): Promise<string> => {
     return await getTranslation(
       (langCode || getEnv("LOCALE")) as string,
       key,

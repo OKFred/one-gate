@@ -45,14 +45,44 @@ export interface AiEmbeddingResult {
   data: number[][];
 }
 
+interface WorkersAiBinding {
+  run(model: string, input: Record<string, unknown>): Promise<unknown>;
+}
+
+interface WorkersAiChatResponse {
+  response?: string;
+  result?: { response?: string };
+  choices?: Array<{ message?: { content?: string } }>;
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+  };
+}
+
+interface WorkersAiEmbeddingResponse {
+  shape?: number[];
+  data?: number[][];
+}
+
+function isWorkersAiBinding(value: unknown): value is WorkersAiBinding {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "run" in value &&
+    typeof (value as { run?: unknown }).run === "function"
+  );
+}
+
 /**
  * Get Cloudflare Workers AI binding if available in current environment.
  */
-function getAiBinding(): any {
+function getAiBinding(): WorkersAiBinding | undefined {
   const env = getAllEnv();
-  if (env && env.AI) return env.AI;
+  if (env && isWorkersAiBinding(env.AI)) return env.AI;
   if (typeof process !== "undefined" && process.env) {
-    return (process.env as Record<string, any>).AI;
+    const procAi = (process.env as Record<string, unknown>).AI;
+    if (isWorkersAiBinding(procAi)) return procAi;
   }
   return undefined;
 }
@@ -78,17 +108,23 @@ export async function runAiChat(
   // Tier 1: Cloudflare Workers AI Native Binding
   if (aiBinding && typeof aiBinding.run === "function") {
     try {
-      const response = await aiBinding.run(model, {
+      const rawResponse = await aiBinding.run(model, {
         messages,
         max_tokens,
         temperature,
       });
+      const response =
+        typeof rawResponse === "object" && rawResponse !== null
+          ? (rawResponse as WorkersAiChatResponse)
+          : undefined;
 
       const content =
         response?.response ||
         response?.result?.response ||
         response?.choices?.[0]?.message?.content ||
-        (typeof response === "string" ? response : JSON.stringify(response));
+        (typeof rawResponse === "string"
+          ? rawResponse
+          : JSON.stringify(rawResponse));
 
       return {
         content: content || "",
@@ -99,10 +135,16 @@ export async function runAiChat(
           total_tokens: response?.usage?.total_tokens || 0,
         },
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errMessage =
+        err instanceof Error
+          ? err.message
+          : err && typeof err === "object" && "message" in err
+            ? (err as { message?: unknown }).message
+            : err;
       console.warn(
         "Workers AI 原生绑定执行遭遇提示 (可能是本地开发环境未登录 Cloudflare 账号或需要 --remote 模式):",
-        err?.message || err
+        errMessage
       );
     }
   }
@@ -208,7 +250,9 @@ export async function runAiEmbedding(
 
   if (aiBinding && typeof aiBinding.run === "function") {
     try {
-      const response = await aiBinding.run(model, { text: textArray });
+      const response = (await aiBinding.run(model, {
+        text: textArray,
+      })) as WorkersAiEmbeddingResponse;
       return {
         shape: response.shape || [
           textArray.length,

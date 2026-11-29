@@ -1,5 +1,6 @@
 import { languageTable } from "../../../admin/src/i18n/language/model";
 import db from "./index";
+import type { BatchItem } from "drizzle-orm/batch";
 import { SUPER_ADMIN_ID } from "./init";
 
 export const initialLanguageData = [
@@ -29,7 +30,7 @@ export async function prepareLanguage(options?: { reset?: boolean }) {
     updated: 0,
     skipped: 0,
   };
-  const queries: any[] = [];
+  const queries: BatchItem<"sqlite">[] = [];
 
   if (options?.reset) {
     queries.push(db.delete(languageTable));

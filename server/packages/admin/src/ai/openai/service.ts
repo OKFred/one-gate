@@ -55,7 +55,18 @@ async function onChatCompletions(
 
   const formattedMessages: AiChatMessage[] = messages.map((m) => ({
     role: m.role as "system" | "user" | "assistant",
-    content: m.content as any,
+    content:
+      typeof m.content === "string"
+        ? m.content
+        : Array.isArray(m.content)
+          ? m.content.map((part) => ({
+              type: part.type ?? "text",
+              ...(part.text !== undefined ? { text: part.text } : {}),
+              ...(part.image_url?.url !== undefined
+                ? { image_url: { url: part.image_url.url } }
+                : {}),
+            }))
+          : "",
   }));
 
   const result = await runAiChat({

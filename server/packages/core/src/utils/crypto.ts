@@ -9,6 +9,8 @@ const ITERATIONS = 10;
 const SALT_SIZE = 1;
 const KEY_SIZE = 8;
 
+type DeriveBitsAlgorithm = Parameters<typeof crypto.subtle.deriveBits>[0];
+
 /**
  * Hash a password using PBKDF2
  * @param password Plain text password
@@ -28,13 +30,15 @@ export async function hashPassword(password: string): Promise<string> {
     ["deriveBits", "deriveKey"]
   );
 
+  const deriveParams = {
+    name: ALGORITHM,
+    salt: salt,
+    iterations: ITERATIONS,
+    hash: HASH_FUNCTION,
+  } as unknown as DeriveBitsAlgorithm;
+
   const derivedKey = await crypto.subtle.deriveBits(
-    {
-      name: ALGORITHM,
-      salt: salt,
-      iterations: ITERATIONS,
-      hash: HASH_FUNCTION,
-    } as any,
+    deriveParams,
     baseKey,
     KEY_SIZE * 8
   );
@@ -79,13 +83,15 @@ export async function verifyPassword(
     ["deriveBits", "deriveKey"]
   );
 
+  const deriveParams = {
+    name: ALGORITHM,
+    salt: salt,
+    iterations: iterations,
+    hash: hashFunc.toUpperCase(),
+  } as unknown as DeriveBitsAlgorithm;
+
   const derivedKey = await crypto.subtle.deriveBits(
-    {
-      name: ALGORITHM,
-      salt: salt,
-      iterations: iterations,
-      hash: hashFunc.toUpperCase(),
-    } as any,
+    deriveParams,
     baseKey,
     KEY_SIZE * 8
   );
@@ -102,8 +108,8 @@ function bufToHex(buffer: Uint8Array): string {
     .join("");
 }
 
-function hexToBuf(hex: string): Uint8Array {
-  const bytes = new Uint8Array(hex.length / 2);
+function hexToBuf(hex: string): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(new ArrayBuffer(hex.length / 2));
   for (let i = 0; i < hex.length; i += 2) {
     bytes[i / 2] = parseInt(hex.substring(i, i + 2), 16);
   }

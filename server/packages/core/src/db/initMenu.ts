@@ -2,6 +2,7 @@ import db from "./index";
 import { menuTable } from "../../../admin/src/system/menu/model";
 import { permissionTable } from "../../../admin/src/system/permission/model";
 import { sql, inArray } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import { SUPER_ADMIN_ID } from "./init";
 import { BusinessKey } from "../types/business";
 import { initialTranslationData } from "./initTranslation";
@@ -712,7 +713,7 @@ export async function prepareMenu(options?: { reset?: boolean }) {
     updated: 0,
     skipped: 0,
   };
-  const queries: any[] = [];
+  const queries: BatchItem<"sqlite">[] = [];
 
   if (options?.reset) {
     queries.push(db.delete(menuTable));

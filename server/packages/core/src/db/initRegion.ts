@@ -2,6 +2,7 @@ import db from "./index";
 import { regionTable } from "../../../admin/src/i18n/region/model";
 import { SUPER_ADMIN_ID } from "./init";
 import { sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 export const initialRegionData = [
   {
@@ -2011,7 +2012,7 @@ export async function prepareCountryRegion(options?: { reset?: boolean }) {
     updated: 0,
     skipped: 0,
   };
-  const queries: any[] = [];
+  const queries: BatchItem<"sqlite">[] = [];
 
   if (options?.reset) {
     queries.push(db.delete(regionTable));

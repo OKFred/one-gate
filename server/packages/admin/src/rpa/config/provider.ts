@@ -23,7 +23,7 @@ export class RpaConfigProvider implements IDomainConfigProvider {
     };
   }
 
-  getDefaultValues(): Record<string, any> {
+  getDefaultValues(): Record<string, unknown> {
     return {
       cdpUrl: "ws://127.0.0.1:9222/devtools/browser/",
     };

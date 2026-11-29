@@ -10,7 +10,7 @@ export const ErrorCodes = {
 /**
  * 确保存储实例能够成功初始化
  */
-export const preventStorageInitFailure = (storage: any): void => {
+export const preventStorageInitFailure = (storage: unknown): void => {
   if (!storage) {
     throw new BusinessError(ErrorCodes.INIT_FAILED);
   }

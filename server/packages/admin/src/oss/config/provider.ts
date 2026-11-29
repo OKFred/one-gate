@@ -44,7 +44,7 @@ export class OssConfigProvider implements IDomainConfigProvider {
     };
   }
 
-  getDefaultValues(): Record<string, any> {
+  getDefaultValues(): Record<string, unknown> {
     return {
       provider: "S3",
       endpoint: "http://localhost:9000",

@@ -1,5 +1,6 @@
 import type { FromSchema, JSONSchema } from "json-schema-to-ts";
 import type { API } from "@hodor/core/middleware/encapsulation";
+import type { Context } from "@hodor/core/types/app";
 import { initDatabase } from "@hodor/core/db/init";
 import { getEnv } from "@hodor/core/utils/env";
 import {
@@ -41,8 +42,9 @@ const initRes = {
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
-async function onInit(c): Promise<FromSchema<typeof initRes>> {
-  const { reset = false, skipSuper = false } = c.get("bodyObj");
+async function onInit(c: Context): Promise<FromSchema<typeof initRes>> {
+  const { reset = false, skipSuper = false } = (c.get("bodyObj") ??
+    {}) as FromSchema<typeof initReq>;
   const user = c.get("userObj");
   // 检查超级管理员权限 (已初始化场景)
   const isSuperAdmin = user?.isSuperAdmin === true;

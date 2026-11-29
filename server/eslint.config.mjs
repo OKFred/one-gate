@@ -88,12 +88,16 @@ export default [
       ],
     },
   },
-  {
-    files: legacyAnyFiles,
-    rules: {
-      "@typescript-eslint/no-explicit-any": "warn",
-    },
-  },
+  ...(legacyAnyFiles.length > 0
+    ? [
+        {
+          files: legacyAnyFiles,
+          rules: {
+            "@typescript-eslint/no-explicit-any": "warn",
+          },
+        },
+      ]
+    : []),
   {
     files: [
       "**/*.spec.ts",

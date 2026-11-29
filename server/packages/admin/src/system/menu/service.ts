@@ -165,8 +165,9 @@ async function onAdd(
 
   const insertedId = await menuRepository.onInsert({
     ...params,
+    business: params.business ?? "",
     creatorId,
-  } as any);
+  });
 
   return insertedId;
 }
@@ -201,7 +202,7 @@ async function onUpdate(
   userObj: UserObj
 ): Promise<FromSchema<typeof updateRes> | null> {
   const { userId: updaterId } = userObj;
-  const { id, ...rest } = params;
+  const { id, business, ...rest } = params;
 
   // 获取当前菜单记录，用于前置校验
   const currentMenu = await menuRepository.findById(id);
@@ -221,10 +222,11 @@ async function onUpdate(
 
   const updateData = {
     ...rest,
+    ...(business !== undefined ? { business: business ?? "" } : {}),
     updaterId,
   };
 
-  const updatedId = await menuRepository.onUpdate(id, updateData as any);
+  const updatedId = await menuRepository.onUpdate(id, updateData);
   return updatedId;
 }
 const updateApi = {

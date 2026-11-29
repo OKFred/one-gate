@@ -20,6 +20,8 @@ import { DeleteConfirmDialog } from './components/DeleteConfirmDialog';
 import { Filter } from './components/Filter';
 import { FormDialog } from './components/FormDialog';
 import { useCrudDelete } from './hooks/useCrudDelete';
+import { useCrudFilters } from './hooks/useCrudFilters';
+import { useCrudForm } from './hooks/useCrudForm';
 import { useCrudSchemas } from './hooks/useCrudSchemas';
 
 export interface CrudState<TRecord, TFilters> {
@@ -84,7 +86,7 @@ export function SchemaCrudPage<
   contextParamsRef.current = contextParams;
   const extraContextRef = useRef(extraContext);
   extraContextRef.current = extraContext;
-  const detailRequestVersion = useRef(0);
+  const helpersRef = useRef<CrudHelpers<TRecord> | null>(null);
   const resourceIdentity = config.softDelete
     ? `soft:${config.softDelete.resourceType}`
     : `crud:${config.resourceKey ?? 'default'}`;
@@ -321,6 +323,36 @@ export function SchemaCrudPage<
     t,
   });
 
+  const {
+    cancelPendingDetail,
+    handleOpenAdd,
+    handleOpenEdit,
+    handleCloseForm,
+    setForm,
+    handleFormSubmit,
+  } = useCrudForm({
+    configRef,
+    contextParamsRef,
+    extraContextRef,
+    resourceIdentityRef,
+    resourceGenerationRef,
+    mountedRef: mounted,
+    stateRef,
+    helpersRef,
+    sameResource,
+    editId,
+    form,
+    resolvedSchema,
+    resolvedUpdateSchema,
+    validateAdd,
+    validateUpdate,
+    clearErrors,
+    setFieldErrors,
+    handleFormError,
+    updateState,
+    fetchList,
+  });
+
   useEffect(() => {
     const resourceType = config.softDelete?.resourceType;
     if (!resourceType) return;
@@ -343,6 +375,7 @@ export function SchemaCrudPage<
 
   useEffect(() => {
     requestVersion.current += 1;
+    cancelPendingDetail();
     resetDeleteState();
     clearErrors();
     updateState({
@@ -358,7 +391,7 @@ export function SchemaCrudPage<
       editId: null,
       form: configRef.current.form.defaultForm,
     });
-  }, [resourceIdentity, clearErrors, updateState, resetDeleteState]);
+  }, [resourceIdentity, cancelPendingDetail, clearErrors, updateState, resetDeleteState]);
 
   useEffect(() => {
     const cfg = configRef.current;
@@ -386,241 +419,21 @@ export function SchemaCrudPage<
     fetchList(newQuery);
   }, [resourceIdentity, contextParamsKey, query.pageSize, fetchList, updateState]);
 
-  const filterFieldsSnapshot = config.filter.fields(t, extraContext);
-  const keywordFieldMeta = filterFieldsSnapshot.find((f) => f.isKeyword || f.name === 'keyword');
-  const keywordFieldName = (keywordFieldMeta?.name as string | undefined) || 'keyword';
-  const keywordDebounceMs = keywordFieldMeta?.debounceMs ?? 500;
-
-  useEffect(() => {
-    const filtersRecord = query.filters as unknown as Record<string, unknown>;
-    if (keywordFieldName in filtersRecord) {
-      const currentKeyword = (filtersRecord[keywordFieldName] as string) ?? '';
-      if (keywordInput !== currentKeyword) {
-        updateState({ isSearching: true });
-        const timer = setTimeout(() => {
-          const newQuery = {
-            ...query,
-            page: 1,
-            filters: { ...query.filters, [keywordFieldName]: keywordInput },
-          };
-          updateState({ query: newQuery, cursorMap: {} });
-          fetchList(newQuery);
-        }, keywordDebounceMs);
-
-        return () => clearTimeout(timer);
-      }
-    }
-  }, [keywordInput, keywordFieldName, keywordDebounceMs, query, fetchList, updateState]);
-
-  const handleFilterChange = (
-    key: keyof TFilters,
-    value: boolean | string | number | undefined,
-  ) => {
-    if (key === keywordFieldName || key === 'keyword') {
-      updateState({ keywordInput: (value as string) ?? '' });
-    } else {
-      const newQuery = {
-        ...query,
-        page: 1,
-        filters: {
-          ...query.filters,
-          [key]: value,
-        },
-      };
-      updateState({ query: newQuery, cursorMap: {} });
-      fetchList(newQuery);
-    }
-  };
-
-  const handleClearFilters = () => {
-    const newQuery = {
-      page: 1,
-      pageSize: query.pageSize,
-      filters: configRef.current.filter.defaultFilters,
-    };
-    updateState({ query: newQuery, cursorMap: {}, keywordInput: '' });
-    fetchList(newQuery);
-  };
-
-  const hasActiveFilters = () => {
-    const defaultRecord = configRef.current.filter.defaultFilters as Record<string, unknown>;
-    const currentRecord = query.filters as Record<string, unknown>;
-    return Object.keys(currentRecord).some((key) => {
-      if (key === keywordFieldName || key === 'keyword') return !!keywordInput;
-      return currentRecord[key] !== defaultRecord[key];
-    });
-  };
-
-  const handleOpenAdd = () => {
-    detailRequestVersion.current += 1;
-    let initialForm = {
-      ...configRef.current.form.defaultForm,
-      ...(contextParamsRef.current || {}),
-    } as Partial<TRecord>;
-    if (configRef.current.form.afterOpen) {
-      initialForm = configRef.current.form.afterOpen(
-        initialForm,
-        false,
-        undefined,
-        extraContextRef.current,
-      );
-    }
-    clearErrors();
-    updateState({ editId: null, form: initialForm, formOpen: true, formLoading: false });
-  };
-
-  const handleOpenEdit = async (row: TRecord) => {
-    const cfg = configRef.current;
-    const idKey = (cfg.apiKeyName || 'id') as keyof TRecord;
-    const recordId = row[idKey] as unknown as number | string;
-    const reqVersion = ++detailRequestVersion.current;
-    clearErrors();
-
-    const applyRow = (targetRow: TRecord) => {
-      let initialForm = { ...targetRow } as Partial<TRecord>;
-      if (cfg.form.afterOpen) {
-        initialForm = cfg.form.afterOpen(initialForm, true, targetRow, extraContextRef.current);
-      }
-      updateState({ editId: recordId, form: initialForm, formOpen: true, formLoading: false });
-    };
-
-    if (cfg.api.detail?.loadOnEdit && cfg.api.detail.fn) {
-      updateState({ editId: recordId, form: { ...row }, formOpen: true, formLoading: true });
-      try {
-        const payloadKey = cfg.api.detail.payloadKey || (idKey as string);
-        const res = await cfg.api.detail.fn({ data: { [payloadKey]: recordId } });
-        if (!mounted.current || reqVersion !== detailRequestVersion.current) return;
-        const detailData = res.data?.data;
-        const mergedRow = detailData ? ({ ...row, ...detailData } as TRecord) : row;
-        applyRow(mergedRow);
-      } catch {
-        if (!mounted.current || reqVersion !== detailRequestVersion.current) return;
-        updateState({ formLoading: false });
-      }
-      return;
-    }
-
-    applyRow(row);
-  };
-
-  const handleCloseForm = () => {
-    detailRequestVersion.current += 1;
-    clearErrors();
-    updateState({
-      editId: null,
-      form: configRef.current.form.defaultForm,
-      formOpen: false,
-      formLoading: false,
-    });
-  };
-
-  const setForm = (newForm: React.SetStateAction<Partial<TRecord>>) => {
-    updateState((prev) => {
-      const nextForm = typeof newForm === 'function' ? newForm(prev.form) : newForm;
-      return { form: nextForm };
-    });
-  };
-
-  const handleFormSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!sameResource) return;
-    const cfg = configRef.current;
-    const identity = resourceIdentityRef.current;
-    const generation = resourceGenerationRef.current;
-    const session = captureAuthSession();
-    const acceptsSubmit = () =>
-      mounted.current &&
-      identity === resourceIdentityRef.current &&
-      generation === resourceGenerationRef.current &&
-      isCurrentAuthSession(session);
-
-    const isEdit = editId !== null && editId !== undefined;
-    const activeSchema = isEdit ? resolvedUpdateSchema || resolvedSchema : resolvedSchema;
-    const validate = isEdit ? validateUpdate : validateAdd;
-
-    if (!cfg.form.validateAfterTransform) {
-      const clientErrors = validate(form);
-      if (Object.keys(clientErrors).length > 0) {
-        setFieldErrors(clientErrors);
-        return;
-      }
-    }
-
-    updateState({ formLoading: true });
-    try {
-      let submitForm = { ...form };
-      if (cfg.form.beforeSubmit) {
-        submitForm = await cfg.form.beforeSubmit(submitForm, isEdit, extraContextRef.current);
-      }
-
-      const allowedKeys = Object.keys(
-        (activeSchema as { properties?: Record<string, unknown> }).properties || {},
-      );
-      if (allowedKeys.length > 0) {
-        const filtered = {} as Partial<TRecord>;
-        for (const key of allowedKeys) {
-          if (key in (submitForm as Record<string, unknown>)) {
-            (filtered as Record<string, unknown>)[key] = (submitForm as Record<string, unknown>)[
-              key
-            ];
-          }
-        }
-        submitForm = filtered;
-      }
-
-      const idKey = (cfg.apiKeyName || 'id') as keyof TRecord;
-      const finalPayload = isEdit
-        ? { ...(contextParamsRef.current || {}), ...submitForm, [idKey]: editId }
-        : { ...(contextParamsRef.current || {}), ...submitForm };
-
-      if (cfg.form.validateAfterTransform) {
-        const clientErrors = validate(finalPayload);
-        if (Object.keys(clientErrors).length > 0) {
-          setFieldErrors(clientErrors);
-          return;
-        }
-      }
-
-      if (isEdit) {
-        if (cfg.api.update) {
-          await cfg.api.update({
-            data: finalPayload as never,
-          });
-        }
-      } else {
-        if (cfg.api.add) {
-          const addRes = await cfg.api.add({
-            data: finalPayload as never,
-          });
-          if (cfg.form.afterAdd && acceptsSubmit()) {
-            await cfg.form.afterAdd(addRes, finalPayload as Partial<TRecord>, helpersRef.current);
-          }
-        }
-      }
-
-      if (!acceptsSubmit()) return;
-      handleCloseForm();
-      const latestQuery = stateRef.current.query;
-      if (isEdit) {
-        fetchList(latestQuery);
-      } else {
-        const newQuery = { ...latestQuery, page: 1 };
-        updateState({ query: newQuery });
-        fetchList(newQuery);
-      }
-    } catch (err: unknown) {
-      if (acceptsSubmit()) handleFormError(err);
-    } finally {
-      if (acceptsSubmit()) updateState({ formLoading: false });
-    }
-  };
+  const filterFields = config.filter.fields(t, extraContext);
+  const { handleFilterChange, handleClearFilters, hasActiveFilters } = useCrudFilters({
+    filterFields,
+    defaultFilters: config.filter.defaultFilters,
+    query,
+    keywordInput,
+    updateState,
+    fetchList,
+  });
 
   const helpers: CrudHelpers<TRecord> = {
     openEdit: handleOpenEdit,
     deleteRow: async (row) => handleOpenDeleteConfirm(row),
     refreshTable: () => fetchList(stateRef.current.query),
   };
-  const helpersRef = useRef(helpers);
   helpersRef.current = helpers;
 
   const renderRowActions = (row: TRecord) => (
@@ -655,7 +468,6 @@ export function SchemaCrudPage<
   })();
 
   const cardFields = config.table.cardFields(t, extraContext);
-  const filterFields = config.filter.fields(t, extraContext);
   const resolvedCustomActions =
     typeof customActions === 'function' ? customActions(helpers) : customActions;
 
@@ -689,7 +501,7 @@ export function SchemaCrudPage<
         filterCount={filterCount}
         handleFilterChange={handleFilterChange}
         handleClearFilters={handleClearFilters}
-        hasActiveFilters={hasActiveFilters()}
+        hasActiveFilters={hasActiveFilters}
         t={t}
       />
 

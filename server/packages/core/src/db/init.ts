@@ -1,4 +1,5 @@
 import db from "./index";
+import type { BatchItem } from "drizzle-orm/batch";
 import { prepareMenu } from "./initMenu";
 import { prepareTranslation } from "./initTranslation";
 import { prepareCountryRegion } from "./initRegion";
@@ -66,7 +67,7 @@ export async function initDatabase(options?: {
       ]);
 
     // 2. 汇总所有查询语句
-    const allQueries = [
+    const allQueries: BatchItem<"sqlite">[] = [
       ...roleRes.queries,
       ...userRes.queries,
       ...langRes.queries,
@@ -80,7 +81,9 @@ export async function initDatabase(options?: {
 
     // 3. 执行单一 Batch 提交 (保证全局事务一致性)
     if (allQueries.length > 0) {
-      await db.batch(allQueries as any);
+      await db.batch(
+        allQueries as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]
+      );
     }
 
     console.log("✅ 全局原子初始化完成");

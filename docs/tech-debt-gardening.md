@@ -14,7 +14,6 @@
 | 1122 | `server/packages/admin/src/mobile/client-deployment/service.ts` | 拆分清单发布校验、包元数据解析与服务接口组装 |
 | 906 | `server/packages/enterprise/src/asset/repository.ts` | 按资产主体、测点绑定与租户关联查询拆分子仓储 |
 | 792 | `platform/apps/enterprise/src/features/asset-management/AssetDetails.tsx` | 拆出标识列表、分派记录与测点绑定三个独立 Tab 组件 |
-| 776 | `platform/packages/ui/src/components/Crud/SchemaCrudPage.tsx` | 已抽离 `useCrudSchemas` / `useCrudDelete` / `CrudRowActions`（原 1005 行）；下批继续抽离查询分页与表单提交 Hook |
 | 769 | `server/packages/enterprise/src/asset/repository.pg.ts` | 同 SQLite 仓储同步拆分以保持 PG/D1 映射对齐 |
 | 750 | `platform/apps/admin/src/pages/mqtt/console/index.tsx` | 拆出连接管理面板、订阅配置与消息收发日志面板 |
 | 725 | `server/packages/admin/src/system/department/service.ts` | 抽离软删除前置校验、权限树组装与纯 CRUD 端点 |
@@ -23,15 +22,14 @@
 | 694 | `server/packages/admin/src/system/role/repository.pg.ts` | 拆出角色-权限关联与软删除恢复查询辅助 |
 
 > 第一批已摘除大文件：`ContractFormRenderer.tsx`（845 → 423 行，已抽离 `remoteOptions`、`useDynamicSubSchemas`、`ContractComplexWidgets`）。
+>
+> 第二批已摘除大文件：`SchemaCrudPage.tsx`（1005 → 588 行，已抽离 `useCrudSchemas`、`useCrudDelete`、`CrudRowActions`、`useCrudForm`、`useCrudFilters`）。
 
 ---
 
-## 二、后端历史 `any` 棘轮 Top 热点
+## 二、后端历史 `any` 棘轮现状（已清零：0 文件 / 0 处）
 
-完整基线共 23 个文件 / 39 处（第一批已从 34 文件 / 118 处清零收敛 11 文件 / 79 处，下降 67%；见 [scripts/any-ratchet-baseline.json](../scripts/any-ratchet-baseline.json)），新增代码已由 `server/eslint.config.mjs` 与 `check-architecture.mjs` 全局禁止 `any`。建议优先从以下 Top 热点切入消债：
-
-1. `server/packages/core/src/db/initPermissions.ts`（4 处）：补充权限定义与菜单映射结构化类型
-2. `server/packages/core/src/middleware/errorHandler/businessError/index.ts`（4 处）：收窄业务异常元数据与参数类型
-3. `server/packages/admin/src/ai/driver.ts`（3 处）：明确 AI 驱动适配器入参与返回契约
-4. `server/packages/core/src/utils/env.ts`（3 处）：替换环境变量映射为明确的 Env 接口类型
-5. `server/scripts/dependency-visualize.ts`（3 处）：补充模块依赖图 AST/节点类型定义
+- **第一批**：将 [scripts/any-ratchet-baseline.json](../scripts/any-ratchet-baseline.json) 由 **34 文件 / 118 处** 收敛至 **23 文件 / 39 处**（消除 79 处，下降 67%）。
+- **第二批**：将剩余 **23 文件 / 39 处** 彻底清零至 **0 文件 / 0 处**。
+- **当前硬门禁**：全仓非测试生产源码现已全面受 `server/eslint.config.mjs`（`@typescript-eslint/no-explicit-any: "error"`）与 `pnpm run check:architecture`（`0` 基线上限）双重硬锁定，任何新增 `any` 都将直接阻断 CI。
+- **后续可选项**：测试文件（`*.spec.ts` / `*.test.ts` / `__test/`）中尚存的历史 `any` 告警不计入生产代码棘轮，可按需在后续整理中渐进收敛。

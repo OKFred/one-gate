@@ -3,6 +3,7 @@ import { translationTable } from "../../../admin/src/i18n/translation/model";
 import { utils as translationUtils } from "../../../admin/src/i18n/translation/service";
 import { SUPER_ADMIN_ID } from "./init";
 import { sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 import { aiTranslations } from "../../../admin/src/ai/translation";
 import { swarmTranslations } from "../../../admin/src/swarm/translation";
@@ -97,7 +98,7 @@ export async function prepareTranslation(options?: { reset?: boolean }) {
     skipped: 0,
   };
 
-  const queries: any[] = [];
+  const queries: BatchItem<"sqlite">[] = [];
 
   if (options?.reset) {
     queries.push(db.delete(translationTable));

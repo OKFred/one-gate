@@ -45,7 +45,7 @@ export class SwarmDockerConfigProvider implements IDomainConfigProvider {
     };
   }
 
-  getDefaultValues(): Record<string, any> {
+  getDefaultValues(): Record<string, unknown> {
     return {
       host: "http://127.0.0.1:2375",
       tlsVerify: false,

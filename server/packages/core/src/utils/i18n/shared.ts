@@ -4,7 +4,10 @@ import { findByKeyAndLang } from "../../../../admin/src/i18n/translation/reposit
 /**
  * 占位符替换函数
  */
-function interpolate(template: string, params?: Record<string, any>): string {
+function interpolate(
+  template: string,
+  params?: Record<string, unknown>
+): string {
   if (!params || Object.keys(params).length === 0) {
     return template;
   }
@@ -22,7 +25,7 @@ function interpolate(template: string, params?: Record<string, any>): string {
 export async function getTranslation(
   langCode: string,
   key: string,
-  params?: Record<string, any>
+  params?: Record<string, unknown>
 ): Promise<string> {
   const cacheKey = `i18n.translation:${langCode}.${key}`;
   const template = key;

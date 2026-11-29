@@ -310,6 +310,13 @@ const auditListApi = auditApis.list;
 const bizListApi = bizApis.list;
 const httpListApi = httpApis.list;
 
+type TimelineLogRow = {
+  id: number;
+  createTimeUtc: number;
+  logType: "sys" | "audit" | "biz";
+  [key: string]: unknown;
+};
+
 async function onGetTimeline(obj: FromSchema<typeof LogTimelineReq>) {
   const {
     limit = 50,
@@ -318,26 +325,26 @@ async function onGetTimeline(obj: FromSchema<typeof LogTimelineReq>) {
     types = ["sys", "audit", "biz"],
   } = obj;
 
-  const tasks: Promise<any[]>[] = [];
+  const tasks: Promise<TimelineLogRow[]>[] = [];
   if (types.includes("sys")) {
     tasks.push(
       baseLogRepository
         .findTimelineChunkSys({ limit, cursor, namespaces })
-        .then((rows) => rows.map((r) => ({ ...r, logType: "sys" })))
+        .then((rows) => rows.map((r) => ({ ...r, logType: "sys" as const })))
     );
   }
   if (types.includes("audit")) {
     tasks.push(
       baseLogRepository
         .findTimelineChunkAudit({ limit, cursor, namespaces })
-        .then((rows) => rows.map((r) => ({ ...r, logType: "audit" })))
+        .then((rows) => rows.map((r) => ({ ...r, logType: "audit" as const })))
     );
   }
   if (types.includes("biz")) {
     tasks.push(
       baseLogRepository
         .findTimelineChunkBiz({ limit, cursor, namespaces })
-        .then((rows) => rows.map((r) => ({ ...r, logType: "biz" })))
+        .then((rows) => rows.map((r) => ({ ...r, logType: "biz" as const })))
     );
   }
 
