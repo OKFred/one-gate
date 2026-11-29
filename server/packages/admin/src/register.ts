@@ -109,15 +109,32 @@ import mailAccountService from "./mail/account/service.js";
 import mailTemplateService from "./mail/template/service.js";
 import mailLogService from "./mail/log/service.js";
 import mailRecipientService from "./mail/recipient/service.js";
+import type { UserObj } from "@hodor/core/types/app";
+
+const SYSTEM_MAIL_USER: UserObj = {
+  principal: { kind: "user", userId: 0 },
+  id: 0,
+  userId: 0,
+  username: "system",
+  langCode: "zh-CN",
+  isEnabled: true,
+  token: "",
+  isSuperAdmin: true,
+  roleIds: [],
+  permissions: [],
+  dataScope: "all",
+  customDeptIds: [],
+  ensureLoaded: async () => {},
+};
 
 export const mailRegister = {
   send: async (
     params: Parameters<typeof mailActionService.send.service>[0],
-    userObj?: any
+    userObj?: UserObj
   ) => {
     return await mailActionService.send.service(
       params,
-      userObj || { id: 0, username: "system", langCode: "zh-CN", roleIdArr: [] }
+      userObj || SYSTEM_MAIL_USER
     );
   },
   account: mailAccountService,
@@ -129,47 +146,19 @@ export const mailRegister = {
     ) => await mailRecipientService.list.service(params),
     add: async (
       params: Parameters<typeof mailRecipientService.add.service>[0],
-      userObj?: import("@hodor/core/types/app").UserObj
+      userObj?: UserObj
     ) =>
       await mailRecipientService.add.service(
         params,
-        userObj ||
-          ({
-            id: 0,
-            username: "system",
-            langCode: "zh-CN",
-            roleIds: [],
-            permissions: [],
-            dataScope: "all",
-            customDeptIds: [],
-            isSuperAdmin: true,
-            token: "",
-            userId: 0,
-            isEnabled: true,
-            ensureLoaded: async () => {},
-          } as unknown as import("@hodor/core/types/app").UserObj)
+        userObj || SYSTEM_MAIL_USER
       ),
     update: async (
       params: Parameters<typeof mailRecipientService.update.service>[0],
-      userObj?: import("@hodor/core/types/app").UserObj
+      userObj?: UserObj
     ) =>
       await mailRecipientService.update.service(
         params,
-        userObj ||
-          ({
-            id: 0,
-            username: "system",
-            langCode: "zh-CN",
-            roleIds: [],
-            permissions: [],
-            dataScope: "all",
-            customDeptIds: [],
-            isSuperAdmin: true,
-            token: "",
-            userId: 0,
-            isEnabled: true,
-            ensureLoaded: async () => {},
-          } as unknown as import("@hodor/core/types/app").UserObj)
+        userObj || SYSTEM_MAIL_USER
       ),
     delete: async (
       params: Parameters<typeof mailRecipientService.delete.service>[0]

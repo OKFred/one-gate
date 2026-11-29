@@ -4,7 +4,8 @@ import path from "path";
 import { parse } from "@babel/parser";
 import traverse from "@babel/traverse";
 
-const traverseFunc = (traverse as any).default;
+const traverseFunc =
+  (traverse as unknown as { default?: typeof traverse }).default ?? traverse;
 
 interface DependencyGraph {
   [filePath: string]: {
@@ -32,12 +33,12 @@ function analyzeImports(code: string, filePath: string) {
 
     traverseFunc(ast, {
       // 静态 import
-      ImportDeclaration(pathNode: any) {
+      ImportDeclaration(pathNode) {
         result.static.push(pathNode.node.source.value);
       },
 
       // require() 和 import()
-      CallExpression(nodePath: any) {
+      CallExpression(nodePath) {
         const { callee, arguments: args } = nodePath.node;
 
         // import() 动态导入

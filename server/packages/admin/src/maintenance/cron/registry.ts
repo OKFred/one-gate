@@ -1,7 +1,7 @@
 import { type AppDatabase } from "@hodor/core/db/index";
 
 export interface JobContext {
-  params: any;
+  params: Record<string, unknown>;
   db: AppDatabase;
 }
 
