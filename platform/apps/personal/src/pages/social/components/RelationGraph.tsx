@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Paper, Box, Typography, CircularProgress, Chip } from '@mui/material';
 import ReactFlow, {
   MiniMap,
@@ -19,7 +19,7 @@ export const RelationGraph: React.FC = () => {
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [loading, setLoading] = useState<boolean>(true);
 
-  const fetchGraphData = async () => {
+  const fetchGraphData = useCallback(async () => {
     setLoading(true);
     try {
       const res = await SocialAPI.graphFn();
@@ -120,11 +120,11 @@ export const RelationGraph: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [setEdges, setNodes, t]);
 
   useEffect(() => {
     fetchGraphData();
-  }, []);
+  }, [fetchGraphData]);
 
   return (
     <Paper
