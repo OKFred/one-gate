@@ -6,15 +6,14 @@
 
 ---
 
-## 一、超大源文件优先拆分清单（> 700 行，非自动生成数据）
+## 一、超大源文件优先拆分清单（> 700 行已清零；以下为 650–700 行长期观察名单）
 
 | 行数 | 文件 | 建议拆分方向 |
 | --- | --- | --- |
-| 750 | `platform/apps/admin/src/pages/mqtt/console/index.tsx` | 拆出连接管理面板、订阅配置与消息收发日志面板 |
-| 725 | `server/packages/admin/src/system/department/service.ts` | 抽离软删除前置校验、权限树组装与纯 CRUD 端点 |
-| 714 | `server/packages/personal/src/financial/service.ts` | 按收入、支出与汇总报表拆分子模块 |
-| 711 | `platform/apps/enterprise/src/features/asset-management/TenantPage.tsx` | 拆出企业成员列表、API 令牌授权抽屉与新建弹窗 |
-| 692 | `server/packages/admin/src/system/role/repository.pg.ts` | 拆出角色-权限关联与软删除恢复查询辅助 |
+| 691 | `server/packages/admin/src/system/role/repository.pg.ts` | 拆出角色-权限关联与软删除恢复查询辅助 |
+| 687 | `server/packages/admin/src/system/role/repository.ts` | 同 PG 仓储同步拆分以保持 SQLite/PG 映射对齐 |
+| 670 | `platform/apps/personal/src/pages/asset/threeScene.ts` | 按场景初始化、相机交互与模型渲染拆分模块 |
+| 660 | `platform/apps/personal/src/pages/health/components/MedicalRecordList.tsx` | 拆出筛选工具栏、详情/编辑弹窗与列表卡片 |
 
 > 第一批已摘除大文件：`ContractFormRenderer.tsx`（845 → 423 行，已抽离 `remoteOptions`、`useDynamicSubSchemas`、`ContractComplexWidgets`）。
 >
@@ -22,13 +21,16 @@
 >
 > 第三批已摘除全部超千行大文件：`workflow/index.tsx`（1194 → 372 行，已抽离 `types`、`useWorkflowHistory`、`FlowEditorCanvas`、`WorkflowNodeConfigPanel`、`WorkflowLogsDialog`、`WorkflowListView`）与 `client-deployment/service.ts`（1122 → 16 行，已拆出 `storage-validation`、`upload-ticket`、`release-service`、`environment-service`、`deployment-service`）；全仓 > 1000 行非生成源文件至此清零。
 >
-> 第四批已摘除资产域三大文件：`asset/repository.ts`（906 → 155 行）与 `asset/repository.pg.ts`（769 → 42 行，按 `shared`、`sqlite-shared`/`pg-shared`、`asset-core`、`asset-identifier`、`asset-relation`、`asset-mapping` 对齐拆入 `repositories/`）、`AssetDetails.tsx`（792 → 169 行，已拆出 `asset-details/shared.ts`、`AssetIdentifiersTab`、`AssetRelationshipsTab`、`AssetMappingResolver`）；全仓 > 750 行非生成源文件至此清零。
+> 第四批已摘除资产域三大文件：`asset/repository.ts`（906 → 155 行）与 `asset/repository.pg.ts`（769 → 42 行，按 `shared`、`sqlite-shared`/`pg-shared`、`asset-core`、`asset-identifier`、`asset-relation`、`asset-mapping` 对齐拆入 `repositories/`）、`AssetDetails.tsx`（792 → 169 行，已拆出 `asset-details/shared.ts`、`AssetIdentifiersTab`、`AssetRelationshipsTab`、`AssetMappingResolver`）。
+>
+> 第五批已摘除全仓剩余全部 > 700 行业务源文件：`workflow/engine.ts`（782 → 194 行，已拆出 `engine/types`、`cdp-client`、`cdp-actions`、`docker-task`）、`mqtt/console/index.tsx`（749 → 42 行，已拆出 `types`、`MqttPublishPanel`、`MqttLiveListenerPanel`、`MqttHistoryLogPanel`）、`department/service.ts`（724 → 469 行，已拆出 `hierarchy`、`soft-delete`）、`financial/service.ts`（713 → 39 行，已拆出 `services/shared`、`dashboard`、`income`、`expense`、`data-source`）、`TenantPage.tsx`（710 → 241 行，已拆出 `tenant/types`、`TenantActionDialog`、`TenantMemberDialog`、`TenantMembersPanel`）；全仓 > 700 行非种子/非生成源文件至此清零。
 
 ---
 
-## 二、后端历史 `any` 与全仓 ESLint 告警治理现状（已清零：0 error / 0 warning）
+## 二、后端历史 `any` 与全仓 ESLint 告警治理现状（已清零并启用 `--max-warnings=0` 硬门禁）
 
 - **第一批**：将 [scripts/any-ratchet-baseline.json](../scripts/any-ratchet-baseline.json) 由 **34 文件 / 118 处** 收敛至 **23 文件 / 39 处**（消除 79 处，下降 67%）。
 - **第二批**：将生产源码剩余 **23 文件 / 39 处** 彻底清零至 **0 文件 / 0 处**。
 - **第四批**：清空后端剩余全部 **163 条 ESLint warning**（60 个文件中的 **105 条 `@typescript-eslint/no-unused-vars`** + 13 个测试文件中的 **58 条 `@typescript-eslint/no-explicit-any`**）及前端最后 **1 条 warning**（`RelationGraph.tsx` `react-hooks/exhaustive-deps`），前后端 `lint:check` 均达到 **0 errors, 0 warnings**。
-- **当前硬门禁**：`server/eslint.config.mjs` 已将 `@typescript-eslint/no-explicit-any`（含全部测试文件）与 `@typescript-eslint/no-unused-vars` 均升级为 `"error"`，配合 `pnpm run check:architecture`（`0` 基线上限），任何新增 `any` 或未使用变量都将直接阻断 CI。
+- **第五批**：在 `server/package.json` 与 `platform/package.json` 中将 `lint:check` 统一升级为 `eslint . --max-warnings=0`，把“零告警”写入本地 `verify:fast` 与 CI 硬门禁。
+- **当前硬门禁**：`server/eslint.config.mjs` 已将 `@typescript-eslint/no-explicit-any`（含全部测试文件）与 `@typescript-eslint/no-unused-vars` 均升级为 `"error"`，配合前后端 `--max-warnings=0` 与 `pnpm run check:architecture`（`0` 基线上限），任何新增 `any`、未使用变量或任意 ESLint warning 都将直接阻断 CI。

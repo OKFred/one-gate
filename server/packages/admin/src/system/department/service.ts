@@ -33,15 +33,8 @@ import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
 import type { API } from "@hodor/core/middleware/encapsulation";
 import { invalidateAuthCache } from "@hodor/core/middleware/auth/cache-invalidation";
 import { can } from "@hodor/core/middleware/auth/permission";
-import {
-  SOFT_DELETE_RETENTION_MS,
-  SOFT_DELETE_UNDO_WINDOW_MS,
-} from "@hodor/core/db/soft-delete";
-import {
-  RecycleBinUndoError,
-  type SoftDeleteUndoReceipt,
-} from "@hodor/core/db/recycle-bin";
-import { DepartmentDeletionError } from "./errors";
+import { SOFT_DELETE_UNDO_WINDOW_MS } from "@hodor/core/db/soft-delete";
+import type { SoftDeleteUndoReceipt } from "@hodor/core/db/recycle-bin";
 import {
   BusinessError,
   BusinessErrorCode,
@@ -54,6 +47,24 @@ import {
 } from "./prevention";
 import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
 import { departmentRepository } from "./repository";
+
+export {
+  getDepartmentNameById,
+  getDescendantDepartments,
+  getAncestorDepartments,
+  getParentDepartment,
+  getChildDepartments,
+  getParentAndItsDescendants,
+  getSiblingDepartments,
+  verifyDepartment,
+  utils,
+} from "./hierarchy";
+export {
+  listDeletedDepartments,
+  restoreDeletedDepartment,
+  undoDeletedDepartment,
+  purgeDeletedDepartment,
+} from "./soft-delete";
 
 const listAllReq = {
   type: "object",
@@ -445,272 +456,6 @@ const treeApi = {
   service: onTree,
   permission: { action: "read" },
 } satisfies API;
-
-/** @description 根据ID获取部门名称 */
-export async function getDepartmentNameById(
-  id: number
-): Promise<string | null> {
-  return await departmentRepository.getDepartmentNameById(id);
-}
-
-/** @description 获取所有部门列表 */
-async function getAllDepartments(
-  isEnabled?: boolean
-): Promise<{ name: string; id: number; parentId: number }[]> {
-  return await departmentRepository.getAllDepartments(isEnabled);
-}
-
-/** @description 获取子孙部门的列表 */
-export async function getDescendantDepartments(
-  departmentId: number
-): Promise<{ name: string; id: number; parentId: number }[] | null> {
-  if (!departmentId) return null;
-  const allDepartments = await getAllDepartments(true);
-  const thisDepartment = allDepartments.find(
-    (dept) => dept.id === departmentId
-  );
-  if (!thisDepartment) return null;
-  // 递归查找子女部门
-  function findSubDepartments(id: number): typeof allDepartments {
-    const result: typeof allDepartments = [];
-    for (const dept of allDepartments) {
-      if (dept.parentId === id) {
-        result.push(dept);
-        result.push(...findSubDepartments(dept.id));
-      }
-    }
-    return result;
-  }
-  return findSubDepartments(departmentId);
-}
-
-/** @description 获取祖先部门的列表 */
-export async function getAncestorDepartments(departmentId: number): Promise<
-  | {
-      name: string;
-      id: number;
-      parentId: number;
-    }[]
-  | null
-> {
-  if (!departmentId) return null;
-  const allDepartments = await getAllDepartments(true);
-  const thisDepartment = allDepartments.find(
-    (dept) => dept.id === departmentId
-  );
-  if (!thisDepartment) return null;
-  // 递归查找祖先部门
-  const ancestors: { name: string; id: number; parentId: number }[] = [];
-  function findAncestors(id: number) {
-    const dept = allDepartments.find((d) => d.id === id);
-    if (dept && dept.parentId) {
-      const parentDept = allDepartments.find((d) => d.id === dept.parentId);
-      if (parentDept) {
-        ancestors.push(parentDept);
-        findAncestors(parentDept.id);
-      }
-    }
-  }
-  findAncestors(departmentId);
-  return ancestors;
-}
-
-/** @description 获取父母部门的列表 */
-export async function getParentDepartment(
-  departmentId: number
-): Promise<{ name: string; id: number; parentId: number } | null> {
-  if (!departmentId) return null;
-  const allDepartments = await getAllDepartments(true);
-  const thisDepartment = allDepartments.find(
-    (dept) => dept.id === departmentId
-  );
-  if (!thisDepartment) return null;
-  const { parentId } = thisDepartment;
-  if (!parentId) return null;
-  const parentDept = allDepartments.find((dept) => dept.id === parentId);
-  if (!parentDept) return null;
-  return parentDept;
-}
-
-/** @description 获取子女部门的列表 */
-export async function getChildDepartments(
-  departmentId: number
-): Promise<{ name: string; id: number; parentId: number }[] | null> {
-  if (!departmentId) return null;
-  const allDepartments = await getAllDepartments(true);
-  const children = allDepartments.filter(
-    (dept) => dept.parentId === departmentId
-  );
-  return children.length > 0 ? children : null;
-}
-
-/** @description 获取父母部门及其所有子孙部门的列表 */
-export async function getParentAndItsDescendants(
-  departmentId: number
-): Promise<{ name: string; id: number; parentId: number }[] | null> {
-  const parentDepartment = await getParentDepartment(departmentId);
-  if (!parentDepartment) return null;
-  const descendants = await getDescendantDepartments(parentDepartment.id);
-  return [parentDepartment, ...(descendants || [])];
-}
-
-/** @description 获取同辈部门的列表 */
-export async function getSiblingDepartments(
-  departmentId: number
-): Promise<{ name: string; id: number; parentId: number }[] | null> {
-  const parentDepartment = await getParentDepartment(departmentId);
-  if (!parentDepartment) return null;
-  const allDepartments = await getAllDepartments(true);
-  const siblings = allDepartments.filter(
-    (dept) => dept.parentId === parentDepartment.id && dept.id !== departmentId
-  );
-  return siblings;
-}
-
-/** @description 验证部门是否存在 */
-export async function verifyDepartment(departmentId: number) {
-  const row = await departmentRepository.findById(departmentId);
-  preventEmpty(row);
-}
-
-export const utils = {
-  verifyDepartment,
-  getDepartmentNameById,
-  getDescendantDepartments,
-  getAncestorDepartments,
-  getParentDepartment,
-  getChildDepartments,
-  getSiblingDepartments,
-  getParentAndItsDescendants,
-};
-
-export async function listDeletedDepartments(params: {
-  keyword?: string;
-  pageNo: number;
-  pageSize: number;
-  now?: number;
-}) {
-  return departmentRepository.listDeleted({
-    ...params,
-    pageNo: Math.max(1, params.pageNo),
-    pageSize: Math.min(100, Math.max(1, params.pageSize)),
-  });
-}
-
-async function requireDeletedVersion(
-  id: number,
-  expectedDeletedTimeUtc: number
-) {
-  const row = await departmentRepository.findDeletedById(id);
-  if (!row) throw new BusinessError(DepartmentDeletionError.NOT_DELETED);
-  if (row.deletedTimeUtc !== expectedDeletedTimeUtc) {
-    throw new BusinessError(DepartmentDeletionError.STALE_DELETION);
-  }
-  return row;
-}
-
-export async function restoreDeletedDepartment(
-  id: number,
-  expectedDeletedTimeUtc: number,
-  actorId: number,
-  now?: number
-): Promise<number> {
-  if (!Number.isSafeInteger(actorId) || actorId <= 0)
-    throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
-  const initialTimeUtc = now ?? Date.now();
-  const row = await requireDeletedVersion(id, expectedDeletedTimeUtc);
-  const expiresTimeUtc = expectedDeletedTimeUtc + SOFT_DELETE_RETENTION_MS;
-  if (expiresTimeUtc <= initialTimeUtc)
-    throw new BusinessError(DepartmentDeletionError.EXPIRED);
-  if (
-    row.parentId !== null &&
-    !(await departmentRepository.findById(row.parentId))
-  )
-    throw new BusinessError(DepartmentDeletionError.INVALID_PARENT);
-  const restoreTimeUtc = now ?? Date.now();
-  if (expiresTimeUtc <= restoreTimeUtc)
-    throw new BusinessError(DepartmentDeletionError.EXPIRED);
-  const restoredId = await departmentRepository.restore(
-    id,
-    expectedDeletedTimeUtc,
-    actorId,
-    restoreTimeUtc
-  );
-  if (restoredId === null) {
-    await requireDeletedVersion(id, expectedDeletedTimeUtc);
-    throw new BusinessError(DepartmentDeletionError.STATE_CONFLICT);
-  }
-  await invalidateAuthCache();
-  return restoredId;
-}
-
-export async function undoDeletedDepartment(
-  id: number,
-  expectedDeletedTimeUtc: number,
-  user: UserObj
-): Promise<number> {
-  if (!user || !Number.isSafeInteger(user.userId) || user.userId <= 0)
-    throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
-  if (!(await can(user, "delete", "admin.system.department")))
-    throw new BusinessError(RecycleBinUndoError.FORBIDDEN);
-
-  async function checkCurrentState() {
-    const row = await departmentRepository.findUndoState(id);
-    if (!row || !row.isDeleted || row.deletedTimeUtc === null)
-      throw new BusinessError(DepartmentDeletionError.NOT_DELETED);
-    if (row.deletedTimeUtc !== expectedDeletedTimeUtc)
-      throw new BusinessError(DepartmentDeletionError.STALE_DELETION);
-    if (row.deleterId !== user.userId)
-      throw new BusinessError(RecycleBinUndoError.FORBIDDEN);
-    const age = row.serverTimeUtc - row.deletedTimeUtc;
-    if (age < 0 || age >= SOFT_DELETE_UNDO_WINDOW_MS)
-      throw new BusinessError(RecycleBinUndoError.EXPIRED);
-    if (
-      row.parentId !== null &&
-      !(await departmentRepository.findById(row.parentId))
-    )
-      throw new BusinessError(DepartmentDeletionError.INVALID_PARENT);
-  }
-
-  await checkCurrentState();
-  const restoredId = await departmentRepository.undoDelete(
-    id,
-    expectedDeletedTimeUtc,
-    user.userId
-  );
-  if (restoredId === null) {
-    await checkCurrentState();
-    throw new BusinessError(DepartmentDeletionError.STATE_CONFLICT);
-  }
-  await invalidateAuthCache();
-  return restoredId;
-}
-
-/** Authorization is checked by the recycle-bin API before entering this domain operation. */
-export async function purgeDeletedDepartment(
-  id: number,
-  expectedDeletedTimeUtc: number,
-  actorId: number,
-  now = Date.now()
-): Promise<number> {
-  if (!Number.isSafeInteger(actorId) || actorId <= 0)
-    throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
-  await requireDeletedVersion(id, expectedDeletedTimeUtc);
-  const purgedId = await departmentRepository.purge(
-    id,
-    expectedDeletedTimeUtc,
-    actorId
-  );
-  if (purgedId === null) {
-    await requireDeletedVersion(id, expectedDeletedTimeUtc);
-    throw new BusinessError(DepartmentDeletionError.HAS_REFERENCES);
-  }
-  await invalidateAuthCache();
-  console.log(
-    JSON.stringify({ event: "department.purged", id, actorId, time: now })
-  );
-  return purgedId;
-}
 
 export default {
   listAll: listAllApi,
