@@ -23,7 +23,7 @@
     "i18n:scan:json": "node ./scripts/scan-i18n-enhanced.js --json",
     "format": "prettier --write .",
     "lint": "eslint . --fix",
-    "lint:check": "eslint .",
+    "lint:check": "eslint . --max-warnings=0",
     "check:native-dialogs": "node ./scripts/check-native-dialogs.mjs"
   },
   "devDependencies": {
