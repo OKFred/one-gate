@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import db from "@hodor/core/db/index";
 import { setupTestDb, clearTestData } from "@hodor/core/db/testHelper";
 import mailActionService from "../action/service";
+import mailLogService from "../log/service";
 import * as mailAccountRepository from "../account/repository";
 import * as mailTemplateRepository from "../template/repository";
 import { registry } from "../../common/registry";
@@ -28,10 +29,17 @@ export function runMailActionIntegrationTests({
   runtime,
   getEnv,
   beforeAllHook,
+  mock,
 }: {
   runtime: "Workers" | "Node.js";
   getEnv: () => MailTestEnv;
   beforeAllHook?: () => Promise<void> | void;
+  mock: {
+    failSend: (error: unknown) => void;
+    failVerify: (error: unknown) => void;
+    failSetup?: (error: unknown) => void;
+    sendCount: () => number;
+  };
 }) {
   const testTables = [
     "mail_account",
@@ -49,8 +57,28 @@ export function runMailActionIntegrationTests({
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await clearTestData(db, testTables);
   });
+
+  async function insertMockAccount() {
+    const accountId = await mailAccountRepository.onInsert({
+      mailAddress: "mock-sender@example.com",
+      password: "mock_password",
+      nickname: "Mock Sender",
+      host: "smtp.example.com",
+      port: 465,
+      scope: "biz",
+      isEnabled: true,
+      creatorId: 1,
+    });
+    return accountId!;
+  }
+
+  const receiverArr = [
+    { name: "Mock Receiver", address: "mock-receiver@example.com" },
+  ];
+  const userObj = { userId: 1 } as unknown as UserObj;
 
   describe("Mock 模式全链路测试", () => {
     it("Mock 模式发送邮件，应该成功并将日志录入数据库", async () => {
@@ -127,6 +155,111 @@ export function runMailActionIntegrationTests({
       });
       expect(res).toBe(true);
     });
+
+    it("records normalized send failures before throwing the business error", async () => {
+      const accountId = await insertMockAccount();
+      const error = {
+        code: "EAUTH",
+        response: "535 SMTP rejected",
+        stack: "Worker SMTP stack",
+      };
+      const details = runtime === "Node.js" ? error.response : error.stack;
+      mock.failSend(error);
+      await expect(
+        mailActionService.send.service(
+          {
+            accountId,
+            receiverArr,
+            subject: "Failed mail",
+            html: "Body",
+          },
+          userObj
+        )
+      ).rejects.toMatchObject({
+        code: "errorHandler.mail.action.sendFailed",
+        meta: { details },
+      });
+      expect(mock.sendCount()).toBe(1);
+      const logs = await mailLogService.listAll.service({});
+      expect(logs).toHaveLength(1);
+      expect(logs[0]).toMatchObject({
+        sendStatus: false,
+        title: "Failed mail",
+        exceptionCode: error.code,
+        exceptionDetails: details,
+      });
+    });
+
+    it("propagates verification failures without sending or writing a mail log", async () => {
+      const accountId = await insertMockAccount();
+      const error = new Error("Verification rejected");
+      mock.failVerify(error);
+      await expect(
+        mailActionService.verify.service({ accountId })
+      ).rejects.toBe(error);
+      expect(mock.sendCount()).toBe(0);
+      expect(await mailLogService.listAll.service({})).toEqual([]);
+    });
+
+    it("does not resend when writing the successful send log fails", async () => {
+      const accountId = await insertMockAccount();
+      const error = new Error("Log storage unavailable");
+      const addLog = vi
+        .spyOn(mailLogService.add, "service")
+        .mockRejectedValueOnce(error);
+      await expect(
+        mailActionService.send.service(
+          {
+            accountId,
+            receiverArr,
+            subject: "Sent once",
+            html: "Body",
+          },
+          userObj
+        )
+      ).rejects.toBe(error);
+      expect(mock.sendCount()).toBe(1);
+      expect(addLog).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps Registry mail.send compatible with its system-user fallback", async () => {
+      const accountId = await insertMockAccount();
+      const result = await registry.mail.send({
+        accountId,
+        receiverArr,
+        subject: "Registry mail",
+        html: "Body",
+      });
+      expect(result.accepted.map((recipient) => recipient.address)).toEqual([
+        receiverArr[0].address,
+      ]);
+      expect(result.rejected).toEqual([]);
+      expect(result.logId).toBeGreaterThan(0);
+      const log = await registry.base.log.biz.detail(result.logId);
+      expect(log?.creatorId).toBe(0);
+      expect(mock.sendCount()).toBe(1);
+    });
+
+    if (mock.failSetup) {
+      it("propagates Node transport setup failure before sending or writing a log", async () => {
+        const accountId = await insertMockAccount();
+        const error = new Error("Transport setup failed");
+        mock.failSetup!(error);
+        await expect(
+          mailActionService.send.service(
+            {
+              accountId,
+              receiverArr,
+              subject: "Not sent",
+              html: "Body",
+            },
+            userObj
+          )
+        ).rejects.toBe(error);
+        expect(mock.sendCount()).toBe(0);
+        expect(await mailLogService.listAll.service({})).toEqual([]);
+      });
+    }
   });
 
   // 只有当提供了真实的 TEST_MAIL_ADDRESS 时才运行真实邮件发送测试

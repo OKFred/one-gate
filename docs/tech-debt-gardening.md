@@ -8,12 +8,12 @@
 
 ## 一、超大源文件优先拆分清单（> 700 行已清零；以下为 650–700 行长期观察名单）
 
-| 行数 | 文件 | 建议拆分方向 |
-| --- | --- | --- |
-| 691 | `server/packages/admin/src/system/role/repository.pg.ts` | 拆出角色-权限关联与软删除恢复查询辅助 |
-| 687 | `server/packages/admin/src/system/role/repository.ts` | 同 PG 仓储同步拆分以保持 SQLite/PG 映射对齐 |
-| 670 | `platform/apps/personal/src/pages/asset/threeScene.ts` | 按场景初始化、相机交互与模型渲染拆分模块 |
-| 660 | `platform/apps/personal/src/pages/health/components/MedicalRecordList.tsx` | 拆出筛选工具栏、详情/编辑弹窗与列表卡片 |
+| 行数 | 文件                                                                       | 建议拆分方向                                |
+| ---- | -------------------------------------------------------------------------- | ------------------------------------------- |
+| 691  | `server/packages/admin/src/system/role/repository.pg.ts`                   | 拆出角色-权限关联与软删除恢复查询辅助       |
+| 687  | `server/packages/admin/src/system/role/repository.ts`                      | 同 PG 仓储同步拆分以保持 SQLite/PG 映射对齐 |
+| 670  | `platform/apps/personal/src/pages/asset/threeScene.ts`                     | 按场景初始化、相机交互与模型渲染拆分模块    |
+| 660  | `platform/apps/personal/src/pages/health/components/MedicalRecordList.tsx` | 拆出筛选工具栏、详情/编辑弹窗与列表卡片     |
 
 > 第一批已摘除大文件：`ContractFormRenderer.tsx`（845 → 423 行，已抽离 `remoteOptions`、`useDynamicSubSchemas`、`ContractComplexWidgets`）。
 >
@@ -34,3 +34,11 @@
 - **第四批**：清空后端剩余全部 **163 条 ESLint warning**（60 个文件中的 **105 条 `@typescript-eslint/no-unused-vars`** + 13 个测试文件中的 **58 条 `@typescript-eslint/no-explicit-any`**）及前端最后 **1 条 warning**（`RelationGraph.tsx` `react-hooks/exhaustive-deps`），前后端 `lint:check` 均达到 **0 errors, 0 warnings**。
 - **第五批**：在 `server/package.json` 与 `platform/package.json` 中将 `lint:check` 统一升级为 `eslint . --max-warnings=0`，把“零告警”写入本地 `verify:fast` 与 CI 硬门禁。
 - **当前硬门禁**：`server/eslint.config.mjs` 已将 `@typescript-eslint/no-explicit-any`（含全部测试文件）与 `@typescript-eslint/no-unused-vars` 均升级为 `"error"`，配合前后端 `--max-warnings=0` 与 `pnpm run check:architecture`（`0` 基线上限），任何新增 `any`、未使用变量或任意 ESLint warning 都将直接阻断 CI。
+
+## 三、后端设计模式后续清单（本轮仅邮件试点）
+
+| 待评估项        | 当前证据与后续边界                                                                                                                                                                                                |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Registry 公开面 | `admin/src/register.ts` 的 `mailRegister.account/template/log` 暴露整个 HTTP API 字典，当前源码未找到消费者；后续核实动态／外部调用兼容性，再缩小公开面，本轮保留。                                               |
+| 无消费者事件    | `admin/src/mqtt/listener.ts` 发出 `device_presence`／`device_event`，当前源码未找到 `deviceEventBus` 订阅者；后续确认动态消费者后再决定订阅、取消订阅或移除，本轮不改 MQTT。                                      |
+| 任务重复回调    | `admin/src/mobile/async-task/application/task-center.ts` 在条件写入终态前执行 `resultHandlers.handle`；终态条件更新不能保证回调仅执行一次。后续补重复／并发结果与回调幂等测试，再决定恢复方案，本轮不改任务执行。 |

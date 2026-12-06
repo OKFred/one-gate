@@ -5,7 +5,7 @@
 项目采用根目录统一 **PNPM Workspace Monorepo**（`pnpm-workspace.yaml`）：
 
 - **顶层共享契约** (`packages/contracts/`, `@hodor/contracts`)：CRUD 单点真相 JSON 契约，经生成产物向后端导出 `compileBackendSchemas`，向前端导出路由清单（`@hodor/contracts/manifest`）与视图投影（`@hodor/contracts/frontend`）。
-- **后端领域包与宿主**：`@hodor/core`（数据库连接、中间件、`createCrudApis`、`ServiceRegistry`）、`@hodor/admin`、`@hodor/enterprise`、`@hodor/personal`，由 `server/apps/server`（`@hodor/server`）承载 Node.js / Cloudflare Workers（D1 + PostgreSQL）双运行时。
+- **后端领域包与宿主**：`@hodor/core`（数据库连接、中间件、`createCrudApis`）、`@hodor/admin`、`@hodor/enterprise`、`@hodor/personal`；业务包维护各自的 `ServiceRegistry`，由 `server/apps/server`（`@hodor/server`）承载 Node.js / Cloudflare Workers（D1 + PostgreSQL）双运行时。
 - **前端公共库与应用**：`@hodor/ui`（`platform/packages/ui`，别名 `@/`，含 `ContractCrudPage`、`buildContractRoutes`）、`@hodor/web-admin`、`@hodor/web-enterprise`、`@hodor/web-personal`（后两者通过 Module Federation 挂载进 `admin` 主应用）。
 
 ## 2. 常用全局命令
