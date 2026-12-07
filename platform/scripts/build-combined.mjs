@@ -42,4 +42,5 @@ for (const entry of readdirSync(destination, { recursive: true, withFileTypes: t
   }
 }
 writeFileSync(path.join(destination, '_headers'), `${headers.join('\n\n')}\n`);
+writeFileSync(path.join(destination, '_redirects'), '/sso/callback /index.html 200\n');
 console.log(`Combined frontend artifact: ${destination}`);

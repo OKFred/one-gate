@@ -63,6 +63,12 @@ assert.match(nginx, /set_real_ip_from \$\{ONEGATE_TRUSTED_PROXY_CIDR\}/u);
 assert.match(nginx, /proxy_set_header Host \$\{ONEGATE_PUBLIC_HOST\}/u);
 assert.doesNotMatch(nginx, /proxy_add_x_forwarded_for|proxy_set_header Host \$host/u);
 assert.match(nginx, /proxy_read_timeout 300s/u);
+assert.match(
+  nginx,
+  /location \^~ \/calendar-subscription\.ics\s*\{\s*proxy_pass http:\/\/onegate_backend;/u,
+);
+assert.match(nginx, /~\^\/calendar-subscription\\\.ics "no-store"/u);
+assert.equal(read('platform/dist/_redirects'), '/sso/callback /index.html 200\n');
 
 const headers = read('platform/dist/_headers');
 for (const app of ['admin', 'enterprise', 'personal']) {
