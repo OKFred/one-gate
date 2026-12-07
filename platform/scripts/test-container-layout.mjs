@@ -37,6 +37,7 @@ delete process.env.VITE_COMBINED_LAYOUT;
 assert.equal(read('platform/packages/ui/src/types/openapi.d.ts'), openapiBefore);
 
 const compose = read('docker-compose.yml');
+assert.doesNotMatch(read('.dockerignore'), /^\*\*\/\*\.sqlite\*$/mu);
 const backend = compose.split('\n  backend:')[1].split('\n  frontend:')[0];
 assert.doesNotMatch(backend, /^    ports:/mu);
 assert.match(backend, /DATABASE_BACKEND: postgresql/u);
