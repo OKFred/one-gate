@@ -11,7 +11,7 @@ assert.equal(path.dirname(destination), path.resolve(platformRoot));
 assert.ok(process.env.npm_execpath, 'Run pnpm run build:combined');
 execFileSync(process.execPath, [process.env.npm_execpath, 'run', 'build:all'], {
   cwd: platformRoot,
-  env: { ...process.env, VITE_COMBINED_LAYOUT: 'true' },
+  env: { ...process.env, NODE_ENV: 'production', VITE_COMBINED_LAYOUT: 'true' },
   stdio: 'inherit',
 });
 

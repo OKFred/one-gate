@@ -79,11 +79,11 @@ assert.match(nginx, /error_log \/var\/log\/nginx\/error\.log emerg;/u);
 assert.equal(read('platform/dist/_redirects'), '/sso/callback / 200\n');
 
 const headers = read('platform/dist/_headers');
-function assetCacheControl(uri) {
+function assetCacheControl(uri, rules = headers) {
   let matches = 0;
   let active = false;
   let values = [];
-  for (const line of headers.split('\n')) {
+  for (const line of rules.split('\n')) {
     if (line.startsWith('/')) {
       const pattern = line.replace(/[.+?^${}()|[\]\\]/gu, '\\$&').replaceAll('*', '.*');
       active = new RegExp(`^${pattern}$`, 'u').test(uri);
@@ -111,7 +111,6 @@ function nginxCacheControl(uri) {
   return fallback;
 }
 
-let overlappingMetadata = 0;
 for (const entry of readdirSync(path.join(platformRoot, 'dist'), {
   recursive: true,
   withFileTypes: true,
@@ -132,15 +131,21 @@ for (const entry of readdirSync(path.join(platformRoot, 'dist'), {
   assert.equal(nginxCacheControl(uri), 'no-cache', `${uri}: metadata wins before the hashed rule`);
   if (uri.includes('/assets/')) {
     assert.ok(effective.matches >= 2, `${uri}: exercise overlapping asset/metadata rules`);
-    overlappingMetadata++;
   }
 }
-assert.ok(overlappingMetadata > 0, 'At least one real metadata asset exercises overlapping rules');
 for (const app of ['admin', 'enterprise', 'personal']) {
   const prefix = app === 'admin' ? '' : `${app}/`;
   const html = read(`platform/dist/${prefix}index.html`);
   assert.match(html, new RegExp(`(?:src|href)="/${prefix}assets/`, 'u'));
   assert.equal(assetCacheControl(`/${prefix}index.html`).value, 'no-cache');
+  // Reuse a required metadata rule even when no optional hashed metadata chunk is emitted.
+  const fixtureUri = `/${prefix}assets/remoteEntry-cache-fixture.js`;
+  const fixtureHeaders = headers.replace(`/${prefix}index.html\n`, `${fixtureUri}\n`);
+  assert.notEqual(fixtureHeaders, headers);
+  const fixture = assetCacheControl(fixtureUri, fixtureHeaders);
+  assert.ok(fixture.matches >= 2, `${fixtureUri}: fixture exercises overlapping rules`);
+  assert.equal(fixture.value, 'no-cache', `${fixtureUri}: metadata detaches inherited immutable`);
+  assert.equal(nginxCacheControl(fixtureUri), 'no-cache');
   const assetDirectory = path.join(platformRoot, 'dist', prefix, 'assets');
   const hashed = readdirSync(assetDirectory).find(
     (name) => /-[A-Za-z0-9_-]{8,}\.js$/u.test(name) && !name.startsWith('remoteEntry'),
