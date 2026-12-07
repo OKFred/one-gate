@@ -279,7 +279,7 @@ describe("Personal 个人应用全模块集成测试与 Mock 数据验证", () =
       );
 
       // 5. 删除成员
-      await familyService.delete.service({ id: spouseMember.id });
+      await familyService.delete.service({ id: spouseMember.id }, userObj);
       const afterDelete = await familyService.list.service(
         { pageNo: 1, pageSize: 50 },
         userObj

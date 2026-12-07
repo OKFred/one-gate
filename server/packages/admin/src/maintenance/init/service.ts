@@ -7,6 +7,8 @@ import {
   BusinessErrorCode,
 } from "@hodor/core/middleware/errorHandler/businessError";
 import { rawAdapter } from "@hodor/core/middleware/encapsulation/adapter";
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import { syncPostgresMetadata } from "./application.pg";
 
 /**
  * 初始化数据库接口
@@ -52,7 +54,9 @@ async function onInit(c: Context): Promise<FromSchema<typeof initRes>> {
     throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
   }
 
-  const results = await initDatabase({ reset, skipSuper });
+  const results = isPostgresBackend()
+    ? await syncPostgresMetadata({ reset, skipSuper }, user.userId)
+    : await initDatabase({ reset, skipSuper });
   return { results };
 }
 

@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import db from "@hodor/core/db/index";
 import { apiTaskTable, type ApiTaskPOLike } from "./model";
 import { eq, and, or, like, asc, desc, count, type SQL } from "drizzle-orm";
@@ -38,6 +40,8 @@ export async function findPage(params: {
   keyword?: string;
   isEnabled?: boolean;
 }) {
+  if (isPostgresBackend()) return postgresRepository.findPage(params);
+
   const { pageNo, pageSize, orderBy = "id", descend = true } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField = apiTaskTable[orderBy] || apiTaskTable.id;
@@ -65,6 +69,8 @@ export async function findPage(params: {
 }
 
 export async function findByKey(taskKey: string) {
+  if (isPostgresBackend()) return postgresRepository.findByKey(taskKey);
+
   const rows = await db
     .select()
     .from(apiTaskTable)
@@ -74,6 +80,8 @@ export async function findByKey(taskKey: string) {
 }
 
 export async function findById(id: number) {
+  if (isPostgresBackend()) return postgresRepository.findById(id);
+
   const rows = await db
     .select()
     .from(apiTaskTable)
@@ -83,6 +91,8 @@ export async function findById(id: number) {
 }
 
 export async function onInsert(data: InferInsertModel<typeof apiTaskTable>) {
+  if (isPostgresBackend()) return postgresRepository.onInsert(data);
+
   const result = await db
     .insert(apiTaskTable)
     .values(data)
@@ -94,6 +104,8 @@ export async function onUpdate(
   id: number,
   data: Partial<Omit<InferInsertModel<typeof apiTaskTable>, "id">>
 ) {
+  if (isPostgresBackend()) return postgresRepository.onUpdate(id, data);
+
   const result = await db
     .update(apiTaskTable)
     .set(data)
@@ -103,6 +115,8 @@ export async function onUpdate(
 }
 
 export async function onDelete(id: number) {
+  if (isPostgresBackend()) return postgresRepository.onDelete(id);
+
   const result = await db
     .delete(apiTaskTable)
     .where(eq(apiTaskTable.id, id))
@@ -111,6 +125,8 @@ export async function onDelete(id: number) {
 }
 
 export async function findEnabledByKey(taskKey: string) {
+  if (isPostgresBackend()) return postgresRepository.findEnabledByKey(taskKey);
+
   const rows = await db
     .select()
     .from(apiTaskTable)

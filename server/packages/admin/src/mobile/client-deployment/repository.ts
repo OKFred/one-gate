@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import { and, desc, eq, lte, sql } from "drizzle-orm";
 
 import db from "@hodor/core/db";
@@ -66,6 +68,11 @@ export class ClientDeploymentRepository {
   async getReleaseByVersion(
     releaseVersion: string
   ): Promise<MobileClientRelease | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.getReleaseByVersion(
+        releaseVersion
+      );
+
     const [row] = await db
       .select()
       .from(mobileClientReleaseTable)
@@ -75,6 +82,11 @@ export class ClientDeploymentRepository {
 
   /** 按主键读取发布。 */
   async getReleaseById(id: number): Promise<MobileClientRelease | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.getReleaseById(
+        id
+      );
+
     const [row] = await db
       .select()
       .from(mobileClientReleaseTable)
@@ -92,6 +104,11 @@ export class ClientDeploymentRepository {
     releaseNotes: string | null;
     creatorId: number;
   }): Promise<MobileClientRelease> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.addRelease(
+        input
+      );
+
     const [row] = await db
       .insert(mobileClientReleaseTable)
       .values({ ...input, status: "PUBLISHED" })
@@ -101,6 +118,12 @@ export class ClientDeploymentRepository {
 
   /** 撤销发布的新部署资格。 */
   async revokeRelease(id: number, updaterId: number): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.revokeRelease(
+        id,
+        updaterId
+      );
+
     await db
       .update(mobileClientReleaseTable)
       .set({
@@ -120,6 +143,11 @@ export class ClientDeploymentRepository {
     pageNo: number;
     pageSize: number;
   }> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.listReleases(
+        params
+      );
+
     const [{ count }] = await db
       .select({ count: sql<number>`count(*)` })
       .from(mobileClientReleaseTable);
@@ -141,6 +169,9 @@ export class ClientDeploymentRepository {
 
   /** 确保三个固定环境名称存在。 */
   async ensureEnvironments(): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.ensureEnvironments();
+
     for (const name of ["development", "staging", "production"] as const) {
       await db
         .insert(mobileClientEnvironmentTable)
@@ -189,6 +220,11 @@ export class ClientDeploymentRepository {
   async getEnvironment(
     name: ClientEnvironmentName
   ): Promise<MobileClientEnvironment | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.getEnvironment(
+        name
+      );
+
     const [row] = await db
       .select()
       .from(mobileClientEnvironmentTable)
@@ -201,6 +237,12 @@ export class ClientDeploymentRepository {
     environmentId: number,
     revision: number
   ): Promise<EnvironmentRevisionView | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.getEnvironmentRevision(
+        environmentId,
+        revision
+      );
+
     const [row] = await db
       .select({
         environment: mobileClientEnvironmentTable,
@@ -232,6 +274,11 @@ export class ClientDeploymentRepository {
   async getActiveEnvironmentRevision(
     name: ClientEnvironmentName
   ): Promise<EnvironmentRevisionView | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.getActiveEnvironmentRevision(
+        name
+      );
+
     const environment = await this.getEnvironment(name);
     if (!environment?.activeRevisionId) return undefined;
     const [revision] = await db
@@ -254,6 +301,9 @@ export class ClientDeploymentRepository {
 
   /** 列出三个环境的当前修订。 */
   async listEnvironmentRevisions(): Promise<EnvironmentRevisionView[]> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.listEnvironmentRevisions();
+
     const result: EnvironmentRevisionView[] = [];
     for (const name of ["development", "staging", "production"] as const) {
       const view = await this.getActiveEnvironmentRevision(name);
@@ -269,6 +319,11 @@ export class ClientDeploymentRepository {
     requiredSecretKeysJson: string;
     creatorId: number;
   }): Promise<EnvironmentRevisionView> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.addEnvironmentRevision(
+        input
+      );
+
     await this.ensureEnvironments();
     const environment = await this.getEnvironment(input.name);
     if (!environment) throw new Error("Environment initialization failed");
@@ -315,6 +370,11 @@ export class ClientDeploymentRepository {
       }
     | undefined
   > {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.getDevice(
+        clientId
+      );
+
     const [row] = await db
       .select({
         isEnabled: mobileDeviceTable.isEnabled,
@@ -332,6 +392,11 @@ export class ClientDeploymentRepository {
       "id" | "createTimeUtc" | "updateTimeUtc" | "updaterId"
     >
   ): Promise<MobileClientDeployment> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.addDeployment(
+        input
+      );
+
     const [row] = await db
       .insert(mobileClientDeploymentTable)
       .values(input)
@@ -343,6 +408,11 @@ export class ClientDeploymentRepository {
   async getDeployment(
     deploymentId: string
   ): Promise<MobileClientDeployment | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.getDeployment(
+        deploymentId
+      );
+
     const [row] = await db
       .select()
       .from(mobileClientDeploymentTable)
@@ -354,6 +424,11 @@ export class ClientDeploymentRepository {
   async getActiveDeploymentByClientId(
     clientId: string
   ): Promise<MobileClientDeployment | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.getActiveDeploymentByClientId(
+        clientId
+      );
+
     const [row] = await db
       .select()
       .from(mobileClientDeploymentTable)
@@ -366,6 +441,12 @@ export class ClientDeploymentRepository {
     current: MobileClientDeployment,
     event: DeviceDeploymentEvent
   ): Promise<boolean> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.applyDeploymentEvent(
+        current,
+        event
+      );
+
     const terminal = isTerminalDeploymentPhase(event.phase);
     const result = await db
       .update(mobileClientDeploymentTable)
@@ -394,6 +475,13 @@ export class ClientDeploymentRepository {
     code: string,
     message: string
   ): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.failDeployment(
+        id,
+        code,
+        message
+      );
+
     await db
       .update(mobileClientDeploymentTable)
       .set({
@@ -410,6 +498,11 @@ export class ClientDeploymentRepository {
 
   /** 将超过服务端期限且仍在执行的部署置为超时。 */
   async timeoutExpiredDeployments(now: number): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.timeoutExpiredDeployments(
+        now
+      );
+
     await db
       .update(mobileClientDeploymentTable)
       .set({
@@ -442,6 +535,11 @@ export class ClientDeploymentRepository {
     pageNo: number;
     pageSize: number;
   }> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresClientDeploymentRepository.listDeployments(
+        params
+      );
+
     const where = params.clientId
       ? eq(mobileClientDeploymentTable.clientId, params.clientId)
       : undefined;

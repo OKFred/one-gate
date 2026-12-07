@@ -75,6 +75,28 @@ const assetMetadataMigrationSql = readFileSync(
 const assetMetadataMigrationChecksum = createHash("sha256")
   .update(assetMetadataMigrationSql)
   .digest("hex");
+const fullBusinessMigrationId = "0007_full_business";
+const fullBusinessMigrationSql = readFileSync(
+  new URL(
+    "../../apps/server/postgresql-migrations/0007_full_business.sql",
+    import.meta.url
+  ),
+  "utf8"
+);
+const fullBusinessMigrationChecksum = createHash("sha256")
+  .update(fullBusinessMigrationSql)
+  .digest("hex");
+const hybridRuntimeMigrationId = "0008_hybrid_runtime";
+const hybridRuntimeMigrationSql = readFileSync(
+  new URL(
+    "../../apps/server/postgresql-migrations/0008_hybrid_runtime.sql",
+    import.meta.url
+  ),
+  "utf8"
+);
+const hybridRuntimeMigrationChecksum = createHash("sha256")
+  .update(hybridRuntimeMigrationSql)
+  .digest("hex");
 
 function migrationTableNames(sql: string): string[] {
   return [...sql.matchAll(/^CREATE TABLE "([a-z0-9_]+)" \(/gm)]
@@ -139,6 +161,25 @@ export const postgresMigrations = [
     sql: assetMetadataMigrationSql,
     checksum: assetMetadataMigrationChecksum,
     tableNames: assetPlacementTableNames,
+  },
+  {
+    id: fullBusinessMigrationId,
+    sql: fullBusinessMigrationSql,
+    checksum: fullBusinessMigrationChecksum,
+    tableNames: [
+      ...assetPlacementTableNames,
+      ...migrationTableNames(fullBusinessMigrationSql),
+    ].sort(),
+  },
+  {
+    id: hybridRuntimeMigrationId,
+    sql: hybridRuntimeMigrationSql,
+    checksum: hybridRuntimeMigrationChecksum,
+    tableNames: [
+      ...assetPlacementTableNames,
+      ...migrationTableNames(fullBusinessMigrationSql),
+      ...migrationTableNames(hybridRuntimeMigrationSql),
+    ].sort(),
   },
 ] as const;
 

@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import { eq, like, and, desc, sql } from "drizzle-orm";
 import db from "@hodor/core/db";
 import {
@@ -9,6 +11,9 @@ import {
 
 export class MobileAppRepository {
   async add(data: MobileAppAddVOLike & { creatorId: number }): Promise<number> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileAppRepository.add(data);
+
     const [result] = await db
       .insert(mobileAppTable)
       .values(data)
@@ -19,6 +24,9 @@ export class MobileAppRepository {
   async update(
     data: MobileAppUpdateVOLike & { updaterId: number }
   ): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileAppRepository.update(data);
+
     await db
       .update(mobileAppTable)
       .set({
@@ -29,10 +37,16 @@ export class MobileAppRepository {
   }
 
   async delete(id: number): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileAppRepository.delete(id);
+
     await db.delete(mobileAppTable).where(eq(mobileAppTable.id, id));
   }
 
   async getById(id: number): Promise<MobileAppPOLike | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileAppRepository.getById(id);
+
     const [result] = await db
       .select()
       .from(mobileAppTable)
@@ -43,6 +57,11 @@ export class MobileAppRepository {
   async getByPackageName(
     packageName: string
   ): Promise<MobileAppPOLike | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileAppRepository.getByPackageName(
+        packageName
+      );
+
     const [result] = await db
       .select()
       .from(mobileAppTable)
@@ -58,6 +77,9 @@ export class MobileAppRepository {
     orderBy?: keyof MobileAppPOLike;
     descend?: boolean;
   }) {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileAppRepository.list(params);
+
     const { pageNo, pageSize, keyword, isEnabled, orderBy, descend } = params;
     const conditions = [];
 

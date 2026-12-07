@@ -129,7 +129,7 @@ async function onDataSourceUpdate(
 ) {
   const { userId, userName } = getActor(userObj);
   const { id, ...data } = params;
-  await financialRepository.updateDataSource(id, {
+  await financialRepository.updateDataSource(userId, id, {
     ...data,
     updaterId: userId,
     updaterName: userName,
@@ -165,9 +165,13 @@ const dataSourceDeleteRes = {
 } as const satisfies JSONSchema;
 
 async function onDataSourceDelete(
-  params: FromSchema<typeof dataSourceDeleteReq>
+  params: FromSchema<typeof dataSourceDeleteReq>,
+  userObj: UserObj
 ) {
-  await financialRepository.deleteDataSource(params.id);
+  await financialRepository.deleteDataSource(
+    getActor(userObj).userId,
+    params.id
+  );
   return { success: true };
 }
 
@@ -207,7 +211,7 @@ async function onDataSourceSync(
   userObj: UserObj
 ) {
   const { userId, userName } = getActor(userObj);
-  const ds = await financialRepository.findDataSourceById(params.id);
+  const ds = await financialRepository.findDataSourceById(userId, params.id);
   if (!ds) {
     return {
       success: false,
@@ -216,12 +220,22 @@ async function onDataSourceSync(
     };
   }
 
-  await financialRepository.updateDataSource(params.id, {
-    lastSyncTimeUtc: Date.now(),
-    updaterId: userId,
-    updaterName: userName,
-  });
+  const updated = await financialRepository.updateDataSource(
+    userId,
+    params.id,
+    {
+      lastSyncTimeUtc: Date.now(),
+      updaterId: userId,
+      updaterName: userName,
+    }
+  );
 
+  if (!updated)
+    return {
+      success: false,
+      importedCount: 0,
+      message: "未找到指定的财务数据源配置",
+    };
   return {
     success: true,
     importedCount: 1,

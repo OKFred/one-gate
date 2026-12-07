@@ -27,7 +27,10 @@ export function getStorage(
     typeof env === "object" && env !== null
       ? (env as Record<string, unknown>)
       : {};
-  const candidate = envRecord[config.bucket] ?? envRecord.BUCKET;
+  // A default binding is usable only when its declared physical bucket matches.
+  const candidate =
+    envRecord[config.bucket] ??
+    (envRecord.R2_BUCKET_NAME === config.bucket ? envRecord.BUCKET : undefined);
 
   // 仅在 R2 且存在原生绑定时使用 R2Provider
   if (provider === "R2" && config.accountId && isR2BucketLike(candidate)) {

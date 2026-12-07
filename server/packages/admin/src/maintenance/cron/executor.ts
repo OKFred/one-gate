@@ -4,6 +4,11 @@
  */
 
 import { type AppDatabase } from "@hodor/core/db/index";
+import {
+  isPostgresBackend,
+  withPostgresTransaction,
+  type PostgresDatabase,
+} from "@hodor/core/db/postgresql/runtime";
 import { jobsRegistry } from "./registry";
 import { findEnabledByKey } from "../api-task/repository";
 import { registry } from "../../common/registry";
@@ -195,6 +200,8 @@ export interface JobExecutorResult {
   status: boolean; // true: 成功, false: 失败
   errorMessage?: string | null;
   responseBody?: string | null;
+  outcomeUnknown?: boolean;
+  retrySafe?: boolean;
 }
 
 export interface JobExecutor {
@@ -208,7 +215,7 @@ export interface JobExecutor {
    */
   execute(
     job: { jobKey: string; parameters?: string | null; name: string },
-    db: AppDatabase
+    db: AppDatabase | PostgresDatabase
   ): Promise<JobExecutorResult>;
 }
 
@@ -222,7 +229,7 @@ export class StaticJobExecutor implements JobExecutor {
 
   async execute(
     job: { jobKey: string; parameters?: string | null; name: string },
-    db: AppDatabase
+    db: AppDatabase | PostgresDatabase
   ): Promise<JobExecutorResult> {
     const handler = jobsRegistry[job.jobKey];
     if (!handler) {
@@ -233,11 +240,20 @@ export class StaticJobExecutor implements JobExecutor {
     }
     try {
       const params = job.parameters ? JSON.parse(job.parameters) : {};
-      await handler({ params, db });
+      if (isPostgresBackend()) {
+        await withPostgresTransaction(
+          (database) => handler({ params, db: database }),
+          { write: true }
+        );
+      } else {
+        await handler({ params, db });
+      }
       return { status: true };
     } catch (err: unknown) {
       return {
         status: false,
+        outcomeUnknown: handler.retrySafe !== true,
+        retrySafe: handler.retrySafe === true,
         errorMessage: err instanceof Error ? err.message : String(err),
       };
     }
@@ -308,6 +324,7 @@ export class HttpJobExecutor implements JobExecutor {
         }
         return {
           status: false,
+          outcomeUnknown: result.statusCode === 0 || result.statusCode === 408,
           errorMessage: `HTTP ${result.statusCode}: ${result.responseBody.slice(0, 500)}`,
           responseBody: notification
             ? result.responseBody.slice(0, 20_000)
@@ -317,6 +334,7 @@ export class HttpJobExecutor implements JobExecutor {
     } catch (err: unknown) {
       return {
         status: false,
+        outcomeUnknown: true,
         errorMessage: err instanceof Error ? err.message : String(err),
       };
     }

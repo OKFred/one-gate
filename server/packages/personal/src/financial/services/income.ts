@@ -127,7 +127,7 @@ async function onIncomeUpdate(
 ) {
   const { userId, userName } = getActor(userObj);
   const { id, ...data } = params;
-  await financialRepository.updateIncome(id, {
+  await financialRepository.updateIncome(userId, id, {
     ...data,
     updaterId: userId,
     updaterName: userName,
@@ -158,8 +158,11 @@ const incomeDeleteRes = {
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
-async function onIncomeDelete(params: FromSchema<typeof incomeDeleteReq>) {
-  await financialRepository.deleteIncome(params.id);
+async function onIncomeDelete(
+  params: FromSchema<typeof incomeDeleteReq>,
+  userObj: UserObj
+) {
+  await financialRepository.deleteIncome(getActor(userObj).userId, params.id);
   return { success: true };
 }
 

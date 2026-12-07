@@ -1,3 +1,7 @@
+import {
+  BusinessError,
+  BusinessErrorCode,
+} from "@hodor/core/middleware/errorHandler/businessError";
 import type { FromSchema, JSONSchema } from "json-schema-to-ts";
 import type { UserObj, RequiredKeys } from "@hodor/core/types/app";
 import {
@@ -14,6 +18,17 @@ import {
   FamilyMemberUpdateVO,
   type FamilyMemberPOLike,
 } from "./model.js";
+
+function ownerId(actor: UserObj | undefined): number {
+  if (!actor) throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
+  if (
+    actor.principal?.kind !== "user" ||
+    !Number.isSafeInteger(actor.principal.userId) ||
+    actor.principal.userId <= 0
+  )
+    throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
+  return actor.principal.userId;
+}
 
 const listReq = {
   type: "object",
@@ -32,7 +47,7 @@ const listRes = {
 } as const satisfies JSONSchema;
 
 async function onList(params: FromSchema<typeof listReq>, userObj: UserObj) {
-  const userId = Number(userObj.id || userObj.userId || 0);
+  const userId = ownerId(userObj);
   const { total, list } = await familyRepository.findPage({
     ...params,
     creatorId: userId,
@@ -71,7 +86,7 @@ const addRes = {
 } as const satisfies JSONSchema;
 
 async function onAdd(params: FromSchema<typeof addReq>, userObj: UserObj) {
-  const userId = Number(userObj.id || userObj.userId || 0);
+  const userId = ownerId(userObj);
   const userName =
     (userObj as unknown as { nickname?: string }).nickname ||
     userObj.username ||
@@ -121,13 +136,13 @@ async function onUpdate(
   params: FromSchema<typeof updateReq>,
   userObj: UserObj
 ) {
-  const userId = Number(userObj.id || userObj.userId || 0);
+  const userId = ownerId(userObj);
   const userName =
     (userObj as unknown as { nickname?: string }).nickname ||
     userObj.username ||
     "User";
   const { id, ...data } = params;
-  await familyRepository.update(id, {
+  await familyRepository.update(userId, id, {
     ...data,
     updaterId: userId,
     updaterName: userName,
@@ -158,8 +173,11 @@ const deleteRes = {
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
-async function onDelete(params: FromSchema<typeof deleteReq>) {
-  await familyRepository.delete(params.id);
+async function onDelete(
+  params: FromSchema<typeof deleteReq>,
+  userObj: UserObj
+) {
+  await familyRepository.delete(ownerId(userObj), params.id);
   return { success: true };
 }
 

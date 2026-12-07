@@ -4,6 +4,13 @@ title = "One Gate secret scanning"
 useDefault = true
 
 [[rules]]
+id = "private-key"
+
+[[rules.allowlists]]
+description = "Public loopback TLS fixtures pinned by SHA256 in node-provider-transport.node.spec.ts"
+paths = ['''^server/apps/server/test/fixtures/node-transport/(?:server|client)-key\.pem$''']
+
+[[rules]]
 id = "generic-api-key"
 
 [[rules.allowlists]]

@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import db from "@hodor/core/db/index";
 import { schemaFormTable, type SchemaFormPOLike } from "./model";
 import {
@@ -53,6 +55,9 @@ export class SchemaFormRepository {
     pageNo: number;
     pageSize: number;
   }) {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormRepository.findPage(params);
+
     const {
       keyword,
       isEnabled,
@@ -86,6 +91,9 @@ export class SchemaFormRepository {
   }
 
   async findById(id: number): Promise<SchemaFormPOLike | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormRepository.findById(id);
+
     const rows = await db
       .select()
       .from(schemaFormTable)
@@ -95,6 +103,9 @@ export class SchemaFormRepository {
   }
 
   async findByCode(code: string): Promise<SchemaFormPOLike | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormRepository.findByCode(code);
+
     const rows = await db
       .select()
       .from(schemaFormTable)
@@ -109,6 +120,9 @@ export class SchemaFormRepository {
   async findByCodes(
     codes: string[]
   ): Promise<Pick<SchemaFormPOLike, "code" | "schemaData">[]> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormRepository.findByCodes(codes);
+
     if (codes.length === 0) return [];
     return db
       .select({
@@ -125,6 +139,11 @@ export class SchemaFormRepository {
   async findByPrefix(
     prefix: string
   ): Promise<Pick<SchemaFormPOLike, "code" | "schemaData">[]> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormRepository.findByPrefix(
+        prefix
+      );
+
     if (!prefix) return [];
     return db
       .select({
@@ -143,6 +162,11 @@ export class SchemaFormRepository {
     name: string;
     schemaData: string;
   }): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormRepository.upsertSystemSchema(
+        data
+      );
+
     const existing = await this.findByCode(data.code);
     if (existing) {
       // 仅当 schemaData 变化时才更新
@@ -175,6 +199,11 @@ export class SchemaFormRepository {
    * 删除不再存在于 registry 的系统 schema 记录
    */
   async deleteStaleSystemSchemas(activeCodes: string[]): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormRepository.deleteStaleSystemSchemas(
+        activeCodes
+      );
+
     if (activeCodes.length === 0) {
       // 删除所有系统来源的
       await db
@@ -203,6 +232,9 @@ export class SchemaFormRepository {
       "id" | "createTimeUtc" | "updateTimeUtc"
     >
   ): Promise<number> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormRepository.onInsert(data);
+
     const res = await db
       .insert(schemaFormTable)
       .values({
@@ -222,6 +254,9 @@ export class SchemaFormRepository {
       >
     >
   ): Promise<number> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormRepository.onUpdate(id, data);
+
     const res = await db
       .update(schemaFormTable)
       .set({
@@ -234,6 +269,9 @@ export class SchemaFormRepository {
   }
 
   async onDelete(id: number): Promise<number> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormRepository.onDelete(id);
+
     const res = await db
       .delete(schemaFormTable)
       .where(eq(schemaFormTable.id, id))

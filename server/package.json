@@ -43,6 +43,7 @@
     "db:generate:postgresql": "tsx scripts/postgresql/generate.ts",
     "db:migrate:postgresql": "tsx scripts/postgresql/migrate.ts",
     "db:seed:postgresql": "tsx scripts/postgresql/seed.ts",
+    "db:import:d1": "tsx scripts/postgresql/import-d1.ts",
     "db:preflight:assets:worker": "pnpm --filter @hodor/server db:preflight:assets:worker",
     "worker:dev:postgresql": "pnpm --filter @hodor/server worker:dev:postgresql",
     "worker:types:postgresql": "pnpm --filter @hodor/server worker:types:postgresql"
@@ -78,6 +79,7 @@
     "pg": "^8.23.1",
     "pino": "^10.3.1",
     "pino-roll": "^4.0.0",
+    "undici": "8.14.1",
     "worker-mailer": "^1.2.1",
     "xmldom": "^0.6.0",
     "yaml": "^2.9.0"

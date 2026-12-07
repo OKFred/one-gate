@@ -14,6 +14,7 @@ import {
 import { kv } from "../cache";
 import crypto from "crypto";
 import { apiTokenRepository } from "../../../../admin/src/system/api-token/repository";
+import { isPostgresBackend } from "../../db/postgresql/runtime";
 
 interface AuthBundle {
   schemaVersion: 2;
@@ -186,25 +187,27 @@ export const authMiddleware = async (c: Context) => {
       // Capture the version before permission queries; late writes keep their
       // original role snapshot and cannot masquerade as a newer authority.
       try {
-        const [globalVersion, cached] = await Promise.all([
-          kv.get(versionKey, "text"),
-          kv.get<Partial<AuthBundle>>(cacheKey, "json"),
-        ]);
-        version = globalVersion || "1";
+        if (!isPostgresBackend()) {
+          const [globalVersion, cached] = await Promise.all([
+            kv.get(versionKey, "text"),
+            kv.get<Partial<AuthBundle>>(cacheKey, "json"),
+          ]);
+          version = globalVersion || "1";
 
-        if (
-          cached?.schemaVersion === 2 &&
-          cached.roleFingerprint === roleFingerprint &&
-          cached.version === version &&
-          Array.isArray(cached.permissions) &&
-          isDataScope(cached.dataScope) &&
-          isDepartmentIds(cached.customDeptIds)
-        ) {
-          this.permissions = cached.permissions;
-          this.dataScope = cached.dataScope;
-          this.customDeptIds = cached.customDeptIds;
-          this._isLoaded = true;
-          return;
+          if (
+            cached?.schemaVersion === 2 &&
+            cached.roleFingerprint === roleFingerprint &&
+            cached.version === version &&
+            Array.isArray(cached.permissions) &&
+            isDataScope(cached.dataScope) &&
+            isDepartmentIds(cached.customDeptIds)
+          ) {
+            this.permissions = cached.permissions;
+            this.dataScope = cached.dataScope;
+            this.customDeptIds = cached.customDeptIds;
+            this._isLoaded = true;
+            return;
+          }
         }
       } catch {
         console.error(

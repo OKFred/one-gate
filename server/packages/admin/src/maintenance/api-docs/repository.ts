@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import db from "@hodor/core/db/index";
 import { apiDocsTable, type ApiDocsPOLike } from "./model";
 import { eq, or, like, and, asc, desc, count, type SQL } from "drizzle-orm";
@@ -31,6 +33,8 @@ export async function findPage(params: {
   descend?: boolean;
   keyword?: string;
 }) {
+  if (isPostgresBackend()) return postgresRepository.findPage(params);
+
   const { pageNo, pageSize, orderBy = "id", descend = true } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField = apiDocsTable[orderBy] || apiDocsTable.id;
@@ -58,6 +62,8 @@ export async function findPage(params: {
 }
 
 export async function findById(id: number) {
+  if (isPostgresBackend()) return postgresRepository.findById(id);
+
   const rows = await db
     .select()
     .from(apiDocsTable)
@@ -67,6 +73,8 @@ export async function findById(id: number) {
 }
 
 export async function onInsert(data: InferInsertModel<typeof apiDocsTable>) {
+  if (isPostgresBackend()) return postgresRepository.onInsert(data);
+
   const result = await db
     .insert(apiDocsTable)
     .values(data)
@@ -78,6 +86,8 @@ export async function onUpdate(
   id: number,
   data: Partial<Omit<InferInsertModel<typeof apiDocsTable>, "id">>
 ) {
+  if (isPostgresBackend()) return postgresRepository.onUpdate(id, data);
+
   const { getCurrentTimestampUtcSql } =
     await import("@hodor/core/utils/timestamp");
   const result = await db
@@ -92,6 +102,8 @@ export async function onUpdate(
 }
 
 export async function onDelete(id: number) {
+  if (isPostgresBackend()) return postgresRepository.onDelete(id);
+
   const deleted = await db
     .delete(apiDocsTable)
     .where(eq(apiDocsTable.id, id))

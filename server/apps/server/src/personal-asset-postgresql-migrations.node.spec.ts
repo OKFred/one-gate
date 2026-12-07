@@ -18,6 +18,8 @@ describe("personal asset PostgreSQL migration registration without a database", 
       "0004_personal_calendar_subscription",
       "0005_personal_asset_placement",
       "0006_personal_asset_metadata",
+      "0007_full_business",
+      "0008_hybrid_runtime",
     ]);
     for (const migration of postgresMigrations) {
       const sql = readFileSync(new URL(migration.id + ".sql", folder), "utf8");
@@ -49,7 +51,17 @@ describe("personal asset PostgreSQL migration registration without a database", 
     expect(postgresMigrations[5].tableNames).toEqual(
       postgresMigrations[4].tableNames
     );
-    expect(postgresMigrations[5].tableNames).toEqual(postgresTableNames);
+    expect(postgresMigrations).toHaveLength(8);
+    expect(postgresMigrations[6].tableNames).toHaveLength(72);
+    expect(postgresMigrations[7].tableNames).toEqual(
+      [
+        ...postgresMigrations[6].tableNames,
+        "one_gate_background_lease",
+        "one_gate_job_execution",
+      ].sort()
+    );
+    expect(postgresMigrations[7].tableNames).toHaveLength(74);
+    expect(postgresMigrations.at(-1)?.tableNames).toEqual(postgresTableNames);
     expect(postgresMigrations[5].sql).toContain("'personal.asset:read'");
     expect(postgresMigrations[5].sql).not.toMatch(/\bCREATE\s+TABLE\b/i);
   });

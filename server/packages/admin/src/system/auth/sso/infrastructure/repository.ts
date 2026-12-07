@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import db from "@hodor/core/db/index";
 import {
   and,
@@ -77,6 +79,11 @@ function toTransactionInsert(transaction: SsoTransaction) {
 
 export class DrizzleSsoRepository implements SsoRepositoryPort {
   async createTransaction(transaction: SsoTransaction): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleSsoRepository.createTransaction(
+        transaction
+      );
+
     await db
       .insert(ssoOidcTransactionTable)
       .values(toTransactionInsert(transaction));
@@ -85,6 +92,11 @@ export class DrizzleSsoRepository implements SsoRepositoryPort {
   async consumeTransaction(
     input: Parameters<SsoRepositoryPort["consumeTransaction"]>[0]
   ): Promise<SsoTransaction | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleSsoRepository.consumeTransaction(
+        input
+      );
+
     const expectedUserCondition =
       input.expectedUserId === null
         ? isNull(ssoOidcTransactionTable.expectedUserId)
@@ -106,6 +118,11 @@ export class DrizzleSsoRepository implements SsoRepositoryPort {
   }
 
   async deleteRetiredTransactions(nowUtc: number): Promise<number> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleSsoRepository.deleteRetiredTransactions(
+        nowUtc
+      );
+
     const rows = await db
       .delete(ssoOidcTransactionTable)
       .where(
@@ -122,6 +139,12 @@ export class DrizzleSsoRepository implements SsoRepositoryPort {
     issuer: string,
     subject: string
   ): Promise<SsoBinding | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleSsoRepository.findBindingBySubject(
+        issuer,
+        subject
+      );
+
     const rows = await db
       .select()
       .from(userSsoIdentityTable)
@@ -139,6 +162,12 @@ export class DrizzleSsoRepository implements SsoRepositoryPort {
     userId: number,
     issuer: string
   ): Promise<SsoBinding | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleSsoRepository.findBindingByUserAndIssuer(
+        userId,
+        issuer
+      );
+
     const rows = await db
       .select()
       .from(userSsoIdentityTable)
@@ -153,6 +182,11 @@ export class DrizzleSsoRepository implements SsoRepositoryPort {
   }
 
   async createBinding(binding: NewSsoBinding): Promise<SsoBindingCreateResult> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleSsoRepository.createBinding(
+        binding
+      );
+
     const user = await this.findLocalUser(binding.userId);
     if (!user || !user.isEnabled) {
       throw new SsoError(
@@ -179,6 +213,13 @@ export class DrizzleSsoRepository implements SsoRepositoryPort {
     principal: VerifiedSsoPrincipal,
     verifiedAtUtc: number
   ): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleSsoRepository.updateBindingVerification(
+        bindingId,
+        principal,
+        verifiedAtUtc
+      );
+
     await db
       .update(userSsoIdentityTable)
       .set({
@@ -194,6 +235,12 @@ export class DrizzleSsoRepository implements SsoRepositoryPort {
   }
 
   async deleteBinding(userId: number, issuer: string): Promise<boolean> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleSsoRepository.deleteBinding(
+        userId,
+        issuer
+      );
+
     const rows = await db
       .delete(userSsoIdentityTable)
       .where(
@@ -207,6 +254,11 @@ export class DrizzleSsoRepository implements SsoRepositoryPort {
   }
 
   async findLocalUser(userId: number) {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleSsoRepository.findLocalUser(
+        userId
+      );
+
     const rows = await db
       .select({
         id: userTable.id,
@@ -239,6 +291,9 @@ export class DrizzleSsoRepository implements SsoRepositoryPort {
 
 export class DrizzleSsoConfigurationRepository implements SsoConfigurationRepositoryPort {
   async findConnection(): Promise<SsoConnection | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleSsoConfigurationRepository.findConnection();
+
     const rows = await db
       .select()
       .from(ssoConnectionTable)
@@ -250,6 +305,11 @@ export class DrizzleSsoConfigurationRepository implements SsoConfigurationReposi
   async saveDraft(
     input: Parameters<SsoConfigurationRepositoryPort["saveDraft"]>[0]
   ): Promise<SsoConnection | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleSsoConfigurationRepository.saveDraft(
+        input
+      );
+
     const nextVersion = input.expectedVersion + 1;
     if (input.expectedVersion === 0) {
       const rows = await db
@@ -300,6 +360,11 @@ export class DrizzleSsoConfigurationRepository implements SsoConfigurationReposi
   async markReady(
     input: Parameters<SsoConfigurationRepositoryPort["markReady"]>[0]
   ): Promise<SsoConnection | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleSsoConfigurationRepository.markReady(
+        input
+      );
+
     const rows = await db
       .update(ssoConnectionTable)
       .set({
@@ -323,6 +388,11 @@ export class DrizzleSsoConfigurationRepository implements SsoConfigurationReposi
   async disable(
     input: Parameters<SsoConfigurationRepositoryPort["disable"]>[0]
   ): Promise<SsoConnection | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleSsoConfigurationRepository.disable(
+        input
+      );
+
     const rows = await db
       .update(ssoConnectionTable)
       .set({

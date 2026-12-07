@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import { and, desc, eq, inArray, like, lt, sql } from "drizzle-orm";
 import db from "@hodor/core/db";
 import { mobileAsyncTaskTable } from "../model.js";
@@ -14,6 +16,9 @@ import type {
 export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
   /** 新增一项设备异步任务。 */
   async add(data: DeviceTaskCreateRecord): Promise<number> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleDeviceTaskRepository.add(data);
+
     const [result] = await db
       .insert(mobileAsyncTaskTable)
       .values(data)
@@ -27,6 +32,13 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
     clientId: string,
     data: DeviceTaskCompletion
   ): Promise<boolean> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleDeviceTaskRepository.completeByTaskId(
+        taskId,
+        clientId,
+        data
+      );
+
     const rows = await db
       .update(mobileAsyncTaskTable)
       .set({
@@ -46,6 +58,11 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
 
   /** 按业务任务标识查询任务。 */
   async getByTaskId(taskId: string): Promise<DeviceTaskRecord | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleDeviceTaskRepository.getByTaskId(
+        taskId
+      );
+
     const [result] = await db
       .select()
       .from(mobileAsyncTaskTable)
@@ -55,6 +72,11 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
 
   /** 分页查询设备异步任务。 */
   async list(params: DeviceTaskListParams): Promise<DeviceTaskPage> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleDeviceTaskRepository.list(
+        params
+      );
+
     const {
       pageNo,
       pageSize,
@@ -125,6 +147,12 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
       updaterId: number;
     }
   ): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleDeviceTaskRepository.updateLegacyResult(
+        taskId,
+        data
+      );
+
     await db
       .update(mobileAsyncTaskTable)
       .set({
@@ -139,6 +167,12 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
     deadlineCutoff: number,
     finishedAtUtc: number
   ): Promise<number> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleDeviceTaskRepository.timeoutPendingTasks(
+        deadlineCutoff,
+        finishedAtUtc
+      );
+
     const result = await db
       .update(mobileAsyncTaskTable)
       .set({
