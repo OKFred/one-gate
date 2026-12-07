@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startMqttEventListener, stopMqttEventListener } from "./listener";
 import type { MqttOperationRunner } from "./listener";
 import type { MqttClient } from "mqtt";
+import { DeviceApplicationError } from "../mobile/device/application/error";
 
 const fixture = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => void>(),
@@ -10,6 +11,7 @@ const fixture = vi.hoisted(() => ({
   end: vi.fn(),
   cleanup: vi.fn(),
   timeout: vi.fn(),
+  presence: vi.fn(),
   client: undefined as
     { handleMessage: MqttClient["handleMessage"] } | undefined,
 }));
@@ -37,7 +39,7 @@ vi.mock("../mobile/device/facade.js", () => ({
   getDeviceLogLabel: async () => "fixture-label",
   processDeviceEvent: async () => {},
   processDeviceInfo: async () => {},
-  processDevicePresence: async () => {},
+  processDevicePresence: fixture.presence,
 }));
 vi.mock("../mobile/network-routing/facade.js", () => ({
   processNetworkRoutingStatus: async () => {},
@@ -49,6 +51,7 @@ beforeEach(() => {
   fixture.end.mockReset().mockResolvedValue(undefined);
   fixture.cleanup.mockReset().mockResolvedValue(0);
   fixture.timeout.mockReset().mockResolvedValue(0);
+  fixture.presence.mockReset().mockResolvedValue(undefined);
   fixture.credentials.mockReset();
   fixture.credentials.mockResolvedValue({
     brokerUrl: "mqtt://broker.example.com",
@@ -77,6 +80,69 @@ afterEach(async () => {
 });
 
 describe("MQTT listener operation scopes", () => {
+  function presencePacket() {
+    return {
+      cmd: "publish" as const,
+      qos: 1 as const,
+      dup: false,
+      retain: false,
+      topic: "autojs6/v2/devices/fixture/presence",
+      payload: Buffer.from(
+        JSON.stringify({
+          protocolVersion: 2,
+          deviceId: "fixture",
+          status: "ONLINE",
+          timestamp: 123,
+        })
+      ),
+    };
+  }
+  it("acknowledges permanent domain rejection and continues with the next message", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    fixture.presence.mockRejectedValueOnce(
+      new DeviceApplicationError("private-domain-detail")
+    );
+    try {
+      await startMqttEventListener();
+      const rejected = vi.fn();
+      fixture.client!.handleMessage(presencePacket(), rejected);
+      await vi.waitFor(() =>
+        expect(rejected).toHaveBeenCalledExactlyOnceWith()
+      );
+      const next = vi.fn();
+      fixture.client!.handleMessage(presencePacket(), next);
+      await vi.waitFor(() => expect(next).toHaveBeenCalledExactlyOnceWith());
+      expect(fixture.presence).toHaveBeenCalledTimes(2);
+      expect(fixture.end).not.toHaveBeenCalled();
+      expect(JSON.stringify(error.mock.calls)).not.toContain(
+        "private-domain-detail"
+      );
+    } finally {
+      error.mockRestore();
+    }
+  });
+  it("does not acknowledge infrastructure failure inside a valid message", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    fixture.presence.mockRejectedValueOnce(
+      new Error("private-infrastructure-detail")
+    );
+    try {
+      await startMqttEventListener();
+      const done = vi.fn();
+      fixture.client!.handleMessage(presencePacket(), done);
+      await vi.waitFor(() =>
+        expect(done).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ message: "MQTT_MESSAGE_PROCESSING_FAILED" })
+        )
+      );
+      expect(fixture.end).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(error.mock.calls)).not.toContain(
+        "private-infrastructure-detail"
+      );
+    } finally {
+      error.mockRestore();
+    }
+  });
   it("wraps credentials, message handling, scanners and initial cleanup", async () => {
     const run: MqttOperationRunner = vi.fn(async (operation) => operation());
     expect(await startMqttEventListener({ runOperation: run })).toBe(true);

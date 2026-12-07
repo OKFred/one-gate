@@ -1,7 +1,10 @@
 import { sql, type SQL } from "drizzle-orm";
 import { withWorkerPostgres } from "@hodor/core/db/postgresql/drivers.js";
 import { withPostgresTransaction } from "@hodor/core/db/postgresql/runtime.js";
-import { postgresSafeInteger } from "@hodor/core/db/postgresql/sql.js";
+import {
+  postgresNowMilliseconds,
+  postgresSafeInteger,
+} from "@hodor/core/db/postgresql/sql.js";
 
 export type MobileOpsEnvironment = Pick<
   BackplaneEnv,
@@ -68,7 +71,7 @@ export interface MobileOpsPersistence {
     requestId: string,
     bytes: number
   ): Promise<boolean>;
-  insertRequest(input: RequestAudit): Promise<void>;
+  insertRequest(input: RequestAudit): Promise<boolean>;
   finishResponse(input: ResponseAudit): Promise<void>;
 }
 
@@ -88,7 +91,8 @@ function d1Persistence(database: D1Database): MobileOpsPersistence {
         .prepare(
           `UPDATE admin_mobile_device_ops_session
         SET status = ?, active_client_id = ?, connected_at_utc = COALESCE(connected_at_utc, ?),
-        last_active_at_utc = ?, closed_at_utc = ?, close_code = ?, close_message = ?, update_time_utc = ? WHERE session_id = ?`
+        last_active_at_utc = ?, closed_at_utc = ?, close_code = ?, close_message = ?, update_time_utc = ? WHERE session_id = ?
+        AND (? = 1 OR (active_client_id = ? AND closed_at_utc IS NULL AND expires_at_utc > ?))`
         )
         .bind(
           input.status,
@@ -99,7 +103,10 @@ function d1Persistence(database: D1Database): MobileOpsPersistence {
           input.code || null,
           input.message || null,
           now,
-          metadata.sessionId
+          metadata.sessionId,
+          input.terminal ? 1 : 0,
+          metadata.clientId,
+          now
         )
         .run();
     },
@@ -123,11 +130,12 @@ function d1Persistence(database: D1Database): MobileOpsPersistence {
     },
     async insertRequest(input) {
       const { metadata } = input;
-      await database
+      const result = await database
         .prepare(
           `INSERT OR IGNORE INTO admin_mobile_device_ops_audit
         (session_id, request_id, client_id, actor_id, operation, status, request_bytes, request_ciphertext, create_time_utc)
-        VALUES (?, ?, ?, ?, ?, 'EXECUTING', ?, ?, ?)`
+        SELECT ?, ?, ?, ?, ?, 'EXECUTING', ?, ?, ? FROM admin_mobile_device_ops_session
+        WHERE session_id = ? AND active_client_id = ? AND closed_at_utc IS NULL AND expires_at_utc > ?`
         )
         .bind(
           metadata.sessionId,
@@ -137,9 +145,13 @@ function d1Persistence(database: D1Database): MobileOpsPersistence {
           input.operation,
           input.bytes,
           input.ciphertext,
-          input.now
+          input.now,
+          metadata.sessionId,
+          metadata.clientId,
+          Date.now()
         )
         .run();
+      return result.meta.changes === 1;
     },
     async finishResponse(input) {
       await database
@@ -195,7 +207,9 @@ const postgresPersistence: MobileOpsPersistence = {
         connected_at_utc = COALESCE(connected_at_utc, ${input.connected ? now : null}),
         last_active_at_utc = ${now}, closed_at_utc = ${input.terminal ? now : null},
         close_code = ${input.code || null}, close_message = ${input.message || null}, update_time_utc = ${now}
-      WHERE session_id = ${metadata.sessionId}`,
+      WHERE session_id = ${metadata.sessionId}
+        AND (${!!input.terminal} OR (active_client_id = ${metadata.clientId}
+          AND closed_at_utc IS NULL AND expires_at_utc > ${postgresNowMilliseconds()}))`,
       true
     );
   },
@@ -231,13 +245,17 @@ const postgresPersistence: MobileOpsPersistence = {
   },
   async insertRequest(input) {
     const { metadata } = input;
-    await postgresQuery(
+    const result = await postgresQuery(
       sql`INSERT INTO admin_mobile_device_ops_audit
       (session_id, request_id, client_id, actor_id, operation, status, request_bytes, request_ciphertext, create_time_utc)
-      VALUES (${metadata.sessionId}, ${input.requestId}, ${metadata.clientId}, ${metadata.actorId}, ${input.operation},
-        'EXECUTING', ${input.bytes}, ${input.ciphertext}, ${input.now}) ON CONFLICT (session_id, request_id) DO NOTHING`,
+      SELECT ${metadata.sessionId}, ${input.requestId}, ${metadata.clientId}, ${metadata.actorId}, ${input.operation},
+        'EXECUTING', ${input.bytes}, ${input.ciphertext}, ${input.now} FROM admin_mobile_device_ops_session
+      WHERE session_id = ${metadata.sessionId} AND active_client_id = ${metadata.clientId}
+        AND closed_at_utc IS NULL AND expires_at_utc > ${postgresNowMilliseconds()}
+      ON CONFLICT (session_id, request_id) DO NOTHING`,
       true
     );
+    return result.rowCount === 1;
   },
   async finishResponse(input) {
     await postgresQuery(

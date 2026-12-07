@@ -43,7 +43,7 @@ function json(data: unknown, status = 200): Response {
 
 /** Per-session WebSocket coordinator with hibernation support. */
 export class MobileOpsSession implements DurableObject {
-  private messageTail: Promise<void> = Promise.resolve();
+  private operationTail: Promise<void> = Promise.resolve();
 
   /** Create a session Durable Object. */
   constructor(
@@ -54,6 +54,38 @@ export class MobileOpsSession implements DurableObject {
   /** Load required session metadata. */
   private async metadata(): Promise<SessionMetadata | null> {
     return (await this.state.storage.get<SessionMetadata>("metadata")) || null;
+  }
+
+  /** Order control calls and frames before opening their database scope. */
+  private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const next = this.operationTail.then(operation);
+    this.operationTail = next.then(
+      () => undefined,
+      () => undefined
+    );
+    return next;
+  }
+
+  private async isActive(
+    persistence: MobileOpsPersistence,
+    metadata: SessionMetadata
+  ): Promise<boolean> {
+    const session = await persistence.findSession(metadata.sessionId);
+    return (
+      metadata.expiresAt > Date.now() &&
+      session?.clientId === metadata.clientId &&
+      session.activeClientId === metadata.clientId &&
+      session.expiresAtUtc > Date.now()
+    );
+  }
+
+  private async canRelay(
+    persistence: MobileOpsPersistence,
+    metadata: SessionMetadata
+  ): Promise<boolean> {
+    if (await this.isActive(persistence, metadata)) return true;
+    this.closeSockets(1008, "OPS_SESSION_INVALID");
+    return false;
   }
 
   /** Close every connected socket with a stable reason. */
@@ -89,8 +121,10 @@ export class MobileOpsSession implements DurableObject {
         status: 503,
         headers: { "retry-after": "60", "cache-control": "no-store" },
       });
-    return withMobileOpsPersistence(this.env, (persistence) =>
-      this.handleFetch(request, persistence)
+    return this.enqueue(() =>
+      withMobileOpsPersistence(this.env, (persistence) =>
+        this.handleFetch(request, persistence)
+      )
     );
   }
 
@@ -98,6 +132,11 @@ export class MobileOpsSession implements DurableObject {
     request: Request,
     persistence: MobileOpsPersistence
   ): Promise<Response> {
+    if (this.env.ONE_GATE_MAINTENANCE === "1")
+      return new Response("Maintenance", {
+        status: 503,
+        headers: { "retry-after": "60", "cache-control": "no-store" },
+      });
     setEnv(this.env);
     const url = new URL(request.url);
     if (request.headers.get("x-ops-internal") === "1") {
@@ -130,7 +169,11 @@ export class MobileOpsSession implements DurableObject {
       if (url.pathname === "/ticket" && request.method === "POST") {
         const metadata = await this.metadata();
         const body = (await request.json()) as { ticketHash?: string };
-        if (!metadata || !body.ticketHash || metadata.expiresAt <= Date.now()) {
+        if (
+          !metadata ||
+          !body.ticketHash ||
+          !(await this.isActive(persistence, metadata))
+        ) {
           return json({ ok: false }, 409);
         }
         await this.state.storage.put({
@@ -160,7 +203,7 @@ export class MobileOpsSession implements DurableObject {
       return new Response("Expected WebSocket upgrade", { status: 426 });
     }
     const metadata = await this.metadata();
-    if (!metadata || metadata.expiresAt <= Date.now()) {
+    if (!metadata || !(await this.isActive(persistence, metadata))) {
       return new Response("Session expired", { status: 410 });
     }
     const role = request.headers.get("x-ops-role");
@@ -226,7 +269,7 @@ export class MobileOpsSession implements DurableObject {
       this.closeSockets(1013, "OPS_MAINTENANCE");
       return Promise.resolve();
     }
-    const next = this.messageTail.then(() => {
+    return this.enqueue(() => {
       if (this.env.ONE_GATE_MAINTENANCE === "1") {
         this.closeSockets(1013, "OPS_MAINTENANCE");
         return;
@@ -235,8 +278,6 @@ export class MobileOpsSession implements DurableObject {
         this.relayWebSocketMessage(socket, message, persistence)
       );
     });
-    this.messageTail = next.catch(() => undefined);
-    return next;
   }
 
   /** Relay and audit one structured WebSocket frame. */
@@ -249,7 +290,12 @@ export class MobileOpsSession implements DurableObject {
     const attachment =
       socket.deserializeAttachment() as SocketAttachment | null;
     const metadata = await this.metadata();
-    if (!attachment || !metadata || metadata.expiresAt <= Date.now()) {
+    if (
+      !attachment ||
+      !metadata ||
+      attachment.sessionId !== metadata.sessionId ||
+      !(await this.canRelay(persistence, metadata))
+    ) {
       socket.close(1008, "OPS_SESSION_INVALID");
       return;
     }
@@ -281,6 +327,7 @@ export class MobileOpsSession implements DurableObject {
           socket.close(1008, "OPS_ARTIFACT_NOT_EXPECTED");
           return;
         }
+        if (!(await this.canRelay(persistence, metadata))) return;
         for (const peer of this.state.getWebSockets("operator")) {
           peer.send(message);
         }
@@ -327,7 +374,7 @@ export class MobileOpsSession implements DurableObject {
         message,
         `mobile-ops:${metadata.sessionId}:${requestId}:request`
       );
-      await persistence.insertRequest({
+      const inserted = await persistence.insertRequest({
         metadata,
         requestId,
         operation: frame.operation,
@@ -335,6 +382,7 @@ export class MobileOpsSession implements DurableObject {
         ciphertext,
         now,
       });
+      if (!inserted || !(await this.canRelay(persistence, metadata))) return;
       for (const peer of this.state.getWebSockets("device")) peer.send(message);
     } else {
       if (frame.type === "response" && typeof frame.requestId === "string") {
@@ -354,6 +402,7 @@ export class MobileOpsSession implements DurableObject {
           now,
         });
       }
+      if (!(await this.canRelay(persistence, metadata))) return;
       for (const peer of this.state.getWebSockets("operator"))
         peer.send(message);
     }
@@ -371,8 +420,10 @@ export class MobileOpsSession implements DurableObject {
     _wasClean: boolean
   ): Promise<void> {
     if (this.env.ONE_GATE_MAINTENANCE === "1") return;
-    return withMobileOpsPersistence(this.env, (persistence) =>
-      this.handleClose(persistence)
+    return this.enqueue(() =>
+      withMobileOpsPersistence(this.env, (persistence) =>
+        this.handleClose(persistence)
+      )
     );
   }
 
@@ -403,8 +454,10 @@ export class MobileOpsSession implements DurableObject {
       await this.state.storage.setAlarm(Date.now() + 60_000);
       return;
     }
-    return withMobileOpsPersistence(this.env, (persistence) =>
-      this.handleAlarm(persistence)
+    return this.enqueue(() =>
+      withMobileOpsPersistence(this.env, (persistence) =>
+        this.handleAlarm(persistence)
+      )
     );
   }
 

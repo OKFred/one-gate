@@ -51,13 +51,14 @@ describe.skipIf(!postgresTestsConfigured)(
         ciphertext: "v1.encrypted-request-fixture",
         now: Date.now(),
       };
-      await Promise.all(
+      const inserted = await Promise.all(
         [1, 2].map(() =>
           withMobileOpsPersistence(environment, (persistence) =>
             persistence.insertRequest(insert)
           )
         )
       );
+      expect(inserted.sort()).toEqual([false, true]);
       const claims = await Promise.all(
         [1, 2].map(() =>
           withMobileOpsPersistence(environment, (persistence) =>
@@ -117,6 +118,61 @@ describe.skipIf(!postgresTestsConfigured)(
       await expect(escaped.findSession(metadata.sessionId)).rejects.toThrow(
         "scope is missing"
       );
+    });
+
+    it("keeps a closed session terminal and rejects late request audits", async () => {
+      const closedMetadata = {
+        ...metadata,
+        sessionId: "ops_pgclosed12345678",
+        expiresAt: Date.now() + 60000,
+      };
+      await harness.query(
+        sql`INSERT INTO admin_mobile_device_ops_session(session_id,active_client_id,client_id,actor_id,actor_name,status,expires_at_utc)
+      VALUES (${closedMetadata.sessionId},${closedMetadata.clientId},${closedMetadata.clientId},1,'fixture','PENDING_DEVICE',${closedMetadata.expiresAt})`,
+        true
+      );
+      await withMobileOpsPersistence(environment, (persistence) =>
+        persistence.updateSession(closedMetadata, {
+          status: "CLOSED",
+          terminal: true,
+          code: "OPS_SESSION_CLOSED",
+        })
+      );
+      const sessionQuery = sql`SELECT status,active_client_id,closed_at_utc,close_code,connected_at_utc
+        FROM admin_mobile_device_ops_session WHERE session_id=${closedMetadata.sessionId}`;
+      const [closed] = await harness.query(sessionQuery);
+      expect(closed).toMatchObject({
+        status: "CLOSED",
+        active_client_id: null,
+        close_code: "OPS_SESSION_CLOSED",
+        connected_at_utc: null,
+      });
+      expect(closed.closed_at_utc).not.toBeNull();
+
+      await withMobileOpsPersistence(environment, (persistence) =>
+        persistence.updateSession(closedMetadata, {
+          status: "CONNECTED",
+          connected: true,
+        })
+      );
+      expect(await harness.query(sessionQuery)).toEqual([closed]);
+      expect(
+        await withMobileOpsPersistence(environment, (persistence) =>
+          persistence.insertRequest({
+            metadata: closedMetadata,
+            requestId: "request_after_close",
+            operation: "device.screen.capture",
+            bytes: 10,
+            ciphertext: "v1.encrypted-late-request-fixture",
+            now: Date.now(),
+          })
+        )
+      ).toBe(false);
+      expect(
+        await harness.query(
+          sql`SELECT request_id FROM admin_mobile_device_ops_audit WHERE session_id=${closedMetadata.sessionId}`
+        )
+      ).toEqual([]);
     });
   }
 );

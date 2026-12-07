@@ -1,5 +1,6 @@
 import { EventEmitter } from "events";
 import mqtt from "mqtt";
+import { DeviceApplicationError } from "../mobile/device/application/error.js";
 
 import {
   processIncomingDeviceTaskResult,
@@ -423,7 +424,11 @@ export async function startMqttEventListener(
         try {
           await routeMessage(packet.topic, packet.payload);
         } catch (error) {
-          if (!(error instanceof InvalidMqttMessageError)) throw error;
+          if (
+            !(error instanceof InvalidMqttMessageError) &&
+            !(error instanceof DeviceApplicationError)
+          )
+            throw error;
           rejected = true;
         }
       }).then(
