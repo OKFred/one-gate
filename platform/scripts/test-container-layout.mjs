@@ -68,7 +68,9 @@ assert.match(
   /location \^~ \/calendar-subscription\.ics\s*\{\s*proxy_pass http:\/\/onegate_backend;/u,
 );
 assert.match(nginx, /~\^\/calendar-subscription\\\.ics "no-store"/u);
-assert.equal(read('platform/dist/_redirects'), '/sso/callback /index.html 200\n');
+assert.match(nginx, /~\^\/calendar-subscription\\\.ics "no-referrer"/u);
+assert.match(nginx, /proxy_hide_header Referrer-Policy;/u);
+assert.equal(read('platform/dist/_redirects'), '/sso/callback / 200\n');
 
 const headers = read('platform/dist/_headers');
 for (const app of ['admin', 'enterprise', 'personal']) {
