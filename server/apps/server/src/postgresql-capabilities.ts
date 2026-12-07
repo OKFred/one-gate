@@ -13,6 +13,7 @@ const supportedDomains = new Set([
   "/admin/i18n/region",
   "/admin/i18n/translation",
   "/admin/base/sys_config",
+  "/admin/base/webhook_config",
   "/admin/base/log",
   "/admin/base/log/sys",
   "/admin/base/log/audit",
@@ -21,10 +22,77 @@ const supportedDomains = new Set([
   "/admin/maintenance/login_log",
   "/admin/maintenance/recycle-bin",
   "/admin/maintenance/cloudflare-usage",
+  "/admin/maintenance/cache",
+  "/admin/maintenance/compliance",
+  "/admin/maintenance/cron",
+  "/admin/maintenance/api-task",
+  "/admin/maintenance/api-docs",
+  "/admin/mail/account",
+  "/admin/mail/template",
+  "/admin/mail/recipient",
+  "/admin/mail/log",
+  "/admin/mail/action",
+  "/admin/data/schema_form",
+  "/admin/data/schema_form_data",
+  "/admin/oss/config",
+  "/admin/oss/file",
+  "/admin/ai/config",
+  "/admin/ai/chat",
+  "/admin/ai/search",
+  "/admin/ai/openai",
+  "/admin/ai/openai/chat",
+  "/admin/ai/v1",
+  "/admin/ai/v1/chat",
+  "/admin/swarm/docker",
+  "/admin/swarm/nodes",
+  "/admin/swarm/docker_config",
+  "/admin/rpa/config",
+  "/admin/mqtt",
+  "/admin/voice",
+  "/admin/voice/meeting",
+  "/admin/mobile/device",
+  "/admin/mobile/device/report",
+  "/admin/mobile/device/metadata",
+  "/admin/mobile/device/event",
+  "/admin/mobile/device/sensitive",
+  "/admin/mobile/device/report-token",
+  "/admin/mobile/app",
+  "/admin/mobile/app-version",
+  "/admin/mobile/device-app",
+  "/admin/mobile/async-task",
+  "/admin/mobile/device-ops",
+  "/admin/mobile/device-ops/session",
+  "/admin/mobile/device-ops/audit",
+  "/admin/mobile/tiktok-task",
+  "/admin/mobile/tiktok-task/v2",
+  "/admin/mobile/client-release",
+  "/admin/mobile/client-release/upload",
+  "/admin/mobile/client-environment",
+  "/admin/mobile/client-deployment",
+  "/admin/mobile/network-routing",
+  "/admin/system/authorization/config",
+  "/admin/system/authorization/pilot",
+  "/admin/system/auth/sso/login",
+  "/admin/system/auth/sso/account",
+  "/admin/system/auth/sso/binding",
+  "/admin/system/auth/sso/config",
   "/enterprise/tenant",
   "/enterprise/asset",
   "/enterprise/asset/mapping",
+  "/enterprise/asset/telemetry",
+  "/enterprise/organization/attendance",
+  "/enterprise/executive/workflow",
+  "/enterprise/executive/workflow/log",
+  "/enterprise/mail/edm",
   "/personal/base/user_config",
+  "/personal/base/preference",
+  "/personal/health/medical_record",
+  "/personal/finance",
+  "/personal/finance/income",
+  "/personal/finance/expense",
+  "/personal/finance/data_source",
+  "/personal/family/member",
+  "/personal/social/contact",
 ]);
 
 const supportedAuthActions = new Set([
@@ -58,6 +126,8 @@ export function supportsPostgresPath(path: string): boolean {
   const split = path.lastIndexOf("/");
   const domain = path.slice(0, split);
   const action = path.slice(split + 1);
+  if (domain === "/personal/social") return action === "graph";
+  if (domain === "/admin/maintenance/init") return action === "db";
   if (domain === "/admin/base/map") return action === "config";
   if (domain === "/personal/calendar")
     return supportedCalendarActions.has(action);
@@ -85,7 +155,9 @@ export function registerPostgresCapabilities(
     );
     if (
       !supportsPostgresPath(apiPath) ||
-      (machine && !apiPath.startsWith("/enterprise/asset/mapping/"))
+      (machine &&
+        !apiPath.startsWith("/enterprise/asset/mapping/") &&
+        !apiPath.startsWith("/enterprise/asset/telemetry/"))
     ) {
       return context.json(
         {

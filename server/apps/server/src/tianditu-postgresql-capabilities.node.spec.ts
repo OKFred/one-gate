@@ -20,8 +20,6 @@ describe("Tianditu PostgreSQL capability boundary", () => {
       "/admin/base/map/config/nested",
       "/admin/base/map/other",
       "/admin/base/map-secret/config",
-      "/admin/base/webhook_config/list",
-      "/admin/ai/chat/ask",
     ])
       expect(supportsPostgresPath(path)).toBe(false);
   });

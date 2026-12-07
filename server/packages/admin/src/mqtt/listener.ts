@@ -48,6 +48,18 @@ let mqttClient: mqtt.MqttClient | null = null;
 let started = false;
 let timeoutScanner: ReturnType<typeof setInterval> | null = null;
 let retentionScanner: ReturnType<typeof setInterval> | null = null;
+let listenerGeneration = 0;
+let stopping: Promise<void> | undefined;
+
+export type MqttOperationRunner = <T>(
+  operation: () => Promise<T>
+) => Promise<T>;
+
+class InvalidMqttMessageError extends Error {}
+
+function logMqttFailure(event: string): void {
+  console.error(JSON.stringify({ event, level: "error" }));
+}
 
 /** 为日志生成不可逆的短设备标签，避免记录真实设备标识。 */
 async function deviceLogLabel(deviceId: string): Promise<string> {
@@ -206,14 +218,18 @@ function parseDeviceEvent(value: unknown): DeviceEventInput | null {
 /** 校验 Topic 中设备标识与载荷一致。 */
 function assertTopicDevice(topic: string, deviceId: string): void {
   if (topic.split("/")[3] !== deviceId) {
-    throw new Error("Payload deviceId does not match MQTT topic");
+    throw new InvalidMqttMessageError(
+      "Payload deviceId does not match MQTT topic"
+    );
   }
 }
 
 /** 校验独立部署管理 Topic 中的设备标识。 */
 function assertDeploymentTopicDevice(topic: string, deviceId: string): void {
   if (topic.split("/")[4] !== deviceId) {
-    throw new Error("Deployment payload deviceId does not match MQTT topic");
+    throw new InvalidMqttMessageError(
+      "Deployment payload deviceId does not match MQTT topic"
+    );
   }
 }
 
@@ -246,14 +262,25 @@ function parseDeviceOpsEvent(value: unknown) {
 }
 
 /** 按 Topic 路由一条 MQTT 入站消息。 */
-async function routeMessage(topic: string, payload: Buffer): Promise<void> {
-  const value: unknown = JSON.parse(payload.toString());
+async function routeMessage(
+  topic: string,
+  payload: Buffer | string
+): Promise<void> {
+  let value: unknown;
+  try {
+    value = JSON.parse(payload.toString());
+  } catch {
+    throw new InvalidMqttMessageError("Invalid MQTT JSON payload");
+  }
   if (
     topic.startsWith("autojs6/v2/devices/") &&
     topic.endsWith("/network-routing/status")
   ) {
     const event = parseNetworkRoutingStatusEvent(value);
-    if (!event) throw new Error("Invalid network routing status payload");
+    if (!event)
+      throw new InvalidMqttMessageError(
+        "Invalid network routing status payload"
+      );
     assertTopicDevice(topic, event.deviceId);
     const updated = await processNetworkRoutingStatus(event);
     console.log(
@@ -266,7 +293,10 @@ async function routeMessage(topic: string, payload: Buffer): Promise<void> {
     topic.endsWith("/events")
   ) {
     const event = parseDeviceOpsEvent(value);
-    if (!event) throw new Error("Invalid AutoJS6 operations event payload");
+    if (!event)
+      throw new InvalidMqttMessageError(
+        "Invalid AutoJS6 operations event payload"
+      );
     assertDeploymentTopicDevice(topic, event.deviceId);
     await processDeviceOpsSessionEvent(event);
     return;
@@ -276,21 +306,28 @@ async function routeMessage(topic: string, payload: Buffer): Promise<void> {
     topic.endsWith("/events")
   ) {
     const event = parseDeviceDeploymentEvent(value);
-    if (!event) throw new Error("Invalid AutoJS6 deployment event payload");
+    if (!event)
+      throw new InvalidMqttMessageError(
+        "Invalid AutoJS6 deployment event payload"
+      );
     assertDeploymentTopicDevice(topic, event.deviceId);
     await processIncomingDeploymentEvent(event);
     return;
   }
   if (topic.startsWith("autojs6/v2/devices/") && topic.endsWith("/results")) {
     const result = parseTaskResult(value);
-    if (!result) throw new Error("Invalid AutoJS6 v2 task result payload");
+    if (!result)
+      throw new InvalidMqttMessageError(
+        "Invalid AutoJS6 v2 task result payload"
+      );
     assertTopicDevice(topic, result.deviceId);
     await processIncomingDeviceTaskResult(result);
     return;
   }
   if (topic.startsWith("autojs6/v2/devices/") && topic.endsWith("/presence")) {
     const presence = parsePresence(value);
-    if (!presence) throw new Error("Invalid AutoJS6 Presence payload");
+    if (!presence)
+      throw new InvalidMqttMessageError("Invalid AutoJS6 Presence payload");
     assertTopicDevice(topic, presence.deviceId);
     await processDevicePresence(presence);
     deviceEventBus.emit("device_presence", presence);
@@ -301,7 +338,8 @@ async function routeMessage(topic: string, payload: Buffer): Promise<void> {
   }
   if (topic.startsWith("autojs6/v2/devices/") && topic.endsWith("/info")) {
     const info = parseDeviceInfo(value);
-    if (!info) throw new Error("Invalid AutoJS6 device info payload");
+    if (!info)
+      throw new InvalidMqttMessageError("Invalid AutoJS6 device info payload");
     assertTopicDevice(topic, info.deviceId);
     await processDeviceInfo(info);
     console.log(
@@ -311,7 +349,8 @@ async function routeMessage(topic: string, payload: Buffer): Promise<void> {
   }
   if (topic.startsWith("autojs6/v2/devices/") && topic.endsWith("/events")) {
     const event = parseDeviceEvent(value);
-    if (!event) throw new Error("Invalid AutoJS6 device event payload");
+    if (!event)
+      throw new InvalidMqttMessageError("Invalid AutoJS6 device event payload");
     assertTopicDevice(topic, event.deviceId);
     const result = await processDeviceEvent(event);
     deviceEventBus.emit("device_event", {
@@ -327,12 +366,21 @@ async function routeMessage(topic: string, payload: Buffer): Promise<void> {
 }
 
 /** 启动后端 MQTT 设备事件、任务结果、Info 与 Presence 长连接监听。 */
-export async function startMqttEventListener(): Promise<void> {
-  if (started) return;
+export async function startMqttEventListener(
+  options: { runOperation?: MqttOperationRunner } = {}
+): Promise<boolean> {
+  const requestedGeneration = listenerGeneration;
+  await stopping;
+  if (requestedGeneration !== listenerGeneration) return false;
+  if (started) return true;
+  const generation = ++listenerGeneration;
+  const runOperation: MqttOperationRunner =
+    options.runOperation ?? ((operation) => operation());
   initializeMobileTaskResultHandlers();
   started = true;
   try {
-    const credentials = await getActiveCredentials();
+    const credentials = await runOperation(getActiveCredentials);
+    if (!started || generation !== listenerGeneration) return false;
     const configuredClientId = String(
       getEnv("AUTOJS6_MQTT_RESULT_CLIENT_ID") || ""
     ).trim();
@@ -349,6 +397,7 @@ export async function startMqttEventListener(): Promise<void> {
     });
 
     mqttClient.on("connect", () => {
+      if (!started || generation !== listenerGeneration) return;
       const topics = [
         "autojs6/v2/devices/+/events",
         "autojs6/v2/devices/+/results",
@@ -359,53 +408,95 @@ export async function startMqttEventListener(): Promise<void> {
         "autojs6/v2/devices/+/network-routing/status",
       ];
       mqttClient?.subscribe(topics, { qos: 1 }, (error) => {
-        if (error) console.error("[MQTT_LISTENER] Subscribe failed", error);
+        if (error) logMqttFailure("mqtt.subscribe.failed");
         else console.log(`[MQTT_LISTENER] Subscribed ${topics.join(", ")}`);
       });
     });
-    mqttClient.on("message", (topic, payload) => {
-      void routeMessage(topic, payload).catch((error) => {
-        const topicKind = topic.split("/").at(-1) ?? "unknown";
-        const message =
-          error instanceof Error ? error.message : "Unknown error";
-        console.error(
-          `[MQTT_LISTENER] Failed to process ${topicKind}: ${message}`
-        );
-      });
-    });
-    mqttClient.on("error", (error) =>
-      console.error("[MQTT_LISTENER] MQTT connection error", error)
-    );
+    // MQTT.js sends PUBACK only after this callback; events cannot await database work.
+    mqttClient.handleMessage = (packet, done) => {
+      if (!started || generation !== listenerGeneration) {
+        done(new Error("MQTT_LISTENER_RETIRED"));
+        return;
+      }
+      let rejected = false;
+      void runOperation(async () => {
+        try {
+          await routeMessage(packet.topic, packet.payload);
+        } catch (error) {
+          if (!(error instanceof InvalidMqttMessageError)) throw error;
+          rejected = true;
+        }
+      }).then(
+        () => {
+          if (rejected) logMqttFailure("mqtt.message.rejected");
+          done();
+        },
+        () => {
+          logMqttFailure("mqtt.message.failed");
+          done(new Error("MQTT_MESSAGE_PROCESSING_FAILED"));
+          void stopMqttEventListener().catch(() =>
+            logMqttFailure("mqtt.stop_failed")
+          );
+        }
+      );
+    };
+    mqttClient.on("error", () => logMqttFailure("mqtt.connection.failed"));
 
     timeoutScanner ??= setInterval(() => {
-      void Promise.all([
-        timeoutExpiredDeviceTasks(),
-        timeoutExpiredClientDeployments(),
-        markTimedOutDevicesOffline(),
-        expireDeviceOpsSessions(),
-      ]).catch((error) =>
-        console.error("[AUTOJS6] Periodic timeout scan failed", error)
-      );
+      void runOperation(async () => {
+        await Promise.all([
+          timeoutExpiredDeviceTasks(),
+          timeoutExpiredClientDeployments(),
+          markTimedOutDevicesOffline(),
+          expireDeviceOpsSessions(),
+        ]);
+      }).catch(() => logMqttFailure("mqtt.timeout.failed"));
     }, 60_000);
     retentionScanner ??= setInterval(
       () => {
-        void Promise.all([
-          cleanupExpiredDeviceEvents(),
-          cleanupDeviceOpsAudits(),
-        ]).catch((error) =>
-          console.error("[AUTOJS6] Device retention cleanup failed", error)
-        );
+        void runOperation(async () => {
+          await Promise.all([
+            cleanupExpiredDeviceEvents(),
+            cleanupDeviceOpsAudits(),
+          ]);
+        }).catch(() => logMqttFailure("mqtt.retention.failed"));
       },
       24 * 60 * 60 * 1000
     );
-    void cleanupExpiredDeviceEvents().catch((error) =>
-      console.error("[AUTOJS6] Initial device event cleanup failed", error)
+    void runOperation(cleanupExpiredDeviceEvents).catch(() =>
+      logMqttFailure("mqtt.events_cleanup.failed")
     );
-    void cleanupDeviceOpsAudits().catch((error) =>
-      console.error("[AUTOJS6] Initial operations audit cleanup failed", error)
+    void runOperation(cleanupDeviceOpsAudits).catch(() =>
+      logMqttFailure("mqtt.audits_cleanup.failed")
     );
-  } catch (error) {
-    started = false;
-    console.error("[MQTT_LISTENER] Failed to start", error);
+    return true;
+  } catch {
+    if (generation === listenerGeneration) started = false;
+    logMqttFailure("mqtt.start.failed");
+    return false;
+  }
+}
+
+/** Stop subscriptions and scanners before a lease or database scope is retired. */
+export async function stopMqttEventListener(): Promise<void> {
+  if (stopping) return stopping;
+  listenerGeneration++;
+  started = false;
+  if (timeoutScanner) clearInterval(timeoutScanner);
+  if (retentionScanner) clearInterval(retentionScanner);
+  timeoutScanner = null;
+  retentionScanner = null;
+  const client = mqttClient;
+  mqttClient = null;
+  if (client) {
+    client.removeAllListeners("message");
+    client.removeAllListeners("connect");
+    stopping = client
+      .endAsync(true)
+      .then(() => {})
+      .finally(() => {
+        stopping = undefined;
+      });
+    await stopping;
   }
 }

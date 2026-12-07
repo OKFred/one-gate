@@ -385,12 +385,12 @@ describe("AI 模块全链路集成测试", () => {
       );
     });
 
-    it("未设置默认配置报错测试", async () => {
+    it("默认 Cloudflare 模型未配置时报错测试", async () => {
       // 确认当前没有默认配置存在（清空了或者设置 isDefault 为 false）
       // 在 afterEach 中已经 clearTestData，所以这里没有配置
       await expect(
         aiChatService.ask.service({ q: "Hello" })
-      ).rejects.toThrowError(ChatErrorCodes.CONFIG_NOT_FOUND);
+      ).rejects.toThrowError(ChatErrorCodes.MODEL_UNAVAILABLE);
     });
 
     it("API 响应失败报错测试", async () => {

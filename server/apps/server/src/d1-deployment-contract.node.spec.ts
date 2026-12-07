@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import ts from "typescript";
 
 import { describe, expect, it } from "vitest";
 
@@ -39,6 +40,20 @@ const RETIRED_AUTHENTICATION_SECRET_NAMES = [
 ] as const;
 
 describe("D1 deployment contract", () => {
+  it.each([
+    "wrangler.jsonc",
+    "wrangler.postgresql.jsonc",
+    "wrangler.backplane.jsonc",
+  ])(
+    "redacts credential-bearing query strings from %s platform logs and traces",
+    (filename) => {
+      const source = readRepositoryFile(`../${filename}`);
+      const parsed = ts.parseConfigFileTextToJson(filename, source);
+      expect(parsed.error).toBeUndefined();
+      expect(parsed.config.observability.redact_query_string).toBe(true);
+    }
+  );
+
   it("configures the official Wrangler migration ledger", () => {
     const config = readRepositoryFile("../wrangler.jsonc");
     expect(config).toContain('"migrations_dir": "d1-migrations"');

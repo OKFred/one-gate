@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RecycleBinResourceAdapter } from "@hodor/core/db/recycle-bin.js";
 
 const mocks = vi.hoisted(() => ({
@@ -24,23 +24,58 @@ const mocks = vi.hoisted(() => ({
     remainingExpired: 0,
     oldestExpiredTimeUtc: null,
   })),
+  environment: {} as Record<string, string>,
+  databaseClose: vi.fn(),
+  schedulerStop: vi.fn(),
+  mqttStop: vi.fn(),
+  mqttConsumer: vi.fn(),
+  mqttManager: vi.fn(),
+  legacyMqttStart: vi.fn(),
+  legacyMqttStop: vi.fn(),
+  owned: vi.fn(),
+  serverOn: vi.fn(),
+  serverClose: vi.fn(),
+  closed: undefined as (() => void) | undefined,
+  signals: new Map<string, () => void>(),
+  closeOrder: [] as string[],
+  center: vi.fn(),
+  deviceTimeout: vi.fn(async () => undefined),
+  deploymentTimeout: vi.fn(async () => undefined),
+  deviceOffline: vi.fn(async () => undefined),
+  eventCleanup: vi.fn(async () => undefined),
+  opsExpiry: vi.fn(async () => undefined),
+  opsCleanup: vi.fn(async () => undefined),
 }));
 vi.mock("./index.js", () => ({ default: mocks.createApp }));
 vi.mock("@hodor/core/utils/env.js", () => ({
+  setEnv: (environment: Record<string, string>) => {
+    Object.assign(mocks.environment, environment);
+  },
   getEnv: (key: string) => {
     if (key === "PORT") return "8787";
     if (key === "DATABASE_URL" && mocks.postgresql)
       return "postgresql://example.invalid";
-    return undefined;
+    return mocks.environment[key];
   },
 }));
 vi.mock("@hodor/core/db/postgresql/runtime.js", () => ({
   isPostgresBackend: () => mocks.postgresql,
 }));
 vi.mock("@hodor/core/db/postgresql/drivers.js", () => ({
-  createNodePostgresRuntime: () => ({ run: mocks.databaseRun, close: vi.fn() }),
+  createNodePostgresRuntime: () => ({
+    run: mocks.databaseRun,
+    close: mocks.databaseClose,
+  }),
 }));
-vi.mock("@hono/node-server", () => ({ serve: vi.fn(() => ({ on: vi.fn() })) }));
+vi.mock("@hono/node-server", () => ({
+  serve: vi.fn(() => ({ on: mocks.serverOn, close: mocks.serverClose })),
+}));
+vi.mock("./background-ownership.js", () => ({
+  runOwnedMaintenance: mocks.owned,
+}));
+vi.mock("./mqtt-ownership.js", () => ({
+  startOwnedMqttListener: mocks.mqttManager,
+}));
 vi.mock("node-cron", () => ({ default: { schedule: mocks.schedule } }));
 vi.mock("@hodor/admin/maintenance/cron/scheduler.js", () => ({
   runPendingJobs: mocks.cron,
@@ -49,11 +84,13 @@ vi.mock("@hodor/admin/maintenance/cloudflare-usage/index.js", () => ({
   runCloudflareUsageMaintenance: mocks.cloudflareUsage,
 }));
 vi.mock("@hodor/admin/mqtt/listener.js", () => ({
-  startMqttEventListener: vi.fn(),
+  startMqttEventListener: mocks.legacyMqttStart,
+  stopMqttEventListener: mocks.legacyMqttStop,
 }));
 vi.mock("@hodor/admin/system/auth/totp-gate/index.js", () => ({
   InMemoryTotpAttemptCoordinator: class {},
-  createTotpGateCenter: vi.fn(),
+  HttpTotpAttemptCoordinator: class {},
+  createTotpGateCenter: mocks.center,
 }));
 vi.mock("@hodor/admin/system/department/facade.js", () => ({
   departmentRecycleBinAdapter: {
@@ -80,6 +117,20 @@ vi.mock("@hodor/admin/system/role/facade.js", () => ({
 vi.mock("@hodor/admin/maintenance/compliance/department-cleanup.js", () => ({
   purgeExpiredDepartmentArchives: mocks.archiveCleanup,
 }));
+vi.mock("@hodor/admin/mobile/async-task/facade.js", () => ({
+  timeoutExpiredDeviceTasks: mocks.deviceTimeout,
+}));
+vi.mock("@hodor/admin/mobile/client-deployment/facade.js", () => ({
+  timeoutExpiredClientDeployments: mocks.deploymentTimeout,
+}));
+vi.mock("@hodor/admin/mobile/device/facade.js", () => ({
+  cleanupExpiredDeviceEvents: mocks.eventCleanup,
+  markTimedOutDevicesOffline: mocks.deviceOffline,
+}));
+vi.mock("@hodor/admin/mobile/device-ops/facade.js", () => ({
+  cleanupDeviceOpsAudits: mocks.opsCleanup,
+  expireDeviceOpsSessions: mocks.opsExpiry,
+}));
 
 describe("Node scheduled bootstrap", () => {
   beforeEach(() => {
@@ -87,6 +138,53 @@ describe("Node scheduled bootstrap", () => {
     vi.clearAllMocks();
     mocks.postgresql = false;
     mocks.databaseActive = false;
+    mocks.environment = {
+      BACKPLANE_ORIGIN: "https://backplane.example.com",
+      BACKPLANE_TOKEN: "synthetic-control-token-32-characters",
+    };
+    mocks.closed = undefined;
+    mocks.signals.clear();
+    mocks.closeOrder = [];
+    mocks.serverOn.mockImplementation((event: string, callback: () => void) => {
+      if (event === "close") mocks.closed = callback;
+    });
+    mocks.serverClose.mockImplementation(() => mocks.closed?.());
+    mocks.schedulerStop.mockImplementation(async () => {
+      mocks.closeOrder.push("scheduler");
+    });
+    mocks.schedule.mockReturnValue({ stop: mocks.schedulerStop });
+    mocks.mqttStop.mockImplementation(async () => {
+      mocks.closeOrder.push("mqtt");
+    });
+    mocks.databaseClose.mockImplementation(async () => {
+      mocks.closeOrder.push("database");
+    });
+    mocks.mqttManager.mockImplementation(async () => {
+      if (
+        mocks.environment.BACKGROUND_EXECUTOR === "node" &&
+        mocks.environment.ONE_GATE_MAINTENANCE !== "1"
+      )
+        mocks.mqttConsumer();
+      return { stop: mocks.mqttStop };
+    });
+    mocks.owned.mockImplementation(
+      async (runtime: string, operation: () => Promise<unknown>) => {
+        if ((mocks.environment.BACKGROUND_EXECUTOR || "worker") !== runtime)
+          return false;
+        await operation();
+        return true;
+      }
+    );
+    const originalOnce = process.once.bind(process);
+    vi.spyOn(process, "once").mockImplementation((event, listener) => {
+      if (event === "SIGINT" || event === "SIGTERM") {
+        mocks.signals.set(event, () => {
+          listener();
+        });
+        return process;
+      }
+      return originalOnce(event, listener);
+    });
     mocks.databaseRun.mockImplementation(
       async (operation: () => Promise<void>) => {
         mocks.databaseActive = true;
@@ -97,6 +195,9 @@ describe("Node scheduled bootstrap", () => {
         }
       }
     );
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("initializes the app and invokes retention on the existing minute driver", async () => {
@@ -130,6 +231,7 @@ describe("Node scheduled bootstrap", () => {
 
   it("runs retention and usage inside the PostgreSQL context", async () => {
     mocks.postgresql = true;
+    mocks.environment.BACKGROUND_EXECUTOR = "node";
     mocks.cloudflareUsage.mockImplementationOnce(async () => {
       expect(mocks.databaseActive).toBe(true);
     });
@@ -149,12 +251,23 @@ describe("Node scheduled bootstrap", () => {
     expect(mocks.departmentCleanup).toHaveBeenCalledTimes(1);
     expect(mocks.roleCleanup).toHaveBeenCalledTimes(1);
     expect(mocks.archiveCleanup).toHaveBeenCalledTimes(1);
-    expect(mocks.cron).not.toHaveBeenCalled();
+    expect(mocks.cron).toHaveBeenCalledTimes(1);
+    for (const task of [
+      mocks.deviceTimeout,
+      mocks.deploymentTimeout,
+      mocks.deviceOffline,
+      mocks.eventCleanup,
+      mocks.opsExpiry,
+      mocks.opsCleanup,
+    ])
+      expect(task).toHaveBeenCalledTimes(1);
+    expect(mocks.mqttConsumer).toHaveBeenCalledTimes(1);
     expect(mocks.databaseActive).toBe(false);
   });
 
   it("reports PostgreSQL retention failures without raw database details", async () => {
     mocks.postgresql = true;
+    mocks.environment.BACKGROUND_EXECUTOR = "node";
     mocks.departmentCleanup.mockRejectedValueOnce(
       new Error("private database failure")
     );
@@ -179,5 +292,80 @@ describe("Node scheduled bootstrap", () => {
     } finally {
       errors.mockRestore();
     }
+  });
+  it("keeps default PG Node HTTP active without starting Node consumers", async () => {
+    mocks.postgresql = true;
+    await import("./node.js");
+    await mocks.schedule.mock.calls[0][1]();
+    expect(mocks.createApp).toHaveBeenCalledTimes(1);
+    expect(mocks.cron).not.toHaveBeenCalled();
+    expect(mocks.cloudflareUsage).not.toHaveBeenCalled();
+    expect(mocks.mqttConsumer).not.toHaveBeenCalled();
+    expect(mocks.legacyMqttStart).not.toHaveBeenCalled();
+  });
+  it("requires the shared TOTP backplane for PG startup", async () => {
+    mocks.postgresql = true;
+    delete mocks.environment.BACKPLANE_ORIGIN;
+    delete mocks.environment.BACKPLANE_TOKEN;
+    await expect(import("./node.js")).rejects.toThrow(
+      "Shared authentication coordinator is required"
+    );
+    expect(mocks.createApp).not.toHaveBeenCalled();
+    expect(mocks.schedule).not.toHaveBeenCalled();
+  });
+  it("does not run maintenance or MQTT consumers while frozen", async () => {
+    mocks.postgresql = true;
+    mocks.environment.BACKGROUND_EXECUTOR = "node";
+    mocks.environment.ONE_GATE_MAINTENANCE = "1";
+    await import("./node.js");
+    await mocks.schedule.mock.calls[0][1]();
+    expect(mocks.databaseRun).not.toHaveBeenCalled();
+    expect(mocks.cron).not.toHaveBeenCalled();
+    expect(mocks.mqttConsumer).not.toHaveBeenCalled();
+  });
+  it("does not reenter a minute tick and drains it before stopping MQTT and DB", async () => {
+    mocks.postgresql = true;
+    mocks.environment.BACKGROUND_EXECUTOR = "node";
+    let finish: () => void = () => {};
+    mocks.cloudflareUsage.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    await import("./node.js");
+    const tick: () => Promise<void> = mocks.schedule.mock.calls[0][1];
+    const pending = tick();
+    await tick();
+    expect(mocks.databaseRun).toHaveBeenCalledTimes(1);
+    expect(mocks.cloudflareUsage).toHaveBeenCalledTimes(1);
+    mocks.closed!();
+    mocks.closed!();
+    await Promise.resolve();
+    expect(mocks.databaseClose).not.toHaveBeenCalled();
+    finish();
+    await pending;
+    await vi.waitFor(() =>
+      expect(mocks.databaseClose).toHaveBeenCalledTimes(1)
+    );
+    expect(mocks.closeOrder).toEqual(["scheduler", "mqtt", "database"]);
+  });
+  it("freezes new work and stops MQTT immediately on SIGTERM while HTTP drains", async () => {
+    mocks.postgresql = true;
+    mocks.environment.BACKGROUND_EXECUTOR = "node";
+    mocks.serverClose.mockImplementationOnce(() => {});
+    await import("./node.js");
+    mocks.signals.get("SIGTERM")!();
+    await vi.waitFor(() => expect(mocks.mqttStop).toHaveBeenCalledTimes(1));
+    expect(mocks.environment.ONE_GATE_MAINTENANCE).toBe("1");
+    expect(mocks.serverClose).toHaveBeenCalledTimes(1);
+    expect(mocks.databaseClose).not.toHaveBeenCalled();
+    await mocks.schedule.mock.calls[0][1]();
+    expect(mocks.cron).not.toHaveBeenCalled();
+    mocks.closed!();
+    await vi.waitFor(() =>
+      expect(mocks.databaseClose).toHaveBeenCalledTimes(1)
+    );
+    expect(mocks.mqttStop).toHaveBeenCalledTimes(1);
   });
 });

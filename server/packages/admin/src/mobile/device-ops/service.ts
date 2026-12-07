@@ -11,6 +11,12 @@ import {
 } from "@hodor/core/middleware/encapsulation/common.schema";
 import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
 import type { Context, UserObj } from "@hodor/core/types/app";
+import { getEnv } from "@hodor/core/utils/env.js";
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime.js";
+import {
+  createBackplaneClient,
+  readBackplaneConfiguration,
+} from "@hodor/core/runtime/backplane.js";
 import baseLogService from "../../base/log/service.js";
 import { publishDeviceManagementCommand } from "../../mqtt/service.js";
 import { findDeviceTaskTarget } from "../device/facade.js";
@@ -21,8 +27,33 @@ import {
 import { DeviceOpsAuditVO, DeviceOpsSessionVO } from "./model.js";
 import { deviceOpsRepository } from "./repository.js";
 
-interface DeviceOpsBindingEnv {
-  MOBILE_OPS: DurableObjectNamespace;
+interface MobileOpsControlStub {
+  fetch(input: string, init?: RequestInit): Promise<Response>;
+}
+
+function privateBackplane() {
+  try {
+    const configuration = readBackplaneConfiguration({
+      BACKPLANE_ORIGIN: getEnv("BACKPLANE_ORIGIN"),
+      BACKPLANE_TOKEN: getEnv("BACKPLANE_TOKEN"),
+      APP_PUBLIC_ORIGIN: getEnv("APP_PUBLIC_ORIGIN"),
+    });
+    return configuration ? createBackplaneClient(configuration) : undefined;
+  } catch {
+    throw new BusinessError("OPS_REALTIME_UNAVAILABLE");
+  }
+}
+
+function sessionWebsocketUrl(context: Context, sessionId: string): string {
+  const backplane = privateBackplane();
+  if (backplane) return backplane.websocketUrl(sessionId);
+  if (isPostgresBackend()) throw new BusinessError("OPS_REALTIME_UNAVAILABLE");
+  const url = new URL(context.req.url);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  url.pathname = `/api/v1/admin/mobile/device-ops/ws/${sessionId}`;
+  url.search = "";
+  url.hash = "";
+  return url.href;
 }
 
 /** Encode cryptographically random bytes as URL-safe Base64. */
@@ -38,10 +69,38 @@ function randomToken(bytes = 32): string {
 }
 
 /** Return the Durable Object stub for one session. */
-function sessionStub(context: Context, sessionId: string): DurableObjectStub {
-  const namespace = (context.env as unknown as DeviceOpsBindingEnv).MOBILE_OPS;
-  if (!namespace) throw new BusinessError("OPS_REALTIME_UNAVAILABLE");
-  return namespace.getByName(sessionId);
+function sessionStub(
+  context: Context,
+  sessionId: string
+): MobileOpsControlStub {
+  const namespace = context.env?.MOBILE_OPS;
+  if (namespace) return namespace.getByName(sessionId);
+  const backplane = privateBackplane();
+  if (!backplane) throw new BusinessError("OPS_REALTIME_UNAVAILABLE");
+  return {
+    async fetch(input, init) {
+      const url = new URL(input);
+      const matched = /^\/(init|ticket|close)$/.exec(url.pathname);
+      if (
+        url.origin !== "https://mobile-ops.internal" ||
+        !matched ||
+        init?.method !== "POST"
+      )
+        throw new BusinessError("OPS_REALTIME_UNAVAILABLE");
+      const action = matched[1] as "init" | "ticket" | "close";
+      try {
+        const body: unknown =
+          typeof init.body === "string" ? JSON.parse(init.body) : {};
+        const result = await backplane.post(
+          `/internal/mobile/${sessionId}/${action}`,
+          body
+        );
+        return Response.json(result);
+      } catch {
+        throw new BusinessError("OPS_REALTIME_UNAVAILABLE");
+      }
+    },
+  };
 }
 
 /** Convert a session database row to its public shape. */
@@ -98,12 +157,7 @@ async function onOpen(
   const nonce = randomToken(16);
   const operatorTicket = randomToken();
   const ticketHash = await hashDeviceToken(operatorTicket);
-  const requestUrl = new URL(context.req.url);
-  requestUrl.protocol = requestUrl.protocol === "https:" ? "wss:" : "ws:";
-  requestUrl.pathname = `/api/v1/admin/mobile/device-ops/ws/${sessionId}`;
-  requestUrl.search = "";
-  requestUrl.hash = "";
-  const wsUrl = requestUrl.toString();
+  const wsUrl = sessionWebsocketUrl(context, sessionId);
 
   await deviceOpsRepository.createSession({
     sessionId,
@@ -280,14 +334,10 @@ const reconnectApi = {
       }
     );
     if (!response.ok) throw new BusinessError("运维会话票据刷新失败");
-    const url = new URL(context.req.url);
-    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    url.pathname = `/api/v1/admin/mobile/device-ops/ws/${row.sessionId}`;
-    url.search = "";
     return {
       sessionId: row.sessionId,
       status: row.status,
-      wsUrl: url.toString(),
+      wsUrl: sessionWebsocketUrl(context, row.sessionId),
       operatorTicket,
       expiresAtUtc: row.expiresAtUtc,
     };

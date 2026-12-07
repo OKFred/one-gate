@@ -624,6 +624,80 @@ for (const logoutEntry of ['TOTP', 'Topbar'] as const) {
   });
 }
 
+for (const defaultState of ['unavailable primary', 'conflicting primaries'] as const) {
+  test(`AI chat requires an explicit model choice for ${defaultState}`, async ({ page }) => {
+    await installSessionFixture(page);
+    const availableModelKey = 'config:2:synthetic-revision';
+    const requests: unknown[] = [];
+    await page.route('**/api/v1/admin/ai/chat/models', (route) =>
+      route.fulfill(
+        fulfillOk({
+          defaultModelKey:
+            defaultState === 'unavailable primary' ? 'config:1:primary-revision' : null,
+          models: [
+            {
+              modelKey: 'config:1:primary-revision',
+              label:
+                defaultState === 'unavailable primary'
+                  ? 'Unavailable primary'
+                  : 'Conflicting primary',
+              providerKind: 'openai_compatible',
+              capabilities: ['text'],
+              available: defaultState === 'conflicting primaries',
+              unavailableReason:
+                defaultState === 'unavailable primary'
+                  ? 'errorHandler.ai.chat.modelUnavailable'
+                  : null,
+              isDefault: defaultState === 'unavailable primary',
+            },
+            {
+              modelKey: availableModelKey,
+              label: 'Explicit available model',
+              providerKind: 'openai_compatible',
+              capabilities: ['text'],
+              available: true,
+              unavailableReason: null,
+              isDefault: false,
+            },
+          ],
+        }),
+      ),
+    );
+    await page.route('**/api/v1/admin/ai/chat/ask', async (route) => {
+      requests.push(route.request().postDataJSON());
+      await route.fulfill(fulfillOk('Synthetic selected model answer'));
+    });
+    const catalogLoaded = page.waitForResponse((response) =>
+      response.url().endsWith('/ai/chat/models'),
+    );
+    await page.goto('/#/admin/ai/chat');
+    await (await catalogLoaded).finished();
+    await finishBrowserUpdate(page);
+    const selector = page.getByRole('combobox');
+    await expect(selector).toBeEnabled();
+    await expect(selector).toHaveText(/^[\s\u200b]*$/);
+    const question = page.getByPlaceholder(/输入您的提问内容|Type your question/i);
+    await question.fill('synthetic explicit model question');
+    await expect(page.getByRole('button', { name: /发送|Send/i, exact: true })).toBeDisabled();
+    await question.press('Enter');
+    await finishBrowserUpdate(page);
+    expect(requests).toEqual([]);
+    await selector.click();
+    await page.getByRole('option', { name: 'Explicit available model', exact: true }).click();
+    await expect(selector).toHaveText('Explicit available model');
+    await expect(page.getByRole('button', { name: /发送|Send/i, exact: true })).toBeEnabled();
+    await question.press('Enter');
+    await expect(page.getByText('Synthetic selected model answer', { exact: true })).toBeVisible();
+    expect(requests).toEqual([
+      {
+        q: 'synthetic explicit model question',
+        modelKey: availableModelKey,
+        history: [],
+      },
+    ]);
+  });
+}
+
 test('the current session still expires through its own unauthorized notification', async ({
   page,
 }) => {

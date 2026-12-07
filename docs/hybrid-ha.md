@@ -127,3 +127,51 @@ No production migration or namespace transfer is implied by this document.
 3. Shared coordination, runtime readiness, execution ownership and controlled
    deployment. Production data, network and failure acceptance remains a separate
    record and must not be inferred from synthetic tests.
+
+## Implementation and verification record
+
+The implemented PostgreSQL registry covers 71 business tables and three
+infrastructure tables. Its eight numbered migrations preserve the earlier six
+checksums. Explicit adapters keep SQLite/D1 behavior separate from PostgreSQL;
+unknown route domains remain closed and PostgreSQL cannot fall back to SQLite.
+Personal family, finance and social operations now enforce the authenticated
+owner in their final queries on both database families.
+
+Readiness probes check actual database access, the write guard, the latest
+migration contract and required shared authentication configuration. Configuration
+or connection failures return a metadata-only 503. Node shutdown stops new
+consumption, drains active work and closes its pool; Compose allows six minutes.
+Minute tasks use generation-checked database leases, and external cron results
+left uncertain are recorded as unknown instead of being automatically resent.
+MQTT acknowledges inbound QoS1 results only after their database transaction
+completes; lease/database failures retire the connection without acknowledging.
+Malformed messages are rejected without an endless redelivery loop.
+
+The coordination adapter preserves the existing realtime and TOTP protocols.
+Its public control surface authenticates before parsing bounded request bodies;
+browser tickets remain one-time and device credentials retain their checks.
+Worker assets and the Docker proxy preserve the exact calendar-subscription
+protocol, cache/referrer protection and SSO callback query. AI model identity and
+explicit selections remain stable across Node and Worker transports; failed
+requests do not switch providers.
+Proxy access logs omit query strings, credentials and referrers. Runtime Nginx
+error logs are restricted to emergency diagnostics because their fixed format
+can include capability URLs; sanitized access statuses retain request outcomes.
+
+Code verification includes Node, Worker/D1 and real loopback PostgreSQL tests,
+type checks, generated DDL checks, builds and secret scanning. CI builds both
+Docker images from public sources. Synthetic HTTP checks exercise Nginx and
+Worker Static Assets separately from a real host deployment.
+
+A read-only D1 export was rehearsed in an isolated local PostgreSQL schema.
+Business-table counts, normalized hashes, ciphertext and sequence high-water
+marks matched; a second read-only verification recognized the completed import.
+The rehearsal schema was removed afterward. The source D1 and original export
+were unchanged. A reviewed legacy global-mail copy conversion and the platform
+export boundary are recorded in the import procedure and private evidence.
+This was not a write-frozen production cutover snapshot.
+
+Production acceptance still requires the private database connection and CA,
+original shared signing/encryption keys, host access, resource/capacity checks,
+namespace transfer, controlled write freeze, network routing and browser/failure
+acceptance. These operations must have their own private deployment record.

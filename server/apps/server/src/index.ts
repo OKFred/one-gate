@@ -17,6 +17,8 @@ import createPersonalApp, {
 import type { TotpGateCenterResolver } from "@hodor/admin/system/auth/totp-gate/index.js";
 import { registerTotpGateMiddleware } from "./security/totp-gate.js";
 import { registerPostgresCapabilities } from "./postgresql-capabilities.js";
+import { readyzHandler } from "./runtime-readiness.js";
+import { registerMaintenanceMode } from "./maintenance-mode.js";
 
 export interface ServerAppOptions {
   readonly resolveTotpGateCenter: TotpGateCenterResolver;
@@ -30,6 +32,7 @@ function createApp(options: ServerAppOptions) {
   logHandler(app);
   corsHandler(app);
   serverTiming(app);
+  registerMaintenanceMode(app);
 
   const baseApiPath = getEnv("BASE_API_PATH") || "";
   registerPostgresCapabilities(app, baseApiPath);
@@ -62,6 +65,7 @@ function createApp(options: ServerAppOptions) {
       message: "I am OK!",
     });
   });
+  app.get("/readyz", readyzHandler);
   app.get("/version.json", (c: Context) => {
     return c.json<ResJson<string>>({
       ok: true,

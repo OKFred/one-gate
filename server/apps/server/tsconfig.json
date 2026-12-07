@@ -20,7 +20,11 @@
       "@hodor/personal/*": ["../../packages/personal/src/*"]
     }
   },
-  "include": ["src/**/*", "worker-configuration.d.ts"],
+  "include": [
+    "src/**/*",
+    "worker-configuration.d.ts",
+    "worker-backplane-configuration.d.ts"
+  ],
   "exclude": [
     "node_modules",
     "dist",

@@ -1,21 +1,26 @@
 import createApp from "./index.js";
 import { readFileSync } from "node:fs";
-import { getEnv } from "@hodor/core/utils/env.js";
+import { getEnv, setEnv } from "@hodor/core/utils/env.js";
 import { serve } from "@hono/node-server";
 import cron from "node-cron";
-import { runPendingJobs } from "@hodor/admin/maintenance/cron/scheduler.js";
-import { runCloudflareUsageMaintenance } from "@hodor/admin/maintenance/cloudflare-usage/index.js";
+import { runMaintenance } from "./maintenance.js";
+import { runOwnedMaintenance } from "./background-ownership.js";
 import {
-  runRetentionMaintenance,
-  runScheduledMaintenance,
-} from "./soft-delete-cleanup.js";
-import { startMqttEventListener } from "@hodor/admin/mqtt/listener.js";
+  startMqttEventListener,
+  stopMqttEventListener,
+} from "@hodor/admin/mqtt/listener.js";
+import { startOwnedMqttListener } from "./mqtt-ownership.js";
 import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime.js";
 import { createNodePostgresRuntime } from "@hodor/core/db/postgresql/drivers.js";
 import {
   InMemoryTotpAttemptCoordinator,
+  HttpTotpAttemptCoordinator,
   createTotpGateCenter,
 } from "@hodor/admin/system/auth/totp-gate/index.js";
+import {
+  createBackplaneClient,
+  readBackplaneConfiguration,
+} from "@hodor/core/runtime/backplane.js";
 
 const totpCoordinator = new InMemoryTotpAttemptCoordinator();
 
@@ -34,8 +39,22 @@ function main() {
           ca: caFile ? readFileSync(caFile, "utf8") : undefined,
         })
       : undefined;
+  const backplaneConfiguration = postgresql
+    ? readBackplaneConfiguration({
+        BACKPLANE_ORIGIN: getEnv("BACKPLANE_ORIGIN"),
+        BACKPLANE_TOKEN: getEnv("BACKPLANE_TOKEN"),
+        APP_PUBLIC_ORIGIN: getEnv("APP_PUBLIC_ORIGIN"),
+      })
+    : undefined;
+  if (postgresql && !backplaneConfiguration)
+    throw new Error("Shared authentication coordinator is required");
+  const coordinator = backplaneConfiguration
+    ? new HttpTotpAttemptCoordinator(
+        createBackplaneClient(backplaneConfiguration)
+      )
+    : totpCoordinator;
   const app = createApp({
-    resolveTotpGateCenter: () => createTotpGateCenter(totpCoordinator),
+    resolveTotpGateCenter: () => createTotpGateCenter(coordinator),
   });
   // 启动服务器
   const PORT = Number(getEnv("PORT"));
@@ -47,31 +66,79 @@ function main() {
       ? (request, env) => database.run(async () => app.fetch(request, env))
       : app.fetch,
   });
-  server.on("close", () => {
-    void database?.close();
-  });
   console.log(`🚀 Server started: http://localhost:${PORT}`);
   if (!postgresql) void startMqttEventListener();
+  const mqtt = database ? startOwnedMqttListener(database) : undefined;
+  void mqtt?.catch(() =>
+    console.error(
+      JSON.stringify({ event: "mqtt.start_failed", level: "error" })
+    )
+  );
 
   // 启动定时任务驱动 (每分钟扫描并执行一次)
-  cron.schedule("* * * * *", async () => {
-    try {
-      if (database)
-        await database.run(() =>
-          runScheduledMaintenance([
-            { name: "retention", run: runRetentionMaintenance },
-            { name: "cloudflare_usage", run: runCloudflareUsageMaintenance },
-          ])
+  let maintenance: Promise<unknown> | undefined;
+  const scheduler = cron.schedule("* * * * *", async () => {
+    if (getEnv("ONE_GATE_MAINTENANCE") === "1" || maintenance) return;
+    maintenance = (async () => {
+      try {
+        if (database)
+          await database.run(() => runOwnedMaintenance("node", runMaintenance));
+        else await runMaintenance();
+      } catch {
+        console.error(
+          JSON.stringify({
+            event: "scheduler.failed",
+            runtime: "node",
+            level: "error",
+          })
         );
-      else
-        await runScheduledMaintenance([
-          { name: "cron_jobs", run: runPendingJobs },
-          { name: "retention", run: runRetentionMaintenance },
-          { name: "cloudflare_usage", run: runCloudflareUsageMaintenance },
-        ]);
-    } catch (err) {
-      console.error("[Node Scheduler] 定时任务扫描失败:", err);
+      }
+    })();
+    try {
+      await maintenance;
+    } finally {
+      maintenance = undefined;
     }
   });
+  let closing: Promise<void> | undefined;
+  let consumerClosing: Promise<void> | undefined;
+  const stopConsumer = () =>
+    (consumerClosing ??= (async () => {
+      await (await mqtt)?.stop();
+      if (!database) await stopMqttEventListener();
+    })());
+  const closeResources = () =>
+    (closing ??= (async () => {
+      await scheduler.stop();
+      const consumer = stopConsumer();
+      await maintenance;
+      try {
+        await consumer;
+      } finally {
+        await database?.close();
+      }
+    })());
+  server.on("close", () => {
+    void closeResources().catch(() =>
+      console.error(
+        JSON.stringify({
+          event: "runtime.shutdown_failed",
+          runtime: "node",
+          level: "error",
+        })
+      )
+    );
+  });
+  for (const signal of ["SIGINT", "SIGTERM"] as const)
+    process.once(signal, () => {
+      setEnv({ ONE_GATE_MAINTENANCE: "1" });
+      void scheduler.stop();
+      void stopConsumer().catch(() =>
+        console.error(
+          JSON.stringify({ event: "mqtt.stop_failed", level: "error" })
+        )
+      );
+      server.close();
+    });
 }
 main();

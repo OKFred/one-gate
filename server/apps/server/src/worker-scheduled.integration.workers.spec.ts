@@ -24,6 +24,7 @@ import deviceTaskSql from "@hodor/core/db/sql/admin/admin_mobile_async_task.sql?
 import deviceSql from "@hodor/core/db/sql/admin/admin_mobile_device.sql?raw";
 import deviceEventSql from "@hodor/core/db/sql/admin/admin_mobile_device_event.sql?raw";
 import deviceOpsSql from "../d1-migrations/0003_mobile_device_ops.sql?raw";
+import clientDeploymentSql from "../d1-migrations/0002_mobile_client_deployment.sql?raw";
 import worker from "./worker.js";
 import usageMigrationSql from "../d1-migrations/0018_cloudflare_usage.sql?raw";
 import { sqlStatements } from "../test/fixtures/enterprise-assets-migration";
@@ -102,6 +103,7 @@ describe.sequential(
         deviceSql,
         deviceEventSql,
         deviceOpsSql,
+        clientDeploymentSql,
       ]);
     });
 
@@ -210,7 +212,7 @@ describe.sequential(
         2,
         expect.objectContaining({
           event: "scheduled_maintenance_failed",
-          taskCount: 8,
+          taskCount: 9,
           failedTaskCount: 1,
           durationMs: expect.any(Number),
           runId: expect.any(String),
@@ -251,6 +253,47 @@ describe.sequential(
       await runScheduledTick();
       await expectRetentionCompleted();
       expect(errorLog).not.toHaveBeenCalled();
+    });
+    it("times out expired client deployments through the actual scheduled task", async () => {
+      const now = Date.now();
+      for (const [id, expires] of [
+        ["expired", now - 60_000],
+        ["current", now + 60_000],
+      ] as const) {
+        await env.DB.prepare(
+          `INSERT INTO admin_mobile_client_deployment
+          (deployment_id,client_id,active_client_id,release_id,release_version,release_digest,
+           environment_revision_id,environment,environment_revision,activation_mode,drain_timeout_ms,phase,expires_at_utc,creator_id)
+          VALUES (?,?,?,1,'fixture-version','fixture-digest',1,'fixture',1,'idle',1000,'PENDING',?,1)`
+        )
+          .bind(
+            `fixture-${id}`,
+            `fixture-client-${id}`,
+            `fixture-client-${id}`,
+            expires
+          )
+          .run();
+      }
+      await runScheduledTick();
+      const { results } = await env.DB.prepare(
+        `SELECT deployment_id,phase,active_client_id,result_code,finished_at_utc FROM admin_mobile_client_deployment ORDER BY deployment_id`
+      ).all();
+      expect(results).toEqual([
+        {
+          deployment_id: "fixture-current",
+          phase: "PENDING",
+          active_client_id: "fixture-client-current",
+          result_code: null,
+          finished_at_utc: null,
+        },
+        {
+          deployment_id: "fixture-expired",
+          phase: "TIMED_OUT",
+          active_client_id: null,
+          result_code: "SERVER_DEPLOYMENT_TIMEOUT",
+          finished_at_utc: expect.any(Number),
+        },
+      ]);
     });
     it("collects configured usage through the actual minute driver and isolated D1", async () => {
       await env.DB.batch(

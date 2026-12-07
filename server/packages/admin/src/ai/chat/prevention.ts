@@ -9,6 +9,7 @@ export const ErrorCodes = {
   API_ERROR: "errorHandler.ai.chat.apiError",
   MODEL_CHANGED: "errorHandler.ai.chat.modelChanged",
   MODEL_UNAVAILABLE: "errorHandler.ai.chat.modelUnavailable",
+  MODEL_AMBIGUOUS: "errorHandler.ai.chat.modelAmbiguous",
   IMAGE_INVALID: "errorHandler.ai.chat.imageInvalid",
   IMAGE_TOO_LARGE: "errorHandler.ai.chat.imageTooLarge",
   IMAGE_LIMIT: "errorHandler.ai.chat.imageLimit",

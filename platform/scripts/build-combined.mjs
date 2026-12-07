@@ -38,7 +38,8 @@ for (const entry of readdirSync(destination, { recursive: true, withFileTypes: t
       .relative(destination, path.join(entry.parentPath, entry.name))
       .split(path.sep)
       .join('/');
-    headers.push(`/${relative}\n  Cache-Control: no-cache`);
+    // Matching rules join headers; detach before overriding: https://developers.cloudflare.com/workers/static-assets/headers/#detach-a-header
+    headers.push(`/${relative}\n  ! Cache-Control\n  Cache-Control: no-cache`);
   }
 }
 writeFileSync(path.join(destination, '_headers'), `${headers.join('\n\n')}\n`);

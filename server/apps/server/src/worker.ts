@@ -4,22 +4,10 @@ import { setD1Binding } from "@hodor/core/db/index.js";
 import { setKVBinding } from "@hodor/core/middleware/cache/index.js";
 import { setEnv } from "@hodor/core/utils/env.js";
 import { withWorkerPostgres } from "@hodor/core/db/postgresql/drivers.js";
-import { runPendingJobs } from "@hodor/admin/maintenance/cron/scheduler.js";
-import { runCloudflareUsageMaintenance } from "@hodor/admin/maintenance/cloudflare-usage/index.js";
-import {
-  runRetentionMaintenance,
-  runScheduledMaintenance,
-} from "./soft-delete-cleanup.js";
-import { timeoutExpiredDeviceTasks } from "@hodor/admin/mobile/async-task/facade.js";
-import {
-  cleanupExpiredDeviceEvents,
-  markTimedOutDevicesOffline,
-  verifyDeviceReportToken,
-} from "@hodor/admin/mobile/device/facade.js";
-import {
-  cleanupDeviceOpsAudits,
-  expireDeviceOpsSessions,
-} from "@hodor/admin/mobile/device-ops/facade.js";
+import { verifyDeviceReportToken } from "@hodor/admin/mobile/device/facade.js";
+import { runMaintenance } from "./maintenance.js";
+import { runOwnedMaintenance } from "./background-ownership.js";
+import { readinessPayload } from "./runtime-readiness.js";
 import { createTotpGateCenter } from "@hodor/admin/system/auth/totp-gate/index.js";
 import { CloudflareTotpAttemptCoordinator } from "./totp-gate-coordinator.js";
 export { MobileOpsSession } from "./mobile-ops-session.js";
@@ -31,6 +19,9 @@ type DatabaseBindings = Env & {
   readonly DATABASE_BACKEND?: string;
   readonly PG_SCHEMA?: string;
   readonly HYPERDRIVE?: Hyperdrive;
+  readonly BACKPLANE?: Fetcher;
+  readonly ASSETS?: Fetcher;
+  readonly ONE_GATE_MAINTENANCE?: string;
 };
 
 function validateDatabaseBackend(env: DatabaseBindings): void {
@@ -92,6 +83,10 @@ async function handleMobileOpsUpgrade(
   }
 
   const headers = new Headers(request.headers);
+  headers.delete("x-ops-internal");
+  headers.delete("x-ops-role");
+  headers.delete("x-ops-client-id");
+  headers.delete("x-ops-ticket");
   const authorization = headers.get("authorization") || "";
   const deviceToken = authorization.startsWith("Device ")
     ? authorization.slice("Device ".length)
@@ -137,35 +132,97 @@ export default {
    * Cloudflare Workers fetch handler.
    */
   async fetch(request: Request, env: DatabaseBindings, ctx: ExecutionContext) {
-    validateDatabaseBackend(env);
+    const path = new URL(request.url).pathname;
+    try {
+      validateDatabaseBackend(env);
+    } catch (error) {
+      if (path !== "/readyz") throw error;
+      setEnv(env);
+      return Response.json(readinessPayload(false, "worker"), {
+        status: 503,
+        headers: { "cache-control": "no-store" },
+      });
+    }
+    const calendarSubscription =
+      path === "/calendar-subscription.ics" ||
+      path.startsWith("/calendar-subscription.ics/");
+    if (
+      env.ASSETS &&
+      !calendarSubscription &&
+      path !== "/api" &&
+      !path.startsWith("/api/") &&
+      !["/healthCheck", "/readyz", "/version.json"].includes(path)
+    )
+      return env.ASSETS.fetch(request);
+    if (
+      env.ONE_GATE_MAINTENANCE === "1" &&
+      !["/healthCheck", "/readyz", "/version.json"].includes(
+        new URL(request.url).pathname
+      )
+    )
+      return Response.json(
+        {
+          ok: false,
+          code: "MAINTENANCE_MODE",
+          message: "Service is under maintenance. Please try again later.",
+          data: {},
+        },
+        {
+          status: 503,
+          headers: { "retry-after": "60", "cache-control": "no-store" },
+        }
+      );
+    if (
+      request.headers.get("upgrade")?.toLowerCase() === "websocket" &&
+      /^\/api\/v1\/admin\/mobile\/device-ops\/ws\/ops_[A-Za-z0-9_-]{8,96}$/.test(
+        new URL(request.url).pathname
+      ) &&
+      env.BACKPLANE
+    ) {
+      return env.BACKPLANE.fetch(request);
+    }
     if (env.DATABASE_BACKEND === "postgresql") {
       setEnv(env);
       if (env.KV) setKVBinding(env.KV);
-      return withWorkerPostgres(postgresConfiguration(env), async () => {
-        const pending: Promise<unknown>[] = [];
-        const context: ExecutionContext = {
-          waitUntil(promise) {
-            pending.push(promise);
-            ctx.waitUntil(promise);
-          },
-          passThroughOnException() {
-            ctx.passThroughOnException();
-          },
-          props: ctx.props,
-          exports: ctx.exports,
-        };
-        try {
-          return await getApp().fetch(request, env, context);
-        } finally {
-          // A deferred authentication/log task must finish before its request client closes.
-          let completed = 0;
-          while (completed < pending.length) {
-            const batch = pending.slice(completed);
-            completed = pending.length;
-            await Promise.allSettled(batch);
+      if (path === "/healthCheck" || path === "/version.json")
+        return getApp().fetch(request, env, ctx);
+      try {
+        return await withWorkerPostgres(
+          postgresConfiguration(env),
+          async () => {
+            const pending: Promise<unknown>[] = [];
+            const context = new Proxy(ctx, {
+              get(target, property) {
+                if (property === "waitUntil")
+                  return (promise: Promise<unknown>) => {
+                    pending.push(promise);
+                    target.waitUntil(promise);
+                  };
+                const value: unknown = Reflect.get(target, property, target);
+                return typeof value === "function" ? value.bind(target) : value;
+              },
+            });
+            try {
+              return await getApp().fetch(request, env, context);
+            } finally {
+              // A deferred authentication/log task must finish before its request client closes.
+              let completed = 0;
+              while (completed < pending.length) {
+                const batch = pending.slice(completed);
+                completed = pending.length;
+                await Promise.allSettled(batch);
+              }
+            }
           }
-        }
-      });
+        );
+      } catch (error) {
+        if (path === "/readyz")
+          return Response.json(readinessPayload(false, "worker"), {
+            status: 503,
+            headers: { "cache-control": "no-store" },
+          });
+        throw error;
+      }
     }
     // 1. 将绑定注入数据库和缓存层
     if (env.DB) {
@@ -194,16 +251,14 @@ export default {
     ctx: ExecutionContext
   ) {
     validateDatabaseBackend(env);
+    if (env.ONE_GATE_MAINTENANCE === "1") return;
     if (env.DATABASE_BACKEND === "postgresql") {
       setEnv(env);
       if (env.KV) setKVBinding(env.KV);
       ctx.waitUntil(
         withWorkerPostgres(postgresConfiguration(env), async () => {
           ensureAdminRegistry();
-          await runScheduledMaintenance([
-            { name: "retention", run: runRetentionMaintenance },
-            { name: "cloudflare_usage", run: runCloudflareUsageMaintenance },
-          ]);
+          await runOwnedMaintenance("worker", runMaintenance);
         })
       );
       return;
@@ -223,17 +278,6 @@ export default {
     ensureAdminRegistry();
 
     // 4. 执行待处理的定时任务
-    ctx.waitUntil(
-      runScheduledMaintenance([
-        { name: "cron_jobs", run: runPendingJobs },
-        { name: "device_task_timeouts", run: timeoutExpiredDeviceTasks },
-        { name: "device_offline", run: markTimedOutDevicesOffline },
-        { name: "device_event_cleanup", run: cleanupExpiredDeviceEvents },
-        { name: "device_ops_sessions", run: expireDeviceOpsSessions },
-        { name: "device_ops_audits", run: cleanupDeviceOpsAudits },
-        { name: "retention", run: runRetentionMaintenance },
-        { name: "cloudflare_usage", run: runCloudflareUsageMaintenance },
-      ])
-    );
+    ctx.waitUntil(runMaintenance());
   },
 };

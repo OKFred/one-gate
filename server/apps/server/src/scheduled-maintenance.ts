@@ -6,6 +6,7 @@ import {
 const taskNames = [
   "cron_jobs",
   "device_task_timeouts",
+  "client_deployment_timeouts",
   "device_offline",
   "device_event_cleanup",
   "device_ops_sessions",

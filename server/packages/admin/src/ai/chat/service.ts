@@ -16,7 +16,9 @@ async function onAsk(
 ): Promise<FromSchema<typeof AskRes>> {
   preventEmptyPrompt(params.q);
   const hasImage = validateChatAttachments(params);
-  const { catalog, descriptors } = await loadChatCatalog();
+  const { catalog, descriptors, defaultError } = await loadChatCatalog();
+  if (params.modelKey === undefined && defaultError)
+    throw new BusinessError(defaultError);
   const descriptor = selectChatDescriptor(
     descriptors,
     catalog.defaultModelKey,
