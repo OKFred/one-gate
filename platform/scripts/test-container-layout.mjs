@@ -71,22 +71,94 @@ assert.match(
 assert.match(nginx, /~\^\/calendar-subscription\\\.ics "no-store"/u);
 assert.match(nginx, /~\^\/calendar-subscription\\\.ics "no-referrer"/u);
 assert.match(nginx, /proxy_hide_header Referrer-Policy;/u);
+const logFormat = nginx.match(/log_format onegate '([^']+)';/u)?.[1];
+assert.equal(logFormat, '$request_method $uri $server_protocol $status $body_bytes_sent');
+assert.doesNotMatch(logFormat, /\$request(?:_uri)?\b|\$args\b|\$http_/u);
+assert.match(nginx, /access_log \/var\/log\/nginx\/access\.log onegate;/u);
+assert.match(nginx, /error_log \/var\/log\/nginx\/error\.log emerg;/u);
 assert.equal(read('platform/dist/_redirects'), '/sso/callback / 200\n');
 
 const headers = read('platform/dist/_headers');
+function assetCacheControl(uri, rules = headers) {
+  let matches = 0;
+  let active = false;
+  let values = [];
+  for (const line of rules.split('\n')) {
+    if (line.startsWith('/')) {
+      const pattern = line.replace(/[.+?^${}()|[\]\\]/gu, '\\$&').replaceAll('*', '.*');
+      active = new RegExp(`^${pattern}$`, 'u').test(uri);
+      if (active) matches++;
+    } else if (active && line.trim() === '! Cache-Control') {
+      values = [];
+    } else if (active && line.trim().startsWith('Cache-Control:')) {
+      values.push(line.trim().slice('Cache-Control:'.length).trim());
+    }
+  }
+  return { matches, value: values.join(', ') };
+}
+
+const cacheMap = nginx.match(/map \$uri \$onegate_cache_control \{([\s\S]*?)\n\}/u)?.[1];
+assert.ok(cacheMap);
+function nginxCacheControl(uri) {
+  let fallback;
+  for (const line of cacheMap.split('\n')) {
+    const rule = line.match(/^\s*(?:"([^"]+)"|(\S+))\s+"([^"]+)";\s*$/u);
+    if (!rule) continue;
+    const key = rule[1] ?? rule[2];
+    if (key === 'default') fallback = rule[3];
+    else if (key.startsWith('~') && new RegExp(key.slice(1), 'u').test(uri)) return rule[3];
+  }
+  return fallback;
+}
+
+for (const entry of readdirSync(path.join(platformRoot, 'dist'), {
+  recursive: true,
+  withFileTypes: true,
+})) {
+  if (
+    !entry.isFile() ||
+    !/(?:\.html$|^remoteEntry.*\.js$|manifest|^mf-stats\.json$|^version\.json$)/u.test(entry.name)
+  )
+    continue;
+  const uri =
+    '/' +
+    path
+      .relative(path.join(platformRoot, 'dist'), path.join(entry.parentPath, entry.name))
+      .split(path.sep)
+      .join('/');
+  const effective = assetCacheControl(uri);
+  assert.equal(effective.value, 'no-cache', `${uri}: metadata overrides inherited cache headers`);
+  assert.equal(nginxCacheControl(uri), 'no-cache', `${uri}: metadata wins before the hashed rule`);
+  if (uri.includes('/assets/')) {
+    assert.ok(effective.matches >= 2, `${uri}: exercise overlapping asset/metadata rules`);
+  }
+}
 for (const app of ['admin', 'enterprise', 'personal']) {
   const prefix = app === 'admin' ? '' : `${app}/`;
   const html = read(`platform/dist/${prefix}index.html`);
   assert.match(html, new RegExp(`(?:src|href)="/${prefix}assets/`, 'u'));
-  assert.ok(headers.includes(`/${prefix}index.html\n  Cache-Control: no-cache`));
+  assert.equal(assetCacheControl(`/${prefix}index.html`).value, 'no-cache');
+  // Reuse a required metadata rule even when no optional hashed metadata chunk is emitted.
+  const fixtureUri = `/${prefix}assets/remoteEntry-cache-fixture.js`;
+  const fixtureHeaders = headers.replace(`/${prefix}index.html\n`, `${fixtureUri}\n`);
+  assert.notEqual(fixtureHeaders, headers);
+  const fixture = assetCacheControl(fixtureUri, fixtureHeaders);
+  assert.ok(fixture.matches >= 2, `${fixtureUri}: fixture exercises overlapping rules`);
+  assert.equal(fixture.value, 'no-cache', `${fixtureUri}: metadata detaches inherited immutable`);
+  assert.equal(nginxCacheControl(fixtureUri), 'no-cache');
   const assetDirectory = path.join(platformRoot, 'dist', prefix, 'assets');
-  assert.ok(readdirSync(assetDirectory).some((name) => /-[A-Za-z0-9_-]{8,}\.js$/u.test(name)));
+  const hashed = readdirSync(assetDirectory).find(
+    (name) => /-[A-Za-z0-9_-]{8,}\.js$/u.test(name) && !name.startsWith('remoteEntry'),
+  );
+  assert.ok(hashed);
+  assert.match(assetCacheControl(`/${prefix}assets/${hashed}`).value, /immutable/u);
+  assert.match(nginxCacheControl(`/${prefix}assets/${hashed}`), /immutable/u);
   if (app !== 'admin') {
     const remote = read(`platform/dist/${prefix}remoteEntry.js`);
     const remoteImport = remote.match(/from"(\.\/assets\/[^"\s]+)"/u)?.[1];
     assert.ok(remoteImport, `${app} remote imports its colocated hashed assets`);
     assert.ok(read(`platform/dist/${prefix}${remoteImport.slice(2)}`));
-    assert.ok(headers.includes(`/${prefix}remoteEntry.js\n  Cache-Control: no-cache`));
+    assert.equal(assetCacheControl(`/${prefix}remoteEntry.js`).value, 'no-cache');
   }
 }
 console.log(

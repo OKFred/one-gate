@@ -42,3 +42,16 @@ Worker/D1 tests do not prove your remote account configuration.
 
 See the [Wrangler configuration reference](https://developers.cloudflare.com/workers/wrangler/configuration/)
 for current deployment options.
+
+## Shared PostgreSQL Node / Worker deployment
+
+For a Docker instance and Worker sharing the same application data, follow the
+[hybrid deployment design and cutover checklist](hybrid-ha.md) and the
+[D1 import procedure](hybrid-data-import.md). This path uses one production
+PostgreSQL schema, shared coordination, the combined frontend artifact and an
+explicit background owner. It does not start a second SQLite database.
+
+Keep private configuration outside the checkout and image build context. The
+checked-in PostgreSQL and backplane Wrangler files contain example resource
+bindings, not a production configuration. Namespace transfer and database
+cutover are separate operational steps; bundling or merging does not perform them.

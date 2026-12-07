@@ -72,8 +72,14 @@ jobs:
       - name: Real PostgreSQL integration tests
         run: pnpm exec vitest run --config vitest.config.postgresql.mts
         working-directory: server/apps/server
+      - name: Build the shared Docker and Worker frontend artifact
+        run: pnpm run build:combined && node scripts/test-container-layout.mjs
+        working-directory: platform
       - name: Bundle PostgreSQL Worker locally
         run: pnpm exec wrangler deploy --config wrangler.postgresql.jsonc --dry-run --outdir .wrangler/ci-pg-bundle
+        working-directory: server/apps/server
+      - name: Bundle coordination Worker locally
+        run: pnpm exec wrangler deploy --config wrangler.backplane.jsonc --dry-run --outdir .wrangler/ci-backplane-bundle
         working-directory: server/apps/server
 
   backend:

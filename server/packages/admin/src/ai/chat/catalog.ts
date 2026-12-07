@@ -10,29 +10,29 @@ export const CF_VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
 type ChatCapability = "text" | "image";
 type Catalog = FromSchema<typeof ModelsRes>;
 type ModelItem = Catalog["models"][number];
-type ChatBinding = Pick<Env["AI"], "run">;
+interface ChatBinding {
+  run(model: string, input: Record<string, unknown>): Promise<unknown>;
+}
 
 interface DescriptorBase {
   item: ModelItem;
   primary: boolean;
+  model: string;
 }
 
 export type ChatDescriptor = DescriptorBase &
   (
     | {
         kind: "cloudflare_binding";
-        model: typeof CF_TEXT_MODEL | typeof CF_VISION_MODEL;
         binding: ChatBinding;
       }
     | {
         kind: "cloudflare_rest";
-        model: typeof CF_TEXT_MODEL | typeof CF_VISION_MODEL;
         accountId: string;
         apiKey: string;
       }
     | {
         kind: "openai_compatible";
-        model: string;
         baseUrl: string;
         apiKey: string;
       }
@@ -107,23 +107,26 @@ async function fingerprint(value: unknown): Promise<string> {
   ).join("");
 }
 
-export async function loadChatCatalog(): Promise<{
+export async function loadChatCatalog(
+  options: { includeConfigurations?: boolean } = {}
+): Promise<{
   catalog: Catalog;
   descriptors: ChatDescriptor[];
+  defaultError?:
+    typeof ErrorCodes.MODEL_AMBIGUOUS | typeof ErrorCodes.MODEL_UNAVAILABLE;
 }> {
   const bindingValue: unknown = getAllEnv().AI;
   const binding = isChatBinding(bindingValue) ? bindingValue : undefined;
   const accountId = getEnv("CLOUDFLARE_ACCOUNT_ID")?.trim();
   const apiKey = getEnv("CLOUDFLARE_API_TOKEN")?.trim();
   const restAvailable = Boolean(accountId && apiKey);
-  const transport = binding ? "binding" : "rest";
   const descriptors: ChatDescriptor[] = [];
   for (const [variant, model, capabilities] of [
     ["text", CF_TEXT_MODEL, ["text"]],
     ["vision", CF_VISION_MODEL, ["text", "image"]],
   ] as const) {
     const item: ModelItem = {
-      modelKey: `cf:${transport}:${variant}`,
+      modelKey: `cf:${model}`,
       label:
         variant === "text"
           ? "Cloudflare Llama 3.2 3B"
@@ -153,11 +156,14 @@ export async function loadChatCatalog(): Promise<{
         model,
       });
     } else {
-      descriptors.push({ kind: "unavailable", item, primary: false });
+      descriptors.push({ kind: "unavailable", item, primary: false, model });
     }
   }
 
-  const rows = await listEnabledChatConfigurations();
+  const rows =
+    options.includeConfigurations === false
+      ? []
+      : await listEnabledChatConfigurations();
   for (const row of rows) {
     if (!row.isEnabled || !isRecord(row.configValue)) continue;
     const config = row.configValue;
@@ -202,14 +208,27 @@ export async function loadChatCatalog(): Promise<{
         apiKey: configApiKey,
       });
     } else {
-      descriptors.push({ kind: "unavailable", item, primary: row.isPrimary });
+      descriptors.push({
+        kind: "unavailable",
+        item,
+        primary: row.isPrimary,
+        model: config.model,
+      });
     }
   }
-  const selected = binding
-    ? descriptors[0]
-    : (descriptors.find(
-        (descriptor) => descriptor.primary && descriptor.item.available
-      ) ?? (restAvailable ? descriptors[0] : undefined));
+  const primaries = rows.filter((row) => row.isEnabled && row.isPrimary);
+  const selected =
+    primaries.length === 1
+      ? descriptors.find((descriptor) => descriptor.primary)
+      : primaries.length === 0
+        ? descriptors[0]
+        : undefined;
+  const defaultError =
+    primaries.length > 1
+      ? ErrorCodes.MODEL_AMBIGUOUS
+      : primaries.length === 1 && !selected
+        ? ErrorCodes.MODEL_UNAVAILABLE
+        : undefined;
   if (selected) selected.item.isDefault = true;
   return {
     catalog: {
@@ -217,6 +236,7 @@ export async function loadChatCatalog(): Promise<{
       models: descriptors.map((descriptor) => descriptor.item),
     },
     descriptors,
+    defaultError,
   };
 }
 
@@ -225,8 +245,13 @@ export function selectChatDescriptor(
   defaultModelKey: string | null,
   modelKey?: string
 ): ChatDescriptor {
-  const selectedKey = modelKey ?? defaultModelKey;
+  let selectedKey = modelKey ?? defaultModelKey;
   if (!selectedKey) throw new BusinessError(ErrorCodes.CONFIG_NOT_FOUND);
+  // Old transport-specific keys name these exact models, never a configuration revision.
+  if (/^cf:(binding|rest):text$/.test(selectedKey))
+    selectedKey = "cf:@cf/meta/llama-3.2-3b-instruct";
+  if (/^cf:(binding|rest):vision$/.test(selectedKey))
+    selectedKey = "cf:@cf/meta/llama-3.2-11b-vision-instruct";
   const descriptor = descriptors.find(
     (item) => item.item.modelKey === selectedKey
   );
@@ -235,4 +260,43 @@ export function selectChatDescriptor(
     throw new BusinessError(ErrorCodes.MODEL_UNAVAILABLE);
   }
   return descriptor;
+}
+
+/** Legacy callers supply a model name; resolve it once without changing providers. */
+export function selectChatDescriptorByModel(
+  descriptors: ChatDescriptor[],
+  model: string
+): ChatDescriptor {
+  if (model.startsWith("cf:") || model.startsWith("config:"))
+    return selectChatDescriptor(descriptors, null, model);
+  if (model.startsWith("@cf/")) {
+    if (
+      !/^@cf\/[A-Za-z0-9_-]+\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(model) ||
+      /embed|(?:^|\/)bge-|(?:^|\/)e5-|nomic-embed/i.test(model)
+    )
+      throw new BusinessError(ErrorCodes.MODEL_UNAVAILABLE);
+    const existing = descriptors.find(
+      (descriptor) => descriptor.item.modelKey === `cf:${model}`
+    );
+    if (existing)
+      return selectChatDescriptor(descriptors, null, existing.item.modelKey);
+    const transport = selectChatDescriptor(
+      descriptors,
+      null,
+      `cf:${CF_TEXT_MODEL}`
+    );
+    return {
+      ...transport,
+      model,
+      item: { ...transport.item, modelKey: `cf:${model}` },
+    };
+  }
+  const matches = descriptors.filter(
+    (descriptor) =>
+      descriptor.item.providerKind === "openai_compatible" &&
+      descriptor.model === model
+  );
+  if (matches.length > 1) throw new BusinessError(ErrorCodes.MODEL_AMBIGUOUS);
+  if (!matches.length) throw new BusinessError(ErrorCodes.MODEL_CHANGED);
+  return selectChatDescriptor(descriptors, null, matches[0].item.modelKey);
 }

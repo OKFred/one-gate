@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { sql } from "drizzle-orm";
 import {
   createPostgresTestHarness,
@@ -20,6 +21,40 @@ import {
 } from "@hodor/core/db/postgresql/connection";
 
 describe("PostgreSQL configuration boundary", () => {
+  it("keeps API and backplane templates and types on one schema and origin", () => {
+    const deployments = ["postgresql", "backplane"].map((deployment) => {
+      const config = readFileSync(
+        new URL(`../wrangler.${deployment}.jsonc`, import.meta.url),
+        "utf8"
+      );
+      const schema = config.match(/"PG_SCHEMA"\s*:\s*"([^"]+)"/)?.[1];
+      const origins = config.match(
+        /"MOBILE_OPS_ALLOWED_ORIGINS"\s*:\s*"([^"]+)"/
+      )?.[1];
+      if (!schema) throw new Error("Missing PostgreSQL template schema");
+      if (!origins) throw new Error("Missing realtime template origins");
+      expect(validatePostgresSchema(schema)).toBe(schema);
+      const declaration = readFileSync(
+        new URL(`../worker-${deployment}-configuration.d.ts`, import.meta.url),
+        "utf8"
+      );
+      expect(declaration.match(/PG_SCHEMA:\s*"([^"]+)"/)?.[1]).toBe(schema);
+      expect(
+        declaration.match(/MOBILE_OPS_ALLOWED_ORIGINS:\s*"([^"]+)"/)?.[1]
+      ).toBe(origins);
+      return {
+        schema,
+        origins,
+        publicOrigin: config.match(/"APP_PUBLIC_ORIGIN"\s*:\s*"([^"]+)"/)?.[1],
+      };
+    });
+    expect(new Set(deployments.map(({ schema }) => schema)).size).toBe(1);
+    expect(new Set(deployments.map(({ origins }) => origins)).size).toBe(1);
+    expect(deployments[0].origins.split(",")).toContain(
+      deployments[0].publicOrigin
+    );
+  });
+
   it("does not expose a malformed secret-bearing URL in an error", () => {
     const password = "synthetic-invalid-url-password";
     let caught: unknown;
@@ -64,7 +99,7 @@ describe("PostgreSQL configuration boundary", () => {
       "one_gate_validation"
     );
   });
-  it("limits the first release to the supported closure", () => {
+  it("opens the verified hybrid closure and keeps unknown domains closed", () => {
     for (const path of [
       "/enterprise/asset/mapping/resolve",
       "/admin/system/department/deleteWithUndo",
@@ -72,15 +107,15 @@ describe("PostgreSQL configuration boundary", () => {
       "/admin/system/auth/gate/status",
       "/admin/maintenance/cloudflare-usage/overview",
       "/admin/maintenance/cloudflare-usage/refresh",
-    ])
-      expect(supportsPostgresPath(path)).toBe(true);
-    for (const path of [
       "/admin/mail/action/send",
       "/admin/ai/chat/ask",
       "/admin/ai/chat/models",
+      "/admin/mobile/device/list",
+    ])
+      expect(supportsPostgresPath(path)).toBe(true);
+    for (const path of [
       "/admin/maintenance/init/reset",
       "/admin/system/auth/ssoLogin",
-      "/admin/mobile/device/list",
       "/enterprise/asset/unknown/nested",
     ])
       expect(supportsPostgresPath(path)).toBe(false);

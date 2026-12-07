@@ -101,10 +101,9 @@ export default function AiChatPage() {
             }
             const result = response.data.data;
             setCatalog(result);
-            const defaultModel =
-              result.models.find(
-                (model) => model.available && model.modelKey === result.defaultModelKey,
-              ) ?? result.models.find((model) => model.available);
+            const defaultModel = result.models.find(
+              (model) => model.available && model.modelKey === result.defaultModelKey,
+            );
             setModelKey(defaultModel?.modelKey ?? '');
           },
           (failure: unknown) => {

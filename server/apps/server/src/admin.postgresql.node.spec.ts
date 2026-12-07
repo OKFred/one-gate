@@ -319,12 +319,12 @@ describe.skipIf(!postgresTestsConfigured)(
       });
     });
 
-    it("fails closed before unsupported services, including machine callback and SSO paths", async () => {
+    it("fails closed before unknown services and nested domains", async () => {
       for (const path of [
         "/admin/mail/send",
-        "/admin/system/auth/sso/login/url",
-        "/admin/mobile/device/report/info",
-        "/admin/maintenance/cron/list",
+        "/admin/system/auth/sso/unknown/url",
+        "/admin/mobile/device/unknown/info",
+        "/admin/maintenance/unknown/list",
       ]) {
         const response = await post(path);
         expect(response.status).toBe(501);

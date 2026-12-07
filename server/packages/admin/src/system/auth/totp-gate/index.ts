@@ -19,6 +19,7 @@ export {
 } from "./domain/totp-gate.js";
 export { createTotpGateCenter } from "./infrastructure/container.js";
 export { InMemoryTotpAttemptCoordinator } from "./infrastructure/node-coordinator.js";
+export { HttpTotpAttemptCoordinator } from "./infrastructure/http-coordinator.js";
 export {
   clearTotpGateCookie,
   createTotpGateHttpApp,

@@ -58,6 +58,15 @@ export const aiTranslations = {
     },
     {
       application: "backend",
+      tKey: "errorHandler.ai.chat.modelAmbiguous",
+      langCodes: {
+        "zh-CN": "多个配置使用相同模型名称，请通过模型列表选择具体配置",
+        "en-US":
+          "Multiple configurations use this model name. Select a specific configuration from the model list.",
+      },
+    },
+    {
+      application: "backend",
       tKey: "errorHandler.ai.chat.imageInvalid",
       langCodes: {
         "zh-CN": "图片必须是文件类型匹配的 PNG/JPEG Base64 data URI",

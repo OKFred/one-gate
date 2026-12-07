@@ -123,36 +123,44 @@ describe("strict AI chat", () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
-  it("prefers the existing binding, then a primary supported config, then CF REST", async () => {
+  it("prefers a primary configuration, then the same CF model on binding or REST", async () => {
     const run = vi.fn().mockResolvedValue({ response: "Binding answer" });
     setRows([row()]);
     mocks.environment.AI = { run };
     mocks.environment.CLOUDFLARE_ACCOUNT_ID = "account";
     mocks.environment.CLOUDFLARE_API_TOKEN = "cf-token";
-    expect((await chatService.models.service({})).defaultModelKey).toBe(
-      "cf:binding:text"
+    expect((await chatService.models.service({})).defaultModelKey).toMatch(
+      /^config:1:/
     );
-    expect(await chatService.ask.service({ q: "Hello" })).toBe(
-      "Binding answer"
-    );
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(run.mock.calls[0][0]).toBe(CF_TEXT_MODEL);
-    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(await chatService.ask.service({ q: "Hello" })).toBe("Model answer");
+    expect(run).not.toHaveBeenCalled();
+    expect(mocks.fetch).toHaveBeenCalledOnce();
     delete mocks.environment.AI;
     expect((await chatService.models.service({})).defaultModelKey).toMatch(
       /^config:1:/
     );
     setRows([row({ isPrimary: false })]);
     expect((await chatService.models.service({})).defaultModelKey).toBe(
-      "cf:rest:text"
+      `cf:${CF_TEXT_MODEL}`
     );
+    mocks.environment.AI = { run };
+    expect((await chatService.models.service({})).defaultModelKey).toBe(
+      `cf:${CF_TEXT_MODEL}`
+    );
+    expect(await chatService.ask.service({ q: "Hello" })).toBe(
+      "Binding answer"
+    );
+    expect(run).toHaveBeenCalledOnce();
+    expect(run.mock.calls[0][0]).toBe(CF_TEXT_MODEL);
   });
 
   it("does not make a nonprimary configuration the implicit default", async () => {
     setRows([row({ isPrimary: false })]);
-    expect((await chatService.models.service({})).defaultModelKey).toBeNull();
+    expect((await chatService.models.service({})).defaultModelKey).toBe(
+      `cf:${CF_TEXT_MODEL}`
+    );
     await expect(chatService.ask.service({ q: "Hello" })).rejects.toThrow(
-      ErrorCodes.CONFIG_NOT_FOUND
+      ErrorCodes.MODEL_UNAVAILABLE
     );
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
@@ -182,7 +190,7 @@ describe("strict AI chat", () => {
     ]);
     const key = await configuredKey();
     const catalog = await chatService.models.service({});
-    expect(catalog.defaultModelKey).toBeNull();
+    expect(catalog.defaultModelKey).toBe(key);
     expect(
       catalog.models.find((model) => model.modelKey === key)?.available
     ).toBe(false);
@@ -192,7 +200,7 @@ describe("strict AI chat", () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
-  it("executes the explicit system model even while the binding is the default", async () => {
+  it("executes the explicit system model without calling the binding", async () => {
     const run = vi.fn();
     mocks.environment.AI = { run };
     setRows([row({}, { model: "selected-model" })]);
@@ -464,7 +472,7 @@ describe("strict AI chat", () => {
     };
     mocks.environment.CLOUDFLARE_ACCOUNT_ID = "account";
     mocks.environment.CLOUDFLARE_API_TOKEN = "cf-token";
-    setRows([row()]);
+    setRows([row({ isPrimary: false })]);
     await expect(chatService.ask.service({ q: "Hello" })).rejects.toMatchObject(
       { message: ErrorCodes.UPSTREAM_ERROR, meta: undefined }
     );

@@ -3,9 +3,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { hashDeviceToken } from "@hodor/admin/mobile/device/infrastructure/crypto.js";
 import { validateCapabilities } from "@hodor/admin/mobile/device/domain/device.js";
+import { withMobileOpsPersistence } from "./mobile-ops-persistence.js";
 
 const sessionId = "ops_testsession12345678";
 const clientId = "phone-test";
+
+async function insertActiveSession(id: string, expiresAt: number) {
+  await env.DB.prepare(
+    `INSERT INTO admin_mobile_device_ops_session
+     (session_id, active_client_id, client_id, actor_id, actor_name, status,
+      expires_at_utc, create_time_utc)
+     VALUES (?, ?, ?, 1, 'tester', 'PENDING_DEVICE', ?, ?)`
+  )
+    .bind(id, clientId, clientId, expiresAt, Date.now())
+    .run();
+}
 
 /** Wait for the next JSON message from a WebSocket. */
 function nextMessage(socket: WebSocket): Promise<Record<string, unknown>> {
@@ -112,6 +124,182 @@ beforeEach(async () => {
 });
 
 describe("MobileOpsSession Durable Object", () => {
+  it("keeps closed D1 sessions terminal and rejects new tickets and upgrades", async () => {
+    const id = "ops_closedfixture12345678";
+    const metadata = {
+      sessionId: id,
+      clientId,
+      actorId: 1,
+      expiresAt: Date.now() + 60_000,
+    };
+    await insertActiveSession(id, metadata.expiresAt);
+    const stub = env.MOBILE_OPS.getByName(id);
+    await stub.fetch("https://mobile-ops.internal/init", {
+      method: "POST",
+      headers: { "x-ops-internal": "1" },
+      body: JSON.stringify({ ...metadata, ticketHash: "unused-closed-ticket" }),
+    });
+    expect(
+      (
+        await stub.fetch("https://mobile-ops.internal/close", {
+          method: "POST",
+          headers: { "x-ops-internal": "1" },
+        })
+      ).status
+    ).toBe(200);
+    const closed = await env.DB.prepare(
+      "SELECT status, active_client_id, closed_at_utc, close_code FROM admin_mobile_device_ops_session WHERE session_id = ?"
+    )
+      .bind(id)
+      .first();
+    await withMobileOpsPersistence(env, async (persistence) => {
+      await persistence.updateSession(metadata, {
+        status: "CONNECTED",
+        connected: true,
+      });
+      expect(
+        await persistence.insertRequest({
+          metadata,
+          requestId: "request_after_close",
+          operation: "device.network.get",
+          bytes: 1,
+          ciphertext: "encrypted-fixture",
+          now: Date.now(),
+        })
+      ).toBe(false);
+    });
+    expect(
+      await env.DB.prepare(
+        "SELECT status, active_client_id, closed_at_utc, close_code FROM admin_mobile_device_ops_session WHERE session_id = ?"
+      )
+        .bind(id)
+        .first()
+    ).toEqual(closed);
+    expect(
+      (
+        await stub.fetch("https://mobile-ops.internal/ticket", {
+          method: "POST",
+          headers: { "x-ops-internal": "1" },
+          body: JSON.stringify({ ticketHash: "new-closed-ticket" }),
+        })
+      ).status
+    ).toBe(409);
+    expect(
+      (
+        await stub.fetch("https://mobile-ops.internal/ws", {
+          headers: {
+            upgrade: "websocket",
+            "x-ops-role": "device",
+            "x-ops-client-id": clientId,
+          },
+        })
+      ).status
+    ).toBe(410);
+    expect(
+      await env.DB.prepare(
+        "SELECT COUNT(*) AS count FROM admin_mobile_device_ops_audit WHERE session_id = ?"
+      )
+        .bind(id)
+        .first()
+    ).toEqual({ count: 0 });
+  });
+
+  it("forwards a request once and stops existing sockets after a database close", async () => {
+    const id = "ops_lateframe12345678";
+    const ticket = "operator-late-frame-ticket";
+    const expiresAt = Date.now() + 60_000;
+    await insertActiveSession(id, expiresAt);
+    const stub = env.MOBILE_OPS.getByName(id);
+    await stub.fetch("https://mobile-ops.internal/init", {
+      method: "POST",
+      headers: { "x-ops-internal": "1" },
+      body: JSON.stringify({
+        sessionId: id,
+        clientId,
+        actorId: 1,
+        expiresAt,
+        ticketHash: await hashDeviceToken(ticket),
+      }),
+    });
+    const operatorResponse = await stub.fetch(
+      "https://mobile-ops.internal/ws",
+      {
+        headers: {
+          upgrade: "websocket",
+          "x-ops-role": "operator",
+          "x-ops-ticket": ticket,
+        },
+      }
+    );
+    const deviceResponse = await stub.fetch("https://mobile-ops.internal/ws", {
+      headers: {
+        upgrade: "websocket",
+        "x-ops-role": "device",
+        "x-ops-client-id": clientId,
+      },
+    });
+    const operator = operatorResponse.webSocket!;
+    const device = deviceResponse.webSocket!;
+    operator.accept();
+    device.accept();
+    const forwarded = vi.fn();
+    device.addEventListener("message", forwarded);
+    const request = (requestId: string) =>
+      JSON.stringify({
+        protocolVersion: 1,
+        type: "request",
+        sessionId: id,
+        requestId,
+        operation: "device.network.get",
+      });
+    const first = nextMessage(device);
+    operator.send(request("request_first"));
+    await expect(first).resolves.toMatchObject({ requestId: "request_first" });
+    const following = nextMessage(device);
+    operator.send(request("request_first"));
+    operator.send(request("request_following"));
+    await expect(following).resolves.toMatchObject({
+      requestId: "request_following",
+    });
+    expect(forwarded).toHaveBeenCalledTimes(2);
+    await env.DB.prepare(
+      "UPDATE admin_mobile_device_ops_session SET status = 'CLOSED', active_client_id = NULL, closed_at_utc = ? WHERE session_id = ?"
+    )
+      .bind(Date.now(), id)
+      .run();
+    const operatorClosed = nextClose(operator);
+    const deviceClosed = nextClose(device);
+    operator.send(request("request_late"));
+    await expect(operatorClosed).resolves.toEqual({
+      code: 1008,
+      reason: "OPS_SESSION_INVALID",
+    });
+    await expect(deviceClosed).resolves.toEqual({
+      code: 1008,
+      reason: "OPS_SESSION_INVALID",
+    });
+    expect(forwarded).toHaveBeenCalledTimes(2);
+    expect(
+      await env.DB.prepare(
+        "SELECT request_id FROM admin_mobile_device_ops_audit WHERE session_id = ? ORDER BY request_id"
+      )
+        .bind(id)
+        .all()
+    ).toMatchObject({
+      results: [
+        { request_id: "request_first" },
+        { request_id: "request_following" },
+      ],
+    });
+    expect(
+      await env.DB.prepare(
+        "SELECT status, active_client_id FROM admin_mobile_device_ops_session WHERE session_id = ?"
+      )
+        .bind(id)
+        .first()
+    ).toEqual({ status: "CLOSED", active_client_id: null });
+  });
+
   it.each([
     "device.screen.brightness.get",
     "device.screen.brightness.set",
@@ -139,6 +327,7 @@ describe("MobileOpsSession Durable Object", () => {
       const ownSessionId = `ops_rejected${operation.replaceAll(/[^a-z]/g, "")}`;
       const ticket = "operator-rejected-ticket";
       const expiresAt = Date.now() + 60_000;
+      await insertActiveSession(ownSessionId, expiresAt);
       const stub = env.MOBILE_OPS.getByName(ownSessionId);
       await stub.fetch("https://mobile-ops.internal/init", {
         method: "POST",

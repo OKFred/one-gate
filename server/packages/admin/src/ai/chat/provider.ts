@@ -1,11 +1,24 @@
-import type { FromSchema } from "json-schema-to-ts";
 import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
 import { registry } from "../../common/registry";
-import { CF_TEXT_MODEL, CF_VISION_MODEL, type ChatDescriptor } from "./catalog";
-import type { AskReq } from "./model";
+import { type ChatDescriptor } from "./catalog";
 import { ErrorCodes } from "./prevention";
 
-type ChatMessage = NonNullable<FromSchema<typeof AskReq>["history"]>[number];
+export interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content:
+    | string
+    | Array<{ type: string; text?: string; image_url?: { url: string } }>;
+}
+
+export interface SelectedChatResult {
+  content: string;
+  model: string;
+  usage?: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+  };
+}
 
 function readContent(value: unknown): string | null {
   if (!value || typeof value !== "object") return null;
@@ -24,24 +37,38 @@ function readContent(value: unknown): string | null {
     : null;
 }
 
-/** A selected request makes exactly one inference call and never falls back. */
-export async function runSelectedChat(
-  descriptor: ChatDescriptor,
-  messages: ChatMessage[]
-): Promise<string> {
-  const options = {
-    messages,
-    max_tokens: 2048,
-    temperature: 0.3,
-    stream: false,
+function readUsage(value: unknown): SelectedChatResult["usage"] {
+  if (!value || typeof value !== "object") return undefined;
+  if (!("usage" in value) || value.usage === undefined) {
+    return "result" in value ? readUsage(value.result) : undefined;
+  }
+  const usage = value.usage;
+  if (!usage || typeof usage !== "object" || Array.isArray(usage))
+    throw new BusinessError(ErrorCodes.UPSTREAM_INVALID);
+  const count = (key: string): number => {
+    const value = key in usage ? usage[key as keyof typeof usage] : 0;
+    if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
+      throw new BusinessError(ErrorCodes.UPSTREAM_INVALID);
+    return value;
   };
-  let response: unknown;
-  try {
-    if (descriptor.kind === "cloudflare_binding") {
-      if (descriptor.model === CF_TEXT_MODEL) {
-        response = await descriptor.binding.run(CF_TEXT_MODEL, {
-          ...options,
-          messages: messages.map((message) => ({
+  return {
+    prompt_tokens: count("prompt_tokens"),
+    completion_tokens: count("completion_tokens"),
+    total_tokens: count("total_tokens"),
+  };
+}
+
+/** A selected request makes exactly one inference call and never falls back. */
+export async function runSelectedChatResult(
+  descriptor: ChatDescriptor,
+  messages: ChatMessage[],
+  parameters: { max_tokens?: number; temperature?: number } = {}
+): Promise<SelectedChatResult> {
+  const options = {
+    messages:
+      descriptor.kind !== "openai_compatible" &&
+      !descriptor.item.capabilities.includes("image")
+        ? messages.map((message) => ({
             role: message.role,
             content:
               typeof message.content === "string"
@@ -49,11 +76,16 @@ export async function runSelectedChat(
                 : message.content
                     .map((part) => (part.type === "text" ? part.text : ""))
                     .join("\n"),
-          })),
-        });
-      } else {
-        response = await descriptor.binding.run(CF_VISION_MODEL, options);
-      }
+          }))
+        : messages,
+    max_tokens: parameters.max_tokens ?? 2048,
+    temperature: parameters.temperature ?? 0.3,
+    stream: false,
+  };
+  let response: unknown;
+  try {
+    if (descriptor.kind === "cloudflare_binding") {
+      response = await descriptor.binding.run(descriptor.model, options);
     } else if (
       descriptor.kind === "openai_compatible" ||
       descriptor.kind === "cloudflare_rest"
@@ -106,5 +138,13 @@ export async function runSelectedChat(
   const content = readContent(response);
   if (content === null || !content.trim())
     throw new BusinessError(ErrorCodes.UPSTREAM_INVALID);
-  return content;
+  return { content, model: descriptor.model, usage: readUsage(response) };
+}
+
+/** Keep the public chat endpoint's existing string response. */
+export async function runSelectedChat(
+  descriptor: ChatDescriptor,
+  messages: ChatMessage[]
+): Promise<string> {
+  return (await runSelectedChatResult(descriptor, messages)).content;
 }
