@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import { eq, sql } from "drizzle-orm";
 import db from "@hodor/core/db";
 import { mobileDeviceTable } from "../../device/model.js";
@@ -9,6 +11,9 @@ export type TaskRuntimeRecord = typeof mobileTaskRuntimeTable.$inferSelect;
 
 export class TaskRuntimeRepository {
   async get(clientId: string): Promise<TaskRuntimeRecord | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresTaskRuntimeRepository.get(clientId);
+
     const [row] = await db
       .select()
       .from(mobileTaskRuntimeTable)
@@ -22,6 +27,13 @@ export class TaskRuntimeRepository {
     receivedTimeUtc: number,
     reportTokenHash: string
   ): Promise<boolean> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresTaskRuntimeRepository.store(
+        snapshot,
+        receivedTimeUtc,
+        reportTokenHash
+      );
+
     const rows = await db.all<{ clientId: string }>(sql`
       INSERT INTO ${mobileTaskRuntimeTable}
         (client_id, session_id, session_started_at, revision, device_time_utc, received_time_utc, snapshot_json)
@@ -58,6 +70,12 @@ export class TaskRuntimeRepository {
     snapshot: TaskRuntimeSnapshot,
     now: number
   ): Promise<string[]> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresTaskRuntimeRepository.cancellableTaskIds(
+        snapshot,
+        now
+      );
+
     const taskIds = [
       ...(snapshot.running ? [snapshot.running.taskId] : []),
       ...snapshot.queued.map((item) => item.taskId),

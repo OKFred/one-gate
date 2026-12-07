@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 
 import db from "@hodor/core/db";
@@ -72,6 +74,9 @@ function view(row: MobileNetworkRouting): NetworkRoutingView {
 /** 每设备网络分流配置及状态的 D1 仓库。 */
 export class NetworkRoutingRepository {
   async get(clientId: string): Promise<NetworkRoutingView | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresNetworkRoutingRepository.get(clientId);
+
     const [row] = await db
       .select()
       .from(mobileNetworkRoutingTable)
@@ -83,6 +88,12 @@ export class NetworkRoutingRepository {
     clientId: string,
     actorId: number
   ): Promise<NetworkRoutingView> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresNetworkRoutingRepository.getOrCreate(
+        clientId,
+        actorId
+      );
+
     await db
       .insert(mobileNetworkRoutingTable)
       .values({
@@ -112,6 +123,13 @@ export class NetworkRoutingRepository {
     config: NetworkRoutingConfig,
     actorId: number
   ): Promise<NetworkRoutingView | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresNetworkRoutingRepository.updateConfig(
+        clientId,
+        config,
+        actorId
+      );
+
     const result = await db
       .update(mobileNetworkRoutingTable)
       .set({
@@ -137,6 +155,13 @@ export class NetworkRoutingRepository {
     target: NetworkRoutingTarget | null,
     actorId: number
   ): Promise<NetworkRoutingView | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresNetworkRoutingRepository.beginAction(
+        clientId,
+        target,
+        actorId
+      );
+
     const result = await db
       .update(mobileNetworkRoutingTable)
       .set({
@@ -164,6 +189,13 @@ export class NetworkRoutingRepository {
     generation: number,
     taskId: string
   ): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresNetworkRoutingRepository.attachTask(
+        clientId,
+        generation,
+        taskId
+      );
+
     await db
       .update(mobileNetworkRoutingTable)
       .set({ lastTaskId: taskId, updateTimeUtc: Date.now() })
@@ -180,6 +212,13 @@ export class NetworkRoutingRepository {
     generation: number,
     code: string
   ): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresNetworkRoutingRepository.failDispatch(
+        clientId,
+        generation,
+        code
+      );
+
     await db
       .update(mobileNetworkRoutingTable)
       .set({
@@ -197,6 +236,11 @@ export class NetworkRoutingRepository {
   }
 
   async complete(result: DeviceTaskResultPayload): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresNetworkRoutingRepository.complete(
+        result
+      );
+
     if (
       typeof result.data !== "object" ||
       result.data === null ||
@@ -255,6 +299,11 @@ export class NetworkRoutingRepository {
   async updateRuntimeStatus(
     event: NetworkRoutingStatusEvent
   ): Promise<boolean> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresNetworkRoutingRepository.updateRuntimeStatus(
+        event
+      );
+
     const current = await this.get(event.deviceId);
     if (!current || current.generation !== event.generation) return false;
     const healthy = event.state === "ACTIVE" || event.state === "DISABLED";
@@ -286,6 +335,11 @@ export class NetworkRoutingRepository {
   }
 
   async isPersistentRoutingActive(clientId: string): Promise<boolean> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresNetworkRoutingRepository.isPersistentRoutingActive(
+        clientId
+      );
+
     const [row] = await db
       .select({ id: mobileNetworkRoutingTable.id })
       .from(mobileNetworkRoutingTable)

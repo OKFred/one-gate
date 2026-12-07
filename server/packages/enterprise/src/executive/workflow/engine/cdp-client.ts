@@ -1,5 +1,4 @@
 import {
-  getErrorMessage,
   type CdpCloseEvent,
   type CdpMessageEvent,
   type CdpRequestPayload,
@@ -7,10 +6,13 @@ import {
   type CdpSocketLike,
   type CdpUpgradeResponse,
 } from "./types";
+import { getRuntimeKey } from "hono/adapter";
 
-// 轻量级原生 CDP 客户端封装，基于全局 WebSocket
+// Workers 使用原生升级；Node 的鉴权连接使用支持 headers 的 WebSocket。
 export class CDPClient {
-  private ws: CdpSocketLike | null = null;
+  private ws:
+    CdpSocketLike | InstanceType<typeof import("undici").WebSocket> | null =
+    null;
   private id = 0;
   private pending = new Map<number, (res: CdpResponseMessage) => void>();
 
@@ -22,10 +24,17 @@ export class CDPClient {
   connect(): Promise<void> {
     return new Promise((resolve, reject) => {
       try {
-        console.log(
-          `[Workflow Engine] Connecting to CDP WebSocket: ${this.wsUrl}`
-        );
-        if (this.authToken) {
+        console.log("[Workflow Engine] Connecting to CDP WebSocket");
+        if (this.authToken && getRuntimeKey() === "node") {
+          void import("undici")
+            .then(({ WebSocket }) => {
+              this.ws = new WebSocket(this.wsUrl, {
+                headers: { Authorization: `Bearer ${this.authToken}` },
+              });
+              this.setupHandlers(resolve, reject, false);
+            })
+            .catch(() => reject(new Error("CDP_WEBSOCKET_UNAVAILABLE")));
+        } else if (this.authToken) {
           // 将 wsUrl 转换为 https/http，以绕过本地 Fetch 校验不支持 wss/ws 协议的报错
           let fetchUrl = this.wsUrl;
           if (fetchUrl.startsWith("wss://")) {
@@ -33,9 +42,6 @@ export class CDPClient {
           } else if (fetchUrl.startsWith("ws://")) {
             fetchUrl = fetchUrl.replace(/^ws:\/\//, "http://");
           }
-          console.log(
-            `[Workflow Engine] Fetching upgrade for WebSocket: ${fetchUrl}`
-          );
           globalThis
             .fetch(fetchUrl, {
               headers: {
@@ -57,8 +63,8 @@ export class CDPClient {
               this.ws = ws;
               this.setupHandlers(resolve, reject, true);
             })
-            .catch((err: unknown) => {
-              reject(err);
+            .catch(() => {
+              reject(new Error("CDP_WEBSOCKET_UNAVAILABLE"));
             });
         } else {
           // 自托管模式，使用普通的 globalThis.WebSocket
@@ -67,8 +73,8 @@ export class CDPClient {
           ) as unknown as CdpSocketLike;
           this.setupHandlers(resolve, reject, false);
         }
-      } catch (e: unknown) {
-        return reject(new Error(`WebSocket 初始化失败: ${getErrorMessage(e)}`));
+      } catch {
+        return reject(new Error("CDP_WEBSOCKET_UNAVAILABLE"));
       }
     });
   }
@@ -92,18 +98,13 @@ export class CDPClient {
         resolve();
       };
     }
-    ws.onerror = (err: unknown) => {
-      console.error("[Workflow Engine] WebSocket error detail:", err);
-      const errDetail = getErrorMessage(err);
-      reject(
-        new Error(
-          `WebSocket 连接失败: ${errDetail || "未知错误"}。请检查 CDP 调试地址是否已启动并正确配置。`
-        )
-      );
+    ws.onerror = () => {
+      console.error("[Workflow Engine] CDP WebSocket connection failed");
+      reject(new Error("CDP_WEBSOCKET_UNAVAILABLE"));
     };
     ws.onclose = (event: CdpCloseEvent) => {
       console.warn(
-        `[Workflow Engine] WebSocket closed. code: ${event?.code}, reason: ${event?.reason}, wasClean: ${event?.wasClean}`
+        `[Workflow Engine] WebSocket closed. code: ${event?.code}, wasClean: ${event?.wasClean}`
       );
     };
     ws.onmessage = (event: CdpMessageEvent) => {
@@ -120,8 +121,8 @@ export class CDPClient {
             this.pending.delete(msg.id);
           }
         }
-      } catch (e) {
-        console.error("CDP Message parse error:", e);
+      } catch {
+        console.error("CDP Message parse error");
       }
     };
   }
@@ -212,7 +213,8 @@ async function resolveDebuggerWsUrl(config: ActiveCdpConfig): Promise<string> {
         signal: AbortSignal.timeout(30000),
       });
       if (!res.ok) {
-        throw new Error(`CF API returned ${res.status}: ${await res.text()}`);
+        void res.body?.cancel().catch(() => undefined);
+        throw new Error("CDP_DISCOVERY_UNAVAILABLE");
       }
       const versionData = (await res.json()) as {
         webSocketDebuggerUrl?: string;
@@ -222,10 +224,8 @@ async function resolveDebuggerWsUrl(config: ActiveCdpConfig): Promise<string> {
       } else {
         throw new Error("无法从 HTTP 接口解析出 webSocketDebuggerUrl");
       }
-    } catch (e: unknown) {
-      throw new Error(
-        `连接 CDP 调试地址 ${baseUrl} 失败: ${getErrorMessage(e)}`
-      );
+    } catch {
+      throw new Error("CDP_DISCOVERY_UNAVAILABLE");
     }
     return wsUrl;
   }
@@ -252,8 +252,8 @@ async function resolveDebuggerWsUrl(config: ActiveCdpConfig): Promise<string> {
     } else {
       throw new Error("无法从 HTTP 接口解析出 webSocketDebuggerUrl");
     }
-  } catch (e: unknown) {
-    throw new Error(`连接 CDP 调试地址 ${hostUrl} 失败: ${getErrorMessage(e)}`);
+  } catch {
+    throw new Error("CDP_DISCOVERY_UNAVAILABLE");
   }
 
   return wsUrl;

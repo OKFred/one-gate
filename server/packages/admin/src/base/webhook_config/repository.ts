@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import { and, desc, eq, like, not, or, type SQL } from "drizzle-orm";
 import db from "@hodor/core/db/index";
 import {
@@ -15,6 +17,8 @@ export async function findPage(params: {
   orderBy?: keyof WebhookConfigPOLike;
   descend?: boolean;
 }) {
+  if (isPostgresBackend()) return postgresRepository.findPage(params);
+
   const conditions: SQL<unknown>[] = [];
   if (params.source) {
     conditions.push(eq(webhookConfigTable.source, params.source));
@@ -49,6 +53,8 @@ export async function findPage(params: {
 }
 
 export async function findById(id: number) {
+  if (isPostgresBackend()) return postgresRepository.findById(id);
+
   const rows = await db
     .select()
     .from(webhookConfigTable)
@@ -58,6 +64,9 @@ export async function findById(id: number) {
 }
 
 export async function findPrimaryEnabledBySource(source: string) {
+  if (isPostgresBackend())
+    return postgresRepository.findPrimaryEnabledBySource(source);
+
   const rows = await db
     .select()
     .from(webhookConfigTable)
@@ -73,6 +82,9 @@ export async function findPrimaryEnabledBySource(source: string) {
 }
 
 export async function resetPrimaryFlags(source: string, excludeId?: number) {
+  if (isPostgresBackend())
+    return postgresRepository.resetPrimaryFlags(source, excludeId);
+
   const conditions: SQL<unknown>[] = [eq(webhookConfigTable.source, source)];
   if (excludeId !== undefined) {
     conditions.push(not(eq(webhookConfigTable.id, excludeId)));
@@ -84,6 +96,8 @@ export async function resetPrimaryFlags(source: string, excludeId?: number) {
 }
 
 export async function onInsert(data: WebhookConfigInsertPOLike) {
+  if (isPostgresBackend()) return postgresRepository.onInsert(data);
+
   const rows = await db
     .insert(webhookConfigTable)
     .values(data)
@@ -95,6 +109,8 @@ export async function onUpdate(
   id: number,
   data: Partial<Omit<WebhookConfigInsertPOLike, "id">>
 ) {
+  if (isPostgresBackend()) return postgresRepository.onUpdate(id, data);
+
   const rows = await db
     .update(webhookConfigTable)
     .set(data)
@@ -104,6 +120,8 @@ export async function onUpdate(
 }
 
 export async function onDelete(id: number) {
+  if (isPostgresBackend()) return postgresRepository.onDelete(id);
+
   const rows = await db
     .delete(webhookConfigTable)
     .where(eq(webhookConfigTable.id, id))

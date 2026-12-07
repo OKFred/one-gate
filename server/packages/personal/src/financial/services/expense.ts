@@ -128,7 +128,7 @@ async function onExpenseUpdate(
 ) {
   const { userId, userName } = getActor(userObj);
   const { id, ...data } = params;
-  await financialRepository.updateExpense(id, {
+  await financialRepository.updateExpense(userId, id, {
     ...data,
     updaterId: userId,
     updaterName: userName,
@@ -163,8 +163,11 @@ const expenseDeleteRes = {
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
-async function onExpenseDelete(params: FromSchema<typeof expenseDeleteReq>) {
-  await financialRepository.deleteExpense(params.id);
+async function onExpenseDelete(
+  params: FromSchema<typeof expenseDeleteReq>,
+  userObj: UserObj
+) {
+  await financialRepository.deleteExpense(getActor(userObj).userId, params.id);
   return { success: true };
 }
 

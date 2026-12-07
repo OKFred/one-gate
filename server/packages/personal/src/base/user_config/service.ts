@@ -53,7 +53,7 @@ export function getProvider(namespace: string): IDomainConfigProvider | null {
 
 export async function getMergedConfig(namespace: string, userId: number) {
   const cacheKey = `user_config:${userId}:${namespace}`;
-  const cached = await kv.get(cacheKey, "json");
+  const cached = isPostgresBackend() ? null : await kv.get(cacheKey, "json");
   if (cached) return cached;
 
   const provider = getProvider(namespace);
@@ -78,7 +78,7 @@ export async function getMergedConfig(namespace: string, userId: number) {
     finalConfig = { ...defaultValues, ...parsedValue };
   }
 
-  await kv.put(cacheKey, finalConfig);
+  if (!isPostgresBackend()) await kv.put(cacheKey, finalConfig);
   return finalConfig;
 }
 

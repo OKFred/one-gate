@@ -1,7 +1,18 @@
+import {
+  BusinessError,
+  BusinessErrorCode,
+} from "@hodor/core/middleware/errorHandler/businessError";
 import type { UserObj } from "@hodor/core/types/app";
 
 export function getActor(userObj: UserObj) {
-  const userId = Number(userObj.id || userObj.userId || 0);
+  if (!userObj) throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
+  if (
+    userObj.principal?.kind !== "user" ||
+    !Number.isSafeInteger(userObj.principal.userId) ||
+    userObj.principal.userId <= 0
+  )
+    throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
+  const userId = userObj.principal.userId;
   const userName =
     (userObj as unknown as { nickname?: string }).nickname ||
     userObj.username ||

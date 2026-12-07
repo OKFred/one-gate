@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import db from "@hodor/core/db/index";
 import { cronTable, cronLogTable, type CronPOLike } from "./model";
 import {
@@ -50,6 +52,8 @@ export async function findPage(params: {
   keyword?: string;
   status?: boolean;
 }) {
+  if (isPostgresBackend()) return postgresRepository.findPage(params);
+
   const { pageNo, pageSize, orderBy = "id", descend = true } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField = cronTable[orderBy] || cronTable.id;
@@ -77,6 +81,8 @@ export async function findPage(params: {
 }
 
 export async function findById(id: number) {
+  if (isPostgresBackend()) return postgresRepository.findById(id);
+
   const rows = await db
     .select()
     .from(cronTable)
@@ -86,6 +92,8 @@ export async function findById(id: number) {
 }
 
 export async function onInsert(data: InferInsertModel<typeof cronTable>) {
+  if (isPostgresBackend()) return postgresRepository.onInsert(data);
+
   const result = await db
     .insert(cronTable)
     .values(data)
@@ -97,6 +105,8 @@ export async function onUpdate(
   id: number,
   data: Partial<Omit<InferInsertModel<typeof cronTable>, "id">>
 ) {
+  if (isPostgresBackend()) return postgresRepository.onUpdate(id, data);
+
   const result = await db
     .update(cronTable)
     .set(data)
@@ -106,6 +116,8 @@ export async function onUpdate(
 }
 
 export async function onDelete(id: number) {
+  if (isPostgresBackend()) return postgresRepository.onDelete(id);
+
   const deletedCron = await db
     .delete(cronTable)
     .where(eq(cronTable.id, id))
@@ -122,6 +134,8 @@ export async function findLogsPage(params: {
   pageNo: number;
   pageSize: number;
 }) {
+  if (isPostgresBackend()) return postgresRepository.findLogsPage(params);
+
   const { jobId, pageNo, pageSize } = params;
   const offset = (pageNo - 1) * pageSize;
 
@@ -147,6 +161,8 @@ export async function findLogsPage(params: {
 }
 
 export async function findPendingJobs(now: number) {
+  if (isPostgresBackend()) return postgresRepository.findPendingJobs(now);
+
   return await db
     .select()
     .from(cronTable)
@@ -164,6 +180,14 @@ export async function optimisticLockUpdateJob(
   nextRunTime: number,
   expectedNextRunTime: number | null
 ) {
+  if (isPostgresBackend())
+    return postgresRepository.optimisticLockUpdateJob(
+      jobId,
+      now,
+      nextRunTime,
+      expectedNextRunTime
+    );
+
   const updateRes = await db
     .update(cronTable)
     .set({
@@ -185,5 +209,7 @@ export async function optimisticLockUpdateJob(
 }
 
 export async function addCronLog(data: InferInsertModel<typeof cronLogTable>) {
+  if (isPostgresBackend()) return postgresRepository.addCronLog(data);
+
   await db.insert(cronLogTable).values(data);
 }

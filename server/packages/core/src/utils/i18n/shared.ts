@@ -1,5 +1,6 @@
 import { kv } from "../../middleware/cache/index.js";
 import { findByKeyAndLang } from "../../../../admin/src/i18n/translation/repository";
+import { isPostgresBackend } from "../../db/postgresql/runtime";
 
 /**
  * 占位符替换函数
@@ -32,7 +33,9 @@ export async function getTranslation(
 
   try {
     // 1. 尝试从 KV 缓存获取
-    const cachedValue = await kv.get<string>(cacheKey);
+    const cachedValue = isPostgresBackend()
+      ? null
+      : await kv.get<string>(cacheKey);
     if (cachedValue !== null) {
       return interpolate(cachedValue, params);
     }
@@ -46,7 +49,7 @@ export async function getTranslation(
 
     if (match && match.tValue) {
       // 3. 查到结果，回填缓存并返回
-      await kv.put(cacheKey, match.tValue as string);
+      if (!isPostgresBackend()) await kv.put(cacheKey, match.tValue as string);
       return interpolate(match.tValue as string, params);
     }
   } catch (error) {

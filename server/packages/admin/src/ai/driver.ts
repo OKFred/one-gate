@@ -46,7 +46,11 @@ export interface AiEmbeddingResult {
 }
 
 interface WorkersAiBinding {
-  run(model: string, input: Record<string, unknown>): Promise<unknown>;
+  run(
+    model: string,
+    input: Record<string, unknown>,
+    options?: { signal?: AbortSignal }
+  ): Promise<unknown>;
 }
 
 interface WorkersAiChatResponse {
@@ -58,11 +62,6 @@ interface WorkersAiChatResponse {
     completion_tokens?: number;
     total_tokens?: number;
   };
-}
-
-interface WorkersAiEmbeddingResponse {
-  shape?: number[];
-  data?: number[][];
 }
 
 function isWorkersAiBinding(value: unknown): value is WorkersAiBinding {
@@ -245,37 +244,144 @@ export async function runAiEmbedding(
   text: string | string[],
   model = "@cf/baai/bge-base-en-v1.5"
 ): Promise<AiEmbeddingResult> {
-  const textArray = Array.isArray(text) ? text : [text];
+  const textArray = Array.isArray(text) ? [...text] : [text];
   const aiBinding = getAiBinding();
-
-  if (aiBinding && typeof aiBinding.run === "function") {
-    try {
-      const response = (await aiBinding.run(model, {
-        text: textArray,
-      })) as WorkersAiEmbeddingResponse;
-      return {
-        shape: response.shape || [
-          textArray.length,
-          response.data?.[0]?.length || 0,
-        ],
-        data: response.data || [],
-      };
-    } catch (err) {
-      console.warn("Workers AI Embedding execution failed:", err);
-    }
+  const accountId = aiBinding ? undefined : getEnv("CLOUDFLARE_ACCOUNT_ID");
+  const apiToken = aiBinding ? undefined : getEnv("CLOUDFLARE_API_TOKEN");
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let restResponse: Response | undefined;
+  try {
+    if (
+      !textArray.length ||
+      textArray.some((value) => typeof value !== "string" || !value.trim()) ||
+      !/^@[A-Za-z0-9_-]+\/[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(
+        model
+      ) ||
+      (!aiBinding &&
+        (!accountId || !/^[a-f0-9]{32}$/i.test(accountId) || !apiToken))
+    )
+      throw new Error();
+    const response = await Promise.race([
+      aiBinding
+        ? aiBinding.run(
+            model,
+            { text: textArray },
+            { signal: controller.signal }
+          )
+        : (async () => {
+            restResponse = await fetch(
+              `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${apiToken}`,
+                },
+                body: JSON.stringify({ text: textArray }),
+                signal: controller.signal,
+                redirect: "manual",
+              }
+            );
+            if (restResponse.status !== 200) throw new Error();
+            const raw = await readEmbeddingResponse(
+              restResponse,
+              controller.signal
+            );
+            if (
+              !raw ||
+              typeof raw !== "object" ||
+              !("success" in raw) ||
+              raw.success !== true ||
+              !("result" in raw)
+            )
+              throw new Error();
+            return raw.result;
+          })(),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error());
+        }, 30000);
+      }),
+    ]);
+    return validateEmbeddingResult(response, textArray.length);
+  } catch {
+    throw new BusinessError("errorHandler.ai.search.embeddingUnavailable");
+  } finally {
+    clearTimeout(timer);
+    if (restResponse?.body && !restResponse.bodyUsed)
+      void restResponse.body.cancel().catch(() => undefined);
   }
+}
 
-  // Pure fallback: return pseudo-vectors if embedding engine is absent in Node.js
-  const fallbackVectors = textArray.map((t) => {
-    const vec: number[] = new Array(64).fill(0);
-    for (let i = 0; i < t.length; i++) {
-      vec[i % 64] += t.charCodeAt(i) / 255;
-    }
-    return vec;
-  });
+function validateEmbeddingResult(
+  value: unknown,
+  rows: number
+): AiEmbeddingResult {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("data" in value) ||
+    !Array.isArray(value.data)
+  )
+    throw new Error();
+  const data: unknown[] = value.data;
+  const columns = Array.isArray(data[0]) ? data[0].length : 0;
+  if (
+    data.length !== rows ||
+    !columns ||
+    !data.every(
+      (vector) =>
+        Array.isArray(vector) &&
+        vector.length === columns &&
+        vector.every(
+          (item: unknown) => typeof item === "number" && Number.isFinite(item)
+        )
+    )
+  )
+    throw new Error();
+  if (
+    "shape" in value &&
+    value.shape !== undefined &&
+    (!Array.isArray(value.shape) ||
+      value.shape.length !== 2 ||
+      value.shape[0] !== rows ||
+      value.shape[1] !== columns)
+  )
+    throw new Error();
+  return { shape: [rows, columns], data: data as number[][] };
+}
 
-  return {
-    shape: [textArray.length, 64],
-    data: fallbackVectors,
+async function readEmbeddingResponse(
+  response: Response,
+  signal: AbortSignal
+): Promise<unknown> {
+  const limit = 16 * 1024 * 1024;
+  if (
+    !response.body ||
+    Number(response.headers.get("content-length") || 0) > limit
+  )
+    throw new Error();
+  const reader = response.body.getReader();
+  const cancel = () => {
+    void reader.cancel().catch(() => undefined);
   };
+  signal.addEventListener("abort", cancel, { once: true });
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = "";
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      bytes += chunk.value.byteLength;
+      if (bytes > limit) throw new Error();
+      text += decoder.decode(chunk.value, { stream: true });
+    }
+    return JSON.parse(text + decoder.decode()) as unknown;
+  } finally {
+    signal.removeEventListener("abort", cancel);
+    cancel();
+  }
 }

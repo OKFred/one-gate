@@ -1,0 +1,1 @@
+These are public synthetic localhost certificates and keys for isolated Node TLS tests. They have no access to external services. The CA signing key is not retained. Docker build contexts exclude PEM files.

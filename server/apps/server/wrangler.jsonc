@@ -44,6 +44,7 @@
     "VERSION": "local-development",
     // Set your own account ID when using the AI REST fallback.
     "CLOUDFLARE_ACCOUNT_ID": "",
+    "R2_BUCKET_NAME": "hodor",
     "MOBILE_OPS_ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:5174,http://localhost:5175",
   },
 

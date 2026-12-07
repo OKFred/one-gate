@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import { eq, like, and, desc, sql } from "drizzle-orm";
 import db from "@hodor/core/db";
 import {
@@ -11,6 +13,9 @@ export class MobileAppVersionRepository {
   async add(
     data: MobileAppVersionAddVOLike & { creatorId: number }
   ): Promise<number> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileAppVersionRepository.add(data);
+
     const [result] = await db
       .insert(mobileAppVersionTable)
       .values(data)
@@ -21,6 +26,9 @@ export class MobileAppVersionRepository {
   async update(
     data: MobileAppVersionUpdateVOLike & { updaterId: number }
   ): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileAppVersionRepository.update(data);
+
     await db
       .update(mobileAppVersionTable)
       .set({
@@ -31,12 +39,18 @@ export class MobileAppVersionRepository {
   }
 
   async delete(id: number): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileAppVersionRepository.delete(id);
+
     await db
       .delete(mobileAppVersionTable)
       .where(eq(mobileAppVersionTable.id, id));
   }
 
   async getById(id: number): Promise<MobileAppVersionPOLike | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileAppVersionRepository.getById(id);
+
     const [result] = await db
       .select()
       .from(mobileAppVersionTable)
@@ -48,6 +62,12 @@ export class MobileAppVersionRepository {
     appId: number,
     versionCode: number
   ): Promise<MobileAppVersionPOLike | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileAppVersionRepository.getByAppIdAndVersionCode(
+        appId,
+        versionCode
+      );
+
     const [result] = await db
       .select()
       .from(mobileAppVersionTable)
@@ -69,6 +89,9 @@ export class MobileAppVersionRepository {
     orderBy?: keyof MobileAppVersionPOLike;
     descend?: boolean;
   }) {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileAppVersionRepository.list(params);
+
     const { pageNo, pageSize, appId, keyword, isEnabled, orderBy, descend } =
       params;
     const conditions = [];

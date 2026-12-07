@@ -1,3 +1,7 @@
+import {
+  BusinessError,
+  BusinessErrorCode,
+} from "@hodor/core/middleware/errorHandler/businessError";
 import type { FromSchema, JSONSchema } from "json-schema-to-ts";
 import type { UserObj, RequiredKeys } from "@hodor/core/types/app";
 import {
@@ -15,6 +19,17 @@ import {
   SocialRelationPO,
   type SocialContactPOLike,
 } from "./model.js";
+
+function ownerId(actor: UserObj | undefined): number {
+  if (!actor) throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
+  if (
+    actor.principal?.kind !== "user" ||
+    !Number.isSafeInteger(actor.principal.userId) ||
+    actor.principal.userId <= 0
+  )
+    throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
+  return actor.principal.userId;
+}
 
 const contactListReq = {
   type: "object",
@@ -43,7 +58,7 @@ async function onContactList(
   params: FromSchema<typeof contactListReq>,
   userObj: UserObj
 ) {
-  const userId = Number(userObj.id || userObj.userId || 0);
+  const userId = ownerId(userObj);
   const { total, list } = await socialRepository.findContactPage({
     ...params,
     creatorId: userId,
@@ -85,7 +100,7 @@ async function onContactAdd(
   params: FromSchema<typeof contactAddReq>,
   userObj: UserObj
 ) {
-  const userId = Number(userObj.id || userObj.userId || 0);
+  const userId = ownerId(userObj);
   const userName =
     (userObj as unknown as { nickname?: string }).nickname ||
     userObj.username ||
@@ -134,13 +149,13 @@ async function onContactUpdate(
   params: FromSchema<typeof contactUpdateReq>,
   userObj: UserObj
 ) {
-  const userId = Number(userObj.id || userObj.userId || 0);
+  const userId = ownerId(userObj);
   const userName =
     (userObj as unknown as { nickname?: string }).nickname ||
     userObj.username ||
     "User";
   const { id, ...data } = params;
-  await socialRepository.updateContact(id, {
+  await socialRepository.updateContact(userId, id, {
     ...data,
     updaterId: userId,
     updaterName: userName,
@@ -171,8 +186,11 @@ const contactDeleteRes = {
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
-async function onContactDelete(params: FromSchema<typeof contactDeleteReq>) {
-  await socialRepository.deleteContact(params.id);
+async function onContactDelete(
+  params: FromSchema<typeof contactDeleteReq>,
+  userObj: UserObj
+) {
+  await socialRepository.deleteContact(ownerId(userObj), params.id);
   return { success: true };
 }
 
@@ -215,7 +233,7 @@ const graphRes = {
 } as const satisfies JSONSchema;
 
 async function onGraph(_params: FromSchema<typeof graphReq>, userObj: UserObj) {
-  const userId = Number(userObj.id || userObj.userId || 0);
+  const userId = ownerId(userObj);
   return await socialRepository.getGraphData(userId);
 }
 

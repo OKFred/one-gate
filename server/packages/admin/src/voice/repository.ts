@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import db from "@hodor/core/db/index";
 import { voiceSessionLogTable } from "./model.js";
 import { desc, eq, count, and, type SQL } from "drizzle-orm";
@@ -19,6 +21,8 @@ export type VoiceSessionLogSelect = InferSelectModel<
 export async function insertSessionLog(
   data: VoiceSessionLogInsert
 ): Promise<number> {
+  if (isPostgresBackend()) return postgresRepository.insertSessionLog(data);
+
   const result = await db
     .insert(voiceSessionLogTable)
     .values(data)
@@ -35,6 +39,9 @@ export async function insertSessionLog(
 export async function findSessionByMeetingId(
   meetingId: string
 ): Promise<VoiceSessionLogSelect | undefined> {
+  if (isPostgresBackend())
+    return postgresRepository.findSessionByMeetingId(meetingId);
+
   const rows = await db
     .select()
     .from(voiceSessionLogTable)
@@ -57,6 +64,9 @@ export async function updateSessionLog(
     updateTimeUtc?: number;
   }
 ): Promise<void> {
+  if (isPostgresBackend())
+    return postgresRepository.updateSessionLog(meetingId, fields);
+
   await db
     .update(voiceSessionLogTable)
     .set(fields)
@@ -75,6 +85,8 @@ export async function findSessionPage(params: {
   status?: string | null;
   creatorId?: number;
 }): Promise<{ list: VoiceSessionLogSelect[]; total: number }> {
+  if (isPostgresBackend()) return postgresRepository.findSessionPage(params);
+
   const { page, pageSize, status, creatorId } = params;
   const offset = (page - 1) * pageSize;
 

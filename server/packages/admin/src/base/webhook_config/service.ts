@@ -13,6 +13,10 @@ import {
   BusinessErrorCode,
 } from "@hodor/core/middleware/errorHandler/businessError/index";
 import * as repository from "./repository.js";
+import {
+  isPostgresBackend,
+  withPostgresTransaction,
+} from "@hodor/core/db/postgresql/runtime";
 
 const S = adminBaseWebhookConfigBackendSchemas;
 
@@ -60,42 +64,52 @@ async function onList(params: FromSchema<typeof S.listReq>) {
 }
 
 async function onAdd(params: FromSchema<typeof S.addReq>, userObj: UserObj) {
-  const source = normalizeSource(params.source);
-  if (params.isPrimary) await repository.resetPrimaryFlags(source);
-  return repository.onInsert({
-    ...params,
-    source,
-    url: validateWebhookUrl(params.url),
-    creatorId: userObj.userId,
-  });
+  const save = async () => {
+    const source = normalizeSource(params.source);
+    if (params.isPrimary) await repository.resetPrimaryFlags(source);
+    return repository.onInsert({
+      ...params,
+      source,
+      url: validateWebhookUrl(params.url),
+      creatorId: userObj.userId,
+    });
+  };
+  return isPostgresBackend()
+    ? withPostgresTransaction(save, { write: true })
+    : save();
 }
 
 async function onUpdate(
   params: FromSchema<typeof S.updateReq>,
   userObj: UserObj
 ) {
-  const existing = await repository.findById(params.id);
-  preventEmpty(existing);
-  const source = params.source
-    ? normalizeSource(params.source)
-    : existing.source;
-  const targetIsPrimary = params.isPrimary ?? existing.isPrimary;
-  if (
-    targetIsPrimary &&
-    (params.isPrimary === true || source !== existing.source)
-  ) {
-    await repository.resetPrimaryFlags(source, params.id);
-  }
-  const { id, ...rest } = params;
-  const row = await repository.onUpdate(id, {
-    ...rest,
-    source,
-    url: params.url ? validateWebhookUrl(params.url) : undefined,
-    updaterId: userObj.userId,
-    updateTimeUtc: Date.now(),
-  });
-  preventEmpty(row);
-  return row.id;
+  const save = async () => {
+    const existing = await repository.findById(params.id);
+    preventEmpty(existing);
+    const source = params.source
+      ? normalizeSource(params.source)
+      : existing.source;
+    const targetIsPrimary = params.isPrimary ?? existing.isPrimary;
+    if (
+      targetIsPrimary &&
+      (params.isPrimary === true || source !== existing.source)
+    ) {
+      await repository.resetPrimaryFlags(source, params.id);
+    }
+    const { id, ...rest } = params;
+    const row = await repository.onUpdate(id, {
+      ...rest,
+      source,
+      url: params.url ? validateWebhookUrl(params.url) : undefined,
+      updaterId: userObj.userId,
+      updateTimeUtc: Date.now(),
+    });
+    preventEmpty(row);
+    return row.id;
+  };
+  return isPostgresBackend()
+    ? withPostgresTransaction(save, { write: true })
+    : save();
 }
 
 async function onDetail(params: FromSchema<typeof S.getReq>) {

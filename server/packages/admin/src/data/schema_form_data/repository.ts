@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import db from "@hodor/core/db/index";
 import { schemaFormDataTable, type SchemaFormDataPOLike } from "./model";
 import { schemaFormTable } from "../schema_form/model";
@@ -46,6 +48,11 @@ export class SchemaFormDataRepository {
     pageNo: number;
     pageSize: number;
   }) {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormDataRepository.findPage(
+        params
+      );
+
     const {
       formCode,
       businessId,
@@ -79,6 +86,9 @@ export class SchemaFormDataRepository {
   }
 
   async findById(id: number): Promise<SchemaFormDataPOLike | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormDataRepository.findById(id);
+
     const rows = await db
       .select()
       .from(schemaFormDataTable)
@@ -91,6 +101,12 @@ export class SchemaFormDataRepository {
     formCode: string,
     businessId: number
   ): Promise<SchemaFormDataPOLike | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormDataRepository.findByFormCodeAndBusinessId(
+        formCode,
+        businessId
+      );
+
     const rows = await db
       .select()
       .from(schemaFormDataTable)
@@ -107,6 +123,11 @@ export class SchemaFormDataRepository {
   async findFormConfig(
     formCode: string
   ): Promise<{ schemaData: string } | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormDataRepository.findFormConfig(
+        formCode
+      );
+
     const formConfigs = await db
       .select({ schemaData: schemaFormTable.schemaData })
       .from(schemaFormTable)
@@ -126,6 +147,9 @@ export class SchemaFormDataRepository {
       "id" | "createTimeUtc" | "updateTimeUtc"
     >
   ): Promise<number> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormDataRepository.onInsert(data);
+
     const res = await db
       .insert(schemaFormDataTable)
       .values({
@@ -145,6 +169,12 @@ export class SchemaFormDataRepository {
       >
     >
   ): Promise<number> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormDataRepository.onUpdate(
+        id,
+        data
+      );
+
     const res = await db
       .update(schemaFormDataTable)
       .set({
@@ -157,6 +187,9 @@ export class SchemaFormDataRepository {
   }
 
   async onDelete(id: number): Promise<number> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresSchemaFormDataRepository.onDelete(id);
+
     const res = await db
       .delete(schemaFormDataTable)
       .where(eq(schemaFormDataTable.id, id))

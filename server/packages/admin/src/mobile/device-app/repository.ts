@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import { eq, and, desc, sql } from "drizzle-orm";
 import db from "@hodor/core/db";
 import {
@@ -12,6 +14,9 @@ export class MobileDeviceAppRepository {
   async add(
     data: MobileDeviceAppAddVOLike & { creatorId: number }
   ): Promise<number> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileDeviceAppRepository.add(data);
+
     const [result] = await db
       .insert(mobileDeviceAppTable)
       .values(data)
@@ -22,6 +27,9 @@ export class MobileDeviceAppRepository {
   async update(
     data: MobileDeviceAppUpdateVOLike & { updaterId: number }
   ): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileDeviceAppRepository.update(data);
+
     await db
       .update(mobileDeviceAppTable)
       .set({
@@ -34,6 +42,9 @@ export class MobileDeviceAppRepository {
   async upsert(
     data: MobileDeviceAppAddVOLike & { creatorId: number; updaterId: number }
   ): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileDeviceAppRepository.upsert(data);
+
     const existing = await this.getByClientIdAndAppId(
       data.clientId,
       data.appId
@@ -53,12 +64,18 @@ export class MobileDeviceAppRepository {
   }
 
   async delete(id: number): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileDeviceAppRepository.delete(id);
+
     await db
       .delete(mobileDeviceAppTable)
       .where(eq(mobileDeviceAppTable.id, id));
   }
 
   async getById(id: number): Promise<MobileDeviceAppPOLike | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileDeviceAppRepository.getById(id);
+
     const [result] = await db
       .select()
       .from(mobileDeviceAppTable)
@@ -70,6 +87,12 @@ export class MobileDeviceAppRepository {
     clientId: string,
     appId: number
   ): Promise<MobileDeviceAppPOLike | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileDeviceAppRepository.getByClientIdAndAppId(
+        clientId,
+        appId
+      );
+
     const [result] = await db
       .select()
       .from(mobileDeviceAppTable)
@@ -91,6 +114,9 @@ export class MobileDeviceAppRepository {
     orderBy?: keyof MobileDeviceAppPOLike;
     descend?: boolean;
   }) {
+    if (isPostgresBackend())
+      return postgresRepository.postgresMobileDeviceAppRepository.list(params);
+
     const {
       pageNo,
       pageSize,

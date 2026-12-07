@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import db from "@hodor/core/db/index";
 import { mailRecipientTable, type MailRecipientPOLike } from "./model";
 import { eq, asc, desc, count, and, like, type SQL } from "drizzle-orm";
@@ -6,6 +8,8 @@ import type { InferInsertModel } from "drizzle-orm";
 export async function insertRecipient(
   data: InferInsertModel<typeof mailRecipientTable>
 ) {
+  if (isPostgresBackend()) return postgresRepository.insertRecipient(data);
+
   const result = await db
     .insert(mailRecipientTable)
     .values(data)
@@ -17,6 +21,8 @@ export async function updateRecipient(
   id: number,
   data: Partial<InferInsertModel<typeof mailRecipientTable>>
 ) {
+  if (isPostgresBackend()) return postgresRepository.updateRecipient(id, data);
+
   const result = await db
     .update(mailRecipientTable)
     .set({
@@ -29,6 +35,8 @@ export async function updateRecipient(
 }
 
 export async function deleteRecipient(id: number) {
+  if (isPostgresBackend()) return postgresRepository.deleteRecipient(id);
+
   const result = await db
     .delete(mailRecipientTable)
     .where(eq(mailRecipientTable.id, id))
@@ -37,6 +45,8 @@ export async function deleteRecipient(id: number) {
 }
 
 export async function findRecipientById(id: number) {
+  if (isPostgresBackend()) return postgresRepository.findRecipientById(id);
+
   const rows = await db
     .select()
     .from(mailRecipientTable)
@@ -94,6 +104,8 @@ export async function findRecipientPage(params: {
   remoteLoginWarn?: boolean;
   marketingEdm?: boolean;
 }) {
+  if (isPostgresBackend()) return postgresRepository.findRecipientPage(params);
+
   const { pageNo, pageSize, orderBy = "id", descend = true } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField = mailRecipientTable[orderBy] || mailRecipientTable.id;
@@ -118,6 +130,9 @@ export async function findRecipientPage(params: {
 }
 
 export async function findUserRecipientPreference(userId: number) {
+  if (isPostgresBackend())
+    return postgresRepository.findUserRecipientPreference(userId);
+
   const rows = await db
     .select()
     .from(mailRecipientTable)

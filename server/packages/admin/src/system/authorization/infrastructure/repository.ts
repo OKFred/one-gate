@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import db from "@hodor/core/db/index";
 import { and, eq } from "drizzle-orm";
 import type { AuthorizationConnectionRepositoryPort } from "../application/ports.js";
@@ -31,6 +33,9 @@ function toConnection(
 
 export class DrizzleAuthorizationConnectionRepository implements AuthorizationConnectionRepositoryPort {
   async findConnection(): Promise<AuthorizationConnection | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleAuthorizationConnectionRepository.findConnection();
+
     const rows = await db
       .select()
       .from(authorizationConnectionTable)
@@ -42,6 +47,11 @@ export class DrizzleAuthorizationConnectionRepository implements AuthorizationCo
   async saveDraft(
     input: Parameters<AuthorizationConnectionRepositoryPort["saveDraft"]>[0]
   ): Promise<AuthorizationConnection | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleAuthorizationConnectionRepository.saveDraft(
+        input
+      );
+
     const nextVersion = input.expectedVersion + 1;
     if (input.expectedVersion === 0) {
       const rows = await db
@@ -98,6 +108,11 @@ export class DrizzleAuthorizationConnectionRepository implements AuthorizationCo
   async markReady(
     input: Parameters<AuthorizationConnectionRepositoryPort["markReady"]>[0]
   ): Promise<AuthorizationConnection | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleAuthorizationConnectionRepository.markReady(
+        input
+      );
+
     const rows = await db
       .update(authorizationConnectionTable)
       .set({
@@ -121,6 +136,11 @@ export class DrizzleAuthorizationConnectionRepository implements AuthorizationCo
   async disable(
     input: Parameters<AuthorizationConnectionRepositoryPort["disable"]>[0]
   ): Promise<AuthorizationConnection | null> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDrizzleAuthorizationConnectionRepository.disable(
+        input
+      );
+
     const rows = await db
       .update(authorizationConnectionTable)
       .set({

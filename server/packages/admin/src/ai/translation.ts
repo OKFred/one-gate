@@ -108,7 +108,16 @@ export const aiTranslations = {
       },
     },
   ],
-  "admin.ai.search": [],
+  "admin.ai.search": [
+    {
+      application: "backend",
+      tKey: "errorHandler.ai.search.embeddingUnavailable",
+      langCodes: {
+        "zh-CN": "文本向量服务暂不可用，请稍后重试",
+        "en-US": "Text embedding service is unavailable. Retry later.",
+      },
+    },
+  ],
 } satisfies Record<
   Extract<BusinessKey, "admin.ai.config" | "admin.ai.chat" | "admin.ai.search">,
   TranslationInputItem[]

@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import db from "@hodor/core/db/index";
 import { mailAccountTable, type MailAccountPOLike } from "./model";
 import {
@@ -40,6 +42,8 @@ export async function findPageAll(params: {
   keyword?: string;
   isEnabled?: boolean;
 }) {
+  if (isPostgresBackend()) return postgresRepository.findPageAll(params);
+
   const { orderBy = "id", descend = true } = params;
   const orderField = mailAccountTable[orderBy] || mailAccountTable.id;
   const maxLimit = 10000;
@@ -70,6 +74,8 @@ export async function findPage(params: {
   keyword?: string;
   isEnabled?: boolean;
 }) {
+  if (isPostgresBackend()) return postgresRepository.findPage(params);
+
   const { pageNo, pageSize, orderBy = "id", descend = true } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField = mailAccountTable[orderBy] || mailAccountTable.id;
@@ -97,6 +103,8 @@ export async function findPage(params: {
 }
 
 export async function findById(id: number) {
+  if (isPostgresBackend()) return postgresRepository.findById(id);
+
   const rows = await db
     .select()
     .from(mailAccountTable)
@@ -106,6 +114,8 @@ export async function findById(id: number) {
 }
 
 export async function getMailAccountsByIds(ids: number[]) {
+  if (isPostgresBackend()) return postgresRepository.getMailAccountsByIds(ids);
+
   if (ids.length === 0) return [];
   const rows = await db
     .select({
@@ -122,6 +132,8 @@ import type { InferInsertModel } from "drizzle-orm";
 export async function onInsert(
   data: InferInsertModel<typeof mailAccountTable>
 ) {
+  if (isPostgresBackend()) return postgresRepository.onInsert(data);
+
   const result = await db
     .insert(mailAccountTable)
     .values(data)
@@ -133,6 +145,8 @@ export async function onUpdate(
   id: number,
   data: Partial<Omit<InferInsertModel<typeof mailAccountTable>, "id">>
 ) {
+  if (isPostgresBackend()) return postgresRepository.onUpdate(id, data);
+
   const result = await db
     .update(mailAccountTable)
     .set(data)
@@ -142,6 +156,8 @@ export async function onUpdate(
 }
 
 export async function onDelete(id: number) {
+  if (isPostgresBackend()) return postgresRepository.onDelete(id);
+
   const result = await db
     .delete(mailAccountTable)
     .where(eq(mailAccountTable.id, id))

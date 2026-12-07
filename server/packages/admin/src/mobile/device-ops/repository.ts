@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import { and, count, desc, eq, lte, sql } from "drizzle-orm";
 
 import db from "@hodor/core/db";
@@ -13,6 +15,9 @@ import {
 export class DeviceOpsRepository {
   /** Expire active sessions whose deadlines have elapsed. */
   async expireSessions(now: number): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDeviceOpsRepository.expireSessions(now);
+
     await db
       .update(mobileDeviceOpsSessionTable)
       .set({
@@ -39,6 +44,11 @@ export class DeviceOpsRepository {
     actorName: string;
     expiresAtUtc: number;
   }): Promise<MobileDeviceOpsSession> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDeviceOpsRepository.createSession(
+        input
+      );
+
     await this.expireSessions(Date.now());
     const [row] = await db
       .insert(mobileDeviceOpsSessionTable)
@@ -55,6 +65,11 @@ export class DeviceOpsRepository {
   async getSession(
     sessionId: string
   ): Promise<MobileDeviceOpsSession | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDeviceOpsRepository.getSession(
+        sessionId
+      );
+
     const [row] = await db
       .select()
       .from(mobileDeviceOpsSessionTable)
@@ -68,6 +83,9 @@ export class DeviceOpsRepository {
     pageNo: number;
     pageSize: number;
   }): Promise<{ list: MobileDeviceOpsSession[]; total: number }> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDeviceOpsRepository.listSessions(input);
+
     const where = input.clientId
       ? eq(mobileDeviceOpsSessionTable.clientId, input.clientId)
       : undefined;
@@ -97,6 +115,12 @@ export class DeviceOpsRepository {
       terminal?: boolean;
     }
   ): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDeviceOpsRepository.updateSession(
+        sessionId,
+        input
+      );
+
     const now = Date.now();
     await db
       .update(mobileDeviceOpsSessionTable)
@@ -120,6 +144,9 @@ export class DeviceOpsRepository {
     pageNo: number;
     pageSize: number;
   }): Promise<{ list: MobileDeviceOpsAudit[]; total: number }> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDeviceOpsRepository.listAudits(input);
+
     const where = input.sessionId
       ? eq(mobileDeviceOpsAuditTable.sessionId, input.sessionId)
       : input.clientId
@@ -141,6 +168,9 @@ export class DeviceOpsRepository {
 
   /** Get an encrypted audit row. */
   async getAudit(id: number): Promise<MobileDeviceOpsAudit | undefined> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDeviceOpsRepository.getAudit(id);
+
     const [row] = await db
       .select()
       .from(mobileDeviceOpsAuditTable)
@@ -150,6 +180,11 @@ export class DeviceOpsRepository {
 
   /** Delete encrypted operations audits after the retention period. */
   async cleanupAudits(before: number): Promise<void> {
+    if (isPostgresBackend())
+      return postgresRepository.postgresDeviceOpsRepository.cleanupAudits(
+        before
+      );
+
     await db
       .delete(mobileDeviceOpsAuditTable)
       .where(lte(mobileDeviceOpsAuditTable.createTimeUtc, before));

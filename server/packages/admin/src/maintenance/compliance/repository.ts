@@ -1,3 +1,5 @@
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import * as postgresRepository from "./repository.pg";
 import db from "@hodor/core/db/index";
 import { complianceArchiveTable, type ComplianceArchivePOLike } from "./model";
 import { eq, and, like, count, desc, asc, type SQL } from "drizzle-orm";
@@ -59,6 +61,8 @@ export async function findPage(params: {
   deleteType?: string;
   restorable?: boolean;
 }) {
+  if (isPostgresBackend()) return postgresRepository.findPage(params);
+
   const { pageNo, pageSize, orderBy = "id", descend = true } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField =
@@ -89,6 +93,8 @@ export async function findPage(params: {
 export async function onInsert(
   data: InferInsertModel<typeof complianceArchiveTable>
 ) {
+  if (isPostgresBackend()) return postgresRepository.onInsert(data);
+
   const result = await db
     .insert(complianceArchiveTable)
     .values(data)
