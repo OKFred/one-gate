@@ -18,6 +18,18 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the Node image from public sources
+        run: docker build --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-backend:$GITHUB_SHA" --file server/Dockerfile .
+      - name: Build the shared frontend image from public sources
+        run: docker build --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-frontend:$GITHUB_SHA" --file platform/Dockerfile .
+
   postgresql:
     runs-on: ubuntu-latest
     timeout-minutes: 15
