@@ -226,8 +226,14 @@ describe("hybrid PostgreSQL schema coverage", () => {
     );
     const actual = tables.map((table) => pgConfig(table).name);
     expect(new Set(actual).size).toBe(actual.length);
+    const infrastructure = [
+      "one_gate_write_guard",
+      "one_gate_background_lease",
+      "one_gate_job_execution",
+    ];
+    expect(infrastructure.every((name) => actual.includes(name))).toBe(true);
     expect(
-      actual.filter((name) => name !== "one_gate_write_guard").sort()
+      actual.filter((name) => !infrastructure.includes(name)).sort()
     ).toEqual(expected);
     for (const table of tables) {
       const config = pgConfig(table);
