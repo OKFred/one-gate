@@ -12,6 +12,8 @@
     "build:enterprise": "pnpm --filter @hodor/web-enterprise build",
     "build:personal": "pnpm --filter @hodor/web-personal build",
     "build:all": "pnpm --filter @hodor/contracts build && pnpm --filter \"@hodor/web-*\" build",
+    "build:combined": "node scripts/build-combined.mjs",
+    "test:container-layout": "node scripts/test-container-layout.mjs",
     "build": "pnpm run build:all",
     "test:e2e:auth": "playwright test --project=auth --headed",
     "test:e2e": "playwright test --project=chromium",

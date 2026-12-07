@@ -1,48 +1,82 @@
 services:
-  # 后端API服务
   backend:
-    image: registry.cn-hangzhou.aliyuncs.com/one-registry/node-server-server
-    container_name: mail-backend
+    image: onegate-backend:${ONEGATE_IMAGE_REVISION:?Set the full source commit}
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        SOURCE_COMMIT: ${ONEGATE_IMAGE_REVISION:?Set the full source commit}
     restart: unless-stopped
-    ports:
-      - "8787:8787"
-    env_file:
-      - ./server/.env
+    init: true
+    expose:
+      - "8787"
+    environment:
+      NODE_ENV: production
+      DATABASE_BACKEND: postgresql
+      HOST: 0.0.0.0
+      PORT: "8787"
+      PG_SSL_CA_FILE: /run/secrets/postgresql-ca.pem
     volumes:
-      - ./server/logs:/app/logs
-      - ./data.db:/data.db
+      - type: bind
+        source: ${ONEGATE_ENV_FILE:?Set the absolute private runtime env file path}
+        target: /run/secrets/onegate.env
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${ONEGATE_PG_CA_FILE:?Set the absolute PostgreSQL CA file path}
+        target: /run/secrets/postgresql-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - onegate
     healthcheck:
       test:
         [
           "CMD",
           "node",
           "-e",
-          "require('http').get('http://localhost:8787/healthCheck', (res) => { process.exit(res.statusCode ? 0 : 1) })",
+          "fetch('http://127.0.0.1:8787/readyz',{redirect:'manual',signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))",
         ]
-      interval: 120s
+      interval: 30s
       timeout: 10s
       retries: 3
       start_period: 15s
 
-  # 前端应用和Nginx代理
   frontend:
-    image: registry.cn-hangzhou.aliyuncs.com/one-registry/node-server-platform
-    container_name: mail-frontend
+    image: onegate-frontend:${ONEGATE_IMAGE_REVISION:?Set the full source commit}
+    build:
+      context: .
+      dockerfile: platform/Dockerfile
+      args:
+        SOURCE_COMMIT: ${ONEGATE_IMAGE_REVISION:?Set the full source commit}
     restart: unless-stopped
     ports:
-      - "80:80"
+      - target: 80
+        published: ${ONEGATE_HTTP_PORT:?Set the private HTTP port}
+        host_ip: ${ONEGATE_PRIVATE_BIND:?Set the private host IP address}
+        protocol: tcp
+    environment:
+      ONEGATE_PUBLIC_HOST: ${ONEGATE_PUBLIC_HOST:?Set the canonical public hostname}
+      ONEGATE_TRUSTED_PROXY_CIDR: ${ONEGATE_TRUSTED_PROXY_CIDR:?Set the NPM source IP/CIDR}
+      NGINX_ENVSUBST_FILTER: ^ONEGATE_
     depends_on:
       backend:
         condition: service_healthy
-    volumes:
-      - nginx-logs:/var/log/nginx
+    networks:
+      - onegate
     healthcheck:
-      test: ["CMD", "curl", "http://localhost/"]
+      test:
+        [
+          "CMD-SHELL",
+          'test "$$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 5 --header "Host: $$ONEGATE_PUBLIC_HOST" http://127.0.0.1/readyz)" = 200',
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 10s
 
-volumes:
-  nginx-logs:
-    driver: local
+networks:
+  onegate:
+    driver: bridge
