@@ -877,3 +877,41 @@ test('switching devices ignores a delayed checkout result and clears the former 
   await expect(page.getByText('Checkout total: CNY 25.01', { exact: true })).toHaveCount(0);
   expectPreviewRequest(fixture);
 });
+
+test('a session change aborts checkout preview dispatch without exposing an accepted result', async ({
+  page,
+}) => {
+  const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreview: true });
+  const dispatch = deferred();
+  fixture.beforePreview = () => dispatch.promise;
+  await openTasks(page);
+  await fillCheckoutPreview(page);
+  await previewReview(page).click();
+  await previewConfirm(page)
+    .getByRole('button', { name: 'Start checkout preview', exact: true })
+    .click();
+  await expect.poll(() => fixture.previewRequests.length).toBe(1);
+  fixture.auth.permissions = [];
+  const canceledDispatch = page.waitForEvent('requestfailed', (request) =>
+    request.url().endsWith('/async-task/dispatch'),
+  );
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'userInfo',
+      JSON.stringify({
+        id: 84,
+        username: 'other_fixture',
+        token: 'other-fixture-token',
+        langCode: 'en-US',
+      }),
+    );
+    window.dispatchEvent(new Event('hodor:auth-changed'));
+  });
+  await canceledDispatch;
+  dispatch.release();
+  await expect(previewReview(page)).toHaveCount(0);
+  await expect(page.getByText(previewAccepted, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(previewCompleted, { exact: true })).toHaveCount(0);
+  expect(fixture.taskReads).toHaveLength(0);
+  expectPreviewRequest(fixture);
+});

@@ -20,7 +20,7 @@ type PreviewParams = {
   pref?: string;
   budgetFen: number;
 };
-type Feedback = 'accepted' | 'checking' | 'unknown' | 'rejected' | 'readFailed' | null;
+type Feedback = 'accepted' | 'checking' | 'changed' | 'unknown' | 'rejected' | 'readFailed' | null;
 
 function checkoutResult(detail: DeviceTaskDetail | null, attempt: PreviewParams | null) {
   if (!detail?.resultDataJson || !attempt) return null;
@@ -223,6 +223,7 @@ export function IphonePreviewPanel({
       inputs.current[first]?.focus();
       return;
     }
+    setFeedback(null);
     setConfirmation({
       previewId: crypto.randomUUID(),
       shop,
@@ -233,15 +234,12 @@ export function IphonePreviewPanel({
   };
 
   const dispatch = async (params: PreviewParams) => {
-    if (
-      !canRun ||
-      !current() ||
-      attempt ||
-      dispatchLock.current ||
-      document.visibilityState !== 'visible' ||
-      !acquireAction()
-    )
+    if (!current() || attempt || dispatchLock.current || document.visibilityState !== 'visible')
       return;
+    if (!canRun || !acquireAction()) {
+      setFeedback('changed');
+      return;
+    }
     dispatchLock.current = true;
     setAttempt(params);
     setDispatching(true);
@@ -306,7 +304,8 @@ export function IphonePreviewPanel({
     feedback === 'unknown' ||
     feedback === 'rejected' ||
     feedback === 'readFailed' ||
-    feedback === 'checking'
+    feedback === 'checking' ||
+    feedback === 'changed'
       ? feedback
       : terminal
         ? result?.ready

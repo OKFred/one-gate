@@ -276,6 +276,8 @@ export const mobile = {
     'Could not read the preview result. Look up this preview ID and inspect the iPhone cart. Do not send it again.',
   'mobile.preview.check': 'Check preview result',
   'mobile.preview.checking': 'Checking the existing preview ID. No new preview is being sent.',
+  'mobile.preview.changed':
+    'Device state changed before confirmation. Refresh and review the preview again.',
   'mobile.preview.total': 'Checkout total: CNY {{value}}',
   'mobile.preview.cart': 'Cart changes: {{value}}',
   'mobile.preview.cartPossible': 'Possible',

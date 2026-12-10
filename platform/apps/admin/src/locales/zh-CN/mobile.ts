@@ -257,6 +257,7 @@ export const mobile = {
     '预览结果读取失败。请按本次预览 ID 查询并检查 iPhone 购物车，不要再次发送。',
   'mobile.preview.check': '查询预览结果',
   'mobile.preview.checking': '正在查询已有预览 ID，不会发送新的预览。',
+  'mobile.preview.changed': '确认前设备状态已变化，请刷新状态后重新核对预览。',
   'mobile.preview.total': '结算总额：人民币 {{value}} 元',
   'mobile.preview.cart': '购物车变化：{{value}}',
   'mobile.preview.cartPossible': '可能已改变',
