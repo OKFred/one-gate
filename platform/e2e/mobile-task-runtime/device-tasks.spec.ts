@@ -105,6 +105,7 @@ test('read-only and absent read permissions prevent cancellation and unauthorize
   const fixture = await installMobileTaskRuntimeFixture(page, {
     permissions: ['admin.mobile.device:read', 'admin.mobile.async_task:read'],
     iphonePreflight: true,
+    iphonePreview: true,
   });
   await openTasks(page);
   await expect(running(page)).toBeVisible();
@@ -114,6 +115,10 @@ test('read-only and absent read permissions prevent cancellation and unauthorize
     0,
   );
   expect(fixture.preflightRequests).toHaveLength(0);
+  await expect(
+    page.getByRole('button', { name: 'Review checkout preview', exact: true }),
+  ).toHaveCount(0);
+  expect(fixture.previewRequests).toHaveLength(0);
   expect(fixture.taskReads).toHaveLength(0);
 });
 
@@ -121,6 +126,7 @@ test('no read permission sends no state requests', async ({ page }) => {
   const fixture = await installMobileTaskRuntimeFixture(page, {
     permissions: ['admin.mobile.device:read', 'admin.mobile.async_task:dispatch'],
     iphonePreflight: true,
+    iphonePreview: true,
   });
   await openTasks(page);
   await expect(
@@ -131,6 +137,10 @@ test('no read permission sends no state requests', async ({ page }) => {
     0,
   );
   expect(fixture.preflightRequests).toHaveLength(0);
+  await expect(
+    page.getByRole('button', { name: 'Review checkout preview', exact: true }),
+  ).toHaveCount(0);
+  expect(fixture.previewRequests).toHaveLength(0);
   expect(fixture.taskReads).toHaveLength(0);
 });
 
@@ -656,4 +666,252 @@ test('a session change aborts pending iPhone dispatch and cannot reveal its form
   await expect(page.getByText('iPhone preflight completed.', { exact: true })).toHaveCount(0);
   expect(fixture.preflightRequests).toEqual([expectedPreflightRequest]);
   expect(fixture.taskReads).toHaveLength(0);
+});
+
+const previewReview = (page: Page) =>
+  page.getByRole('button', { name: 'Review checkout preview', exact: true });
+const previewConfirm = (page: Page) =>
+  page.getByRole('dialog', { name: /^Confirm checkout preview/u });
+const previewAccepted = 'Preview request accepted. Waiting for the device result.';
+const previewUncertain =
+  'The preview may already have been sent. Check this preview ID and inspect the iPhone cart before taking another action.';
+const previewCompleted =
+  'Checkout preview reached the checkout screen. Review and submit or pay manually on the iPhone.';
+
+async function fillCheckoutPreview(page: Page) {
+  await page.getByLabel('Shop', { exact: false }).fill('  Fixture Tea Shop  ');
+  await page.getByLabel('Items (one per line)', { exact: false }).fill('  Jasmine tea\nMilk tea  ');
+  await page
+    .getByLabel('Identifiable option (optional)', { exact: false })
+    .fill('  Pearl topping  ');
+  await page.getByLabel('Budget (CNY)', { exact: false }).fill('25.01');
+}
+
+function expectPreviewRequest(
+  fixture: Awaited<ReturnType<typeof installMobileTaskRuntimeFixture>>,
+) {
+  expect(fixture.previewRequests).toHaveLength(1);
+  const request = fixture.previewRequests[0];
+  const previewId = request?.params.previewId;
+  if (typeof previewId !== 'string') throw new Error('Missing checkout preview ID');
+  expect(previewId).toMatch(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
+  );
+  expect(request).toEqual({
+    clientId: 'fixture-device-one',
+    scriptId: 'iph-order.preview',
+    params: {
+      previewId,
+      shop: 'Fixture Tea Shop',
+      items: ['Jasmine tea', 'Milk tea'],
+      pref: 'Pearl topping',
+      budgetFen: 2501,
+    },
+    timeoutMs: 300_000,
+    priority: 'LOW',
+    preemptRunning: false,
+  });
+  expect(fixture.previewTask.taskId).toBe(previewId);
+  expect(fixture.preflightRequests).toHaveLength(0);
+  expect(fixture.cancelRequests).toHaveLength(0);
+  return previewId;
+}
+
+test('checkout preview validates fields and cancelling confirmation sends no task', async ({
+  page,
+}) => {
+  const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreview: true });
+  await openTasks(page);
+  await expect(previewReview(page)).toBeEnabled();
+  await previewReview(page).click();
+  await expect(
+    page.getByText('Enter a shop name with 1–48 characters.', { exact: true }),
+  ).toBeVisible();
+  await fillCheckoutPreview(page);
+  for (const budget of ['0', '500.01', '12.345', '1e2']) {
+    await page.getByLabel('Budget (CNY)', { exact: false }).fill(budget);
+    await previewReview(page).click();
+    await expect(
+      page.getByText('Enter CNY 0.01–500 with at most two decimal places.', { exact: true }),
+    ).toBeVisible();
+    await expect(previewConfirm(page)).toHaveCount(0);
+    expect(fixture.previewRequests).toHaveLength(0);
+  }
+  await page.getByLabel('Budget (CNY)', { exact: false }).fill('25.01');
+  await page.getByLabel('Items (one per line)', { exact: false }).fill('Jasmine tea\n\nMilk tea');
+  await previewReview(page).click();
+  await expect(
+    page.getByText('Enter 1–8 nonempty item lines, each with 1–48 characters.', { exact: true }),
+  ).toBeVisible();
+  await fillCheckoutPreview(page);
+  await previewReview(page).click();
+  await expect(previewConfirm(page)).toContainText('Fixture Tea Shop');
+  await expect(previewConfirm(page)).toContainText('Jasmine tea');
+  await expect(previewConfirm(page)).toContainText('25.01');
+  await previewConfirm(page).getByRole('button', { name: 'Cancel', exact: true }).last().click();
+  await expect(previewConfirm(page)).toHaveCount(0);
+  expect(fixture.previewRequests).toHaveLength(0);
+  expect(fixture.taskReads).toHaveLength(0);
+});
+
+test('double checkout confirmation sends one preview and waits for a simulated checkout result', async ({
+  page,
+}) => {
+  const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreview: true });
+  const dispatch = deferred();
+  fixture.beforePreview = () => dispatch.promise;
+  await page.clock.install();
+  await openTasks(page);
+  await fillCheckoutPreview(page);
+  await previewReview(page).click();
+  await previewConfirm(page)
+    .getByRole('button', { name: 'Start checkout preview', exact: true })
+    .evaluate((button) => {
+      if (!(button instanceof HTMLButtonElement)) throw new Error('Expected preview confirmation');
+      button.click();
+      button.click();
+    });
+  await expect.poll(() => fixture.previewRequests.length).toBe(1);
+  const previewId = expectPreviewRequest(fixture);
+  await expect(previewReview(page)).toBeDisabled();
+  dispatch.release();
+  await expect(page.getByText(previewAccepted, { exact: true })).toBeVisible();
+  await expect.poll(() => fixture.taskReads.length).toBeGreaterThan(0);
+  await expect(page.getByText(previewCompleted, { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Shop', { exact: false })).toBeDisabled();
+  fixture.previewTask.status = 'RUNNING';
+  await page.clock.runFor(5100);
+  await expect(page.getByText('Checkout preview is running.', { exact: true })).toBeVisible();
+  fixture.previewTask.status = 'SUCCESS';
+  fixture.previewTask.resultCode = 'IPH_PREVIEW_CHECKOUT_READY';
+  fixture.previewTask.resultDataJson = JSON.stringify({
+    checkoutReached: true,
+    totalFen: 2501,
+    itemCount: 2,
+    submitted: false,
+    paid: false,
+  });
+  await page.clock.runFor(5100);
+  await expect(page.getByText(previewCompleted, { exact: true })).toBeVisible();
+  await expect(page.getByText('Checkout total: CNY 25.01', { exact: true })).toBeVisible();
+  expect(fixture.taskReads.every((request) => request.taskId === previewId)).toBe(true);
+  expectPreviewRequest(fixture);
+});
+
+for (const mode of ['unknown', 'already-requested'] as const)
+  test(`checkout preview ${mode} only recovers the original ID through an explicit read`, async ({
+    page,
+  }) => {
+    const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreview: true });
+    fixture.previewMode = mode;
+    await page.clock.install();
+    await openTasks(page);
+    await fillCheckoutPreview(page);
+    await previewReview(page).click();
+    await previewConfirm(page)
+      .getByRole('button', { name: 'Start checkout preview', exact: true })
+      .click();
+    await expect(page.getByText(previewUncertain, { exact: true })).toBeVisible();
+    const previewId = expectPreviewRequest(fixture);
+    await page.clock.runFor(11_000);
+    await expect(previewReview(page)).toBeDisabled();
+    await expect(page.getByLabel('Shop', { exact: false })).toBeDisabled();
+    expect(fixture.taskReads).toHaveLength(0);
+    expectPreviewRequest(fixture);
+    fixture.previewTask.status = 'SUCCESS';
+    fixture.previewTask.resultCode = 'IPH_PREVIEW_CHECKOUT_READY';
+    fixture.previewTask.resultDataJson = JSON.stringify({
+      checkoutReached: true,
+      totalFen: 0,
+      itemCount: 2,
+      submitted: false,
+      paid: false,
+    });
+    await page.getByRole('button', { name: 'Check preview result', exact: true }).click();
+    await expect(page.getByText(previewCompleted, { exact: true })).toBeVisible();
+    await expect(page.getByText('Checkout total: CNY 0.00', { exact: true })).toBeVisible();
+    expect(fixture.taskReads).toEqual([{ taskId: previewId }]);
+    expectPreviewRequest(fixture);
+  });
+
+test('switching devices ignores a delayed checkout result and clears the former input', async ({
+  page,
+}) => {
+  const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreview: true });
+  fixture.previewTask.status = 'SUCCESS';
+  fixture.previewTask.resultCode = 'IPH_PREVIEW_CHECKOUT_READY';
+  fixture.previewTask.resultDataJson = JSON.stringify({
+    checkoutReached: true,
+    totalFen: 2501,
+    itemCount: 2,
+    submitted: false,
+    paid: false,
+  });
+  const oldRead = deferred();
+  fixture.beforeTaskRead = () => oldRead.promise;
+  await openTasks(page);
+  await fillCheckoutPreview(page);
+  await previewReview(page).click();
+  await previewConfirm(page)
+    .getByRole('button', { name: 'Start checkout preview', exact: true })
+    .click();
+  await expect.poll(() => fixture.taskReads.length).toBe(1);
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new CustomEvent('OPEN_DEVICE_STATUS_DRAWER', {
+        detail: { id: 2, clientId: 'fixture-device-two' },
+      }),
+    ),
+  );
+  await page.getByRole('tab', { name: 'Current task and queue', exact: true }).click();
+  await expect(page.getByLabel('Shop', { exact: false })).toHaveValue('');
+  oldRead.release();
+  await expect.poll(() => fixture.taskResponses.length).toBe(1);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  await expect(page.getByText(previewCompleted, { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Checkout total: CNY 25.01', { exact: true })).toHaveCount(0);
+  expectPreviewRequest(fixture);
+});
+
+test('a session change aborts checkout preview dispatch without exposing an accepted result', async ({
+  page,
+}) => {
+  const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreview: true });
+  const dispatch = deferred();
+  fixture.beforePreview = () => dispatch.promise;
+  await openTasks(page);
+  await fillCheckoutPreview(page);
+  await previewReview(page).click();
+  await previewConfirm(page)
+    .getByRole('button', { name: 'Start checkout preview', exact: true })
+    .click();
+  await expect.poll(() => fixture.previewRequests.length).toBe(1);
+  fixture.auth.permissions = [];
+  const canceledDispatch = page.waitForEvent('requestfailed', (request) =>
+    request.url().endsWith('/async-task/dispatch'),
+  );
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'userInfo',
+      JSON.stringify({
+        id: 84,
+        username: 'other_fixture',
+        token: 'other-fixture-token',
+        langCode: 'en-US',
+      }),
+    );
+    window.dispatchEvent(new Event('hodor:auth-changed'));
+  });
+  await canceledDispatch;
+  dispatch.release();
+  await expect(previewReview(page)).toHaveCount(0);
+  await expect(page.getByText(previewAccepted, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(previewCompleted, { exact: true })).toHaveCount(0);
+  expect(fixture.taskReads).toHaveLength(0);
+  expectPreviewRequest(fixture);
 });

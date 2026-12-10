@@ -17,7 +17,7 @@ import {
   BusinessErrorCode,
 } from "@hodor/core/middleware/errorHandler/businessError";
 import { can } from "@hodor/core/middleware/auth/permission";
-import { IPHONE_PREFLIGHT_SCRIPT } from "./domain/iphone-preflight.js";
+import { isIPhoneTask } from "./domain/iphone-task.js";
 import { verifyDeviceReportToken } from "../device/facade.js";
 import { adaptDeviceHttpError } from "../device/interfaces/http/error.js";
 import {
@@ -119,9 +119,9 @@ async function onDispatch(
   userObj: UserObj,
   context: Context
 ): Promise<FromSchema<typeof dispatchRes>> {
-  const isIPhonePreflight = params.scriptId === IPHONE_PREFLIGHT_SCRIPT;
+  const requiresTrustedCallback = isIPhoneTask(params.scriptId);
   if (
-    isIPhonePreflight &&
+    requiresTrustedCallback &&
     !(await can(userObj, "read", "admin.mobile.async_task"))
   ) {
     throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
@@ -147,7 +147,7 @@ async function onDispatch(
         priority: params.priority as MobileTaskPriority | undefined,
         preemptRunning: params.preemptRunning,
         remark: params.remark,
-        callbackUrl: isIPhonePreflight
+        callbackUrl: requiresTrustedCallback
           ? undefined
           : buildTaskCallbackUrl(context.req.url),
       },

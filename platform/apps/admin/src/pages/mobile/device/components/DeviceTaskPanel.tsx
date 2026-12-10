@@ -11,6 +11,7 @@ import { permissions, usePermission } from '@/hooks/usePermission';
 import { useTranslation } from '@/hooks/useTranslation';
 import { captureAuthSession, isCurrentAuthSession, subscribeAuthChanges } from '@/utils/auth';
 import { IphonePreflightPanel } from './IphonePreflightPanel';
+import { IphonePreviewPanel } from './IphonePreviewPanel';
 
 type TaskSnapshot = NonNullable<DeviceTaskState['snapshot']>;
 type TaskItem = NonNullable<TaskSnapshot['running']>;
@@ -36,9 +37,11 @@ function isFresh(value: DeviceTaskState | null, observedAt: number) {
 export function DeviceTaskPanel({
   clientId,
   preflightAvailable = false,
+  previewAvailable = false,
 }: {
   clientId: string;
   preflightAvailable?: boolean;
+  previewAvailable?: boolean;
 }) {
   const t = useTranslation();
   const { hasAllPermissions } = usePermission();
@@ -71,29 +74,32 @@ export function DeviceTaskPanel({
     [],
   );
 
-  const acquirePreflight = useCallback(() => {
-    if (
-      !current() ||
-      !permission.current.canRead ||
-      !permission.current.canDispatch ||
-      !preflightAvailable ||
-      failedRead.current ||
-      !isFresh(data.current, observedAt.current) ||
-      document.visibilityState !== 'visible' ||
-      actionLock.current ||
-      reading.current
-    )
-      return false;
-    const snapshot = data.current?.snapshot;
-    if (
-      snapshot?.running?.scriptId === 'iph-order.preflight' ||
-      snapshot?.queued.some((task) => task.scriptId === 'iph-order.preflight')
-    )
-      return false;
-    actionLock.current = 'write';
-    setPending('iph-order.preflight');
-    return true;
-  }, [current, preflightAvailable]);
+  const acquireIphoneAction = useCallback(
+    (scriptId: string, available: boolean) => {
+      if (
+        !current() ||
+        !permission.current.canRead ||
+        !permission.current.canDispatch ||
+        !available ||
+        failedRead.current ||
+        !isFresh(data.current, observedAt.current) ||
+        document.visibilityState !== 'visible' ||
+        actionLock.current ||
+        reading.current
+      )
+        return false;
+      const snapshot = data.current?.snapshot;
+      if (
+        snapshot?.running?.scriptId.startsWith('iph-order.') ||
+        snapshot?.queued.some((task) => task.scriptId.startsWith('iph-order.'))
+      )
+        return false;
+      actionLock.current = 'write';
+      setPending(scriptId);
+      return true;
+    },
+    [current],
+  );
 
   const cancellable = (taskId: string) =>
     current() &&
@@ -173,7 +179,7 @@ export function DeviceTaskPanel({
     [clientId, current],
   );
 
-  const releasePreflight = useCallback(() => {
+  const releaseIphoneAction = useCallback(() => {
     actionLock.current = null;
     if (current()) setPending(null);
   }, [current]);
@@ -339,6 +345,16 @@ export function DeviceTaskPanel({
   const time = (value: number | null) =>
     value === null ? '—' : dayjs(value).format('YYYY-MM-DD HH:mm:ss');
 
+  const canStartIphoneAction =
+    current() &&
+    !loading &&
+    !loadFailed &&
+    pending === null &&
+    confirmation === null &&
+    isFresh(state, observedAt.current) &&
+    !state?.snapshot?.running?.scriptId.startsWith('iph-order.') &&
+    !state?.snapshot?.queued.some((task) => task.scriptId.startsWith('iph-order.'));
+
   const renderTask = (task: TaskItem) => (
     <Box
       key={task.taskId}
@@ -416,19 +432,17 @@ export function DeviceTaskPanel({
       {canRead && canDispatch && (
         <IphonePreflightPanel
           clientId={clientId}
-          canRun={
-            current() &&
-            preflightAvailable &&
-            !loading &&
-            !loadFailed &&
-            pending === null &&
-            confirmation === null &&
-            isFresh(state, observedAt.current) &&
-            state?.snapshot?.running?.scriptId !== 'iph-order.preflight' &&
-            !state?.snapshot?.queued.some((task) => task.scriptId === 'iph-order.preflight')
-          }
-          acquireAction={acquirePreflight}
-          releaseAction={releasePreflight}
+          canRun={canStartIphoneAction && preflightAvailable}
+          acquireAction={() => acquireIphoneAction('iph-order.preflight', preflightAvailable)}
+          releaseAction={releaseIphoneAction}
+        />
+      )}
+      {canRead && canDispatch && (
+        <IphonePreviewPanel
+          clientId={clientId}
+          canRun={canStartIphoneAction && previewAvailable}
+          acquireAction={() => acquireIphoneAction('iph-order.preview', previewAvailable)}
+          releaseAction={releaseIphoneAction}
         />
       )}
       {canRead && state?.snapshot && (

@@ -221,6 +221,54 @@ export const mobile = {
   'mobile.preflight.wrapper.executable': '可执行',
   'mobile.preflight.wrapper.unknown': '未知',
 
+  'mobile.preview.title': 'iPhone 结算预览',
+  'mobile.preview.description':
+    '预览可能打开支付宝、添加商品并改变购物车，到结算页即停止，不提交订单或支付。请在 iPhone 上手动核对最终订单并支付。',
+  'mobile.preview.shop': '店铺',
+  'mobile.preview.shopHint': '填写准确店名，1–48 个字符。',
+  'mobile.preview.shopError': '请输入 1–48 个字符的店名。',
+  'mobile.preview.items': '商品（每行一项）',
+  'mobile.preview.itemsHint': '填写 1–8 项可识别商品，每项 1–48 个字符。',
+  'mobile.preview.itemsError': '请输入 1–8 行非空商品，每行 1–48 个字符。',
+  'mobile.preview.pref': '可识别选项（可选）',
+  'mobile.preview.prefHint':
+    '仅在选项可被单独识别时填写，否则留空。它会成为额外加购目标，不是自由备注；最多 32 个字符。',
+  'mobile.preview.prefError': '单个可识别选项不得超过 32 个字符。',
+  'mobile.preview.budget': '预算（人民币）',
+  'mobile.preview.budgetHint': '含结算费用，0.01–500 元，最多两位小数。',
+  'mobile.preview.budgetError': '请输入 0.01–500 元，最多两位小数。',
+  'mobile.preview.review': '核对结算预览',
+  'mobile.preview.unavailable':
+    '需要设备在线、支持结算预览且任务报告新鲜。请等待当前 iPhone 任务或操作完成。',
+  'mobile.preview.confirmTitle': '确认结算预览',
+  'mobile.preview.confirm':
+    '店铺：{{shop}}。商品：{{items}}。选项：{{option}}。预算：{{budget}} 元。iPhone 购物车可能改变。任务到结算页停止，最终提交订单和支付需手动完成。是否仅发送这一次预览？若结果不确定，请先检查购物车并按本次预览 ID 查询，再进行其他操作。',
+  'mobile.preview.noOption': '无',
+  'mobile.preview.start': '开始结算预览',
+  'mobile.preview.previewId': '预览 ID',
+  'mobile.preview.accepted': '预览请求已受理，等待设备返回结果。',
+  'mobile.preview.running': '结算预览运行中。',
+  'mobile.preview.completed': '已到达结算页。请在 iPhone 上手动核对并提交订单或支付。',
+  'mobile.preview.failed': '结算预览未安全完成，请先检查 iPhone 购物车和任务历史再进行其他操作。',
+  'mobile.preview.unknown':
+    '预览可能已发送。请按本次预览 ID 查询，并检查 iPhone 购物车后再进行其他操作。',
+  'mobile.preview.rejected': '预览请求未被受理。请刷新设备状态并检查购物车后，再准备其他预览。',
+  'mobile.preview.readFailed':
+    '预览结果读取失败。请按本次预览 ID 查询并检查 iPhone 购物车，不要再次发送。',
+  'mobile.preview.check': '查询预览结果',
+  'mobile.preview.checking': '正在查询已有预览 ID，不会发送新的预览。',
+  'mobile.preview.changed': '确认前设备状态已变化，请刷新状态后重新核对预览。',
+  'mobile.preview.total': '结算总额：人民币 {{value}} 元',
+  'mobile.preview.cart': '购物车变化：{{value}}',
+  'mobile.preview.cartPossible': '可能已改变',
+  'mobile.preview.cartNotReported': '设备报告未改变',
+  'mobile.preview.cartUnknown': '未知',
+  'mobile.preview.inspect': '开始其他预览前，请先检查 iPhone 购物车。',
+  'mobile.preview.prepare': '准备其他预览',
+  'mobile.preview.resetConfirm':
+    '是否已检查 iPhone 购物车和任务历史？其他预览会使用新 ID，并可能再次添加商品。',
+  'mobile.preview.inspected': '已检查购物车，准备新预览',
+
   // Missing keys for precommit
   'column.keyword': '关键字',
   'common.searchPlaceholder': '请输入搜索关键字',
