@@ -71,6 +71,14 @@ assert.match(
 assert.match(nginx, /~\^\/calendar-subscription\\\.ics "no-store"/u);
 assert.match(nginx, /~\^\/calendar-subscription\\\.ics "no-referrer"/u);
 assert.match(nginx, /proxy_hide_header Referrer-Policy;/u);
+const backendProbePattern = nginx.match(
+  /location ~ (\S*readyz\S*)\s*\{\s*proxy_pass http:\/\/onegate_backend;/u,
+)?.[1];
+assert.ok(backendProbePattern);
+const backendProbe = new RegExp(backendProbePattern, 'u');
+assert.match('/healthCheck', backendProbe);
+assert.match('/readyz', backendProbe);
+assert.doesNotMatch('/healthCheck/extra', backendProbe);
 const logFormat = nginx.match(/log_format onegate '([^']+)';/u)?.[1];
 assert.equal(logFormat, '$request_method $uri $server_protocol $status $body_bytes_sent');
 assert.doesNotMatch(logFormat, /\$request(?:_uri)?\b|\$args\b|\$http_/u);
