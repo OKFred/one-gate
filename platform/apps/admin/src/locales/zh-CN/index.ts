@@ -17,7 +17,7 @@ import { calendar } from './calendar';
 
 /**
  * admin app zh-CN 翻译聚合入口
- * 在 App.tsx 启动时通过 mergeTranslations 注入
+ * 由 locales/register 在应用启动时注册。
  */
 export default {
   ...system,

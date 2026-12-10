@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { usageOverview } from '../support/cloudflare-home-fixture.js';
 import { readE2EEnvironment } from '../support/test-environment.js';
 
 const environment = readE2EEnvironment();
@@ -404,7 +405,19 @@ test('successful Identity Center login preserves the SPA after TOTP', async ({ p
   });
   await page.route('**/api/v1/admin/system/auth/getButtonPermission', async (route) => {
     permissionRequests += 1;
-    await route.fulfill(fulfillOk({ permissions: [] }));
+    await route.fulfill(
+      fulfillOk({
+        permissions: [
+          { id: 1, code: 'admin.ai.chat:read', isEnabled: true },
+          { id: 2, code: 'admin.maintenance.cloudflare_usage:read', isEnabled: true },
+        ],
+      }),
+    );
+  });
+  await page.route('**/api/v1/admin/maintenance/cloudflare-usage/overview', (route) => {
+    return route.fulfill(
+      fulfillOk({ ...usageOverview(), configuration: 'missing', costs: [], metrics: [] }),
+    );
   });
   await page.route('**/api/v1/admin/system/auth/gate/status', async (route) => {
     gateStatusRequests += 1;
@@ -470,6 +483,14 @@ test('successful Identity Center login preserves the SPA after TOTP', async ({ p
   await page.getByRole('button', { name: /验证并进入系统|Verify and continue/i }).click();
 
   await expect(page).toHaveURL(/#\/home$/);
+  const shortcuts = page.getByRole('region', { name: '快捷入口' });
+  await expect(shortcuts.getByRole('link', { name: /^日历/ })).toBeVisible();
+  await expect(shortcuts.getByRole('link', { name: /^天地图/ })).toBeVisible();
+  await expect(shortcuts.getByRole('link', { name: /^打开 AI 对话/ })).toBeVisible();
+  const usage = page.getByTestId('usage-summary');
+  await expect(usage.getByText('暂不可用', { exact: true })).toBeVisible();
+  await expect(usage.getByText('尚未配置', { exact: true })).toBeVisible();
+  await expect(usage.getByRole('link', { name: '查看详情', exact: true })).toBeVisible();
   await expect.poll(() => menuRequests).toBeGreaterThan(0);
   await expect.poll(() => permissionRequests).toBeGreaterThan(0);
   await expect.poll(() => tokenCheckRequests).toBeGreaterThan(0);

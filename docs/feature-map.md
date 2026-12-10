@@ -6,7 +6,7 @@
 
 - **可访问页面路由总计**：`64` 个（纯 JSON 契约 `16` + 契约扩展壳 `18` + 自定义业务页 `30`）
 - **嵌入式契约总计**：`4` 份（挂载于 `/admin/base/log` 多 Tab，不单独注册路由）
-- **Playwright E2E 套件总计**：`22` 个
+- **Playwright E2E 套件总计**：`23` 个
 
 ## 核心用户旅程 (Top Journeys)
 
@@ -52,7 +52,7 @@
 | `/admin/mobile/app` | 管理后台 / 移动端管理 / 应用管理 | 契约扩展页 (`ContractCrudPage`) | `packages/contracts/src/resources/admin/mobile/app.json` + `platform/apps/admin/src/pages/mobile/app/index.tsx` | - |
 | `/admin/mobile/app-version` | 管理后台 / 移动端管理 / 版本管理 | 纯 JSON 契约（零 TSX） | `packages/contracts/src/resources/admin/mobile/app-version.json` | - |
 | `/admin/mobile/async-task` | 管理后台 / 移动端管理 / 异步任务 | 纯 JSON 契约（只读） | `packages/contracts/src/resources/admin/mobile/async-task.json` | `device-tasks.spec.ts` |
-| `/admin/mobile/device` | 管理后台 / 移动端管理 / 设备管理 | 契约扩展页 (`ContractCrudPage`) | `packages/contracts/src/resources/admin/mobile/device.json` + `platform/apps/admin/src/pages/mobile/device/index.tsx` | `device-tasks.spec.ts`, `hodor-device.spec.ts` |
+| `/admin/mobile/device` | 管理后台 / 移动端管理 / 设备管理 | 契约扩展页 (`ContractCrudPage`) | `packages/contracts/src/resources/admin/mobile/device.json` + `platform/apps/admin/src/pages/mobile/device/index.tsx` | `client-deployment.spec.ts`, `device-tasks.spec.ts`, `hodor-device.spec.ts` |
 | `/admin/mobile/device-app` | 管理后台 / 移动端管理 / 设备应用 | 纯 JSON 契约（只读） | `packages/contracts/src/resources/admin/mobile/device-app.json` | - |
 | `/admin/mqtt/config` | 管理后台 / MQTT / 服务配置 | 纯 JSON 契约（零 TSX） | `packages/contracts/src/resources/admin/mqtt/config.json` | - |
 | `/admin/mqtt/console` | 管理后台 / MQTT / 消息控制台 | 自定义业务页 | `platform/apps/admin/src/pages/mqtt/console/index.tsx` | - |
@@ -119,6 +119,7 @@
 | `platform/e2e/auth/auth-ui.spec.ts` | Mock 隔离 | `/admin/ai/chat`, `/home`, `/login`, `/sso/callback` |
 | `platform/e2e/calendar/calendar.spec.ts` | Mock 隔离 | `/calendar`, `/home` |
 | `platform/e2e/calendar/subscription.spec.ts` | Mock 隔离 | `/calendar` |
+| `platform/e2e/client-deployment/client-deployment.spec.ts` | Mock 隔离 | `/admin/mobile/device` |
 | `platform/e2e/cloudflare-home/cloudflare-home.spec.ts` | Mock 隔离 | `/admin/ai/chat`, `/home` |
 | `platform/e2e/cloudflare-home/home-summary.spec.ts` | Mock 隔离 | `/home` |
 | `platform/e2e/cloudflare-home/usage-trend-math.spec.ts` | 单测 / 实机 | `/home` |
