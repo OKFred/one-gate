@@ -1,9 +1,10 @@
+import { LOGIN_SESSION_TTL_MS } from "@hodor/core/utils/token";
+
 import {
   TOTP_GATE_ATTEMPT_WINDOW_MS,
   TOTP_GATE_CLIENT_ATTEMPT_LIMIT,
   TOTP_GATE_ERROR_CODES,
   TOTP_GATE_GLOBAL_ATTEMPT_LIMIT,
-  TOTP_GATE_SESSION_TTL_MS,
   TOTP_GATE_SESSION_VERSION,
   constantTimeEqual,
   normalizeTotpCode,
@@ -158,7 +159,7 @@ export class TotpGateCenter {
       }
 
       const expiresAtMs = Math.min(
-        nowMs + TOTP_GATE_SESSION_TTL_MS,
+        nowMs + LOGIN_SESSION_TTL_MS,
         input.primary.expiresAtMs
       );
       const claims: TotpGateSessionClaims = {

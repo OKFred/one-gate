@@ -2,7 +2,6 @@ export const TOTP_GATE_SESSION_VERSION = 1 as const;
 export const TOTP_DIGITS = 6;
 export const TOTP_PERIOD_SECONDS = 30;
 export const TOTP_WINDOW_STEPS = 1;
-export const TOTP_GATE_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 export const TOTP_GATE_CLIENT_ATTEMPT_LIMIT = 5;
 export const TOTP_GATE_GLOBAL_ATTEMPT_LIMIT = 50;
 export const TOTP_GATE_ATTEMPT_WINDOW_MS = 60_000;
