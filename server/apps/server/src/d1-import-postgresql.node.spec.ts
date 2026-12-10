@@ -253,12 +253,21 @@ describe("D1 import source boundary", () => {
     const safe = nextFile("safe.sql");
     fs.writeFileSync(
       safe,
-      "PRAGMA foreign_keys=OFF;\n" + fixtureStatements().join(";\n") + ";\n"
+      [
+        "PRAGMA foreign_keys=OFF",
+        ...fixtureStatements(),
+        "CREATE TABLE retired_fixture (timestamp_ms INTEGER DEFAULT (CAST(substr(strftime('%f', 'now'), 4, 3) AS INTEGER)), created_at TEXT DEFAULT CURRENT_TIMESTAMP)",
+        "INSERT INTO retired_fixture DEFAULT VALUES",
+      ].join(";\n") + ";\n"
     );
     expect(
       (
         await prepareSnapshot(
-          { sourceSql: safe, archive: nextArchive(), archiveTables: [] },
+          {
+            sourceSql: safe,
+            archive: nextArchive(),
+            archiveTables: ["retired_fixture"],
+          },
           tables
         )
       ).tables

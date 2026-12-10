@@ -134,6 +134,8 @@ function materializeSql(source: string, target: string): void {
             "strftime",
             "unixepoch",
             "floor",
+            "substr",
+            "current_timestamp",
             "coalesce",
             "json",
             "json_valid",
