@@ -413,11 +413,22 @@ export class DeviceCenter {
     );
   }
 
-  async findDeviceTaskTarget(
-    clientId: string
-  ): Promise<{ isEnabled: boolean } | undefined> {
+  async findDeviceTaskTarget(clientId: string) {
     const row = await this.dependencies.repository.getByClientId(clientId);
-    return row ? { isEnabled: row.isEnabled } : undefined;
+    if (!row) return undefined;
+    const { trustedScripts } = parseJsonRecord(row.capabilitiesJson);
+    return {
+      isEnabled: row.isEnabled,
+      isOnline: isEffectivelyOnline(row, this.dependencies.clock.now()),
+      trustedScripts: Array.isArray(trustedScripts)
+        ? trustedScripts.filter(
+            (script): script is { scriptId: string; version: number } =>
+              isRecord(script) &&
+              typeof script.scriptId === "string" &&
+              typeof script.version === "number"
+          )
+        : [],
+    };
   }
 
   async getDeviceLogLabel(deviceId: string): Promise<string> {

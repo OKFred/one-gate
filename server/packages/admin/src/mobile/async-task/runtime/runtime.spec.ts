@@ -33,6 +33,7 @@ import { type TaskRuntimeSnapshot } from "./domain.js";
 const state = vi.hoisted(() => ({
   actor: undefined as UserObj | undefined,
   publish: vi.fn(),
+  dispatchPublish: vi.fn(),
 }));
 vi.mock("@hodor/core/middleware/auth", () => ({
   authMiddleware: async (context: Context) => {
@@ -46,7 +47,7 @@ vi.mock("@hodor/core/utils/i18n/index.js", () => ({
 }));
 vi.mock("../../../mqtt/service.js", () => ({
   publishDeviceManagementCommand: state.publish,
-  default: { publish: { service: vi.fn() } },
+  default: { publish: { service: state.dispatchPublish } },
 }));
 
 const clientId = "synthetic-device-1";
@@ -166,6 +167,8 @@ describe("mobile task runtime HTTP and atomic storage (SQLite and D1)", () => {
   beforeEach(async () => {
     vi.spyOn(Date, "now").mockReturnValue(now);
     vi.clearAllMocks();
+    state.dispatchPublish.mockReset();
+    state.publish.mockReset();
     state.publish.mockResolvedValue({ traceId: "synthetic-control-trace" });
     state.actor = actor();
     await db.delete(mobileTaskRuntimeTable);
@@ -179,6 +182,137 @@ describe("mobile task runtime HTTP and atomic storage (SQLite and D1)", () => {
     });
   });
   afterEach(() => vi.restoreAllMocks());
+
+  it("iPhone preflight requires both existing permissions while other dispatches still use dispatch alone", async () => {
+    const preflight = { clientId, scriptId: "iph-order.preflight", params: {} };
+    state.actor = actor(["dispatch"]);
+    expect(
+      await (await request("async-task/dispatch", preflight)).json()
+    ).toMatchObject({
+      ok: false,
+      data: { code: "PERMISSION_DENIED" },
+    });
+    expect(await db.select().from(mobileAsyncTaskTable)).toEqual([]);
+    expect(state.dispatchPublish).not.toHaveBeenCalled();
+    state.actor = actor(["read"]);
+    expect(
+      await (await request("async-task/dispatch", preflight)).json()
+    ).toMatchObject({
+      ok: false,
+      data: { code: "PERMISSION_DENIED" },
+    });
+    expect(state.dispatchPublish).not.toHaveBeenCalled();
+
+    state.actor = actor(["dispatch"]);
+    expect(
+      await (
+        await request("async-task/dispatch", {
+          ...preflight,
+          scriptId: "device.apps.list",
+        })
+      ).json()
+    ).toMatchObject({
+      ok: true,
+      data: { status: "PENDING" },
+    });
+    expect(state.dispatchPublish).toHaveBeenCalledOnce();
+    expect(state.publish).not.toHaveBeenCalled();
+  });
+
+  it("fails closed without a verified runtime receipt, and accepts a sanitized callback after ambiguous MQTT dispatch", async () => {
+    const callbackUrl =
+      "https://callback.example.com/api/v1/admin/mobile/async-task/callback";
+    const preflight = { clientId, scriptId: "iph-order.preflight", params: {} };
+    setEnv({ AUTOJS6_CALLBACK_URL: callbackUrl });
+    try {
+      await db
+        .update(mobileDeviceTable)
+        .set({
+          reportedStatus: "ONLINE",
+          lastHeartbeatTimeUtc: now,
+          capabilitiesJson: JSON.stringify({
+            trustedScripts: [{ scriptId: preflight.scriptId, version: 1 }],
+          }),
+        })
+        .where(eq(mobileDeviceTable.clientId, clientId));
+      await report(snapshot(), "wrong-synthetic-token");
+      const stale = await request("async-task/dispatch", preflight);
+      expect(stale.status).toBe(409);
+      expect(await stale.json()).toMatchObject({
+        data: { code: "IPH_PREFLIGHT_RUNTIME_STALE" },
+      });
+      expect(await db.select().from(mobileAsyncTaskTable)).toEqual([]);
+      expect(state.dispatchPublish).not.toHaveBeenCalled();
+      expect(state.publish).not.toHaveBeenCalled();
+
+      await report();
+      state.publish.mockRejectedValue(new Error("private broker detail"));
+      const ambiguous = await request("async-task/dispatch", preflight);
+      expect(ambiguous.status).toBe(503);
+      expect(await ambiguous.json()).toMatchObject({
+        data: { code: "IPH_PREFLIGHT_DISPATCH_OUTCOME_UNKNOWN" },
+      });
+      expect(state.dispatchPublish).not.toHaveBeenCalled();
+      expect(state.publish).toHaveBeenCalledOnce();
+      expect(state.publish).toHaveBeenCalledWith({
+        actor: state.actor,
+        sessionId: expect.any(String),
+        clientId,
+        commandType: "IPH_PREFLIGHT",
+        requireTls: true,
+        topic: `autojs6/v2/devices/${clientId}/tasks`,
+        payload: expect.objectContaining({
+          callbackUrl,
+          scriptVersion: 1,
+          priority: "LOW",
+          timeoutMs: 30_000,
+          preemptRunning: false,
+        }),
+      });
+      const [pending] = await db.select().from(mobileAsyncTaskTable);
+      expect(pending).toMatchObject({
+        scriptId: preflight.scriptId,
+        status: "PENDING",
+        resultCode: null,
+      });
+
+      const summary = {
+        nodeVersion: "v24.18.0",
+        nodeSupported: true,
+        wrapperStatus: "executable",
+        readyCount: 1,
+      };
+      const result = {
+        protocolVersion: 2,
+        taskId: pending.taskId,
+        deviceId: clientId,
+        scriptId: preflight.scriptId,
+        status: "SUCCESS",
+        code: "OK",
+        message: "private-message",
+        data: { ...summary, privateField: "private-detail" },
+        startedAt: now,
+        finishedAt: now + 100,
+        durationMs: 100,
+        traceId: pending.traceId,
+      };
+      expect(
+        await (await request("async-task/callback", result, token)).json()
+      ).toMatchObject({ ok: true, data: true });
+      expect(
+        await (await request("async-task/callback", result, token)).json()
+      ).toMatchObject({ ok: true, data: false });
+      const [completed] = await db.select().from(mobileAsyncTaskTable);
+      expect(completed).toMatchObject({
+        status: "SUCCESS",
+        resultCode: "OK",
+        resultMessage: "OK",
+        resultDataJson: JSON.stringify(summary),
+      });
+    } finally {
+      setEnv({ AUTOJS6_CALLBACK_URL: "" });
+    }
+  });
 
   it("distinguishes no snapshot from a reported empty queue", async () => {
     expect(await (await readState()).json()).toMatchObject({

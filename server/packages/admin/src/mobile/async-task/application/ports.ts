@@ -95,9 +95,15 @@ export interface DeviceTaskRepository {
   ): Promise<void>;
 }
 
-/** 设备启用状态读取端口。 */
+export interface DeviceTaskTarget {
+  isEnabled: boolean;
+  isOnline: boolean;
+  trustedScripts: ReadonlyArray<{ scriptId: string; version: number }>;
+}
+
+/** 读取任务目标的启用、在线与能力状态。 */
 export interface DeviceReader {
-  getByClientId(clientId: string): Promise<{ isEnabled: boolean } | undefined>;
+  getByClientId(clientId: string): Promise<DeviceTaskTarget | undefined>;
 }
 
 /** 设备任务消息发布端口。 */

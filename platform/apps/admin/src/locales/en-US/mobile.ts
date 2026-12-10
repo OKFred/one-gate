@@ -205,6 +205,37 @@ export const mobile = {
     'The termination request was rejected. Device state or permissions may have changed; refresh before trying again.',
   'mobile.taskRuntime.changed': 'Task state or permissions changed. Refresh and confirm again.',
 
+  'mobile.preflight.title': 'iPhone preflight',
+  'mobile.preflight.description':
+    'Check the host Node.js runtime, trusted wrapper and ready iPhones. This check does not place an order.',
+  'mobile.preflight.run': 'Run iPhone preflight',
+  'mobile.preflight.unavailable':
+    'Requires an online device with preflight capability and a fresh task report. Wait for any current preflight or action to finish.',
+  'mobile.preflight.accepted': 'Preflight request accepted. Waiting for the device result.',
+  'mobile.preflight.running': 'iPhone preflight is running.',
+  'mobile.preflight.completed': 'iPhone preflight completed.',
+  'mobile.preflight.failed': 'iPhone preflight did not complete successfully. Check task history.',
+  'mobile.preflight.unknown':
+    'The dispatch outcome is unknown. Check task history before sending another preflight.',
+  'mobile.preflight.rejected':
+    'The preflight request was not accepted. Refresh device state before trying again.',
+  'mobile.preflight.readFailed':
+    'Could not read the preflight result. Check task history before sending another preflight.',
+  'mobile.preflight.check': 'Check preflight result',
+  'mobile.preflight.nodeVersion': 'Node.js version: {{value}}',
+  'mobile.preflight.nodeSupported': 'Node.js support: {{value}}',
+  'mobile.preflight.wrapper': 'Trusted wrapper: {{value}}',
+  'mobile.preflight.readyCount': 'Ready iPhones: {{value}}',
+  'mobile.preflight.unknownValue': 'Unknown',
+  'mobile.preflight.supported': 'Supported',
+  'mobile.preflight.unsupported': 'Unsupported',
+  'mobile.preflight.wrapper.not_checked': 'Not checked',
+  'mobile.preflight.wrapper.missing': 'Missing',
+  'mobile.preflight.wrapper.unsafe': 'Unsafe',
+  'mobile.preflight.wrapper.unusable': 'Unusable',
+  'mobile.preflight.wrapper.executable': 'Executable',
+  'mobile.preflight.wrapper.unknown': 'Unknown',
+
   // Missing keys for precommit
   'column.keyword': 'Keyword',
   'common.searchPlaceholder': 'Please enter search keyword',

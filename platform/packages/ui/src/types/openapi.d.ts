@@ -32870,18 +32870,19 @@ export interface components {
              * @description 手机端可信脚本标识
              * @enum {string}
              */
-            scriptId: "device.apps.list" | "app.install" | "app.version.check" | "app.update.store" | "app.update.zip" | "file.download" | "tiktok.post" | "device.network.switch" | "device.network.routing.apply" | "device.network.routing.disable";
-            /** @description 传递给本地可信脚本的结构化参数 */
+            scriptId: "device.apps.list" | "app.install" | "app.version.check" | "app.update.store" | "app.update.zip" | "file.download" | "tiktok.post" | "device.network.switch" | "device.network.routing.apply" | "device.network.routing.disable" | "iph-order.preflight";
+            /** @description 传递给本地可信脚本的结构化参数；iph-order.preflight 仅接受空对象 */
             params: {
                 [key: string]: unknown;
             };
+            /** @description iph-order.preflight 固定为 30000 */
             timeoutMs?: number;
             /**
-             * @description 可选任务优先级；网络切换默认 HIGH，其余默认 NORMAL
+             * @description 可选任务优先级；网络切换默认 HIGH，iph-order.preflight 固定 LOW，其余默认 NORMAL
              * @enum {string}
              */
             priority?: "LOW" | "NORMAL" | "HIGH";
-            /** @description 是否抢占同级或更低优先级运行任务；默认 false */
+            /** @description 是否抢占同级或更低优先级运行任务；默认 false，iph-order.preflight 固定 false */
             preemptRunning?: boolean;
             remark?: ((string | null) | null) | null;
         };

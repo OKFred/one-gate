@@ -6,6 +6,9 @@ type DeviceTaskState = components['schemas']['admin.mobile.async_task.state.res'
 type Snapshot = NonNullable<DeviceTaskState['snapshot']>;
 type Item = NonNullable<Snapshot['running']>;
 type Device = components['schemas']['admin.mobile.device.get.res']['data'];
+type DispatchRequest = components['schemas']['admin.mobile.async_task.dispatch.req'];
+type TaskResult = components['schemas']['admin.mobile.async_task.get.res']['data'];
+type TaskReadRequest = components['schemas']['admin.mobile.async_task.get.req'];
 type CancelRequest = NonNullable<
   paths['/api/v1/admin/mobile/async-task/cancel']['post']['requestBody']
 >['content']['application/json'];
@@ -101,16 +104,56 @@ function device(id: number, clientId: string): Device {
   };
 }
 
-/** All device state and cancellation writes remain inside the blocked-network fixture. */
+function preflightTask(): TaskResult {
+  const now = Date.now();
+  return {
+    id: 101,
+    taskId: '00000000-0000-4000-8000-000000000101',
+    clientId: 'fixture-device-one',
+    cat: 'iph',
+    script: 'iph-order.preflight',
+    protocolVersion: 2,
+    scriptId: 'iph-order.preflight',
+    scriptVersion: 1,
+    paramsJson: '{}',
+    timeoutMs: 30_000,
+    traceId: 'fixture-preflight-trace',
+    priority: 'LOW',
+    preemptRunning: false,
+    preemptedByTaskId: null,
+    status: 'PENDING',
+    resultMessage: null,
+    resultCode: null,
+    resultDataJson: null,
+    startedAtUtc: null,
+    finishedAtUtc: null,
+    expiresAtUtc: now + 30_000,
+    remark: null,
+    creatorId: 42,
+    createTimeUtc: now,
+    updaterId: null,
+    updateTimeUtc: null,
+  };
+}
+
+/** Device reads, cancellations and preflight dispatches remain inside the blocked-network fixture. */
 export async function installMobileTaskRuntimeFixture(
   page: Page,
-  options: { permissions?: string[]; langCode?: 'en-US' | 'zh-CN' } = {},
+  options: {
+    permissions?: string[];
+    langCode?: 'en-US' | 'zh-CN';
+    iphonePreflight?: boolean;
+  } = {},
 ) {
   const auth = await installCloudflareHomeFixture(page, {
     permissions: options.permissions ?? runtimePermissions,
     langCode: options.langCode,
   });
   const devices = [device(1, 'fixture-device-one'), device(2, 'fixture-device-two')];
+  if (options.iphonePreflight) {
+    for (const item of devices)
+      item.capabilities = { trustedScripts: [{ scriptId: 'iph-order.preflight', version: 1 }] };
+  }
   const state = {
     auth,
     devices,
@@ -120,11 +163,18 @@ export async function installMobileTaskRuntimeFixture(
     } as Record<string, DeviceTaskState>,
     reads: [] as string[],
     cancelRequests: [] as CancelRequest[],
+    preflightRequests: [] as DispatchRequest[],
+    taskReads: [] as TaskReadRequest[],
+    taskResponses: [] as string[],
+    preflightTask: preflightTask(),
+    preflightMode: 'accepted' as 'accepted' | 'unknown' | 'callback-unavailable' | 'business200',
     failure: false,
     failReadAfterCancel: false,
     cancelMode: 'accepted' as 'accepted' | 'unknown' | 'business' | 'business200',
     beforeRead: null as ((clientId: string, sequence: number) => Promise<void>) | null,
     beforeCancel: null as (() => Promise<void>) | null,
+    beforePreflight: null as (() => Promise<void>) | null,
+    beforeTaskRead: null as ((taskId: string, sequence: number) => Promise<void>) | null,
   };
   await page.route('**/api/v1/admin/system/menu/tree', (route) =>
     route.fulfill(
@@ -206,6 +256,44 @@ export async function installMobileTaskRuntimeFixture(
         status: 'CANCEL_REQUESTED',
       }),
     );
+  });
+  await page.route('**/api/v1/admin/mobile/async-task/dispatch', async (route) => {
+    const request = route.request().postDataJSON() as DispatchRequest;
+    state.preflightRequests.push(request);
+    if (state.beforePreflight) await state.beforePreflight();
+    if (state.preflightMode !== 'accepted') {
+      const code =
+        state.preflightMode === 'unknown'
+          ? 'IPH_PREFLIGHT_DISPATCH_OUTCOME_UNKNOWN'
+          : state.preflightMode === 'callback-unavailable'
+            ? 'IPH_PREFLIGHT_CALLBACK_UNAVAILABLE'
+            : 'IPH_PREFLIGHT_CAPABILITY_MISSING';
+      await route.fulfill({
+        status: state.preflightMode === 'business200' ? 200 : 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: false, data: { code }, message: 'Fixture preflight rejected' }),
+      });
+      return;
+    }
+    state.preflightTask.clientId = request.clientId;
+    await route.fulfill(
+      fulfillOk({
+        taskId: state.preflightTask.taskId,
+        status: 'PENDING',
+        traceId: state.preflightTask.traceId,
+        expiresAtUtc: state.preflightTask.expiresAtUtc,
+      }),
+    );
+  });
+  await page.route('**/api/v1/admin/mobile/async-task/get', async (route) => {
+    const request = route.request().postDataJSON() as TaskReadRequest;
+    state.taskReads.push(request);
+    if (request.taskId !== state.preflightTask.taskId)
+      throw new Error('Unknown synthetic preflight task');
+    const result = structuredClone(state.preflightTask);
+    if (state.beforeTaskRead) await state.beforeTaskRead(request.taskId, state.taskReads.length);
+    await route.fulfill(fulfillOk(result));
+    state.taskResponses.push(request.taskId);
   });
   return state;
 }

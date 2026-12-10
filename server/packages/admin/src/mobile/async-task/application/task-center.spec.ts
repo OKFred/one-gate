@@ -15,10 +15,12 @@ import type {
   DeviceTaskRecord,
   DeviceTaskRepository,
   DeviceTaskSettings,
+  DeviceTaskTarget,
   IdGenerator,
 } from "./ports.js";
 import { DeviceTaskResultHandlerRegistry } from "./result-handler-registry.js";
 import { DeviceTaskCenter } from "./task-center.js";
+import { IPHONE_PREFLIGHT_SCRIPT } from "../domain/iphone-preflight.js";
 
 const actor: DeviceTaskActor = {
   id: 42,
@@ -153,11 +155,9 @@ class FakeRepository implements DeviceTaskRepository {
 }
 
 class FakeDeviceReader implements DeviceReader {
-  readonly devices = new Map<string, { isEnabled: boolean }>();
+  readonly devices = new Map<string, DeviceTaskTarget>();
 
-  async getByClientId(
-    clientId: string
-  ): Promise<{ isEnabled: boolean } | undefined> {
+  async getByClientId(clientId: string): Promise<DeviceTaskTarget | undefined> {
     return this.devices.get(clientId);
   }
 }
@@ -211,6 +211,7 @@ interface TestContext {
   clock: FakeClock;
   settings: FakeSettings;
   handlers: DeviceTaskResultHandlerRegistry;
+  runtime: { receivedTimeUtc?: number };
 }
 
 function createTestContext(): TestContext {
@@ -220,9 +221,11 @@ function createTestContext(): TestContext {
   const clock = new FakeClock();
   const settings = new FakeSettings();
   const handlers = new DeviceTaskResultHandlerRegistry();
+  const runtime: TestContext["runtime"] = {};
   const center = new DeviceTaskCenter({
     repository,
     devices,
+    getRuntimeReceivedTimeUtc: async () => runtime.receivedTimeUtc,
     publisher,
     clock,
     ids: new FakeIds(),
@@ -237,6 +240,7 @@ function createTestContext(): TestContext {
     clock,
     settings,
     handlers,
+    runtime,
   };
 }
 
@@ -245,7 +249,11 @@ describe("DeviceTaskCenter 应用服务", () => {
 
   beforeEach(() => {
     context = createTestContext();
-    context.devices.devices.set("device-01", { isEnabled: true });
+    context.devices.devices.set("device-01", {
+      isEnabled: true,
+      isOnline: true,
+      trustedScripts: [],
+    });
   });
 
   it("先持久化任务，再发布协议 v2 消息并返回任务身份", async () => {
@@ -307,7 +315,11 @@ describe("DeviceTaskCenter 应用服务", () => {
       )
     ).rejects.toThrow("设备不存在: missing");
 
-    context.devices.devices.set("disabled", { isEnabled: false });
+    context.devices.devices.set("disabled", {
+      isEnabled: false,
+      isOnline: false,
+      trustedScripts: [],
+    });
     await expect(
       context.center.dispatchTrustedTask(
         { clientId: "disabled", scriptId: "device.apps.list", params: {} },
@@ -542,4 +554,225 @@ describe("DeviceTaskCenter 应用服务", () => {
     ).resolves.toMatchObject({ completed: false });
     expect(context.repository.legacyCalls).toHaveLength(0);
   });
+});
+
+describe("iPhone 预检调度与终态", () => {
+  const input = {
+    clientId: "device-01",
+    scriptId: IPHONE_PREFLIGHT_SCRIPT,
+    params: {},
+  };
+  const callback =
+    "https://api.example.com/api/v1/admin/mobile/async-task/callback";
+  const summary = {
+    nodeVersion: "v24.18.0",
+    nodeSupported: true,
+    wrapperStatus: "executable",
+    readyCount: 1,
+  };
+  let context: TestContext;
+  let target: DeviceTaskTarget;
+
+  beforeEach(() => {
+    context = createTestContext();
+    context.clock.value = 100_000;
+    context.runtime.receivedTimeUtc = 40_000;
+    context.settings.callbackUrl = callback;
+    target = {
+      isEnabled: true,
+      isOnline: true,
+      trustedScripts: [{ scriptId: IPHONE_PREFLIGHT_SCRIPT, version: 1 }],
+    };
+    context.devices.devices.set(input.clientId, target);
+  });
+
+  it("固定版本、策略和部署回调，并允许正好 60 秒的设备报告", async () => {
+    await expect(
+      context.center.dispatchTrustedTask(
+        { ...input, callbackUrl: "https://request.example.com/callback" },
+        actor
+      )
+    ).resolves.toMatchObject({
+      status: "PENDING",
+      expiresAtUtc: 130_000,
+    });
+    expect(context.repository.addCalls[0]).toMatchObject({
+      scriptVersion: 1,
+      paramsJson: "{}",
+      timeoutMs: 30_000,
+      priority: "LOW",
+      preemptRunning: false,
+    });
+    expect(context.publisher.messages[0]).toMatchObject({
+      scriptVersion: 1,
+      params: {},
+      timeoutMs: 30_000,
+      priority: "LOW",
+      preemptRunning: false,
+      callbackUrl: callback,
+    });
+  });
+
+  it.each([
+    { params: { extra: true } },
+    { timeoutMs: 29_999 },
+    { timeoutMs: 30_001 },
+    { priority: "NORMAL" },
+    { priority: "HIGH" },
+    { preemptRunning: true },
+  ] as const)("拒绝固定策略之外的请求 %j", async (override) => {
+    await expect(
+      context.center.dispatchTrustedTask({ ...input, ...override }, actor)
+    ).rejects.toThrow("IPH_PREFLIGHT_INVALID_REQUEST");
+    expect(context.repository.addCalls).toHaveLength(0);
+    expect(context.publisher.messages).toHaveLength(0);
+  });
+
+  it.each([undefined, 39_999, 100_001])(
+    "拒绝缺失、陈旧或未来设备报告 %s",
+    async (receivedTimeUtc) => {
+      context.runtime.receivedTimeUtc = receivedTimeUtc;
+      await expect(
+        context.center.dispatchTrustedTask(input, actor)
+      ).rejects.toThrow("IPH_PREFLIGHT_RUNTIME_STALE");
+      expect(context.repository.addCalls).toHaveLength(0);
+      expect(context.publisher.messages).toHaveLength(0);
+    }
+  );
+
+  it.each([
+    undefined,
+    "invalid",
+    "http://api.example.com/api/v1/admin/mobile/async-task/callback",
+    "https://api.example.com/callback",
+    `${callback}?key=test`,
+    callback.replace("https://", "https://user@"),
+  ])("拒绝缺失或不合规的部署回调 %s", async (callbackUrl) => {
+    context.settings.callbackUrl = callbackUrl;
+    await expect(
+      context.center.dispatchTrustedTask(
+        { ...input, callbackUrl: callback },
+        actor
+      )
+    ).rejects.toThrow("IPH_PREFLIGHT_CALLBACK_UNAVAILABLE");
+    expect(context.repository.addCalls).toHaveLength(0);
+    expect(context.publisher.messages).toHaveLength(0);
+  });
+
+  it("拒绝停用、离线和缺少准确脚本版本的设备", async () => {
+    target.isEnabled = false;
+    await expect(
+      context.center.dispatchTrustedTask(input, actor)
+    ).rejects.toThrow("IPH_PREFLIGHT_DEVICE_UNAVAILABLE");
+    target.isEnabled = true;
+    target.isOnline = false;
+    await expect(
+      context.center.dispatchTrustedTask(input, actor)
+    ).rejects.toThrow("IPH_PREFLIGHT_DEVICE_UNAVAILABLE");
+    target.isOnline = true;
+    target.trustedScripts = [{ scriptId: IPHONE_PREFLIGHT_SCRIPT, version: 2 }];
+    await expect(
+      context.center.dispatchTrustedTask(input, actor)
+    ).rejects.toThrow("IPH_PREFLIGHT_CAPABILITY_MISSING");
+    expect(context.repository.addCalls).toHaveLength(0);
+    expect(context.publisher.messages).toHaveLength(0);
+  });
+
+  it("发布结果不明时保留已提交任务，允许设备补回终态", async () => {
+    context.publisher.error = new Error("Private broker detail");
+    await expect(
+      context.center.dispatchTrustedTask(input, actor)
+    ).rejects.toThrow("IPH_PREFLIGHT_DISPATCH_OUTCOME_UNKNOWN");
+    expect(context.repository.addCalls[0]?.status).toBe("PENDING");
+    expect(context.repository.completeCalls).toHaveLength(0);
+    expect(context.publisher.messages).toHaveLength(1);
+  });
+
+  it("可信回调只保存白名单摘要，旧回调和错误关联不能写入", async () => {
+    const task = createTask({ scriptId: IPHONE_PREFLIGHT_SCRIPT });
+    context.repository.tasks.set(task.taskId, task);
+    const result = createResult({
+      scriptId: IPHONE_PREFLIGHT_SCRIPT,
+      message: "private-message",
+      data: { ...summary, privateField: "private-value" },
+    });
+    await expect(
+      context.center.completeLegacyDeviceTask({
+        taskId: task.taskId,
+        status: "SUCCESS",
+        message: "private-legacy",
+      })
+    ).resolves.toMatchObject({ completed: false });
+    await expect(
+      context.center.processIncomingDeviceTaskResult({
+        ...result,
+        traceId: "wrong-trace",
+      })
+    ).resolves.toBe(false);
+    expect(context.repository.legacyCalls).toHaveLength(0);
+    expect(context.repository.completeCalls).toHaveLength(0);
+    await expect(
+      context.center.processIncomingDeviceTaskResult(result)
+    ).resolves.toBe(true);
+    expect(context.repository.completeCalls[0]?.data).toMatchObject({
+      status: "SUCCESS",
+      resultCode: "OK",
+      resultMessage: "OK",
+      resultDataJson: JSON.stringify(summary),
+    });
+  });
+
+  it.each([
+    {
+      code: "OK",
+      status: "SUCCESS",
+      readyCount: 0,
+      safeCode: "IPH_PREFLIGHT_INVALID_RESULT",
+      safeReadyCount: undefined,
+    },
+    {
+      code: "IPH_NO_READY_DEVICE",
+      status: "FAILURE",
+      readyCount: 0,
+      safeCode: "IPH_NO_READY_DEVICE",
+      safeReadyCount: 0,
+    },
+    {
+      code: "IPH_UNSAFE_INSTALLATION",
+      status: "FAILURE",
+      readyCount: 12,
+      safeCode: "IPH_UNSAFE_INSTALLATION",
+      safeReadyCount: null,
+    },
+    {
+      code: "private-code",
+      status: "FAILURE",
+      readyCount: 1,
+      safeCode: "IPH_PREFLIGHT_FAILED",
+      safeReadyCount: undefined,
+    },
+  ] as const)(
+    "分类并净化终态 $code",
+    async ({ code, status, readyCount, safeCode, safeReadyCount }) => {
+      const task = createTask({ scriptId: IPHONE_PREFLIGHT_SCRIPT });
+      context.repository.tasks.set(task.taskId, task);
+      await context.center.handleDeviceTaskResult(
+        createResult({
+          scriptId: IPHONE_PREFLIGHT_SCRIPT,
+          code,
+          status,
+          data: { ...summary, readyCount },
+        })
+      );
+      expect(context.repository.completeCalls[0]?.data).toMatchObject({
+        status: "FAILURE",
+        resultCode: safeCode,
+        resultMessage: safeCode,
+        resultDataJson:
+          safeReadyCount === undefined
+            ? "null"
+            : JSON.stringify({ ...summary, readyCount: safeReadyCount }),
+      });
+    }
+  );
 });
