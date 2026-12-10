@@ -1,5 +1,8 @@
-import mqttService from "../../../mqtt/service.js";
+import mqttService, {
+  publishDeviceManagementCommand,
+} from "../../../mqtt/service.js";
 import type { DeviceTaskDispatchMessage } from "../domain/task.js";
+import { IPHONE_PREFLIGHT_SCRIPT } from "../domain/iphone-preflight.js";
 import type {
   DeviceTaskActor,
   DeviceTaskPublisher,
@@ -12,9 +15,22 @@ export class MqttDeviceTaskPublisher implements DeviceTaskPublisher {
     message: DeviceTaskDispatchMessage,
     actor: DeviceTaskActor
   ): Promise<void> {
+    const topic = `autojs6/v2/devices/${message.deviceId}/tasks`;
+    if (message.scriptId === IPHONE_PREFLIGHT_SCRIPT) {
+      await publishDeviceManagementCommand({
+        topic,
+        payload: { ...message },
+        actor,
+        sessionId: message.taskId,
+        clientId: message.deviceId,
+        commandType: "IPH_PREFLIGHT",
+        requireTls: true,
+      });
+      return;
+    }
     await mqttService.publish.service(
       {
-        topic: `autojs6/v2/devices/${message.deviceId}/tasks`,
+        topic,
         payload: JSON.stringify(message),
         qos: 1,
         retain: false,

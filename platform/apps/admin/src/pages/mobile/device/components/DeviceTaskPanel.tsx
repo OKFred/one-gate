@@ -10,6 +10,7 @@ import { ResponsiveButton } from '@/components/Responsive';
 import { permissions, usePermission } from '@/hooks/usePermission';
 import { useTranslation } from '@/hooks/useTranslation';
 import { captureAuthSession, isCurrentAuthSession, subscribeAuthChanges } from '@/utils/auth';
+import { IphonePreflightPanel } from './IphonePreflightPanel';
 
 type TaskSnapshot = NonNullable<DeviceTaskState['snapshot']>;
 type TaskItem = NonNullable<TaskSnapshot['running']>;
@@ -32,7 +33,13 @@ function isFresh(value: DeviceTaskState | null, observedAt: number) {
 }
 
 /** Device-reported runtime and queue; dispatch acknowledgement is not a terminal result. */
-export function DeviceTaskPanel({ clientId }: { clientId: string }) {
+export function DeviceTaskPanel({
+  clientId,
+  preflightAvailable = false,
+}: {
+  clientId: string;
+  preflightAvailable?: boolean;
+}) {
   const t = useTranslation();
   const { hasAllPermissions } = usePermission();
   const canRead = hasAllPermissions([TASK_PERMISSION.read]);
@@ -63,6 +70,30 @@ export function DeviceTaskPanel({ clientId }: { clientId: string }) {
     () => scope.current.active && isCurrentAuthSession(scope.current.auth),
     [],
   );
+
+  const acquirePreflight = useCallback(() => {
+    if (
+      !current() ||
+      !permission.current.canRead ||
+      !permission.current.canDispatch ||
+      !preflightAvailable ||
+      failedRead.current ||
+      !isFresh(data.current, observedAt.current) ||
+      document.visibilityState !== 'visible' ||
+      actionLock.current ||
+      reading.current
+    )
+      return false;
+    const snapshot = data.current?.snapshot;
+    if (
+      snapshot?.running?.scriptId === 'iph-order.preflight' ||
+      snapshot?.queued.some((task) => task.scriptId === 'iph-order.preflight')
+    )
+      return false;
+    actionLock.current = 'write';
+    setPending('iph-order.preflight');
+    return true;
+  }, [current, preflightAvailable]);
 
   const cancellable = (taskId: string) =>
     current() &&
@@ -141,6 +172,11 @@ export function DeviceTaskPanel({ clientId }: { clientId: string }) {
     },
     [clientId, current],
   );
+
+  const releasePreflight = useCallback(() => {
+    actionLock.current = null;
+    if (current()) setPending(null);
+  }, [current]);
 
   useEffect(() => {
     const session = scope.current;
@@ -376,6 +412,24 @@ export function DeviceTaskPanel({ clientId }: { clientId: string }) {
       {loadFailed && <Alert severity="error">{t('mobile.taskRuntime.loadFailed')}</Alert>}
       {canRead && state?.snapshot === null && (
         <Alert severity="info">{t('mobile.taskRuntime.noSnapshot')}</Alert>
+      )}
+      {canRead && canDispatch && (
+        <IphonePreflightPanel
+          clientId={clientId}
+          canRun={
+            current() &&
+            preflightAvailable &&
+            !loading &&
+            !loadFailed &&
+            pending === null &&
+            confirmation === null &&
+            isFresh(state, observedAt.current) &&
+            state?.snapshot?.running?.scriptId !== 'iph-order.preflight' &&
+            !state?.snapshot?.queued.some((task) => task.scriptId === 'iph-order.preflight')
+          }
+          acquireAction={acquirePreflight}
+          releaseAction={releasePreflight}
+        />
       )}
       {canRead && state?.snapshot && (
         <>

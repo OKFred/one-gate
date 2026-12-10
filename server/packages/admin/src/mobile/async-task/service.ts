@@ -12,7 +12,12 @@ import {
   rawAdapter,
 } from "@hodor/core/middleware/encapsulation/adapter";
 import type { API } from "@hodor/core/middleware/encapsulation";
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
+import {
+  BusinessError,
+  BusinessErrorCode,
+} from "@hodor/core/middleware/errorHandler/businessError";
+import { can } from "@hodor/core/middleware/auth/permission";
+import { IPHONE_PREFLIGHT_SCRIPT } from "./domain/iphone-preflight.js";
 import { verifyDeviceReportToken } from "../device/facade.js";
 import { adaptDeviceHttpError } from "../device/interfaces/http/error.js";
 import {
@@ -114,6 +119,13 @@ async function onDispatch(
   userObj: UserObj,
   context: Context
 ): Promise<FromSchema<typeof dispatchRes>> {
+  const isIPhonePreflight = params.scriptId === IPHONE_PREFLIGHT_SCRIPT;
+  if (
+    isIPhonePreflight &&
+    !(await can(userObj, "read", "admin.mobile.async_task"))
+  ) {
+    throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
+  }
   if (String(params.scriptId).startsWith("device.network.routing.")) {
     throw new BusinessError(
       "网络分流指令必须通过专用 network-routing 控制面下发"
@@ -135,7 +147,9 @@ async function onDispatch(
         priority: params.priority as MobileTaskPriority | undefined,
         preemptRunning: params.preemptRunning,
         remark: params.remark,
-        callbackUrl: buildTaskCallbackUrl(context.req.url),
+        callbackUrl: isIPhonePreflight
+          ? undefined
+          : buildTaskCallbackUrl(context.req.url),
       },
       userObj
     )

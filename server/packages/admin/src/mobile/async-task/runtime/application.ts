@@ -1,8 +1,8 @@
 import type { FromSchema } from "json-schema-to-ts";
 import type {
   Clock,
-  DeviceReader,
   DeviceTaskActor,
+  DeviceTaskTarget,
   IdGenerator,
 } from "../application/ports.js";
 import {
@@ -38,7 +38,11 @@ export interface TaskRuntimeDependencies {
       now: number
     ): Promise<string[]>;
   };
-  devices: DeviceReader;
+  devices: {
+    getByClientId(
+      clientId: string
+    ): Promise<Pick<DeviceTaskTarget, "isEnabled"> | undefined>;
+  };
   publisher: {
     publish(
       clientId: string,

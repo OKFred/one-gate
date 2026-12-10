@@ -494,7 +494,24 @@ export function DeviceStatusDrawer({ open, deviceId, clientId, onClose }: Device
           )}
           {tab === 4 && clientId && <DeviceOpsPanel clientId={clientId} />}
           {tab === 5 && clientId && <NetworkRoutingPanel clientId={clientId} />}
-          {open && tab === 6 && clientId && <DeviceTaskPanel key={clientId} clientId={clientId} />}
+          {open && tab === 6 && clientId && (
+            <DeviceTaskPanel
+              key={clientId}
+              clientId={clientId}
+              preflightAvailable={
+                detail?.id === deviceId &&
+                detail.clientId === clientId &&
+                detail.isOnline &&
+                Array.isArray(detail.capabilities.trustedScripts) &&
+                detail.capabilities.trustedScripts.some(
+                  (script: unknown) =>
+                    isRecord(script) &&
+                    script.scriptId === 'iph-order.preflight' &&
+                    script.version === 1,
+                )
+              }
+            />
+          )}
         </Box>
       </Drawer>
 

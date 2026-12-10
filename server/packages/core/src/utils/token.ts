@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import { getEnv } from "./env";
 
+export const LOGIN_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
 // 动态获取 JWT_SECRET，避免在 Cloudflare Workers 启动加载时 env 还未注入的问题
 function getJwtSecret(): string {
   const secret = getEnv("JWT_SECRET");
@@ -20,7 +22,7 @@ export interface TokenPayload {
 export const tokenUtils = {
   // 生成token
   generateToken(payload: Omit<TokenPayload, "exp">): string {
-    const exp = Date.now() + 24 * 60 * 60 * 1000; // 24小时后过期
+    const exp = Date.now() + LOGIN_SESSION_TTL_MS;
     const tokenPayload: TokenPayload = {
       ...payload,
       exp,
@@ -54,7 +56,7 @@ export const tokenUtils = {
       const payload: TokenPayload = JSON.parse(tokenData);
 
       // 检查是否过期
-      if (payload.exp < Date.now()) return null;
+      if (payload.exp <= Date.now()) return null;
 
       return payload;
     } catch (error) {

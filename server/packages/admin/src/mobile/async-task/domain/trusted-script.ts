@@ -1,5 +1,10 @@
 import { MOBILE_TASK_PRIORITIES, type MobileTaskPriority } from "./task.js";
 import { normalizeNetworkRoutingConfig } from "../../network-routing/domain.js";
+import {
+  IPHONE_PREFLIGHT_SCRIPT,
+  IPHONE_PREFLIGHT_TIMEOUT_MS,
+  IPhonePreflightDispatchError,
+} from "./iphone-preflight.js";
 
 /** 服务端与手机客户端共同支持的可信脚本标识。 */
 export const MOBILE_TRUSTED_SCRIPT_IDS = [
@@ -13,6 +18,7 @@ export const MOBILE_TRUSTED_SCRIPT_IDS = [
   "device.network.switch",
   "device.network.routing.apply",
   "device.network.routing.disable",
+  IPHONE_PREFLIGHT_SCRIPT,
 ] as const;
 export type TrustedScriptId = (typeof MOBILE_TRUSTED_SCRIPT_IDS)[number];
 
@@ -80,6 +86,11 @@ export const TRUSTED_SCRIPT_CATALOG = {
     defaultTimeoutMs: 60_000,
     maxTimeoutMs: 120_000,
   },
+  [IPHONE_PREFLIGHT_SCRIPT]: {
+    version: 1,
+    defaultTimeoutMs: IPHONE_PREFLIGHT_TIMEOUT_MS,
+    maxTimeoutMs: IPHONE_PREFLIGHT_TIMEOUT_MS,
+  },
 } as const satisfies Record<TrustedScriptId, TrustedScriptDefinition>;
 
 /** 可映射为业务错误的设备任务领域规则异常。 */
@@ -112,6 +123,14 @@ export function validateTrustedScriptParams(
   scriptId: TrustedScriptId,
   params: Record<string, unknown>
 ): void {
+  if (
+    scriptId === IPHONE_PREFLIGHT_SCRIPT &&
+    (!params ||
+      Object.getPrototypeOf(params) !== Object.prototype ||
+      Reflect.ownKeys(params).length > 0)
+  ) {
+    throw new IPhonePreflightDispatchError("IPH_PREFLIGHT_INVALID_REQUEST");
+  }
   const requireString = (key: string): string => {
     const value = params[key];
     if (typeof value !== "string" || !value.trim()) {
@@ -243,6 +262,7 @@ export function validateTrustedScriptParams(
 export function defaultTaskPriority(
   scriptId: TrustedScriptId
 ): MobileTaskPriority {
+  if (scriptId === IPHONE_PREFLIGHT_SCRIPT) return "LOW";
   return scriptId === "device.network.switch" ||
     scriptId.startsWith("device.network.routing.")
     ? "HIGH"
@@ -256,6 +276,13 @@ export function calculateTaskTimeoutMs(
   requestedTimeoutMs?: number
 ): number {
   const definition = TRUSTED_SCRIPT_CATALOG[scriptId];
+  if (
+    scriptId === IPHONE_PREFLIGHT_SCRIPT &&
+    requestedTimeoutMs !== undefined &&
+    requestedTimeoutMs !== IPHONE_PREFLIGHT_TIMEOUT_MS
+  ) {
+    throw new IPhonePreflightDispatchError("IPH_PREFLIGHT_INVALID_REQUEST");
+  }
   if (
     requestedTimeoutMs !== undefined &&
     !Number.isFinite(requestedTimeoutMs)
@@ -293,6 +320,13 @@ export function prepareTrustedTask(input: {
   const definition = TRUSTED_SCRIPT_CATALOG[input.scriptId];
   validateTrustedScriptParams(input.scriptId, input.params);
   const priority = input.priority ?? defaultTaskPriority(input.scriptId);
+  if (
+    input.scriptId === IPHONE_PREFLIGHT_SCRIPT &&
+    (priority !== "LOW" ||
+      (input.preemptRunning !== undefined && input.preemptRunning !== false))
+  ) {
+    throw new IPhonePreflightDispatchError("IPH_PREFLIGHT_INVALID_REQUEST");
+  }
   if (!MOBILE_TASK_PRIORITIES.includes(priority)) {
     throw new DeviceTaskRuleViolation("任务优先级仅支持 LOW/NORMAL/HIGH");
   }

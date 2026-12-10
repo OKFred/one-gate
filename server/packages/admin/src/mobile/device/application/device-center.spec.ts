@@ -368,7 +368,18 @@ describe("设备注册与上报应用用例", () => {
   });
 
   it("重置令牌、任务目标与日志标签使用最小端口", async () => {
-    repository.put(createDevice());
+    repository.put(
+      createDevice({
+        reportedStatus: "ONLINE",
+        lastHeartbeatTimeUtc: now,
+        capabilitiesJson: JSON.stringify({
+          trustedScripts: [
+            { scriptId: "iph-order.preflight", version: 1 },
+            null,
+          ],
+        }),
+      })
+    );
     await expect(center.resetReportToken(1)).resolves.toEqual({
       token: "new-token",
     });
@@ -377,6 +388,8 @@ describe("设备注册与上报应用用例", () => {
     });
     await expect(center.findDeviceTaskTarget("device-01")).resolves.toEqual({
       isEnabled: true,
+      isOnline: true,
+      trustedScripts: [{ scriptId: "iph-order.preflight", version: 1 }],
     });
     await expect(center.getDeviceLogLabel("device-01")).resolves.toBe(
       "hashed-devic"

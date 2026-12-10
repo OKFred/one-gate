@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getEnv, setEnv } from "@hodor/core/utils/env";
+import { tokenUtils } from "@hodor/core/utils/token";
 
 import { TotpGateApplicationError } from "./application/error";
 import type { TotpGateAuditOutcome } from "./application/ports";
@@ -183,6 +184,45 @@ describe("TOTP gate", () => {
         requestId: "request-2",
       })
     ).resolves.toEqual({ verified: false, expiresAtUtc: null });
+  });
+
+  it("keeps a new login and its bound gate cookie valid for seven days", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(RFC_TEST_TIME_MS);
+    const token = tokenUtils.generateToken({
+      userId: primary.userId,
+      username: "fixture",
+    });
+    const expiresAtMs = RFC_TEST_TIME_MS + 604_800_000;
+    expect(tokenUtils.verifyToken(token)?.exp).toBe(expiresAtMs);
+
+    const fixture = createFixture();
+    const longPrimary = { ...primary, token, expiresAtMs };
+    const verification = await fixture.center.verify({
+      primary: longPrimary,
+      clientIdentity: "test-client",
+      code: "287082",
+      requestId: "seven-day-login",
+    });
+    expect(verification.maxAgeSeconds).toBe(604_800);
+
+    const status = () =>
+      fixture.center.getStatus({
+        primary: longPrimary,
+        cookieValue: verification.cookieValue,
+        requestId: "seven-day-status",
+      });
+    now.mockReturnValue(expiresAtMs - 1);
+    fixture.setNow(expiresAtMs - 1);
+    expect(tokenUtils.verifyToken(token)).not.toBeNull();
+    await expect(status()).resolves.toMatchObject({ verified: true });
+
+    now.mockReturnValue(expiresAtMs);
+    fixture.setNow(expiresAtMs);
+    expect(tokenUtils.verifyToken(token)).toBeNull();
+    await expect(status()).resolves.toEqual({
+      verified: false,
+      expiresAtUtc: null,
+    });
   });
 
   it("fails closed when the deployment secret is absent", async () => {
