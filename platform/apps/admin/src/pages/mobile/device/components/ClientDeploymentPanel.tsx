@@ -27,6 +27,7 @@ import { showConfirm, showSnackbar } from '@/components/Notification';
 import { ResponsiveButton } from '@/components/Responsive';
 import { permissions } from '@/hooks/usePermission';
 import { useTranslation } from '@/hooks/useTranslation';
+import { captureAuthSession, isCurrentAuthSession } from '@/utils/auth';
 
 interface ClientDeploymentPanelProps {
   deviceId: number;
@@ -128,19 +129,27 @@ export function ClientDeploymentPanel({ deviceId, clientId }: ClientDeploymentPa
   const t = useTranslation();
   const [releases, setReleases] = useState<ClientRelease[]>([]);
   const [environments, setEnvironments] = useState<ClientEnvironmentRevision[]>([]);
-  const [deployments, setDeployments] = useState<ClientDeployment[]>([]);
+  const [history, setHistory] = useState<{ target: string; list: ClientDeployment[] }>();
   const [releaseVersion, setReleaseVersion] = useState('');
   const [environment, setEnvironment] = useState<ClientEnvironmentName>('development');
   const [activationMode, setActivationMode] = useState<ClientDeploymentActivationMode>('GRACEFUL');
   const [submitting, setSubmitting] = useState(false);
-  const [reportedDeployment, setReportedDeployment] = useState<DeploymentCombination | null>(null);
+  const [reported, setReported] = useState<{
+    target: string;
+    deployment: DeploymentCombination | null;
+  }>();
   const [editingEnvironment, setEditingEnvironment] = useState<ClientEnvironmentRevision | null>(
     null,
   );
   const [configText, setConfigText] = useState('{}');
   const [secretKeysText, setSecretKeysText] = useState('');
   const submittingRef = useRef(false);
-  const loadSequenceRef = useRef(0);
+  const releaseSequenceRef = useRef(0);
+  const environmentSequenceRef = useRef(0);
+  const statusSequenceRef = useRef(0);
+  const target = JSON.stringify([deviceId, clientId]);
+  const scopeRef = useRef<{ target: string } | null>(null);
+  const [statusReady, setStatusReady] = useState(false);
 
   const publishedReleases = useMemo(
     () => releases.filter((release) => release.status === 'PUBLISHED'),
@@ -149,7 +158,9 @@ export function ClientDeploymentPanel({ deviceId, clientId }: ClientDeploymentPa
 
   const selectedTarget = useMemo<DeploymentCombination | null>(() => {
     const release = publishedReleases.find((item) => item.releaseVersion === releaseVersion);
-    const environmentRevision = environments.find((item) => item.name === environment);
+    const environmentRevision = environments.find(
+      (item) => item.name === environment && item.isEnabled,
+    );
     if (!release || !environmentRevision) return null;
     return {
       releaseVersion: release.releaseVersion,
@@ -159,44 +170,110 @@ export function ClientDeploymentPanel({ deviceId, clientId }: ClientDeploymentPa
     };
   }, [environment, environments, publishedReleases, releaseVersion]);
 
+  const currentHistory = history?.target === target ? history : undefined;
+  const currentReport = reported?.target === target ? reported : undefined;
+  const deployments = currentHistory?.list ?? [];
+  const canDeploy = statusReady && Boolean(currentHistory && currentReport);
   const activeDeployment = deployments.some((item) => !TERMINAL_PHASES.has(item.phase));
-  const currentDeployment = useMemo(
-    () => getResultingCombination(deployments[0]) ?? reportedDeployment,
-    [deployments, reportedDeployment],
-  );
+  const currentDeployment =
+    getResultingCombination(deployments[0]) ?? currentReport?.deployment ?? null;
   const currentSelection = isSameDeploymentCombination(currentDeployment, selectedTarget);
 
-  const load = useCallback(async () => {
-    const sequence = ++loadSequenceRef.current;
-    const [releaseResponse, environmentResponse, deploymentResponse, deviceResponse] =
-      await Promise.all([
-        DeploymentAPI.listClientReleases(),
-        DeploymentAPI.listClientEnvironments(),
-        DeploymentAPI.listClientDeployments({ clientId }),
-        DeviceAPI.getFn({ data: { id: deviceId }, ignoreAbort: true }),
-      ]);
-    if (sequence !== loadSequenceRef.current) return;
-    const nextReleases = releaseResponse.data.data.list;
+  const loadReleases = useCallback(async () => {
+    const sequence = ++releaseSequenceRef.current;
+    const auth = captureAuthSession();
+    const response = await DeploymentAPI.listClientReleases();
+    if (sequence !== releaseSequenceRef.current || !isCurrentAuthSession(auth)) return;
+    const nextReleases = response.data.data.list;
     setReleases(nextReleases);
-    setEnvironments(environmentResponse.data.data);
-    setDeployments(deploymentResponse.data.data.list);
-    setReportedDeployment(parseReportedDeployment(deviceResponse.data.data.reportedExtra));
     setReleaseVersion((current) => {
-      if (nextReleases.some((release) => release.releaseVersion === current)) return current;
+      if (
+        nextReleases.some(
+          (release) => release.releaseVersion === current && release.status === 'PUBLISHED',
+        )
+      )
+        return current;
       return nextReleases.find((release) => release.status === 'PUBLISHED')?.releaseVersion ?? '';
     });
-  }, [clientId, deviceId]);
+  }, []);
+
+  const loadEnvironments = useCallback(async () => {
+    const sequence = ++environmentSequenceRef.current;
+    const auth = captureAuthSession();
+    const response = await DeploymentAPI.listClientEnvironments();
+    if (sequence !== environmentSequenceRef.current || !isCurrentAuthSession(auth)) return;
+    const nextEnvironments = response.data.data;
+    setEnvironments(nextEnvironments);
+    setEnvironment((current) => {
+      if (nextEnvironments.some((item) => item.name === current && item.isEnabled)) return current;
+      return nextEnvironments.find((item) => item.isEnabled)?.name ?? current;
+    });
+  }, []);
+
+  const loadStatus = useCallback(async () => {
+    if (scopeRef.current?.target !== target) return;
+    const sequence = ++statusSequenceRef.current;
+    const auth = captureAuthSession();
+    const isCurrent = () => sequence === statusSequenceRef.current && isCurrentAuthSession(auth);
+    const results = await Promise.allSettled([
+      DeploymentAPI.listClientDeployments({ clientId }).then((response) => {
+        if (isCurrent()) setHistory({ target, list: response.data.data.list });
+      }),
+      DeviceAPI.getFn({ data: { id: deviceId }, ignoreAbort: true }).then((response) => {
+        if (isCurrent()) {
+          setReported({
+            target,
+            deployment: parseReportedDeployment(response.data.data.reportedExtra),
+          });
+        }
+      }),
+    ]);
+    if (isCurrent()) setStatusReady(results.every((result) => result.status === 'fulfilled'));
+  }, [clientId, deviceId, target]);
 
   useEffect(() => {
-    void load().catch(() => undefined);
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void load().catch(() => undefined);
-    }, 5_000);
-    return () => window.clearInterval(timer);
-  }, [load]);
+    void Promise.allSettled([loadReleases(), loadEnvironments()]);
+    const invalidate = () => {
+      releaseSequenceRef.current++;
+      environmentSequenceRef.current++;
+    };
+    return () => invalidate();
+  }, [loadEnvironments, loadReleases]);
+
+  useEffect(() => {
+    let disposed = false;
+    let timer: number | undefined;
+    scopeRef.current = { target };
+    setHistory(undefined);
+    setReported(undefined);
+    setStatusReady(false);
+    const invalidateStatus = () => {
+      scopeRef.current = null;
+      statusSequenceRef.current++;
+    };
+    const poll = async () => {
+      if (document.visibilityState === 'visible' && !submittingRef.current) await loadStatus();
+      if (!disposed) timer = window.setTimeout(() => void poll(), 5_000);
+    };
+    void poll();
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      invalidateStatus();
+    };
+  }, [loadStatus, target]);
 
   const apply = async () => {
-    if (!releaseVersion || activeDeployment || currentSelection || submittingRef.current) return;
+    if (
+      !canDeploy ||
+      !selectedTarget ||
+      activeDeployment ||
+      currentSelection ||
+      submittingRef.current
+    )
+      return;
+    const auth = captureAuthSession();
+    const scope = scopeRef.current;
     submittingRef.current = true;
     setSubmitting(true);
     try {
@@ -206,7 +283,7 @@ export function ClientDeploymentPanel({ deviceId, clientId }: ClientDeploymentPa
           message: t('mobile.deployment.forceConfirm'),
           type: 'warning',
         }));
-      if (!forceConfirmed) return;
+      if (!forceConfirmed || scopeRef.current !== scope || !isCurrentAuthSession(auth)) return;
       const response = await DeploymentAPI.applyClientDeployment({
         clientId,
         releaseVersion,
@@ -214,11 +291,12 @@ export function ClientDeploymentPanel({ deviceId, clientId }: ClientDeploymentPa
         activationMode,
         forceConfirmed,
       });
+      if (scopeRef.current !== scope || !isCurrentAuthSession(auth)) return;
       showSnackbar({
         message: `${t('mobile.deployment.accepted')}: ${response.data.data.deploymentId}`,
         type: 'success',
       });
-      await load();
+      await loadStatus();
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -228,19 +306,28 @@ export function ClientDeploymentPanel({ deviceId, clientId }: ClientDeploymentPa
   const rollback = async (item: ClientDeployment) => {
     const rollbackTarget = getRollbackTarget(item);
     if (
+      !canDeploy ||
       activeDeployment ||
       isSameDeploymentCombination(currentDeployment, rollbackTarget) ||
       submittingRef.current
     ) {
       return;
     }
+    const auth = captureAuthSession();
+    const scope = scopeRef.current;
     submittingRef.current = true;
     setSubmitting(true);
     try {
-      if (!(await showConfirm({ message: t('mobile.deployment.rollbackConfirm') }))) return;
+      if (
+        !(await showConfirm({ message: t('mobile.deployment.rollbackConfirm') })) ||
+        scopeRef.current !== scope ||
+        !isCurrentAuthSession(auth)
+      )
+        return;
       await DeploymentAPI.rollbackClientDeployment({ deploymentId: item.deploymentId });
+      if (scopeRef.current !== scope || !isCurrentAuthSession(auth)) return;
       showSnackbar({ message: t('mobile.deployment.rollbackAccepted'), type: 'success' });
-      await load();
+      await loadStatus();
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -256,7 +343,7 @@ export function ClientDeploymentPanel({ deviceId, clientId }: ClientDeploymentPa
     )
       return;
     await DeploymentAPI.revokeClientRelease(version);
-    await load();
+    await loadReleases();
   };
 
   const openEnvironmentEditor = (item: ClientEnvironmentRevision) => {
@@ -288,7 +375,7 @@ export function ClientDeploymentPanel({ deviceId, clientId }: ClientDeploymentPa
     });
     setEditingEnvironment(null);
     showSnackbar({ message: t('mobile.deployment.environmentSaved'), type: 'success' });
-    await load();
+    await loadEnvironments();
   };
 
   return (
@@ -328,7 +415,7 @@ export function ClientDeploymentPanel({ deviceId, clientId }: ClientDeploymentPa
             slotProps={{ select: { native: true } }}
           >
             {environments.map((item) => (
-              <option value={item.name} key={item.id}>
+              <option value={item.name} key={item.id} disabled={!item.isEnabled}>
                 {item.name} / r{item.revision}
               </option>
             ))}
@@ -348,7 +435,9 @@ export function ClientDeploymentPanel({ deviceId, clientId }: ClientDeploymentPa
           </TextField>
           <ResponsiveButton
             permissionCodes={[permissions.admin.mobile.client_deployment.dispatch]}
-            disabled={!releaseVersion || submitting || activeDeployment || currentSelection}
+            disabled={
+              !canDeploy || !selectedTarget || submitting || activeDeployment || currentSelection
+            }
             onClick={() => void apply()}
           >
             {t('mobile.deployment.apply')}
@@ -464,6 +553,7 @@ export function ClientDeploymentPanel({ deviceId, clientId }: ClientDeploymentPa
                   size="small"
                   variant="text"
                   disabled={
+                    !canDeploy ||
                     submitting ||
                     activeDeployment ||
                     isSameDeploymentCombination(currentDeployment, getRollbackTarget(item))
