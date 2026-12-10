@@ -671,7 +671,7 @@ test('a session change aborts pending iPhone dispatch and cannot reveal its form
 const previewReview = (page: Page) =>
   page.getByRole('button', { name: 'Review checkout preview', exact: true });
 const previewConfirm = (page: Page) =>
-  page.getByRole('dialog', { name: 'Confirm checkout preview', exact: true });
+  page.getByRole('dialog', { name: /^Confirm checkout preview/u });
 const previewAccepted = 'Preview request accepted. Waiting for the device result.';
 const previewUncertain =
   'The preview may already have been sent. Check this preview ID and inspect the iPhone cart before taking another action.';
@@ -748,7 +748,7 @@ test('checkout preview validates fields and cancelling confirmation sends no tas
   await expect(previewConfirm(page)).toContainText('Fixture Tea Shop');
   await expect(previewConfirm(page)).toContainText('Jasmine tea');
   await expect(previewConfirm(page)).toContainText('25.01');
-  await previewConfirm(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+  await previewConfirm(page).getByRole('button', { name: 'Cancel', exact: true }).last().click();
   await expect(previewConfirm(page)).toHaveCount(0);
   expect(fixture.previewRequests).toHaveLength(0);
   expect(fixture.taskReads).toHaveLength(0);
