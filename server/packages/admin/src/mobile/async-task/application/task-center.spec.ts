@@ -20,7 +20,10 @@ import type {
 } from "./ports.js";
 import { DeviceTaskResultHandlerRegistry } from "./result-handler-registry.js";
 import { DeviceTaskCenter } from "./task-center.js";
-import { IPHONE_PREFLIGHT_SCRIPT } from "../domain/iphone-preflight.js";
+import {
+  IPHONE_PREFLIGHT_SCRIPT,
+  IPHONE_PREVIEW_SCRIPT,
+} from "../domain/iphone-task.js";
 
 const actor: DeviceTaskActor = {
   id: 42,
@@ -775,4 +778,135 @@ describe("iPhone 预检调度与终态", () => {
       });
     }
   );
+});
+
+describe("iPhone 结算预览", () => {
+  const params = {
+    previewId: "11111111-1111-4111-8111-111111111111",
+    shop: "店铺",
+    items: ["产品"],
+    budgetFen: 100,
+  };
+  const input = {
+    clientId: "device-01",
+    scriptId: IPHONE_PREVIEW_SCRIPT,
+    params,
+  };
+  const summary = {
+    checkoutReached: true,
+    totalFen: 100,
+    itemCount: 1,
+    paid: false,
+    submitted: false,
+  };
+  let context: TestContext;
+
+  beforeEach(() => {
+    context = createTestContext();
+    context.settings.callbackUrl =
+      "https://api.example.com/api/v1/admin/mobile/async-task/callback";
+    context.runtime.receivedTimeUtc = context.clock.now();
+    context.devices.devices.set(input.clientId, {
+      isEnabled: true,
+      isOnline: true,
+      trustedScripts: [{ scriptId: IPHONE_PREVIEW_SCRIPT, version: 1 }],
+    });
+  });
+
+  it.each([
+    { params: { ...params, payment: true } },
+    {
+      params: { ...params, previewId: "11111111-1111-5111-8111-111111111111" },
+    },
+    { params: { ...params, shop: " 店铺" } },
+    { params: { ...params, items: ["产\n品"] } },
+    { params: { ...params, items: [] } },
+    { params: { ...params, items: Array(9).fill("产品") } },
+    { params: { ...params, shop: "A".repeat(49) } },
+    { params: { ...params, pref: "A".repeat(33) } },
+    { params: { ...params, pref: "" } },
+    { params: { ...params, budgetFen: 0 } },
+    { params: { ...params, budgetFen: 50_001 } },
+    { timeoutMs: 29_999 },
+    { priority: "HIGH" },
+    { preemptRunning: true },
+  ] as const)("拒绝超出手机协议的请求", async (override) => {
+    await expect(
+      context.center.dispatchTrustedTask({ ...input, ...override }, actor)
+    ).rejects.toThrow("IPH_PREVIEW_INVALID_REQUEST");
+    expect(context.repository.addCalls).toHaveLength(0);
+    expect(context.publisher.messages).toHaveLength(0);
+  });
+
+  it.each([
+    { ...summary, itemCount: 2 },
+    { ...summary, totalFen: 101 },
+    { ...summary, totalFen: -1 },
+    { ...summary, checkoutReached: false },
+    { ...summary, paid: true },
+    { ...summary, submitted: true },
+  ])("拒绝不符合原请求、已付款或未确认的成功结果 %j", async (data) => {
+    const task = createTask({
+      scriptId: IPHONE_PREVIEW_SCRIPT,
+      paramsJson: JSON.stringify(params),
+    });
+    context.repository.tasks.set(task.taskId, task);
+    await expect(
+      context.center.completeLegacyDeviceTask({
+        taskId: task.taskId,
+        status: "SUCCESS",
+        message: "private-legacy",
+      })
+    ).resolves.toMatchObject({ completed: false });
+    await expect(
+      context.center.processIncomingDeviceTaskResult(
+        createResult({
+          scriptId: IPHONE_PREVIEW_SCRIPT,
+          code: "IPH_PREVIEW_CHECKOUT_READY",
+          data,
+        })
+      )
+    ).resolves.toBe(true);
+    expect(context.repository.legacyCalls).toHaveLength(0);
+    expect(context.repository.completeCalls[0]?.data).toMatchObject({
+      status: "FAILURE",
+      resultCode: "IPH_PREVIEW_INVALID_RESULT",
+      resultMessage: "IPH_PREVIEW_INVALID_RESULT",
+      resultDataJson: "null",
+    });
+  });
+
+  it("保留已知失败类型和明确的购物车风险提示，移除原始响应", async () => {
+    const task = createTask({
+      scriptId: IPHONE_PREVIEW_SCRIPT,
+      paramsJson: JSON.stringify(params),
+    });
+    context.repository.tasks.set(task.taskId, task);
+    const data = {
+      submitted: false,
+      paid: false,
+      mayHaveChangedCart: true,
+      privateField: "redacted",
+    };
+    const result = createResult({
+      scriptId: IPHONE_PREVIEW_SCRIPT,
+      status: "FAILURE",
+      code: "IPH_PREVIEW_STAGE_UNCONFIRMED",
+      data,
+      message: "redacted",
+    });
+    await expect(
+      context.center.processIncomingDeviceTaskResult(result)
+    ).resolves.toBe(true);
+    expect(context.repository.completeCalls[0]?.data).toMatchObject({
+      status: "FAILURE",
+      resultCode: result.code,
+      resultMessage: result.code,
+      resultDataJson: JSON.stringify({
+        submitted: false,
+        paid: false,
+        mayHaveChangedCart: true,
+      }),
+    });
+  });
 });

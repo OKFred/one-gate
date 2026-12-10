@@ -8,6 +8,7 @@ import { and, desc, eq, inArray, like, lt, sql } from "drizzle-orm";
 
 import { mobileAsyncTaskTable } from "../schema.pg.js";
 import type { DeviceTaskCompletion } from "../domain/task.js";
+import { IPHONE_PREVIEW_SCRIPT } from "../domain/iphone-task.js";
 import type {
   DeviceTaskCreateRecord,
   DeviceTaskListParams,
@@ -19,16 +20,20 @@ import type {
 /** 基于 Drizzle 的设备任务持久化适配器。 */
 export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
   /** 新增一项设备异步任务。 */
-  async add(data: DeviceTaskCreateRecord): Promise<number> {
+  async add(data: DeviceTaskCreateRecord): Promise<number | undefined> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
 
-        const [result] = await db
-          .insert(mobileAsyncTaskTable)
-          .values(data)
-          .returning({ id: mobileAsyncTaskTable.id });
-        return result.id;
+        const insert = db.insert(mobileAsyncTaskTable).values(data);
+        const [result] = await (
+          data.scriptId === IPHONE_PREVIEW_SCRIPT
+            ? insert.onConflictDoNothing({
+                target: mobileAsyncTaskTable.taskId,
+              })
+            : insert
+        ).returning({ id: mobileAsyncTaskTable.id });
+        return result?.id;
       },
       { write: true }
     );

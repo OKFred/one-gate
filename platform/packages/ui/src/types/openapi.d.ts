@@ -32870,19 +32870,19 @@ export interface components {
              * @description 手机端可信脚本标识
              * @enum {string}
              */
-            scriptId: "device.apps.list" | "app.install" | "app.version.check" | "app.update.store" | "app.update.zip" | "file.download" | "tiktok.post" | "device.network.switch" | "device.network.routing.apply" | "device.network.routing.disable" | "iph-order.preflight";
-            /** @description 传递给本地可信脚本的结构化参数；iph-order.preflight 仅接受空对象 */
+            scriptId: "device.apps.list" | "app.install" | "app.version.check" | "app.update.store" | "app.update.zip" | "file.download" | "tiktok.post" | "device.network.switch" | "device.network.routing.apply" | "device.network.routing.disable" | "iph-order.preflight" | "iph-order.preview";
+            /** @description 传递给本地可信脚本的结构化参数；iph-order.preflight 仅接受空对象，iph-order.preview 仅接受 previewId、shop、items、可选 pref 和 budgetFen */
             params: {
                 [key: string]: unknown;
             };
-            /** @description iph-order.preflight 固定为 30000 */
+            /** @description 毫秒；iph-order.preflight 固定为 30000，iph-order.preview 固定为 300000 */
             timeoutMs?: number;
             /**
-             * @description 可选任务优先级；网络切换默认 HIGH，iph-order.preflight 固定 LOW，其余默认 NORMAL
+             * @description 可选任务优先级；网络切换默认 HIGH，iPhone 预检和结算预览固定 LOW，其余默认 NORMAL
              * @enum {string}
              */
             priority?: "LOW" | "NORMAL" | "HIGH";
-            /** @description 是否抢占同级或更低优先级运行任务；默认 false，iph-order.preflight 固定 false */
+            /** @description 是否抢占同级或更低优先级运行任务；默认 false，iPhone 预检和结算预览固定 false */
             preemptRunning?: boolean;
             remark?: ((string | null) | null) | null;
         };

@@ -236,6 +236,57 @@ export const mobile = {
   'mobile.preflight.wrapper.executable': 'Executable',
   'mobile.preflight.wrapper.unknown': 'Unknown',
 
+  'mobile.preview.title': 'iPhone checkout preview',
+  'mobile.preview.description':
+    'This preview can open Alipay, add items and change the cart. It stops at checkout without submitting an order or paying. Review the final order and pay manually on the iPhone.',
+  'mobile.preview.shop': 'Shop',
+  'mobile.preview.shopHint': 'Use the exact shop name, 1–48 characters.',
+  'mobile.preview.shopError': 'Enter a shop name with 1–48 characters.',
+  'mobile.preview.items': 'Items (one per line)',
+  'mobile.preview.itemsHint': 'Enter 1–8 identifiable items, each with 1–48 characters.',
+  'mobile.preview.itemsError': 'Enter 1–8 nonempty item lines, each with 1–48 characters.',
+  'mobile.preview.pref': 'Identifiable option (optional)',
+  'mobile.preview.prefHint':
+    'Leave blank unless the option is separately identifiable. It is an extra add target, not a free-text note. Maximum 32 characters.',
+  'mobile.preview.prefError': 'Use at most 32 characters for one identifiable option.',
+  'mobile.preview.budget': 'Budget (CNY)',
+  'mobile.preview.budgetHint':
+    'CNY 0.01–500, including checkout charges. At most two decimal places.',
+  'mobile.preview.budgetError': 'Enter CNY 0.01–500 with at most two decimal places.',
+  'mobile.preview.review': 'Review checkout preview',
+  'mobile.preview.unavailable':
+    'Requires an online device with checkout preview capability and a fresh task report. Wait for any current iPhone task or action to finish.',
+  'mobile.preview.confirmTitle': 'Confirm checkout preview',
+  'mobile.preview.confirm':
+    'Shop: {{shop}}. Items: {{items}}. Option: {{option}}. Budget: CNY {{budget}}. The iPhone cart may change. This task will stop at checkout; final order submission and payment are manual. Send this preview once? If the result is uncertain, inspect the cart and look up this preview ID before taking another action.',
+  'mobile.preview.noOption': 'None',
+  'mobile.preview.start': 'Start checkout preview',
+  'mobile.preview.previewId': 'Preview ID',
+  'mobile.preview.accepted': 'Preview request accepted. Waiting for the device result.',
+  'mobile.preview.running': 'Checkout preview is running.',
+  'mobile.preview.completed':
+    'Checkout preview reached the checkout screen. Review and submit or pay manually on the iPhone.',
+  'mobile.preview.failed':
+    'Checkout preview did not finish safely. Inspect the iPhone cart and task history before taking another action.',
+  'mobile.preview.unknown':
+    'The preview may already have been sent. Check this preview ID and inspect the iPhone cart before taking another action.',
+  'mobile.preview.rejected':
+    'The preview request was not accepted. Refresh device state and inspect the cart before preparing another preview.',
+  'mobile.preview.readFailed':
+    'Could not read the preview result. Look up this preview ID and inspect the iPhone cart. Do not send it again.',
+  'mobile.preview.check': 'Check preview result',
+  'mobile.preview.checking': 'Checking the existing preview ID. No new preview is being sent.',
+  'mobile.preview.total': 'Checkout total: CNY {{value}}',
+  'mobile.preview.cart': 'Cart changes: {{value}}',
+  'mobile.preview.cartPossible': 'Possible',
+  'mobile.preview.cartNotReported': 'Device reports no changes',
+  'mobile.preview.cartUnknown': 'Unknown',
+  'mobile.preview.inspect': 'Inspect the iPhone cart before starting another preview.',
+  'mobile.preview.prepare': 'Prepare another preview',
+  'mobile.preview.resetConfirm':
+    'Have you inspected the iPhone cart and checked task history? Preparing another preview creates a new ID and can add items again.',
+  'mobile.preview.inspected': 'I inspected the cart; prepare a new preview',
+
   // Missing keys for precommit
   'column.keyword': 'Keyword',
   'common.searchPlaceholder': 'Please enter search keyword',

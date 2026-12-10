@@ -510,6 +510,18 @@ export function DeviceStatusDrawer({ open, deviceId, clientId, onClose }: Device
                     script.version === 1,
                 )
               }
+              previewAvailable={
+                detail?.id === deviceId &&
+                detail.clientId === clientId &&
+                detail.isOnline &&
+                Array.isArray(detail.capabilities.trustedScripts) &&
+                detail.capabilities.trustedScripts.some(
+                  (script: unknown) =>
+                    isRecord(script) &&
+                    script.scriptId === 'iph-order.preview' &&
+                    script.version === 1,
+                )
+              }
             />
           )}
         </Box>

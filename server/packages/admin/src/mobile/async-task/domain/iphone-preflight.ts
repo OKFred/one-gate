@@ -1,43 +1,6 @@
 import type { DeviceTaskResultPayload } from "./task.js";
 
-export const IPHONE_PREFLIGHT_SCRIPT = "iph-order.preflight";
 export const IPHONE_PREFLIGHT_TIMEOUT_MS = 30_000;
-
-export type IPhonePreflightDispatchErrorCode =
-  | "IPH_PREFLIGHT_INVALID_REQUEST"
-  | "IPH_PREFLIGHT_DEVICE_UNAVAILABLE"
-  | "IPH_PREFLIGHT_CAPABILITY_MISSING"
-  | "IPH_PREFLIGHT_RUNTIME_STALE"
-  | "IPH_PREFLIGHT_CALLBACK_UNAVAILABLE"
-  | "IPH_PREFLIGHT_DISPATCH_OUTCOME_UNKNOWN";
-
-export class IPhonePreflightDispatchError extends Error {
-  constructor(readonly code: IPhonePreflightDispatchErrorCode) {
-    super(code);
-    this.name = "IPhonePreflightDispatchError";
-  }
-}
-
-const CALLBACK_PATH = "/api/v1/admin/mobile/async-task/callback";
-
-export function requireIPhonePreflightCallback(
-  configuredUrl: string | undefined
-): string {
-  if (configuredUrl) {
-    try {
-      const url = new URL(configuredUrl);
-      if (
-        url.protocol === "https:" &&
-        url.href === `${url.origin}${CALLBACK_PATH}`
-      ) {
-        return url.href;
-      }
-    } catch {
-      // Keep the private callback configuration out of the error response.
-    }
-  }
-  throw new IPhonePreflightDispatchError("IPH_PREFLIGHT_CALLBACK_UNAVAILABLE");
-}
 
 const WRAPPER_STATUSES = [
   "not_checked",

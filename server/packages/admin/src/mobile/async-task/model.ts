@@ -297,24 +297,25 @@ export const MobileAsyncTaskDispatchReqVO = {
     type: "object",
     additionalProperties: true,
     description:
-      "传递给本地可信脚本的结构化参数；iph-order.preflight 仅接受空对象",
+      "传递给本地可信脚本的结构化参数；iph-order.preflight 仅接受空对象，iph-order.preview 仅接受 previewId、shop、items、可选 pref 和 budgetFen",
   },
   timeoutMs: {
     type: "integer",
     minimum: 1000,
     maximum: 900000,
-    description: "iph-order.preflight 固定为 30000",
+    description:
+      "毫秒；iph-order.preflight 固定为 30000，iph-order.preview 固定为 300000",
   },
   priority: {
     type: "string",
     enum: MOBILE_TASK_PRIORITIES,
     description:
-      "可选任务优先级；网络切换默认 HIGH，iph-order.preflight 固定 LOW，其余默认 NORMAL",
+      "可选任务优先级；网络切换默认 HIGH，iPhone 预检和结算预览固定 LOW，其余默认 NORMAL",
   },
   preemptRunning: {
     type: "boolean",
     description:
-      "是否抢占同级或更低优先级运行任务；默认 false，iph-order.preflight 固定 false",
+      "是否抢占同级或更低优先级运行任务；默认 false，iPhone 预检和结算预览固定 false",
   },
   remark: { type: ["string", "null"], nullable: true, maxLength: 500 },
 } as const satisfies Record<string, JSONSchema>;

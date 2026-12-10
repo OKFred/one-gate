@@ -73,7 +73,7 @@ export interface DeviceTaskPage {
 
 /** 设备任务持久化端口。 */
 export interface DeviceTaskRepository {
-  add(data: DeviceTaskCreateRecord): Promise<number>;
+  add(data: DeviceTaskCreateRecord): Promise<number | undefined>;
   completeByTaskId(
     taskId: string,
     clientId: string,

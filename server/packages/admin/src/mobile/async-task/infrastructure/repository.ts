@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, like, lt, sql } from "drizzle-orm";
 import db from "@hodor/core/db";
 import { mobileAsyncTaskTable } from "../model.js";
 import type { DeviceTaskCompletion } from "../domain/task.js";
+import { IPHONE_PREVIEW_SCRIPT } from "../domain/iphone-task.js";
 import type {
   DeviceTaskCreateRecord,
   DeviceTaskListParams,
@@ -15,15 +16,17 @@ import type {
 /** 基于 Drizzle 的设备任务持久化适配器。 */
 export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
   /** 新增一项设备异步任务。 */
-  async add(data: DeviceTaskCreateRecord): Promise<number> {
+  async add(data: DeviceTaskCreateRecord): Promise<number | undefined> {
     if (isPostgresBackend())
       return postgresRepository.postgresDrizzleDeviceTaskRepository.add(data);
 
-    const [result] = await db
-      .insert(mobileAsyncTaskTable)
-      .values(data)
-      .returning({ id: mobileAsyncTaskTable.id });
-    return result.id;
+    const insert = db.insert(mobileAsyncTaskTable).values(data);
+    const [result] = await (
+      data.scriptId === IPHONE_PREVIEW_SCRIPT
+        ? insert.onConflictDoNothing({ target: mobileAsyncTaskTable.taskId })
+        : insert
+    ).returning({ id: mobileAsyncTaskTable.id });
+    return result?.id;
   }
 
   /** 仅在任务仍为活动状态时写入终态结果。 */
