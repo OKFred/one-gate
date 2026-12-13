@@ -1,97 +1,27 @@
 import * as baseLogRepository from "./repository";
-import type { SysLogPOLike, AuditLogPOLike, BizLogPOLike } from "./model";
-import type { InferInsertModel } from "drizzle-orm";
-import {
-  baseSysLogTable,
-  baseAuditLogTable,
-  baseBizLogTable,
-  baseHttpRequestLogTable,
-} from "./model";
 
-/**
- * Base Log Services
- * 供系统内部各模块通过 registry.base.log 进行调用
- */
-
+// Keep the Registry surface explicit. The repository selects the database per call.
 const sys = {
-  add: async (data: InferInsertModel<typeof baseSysLogTable>) => {
-    return await baseLogRepository.insertSysLog(data);
-  },
-  list: async (params: {
-    namespace?: string;
-    creatorId?: number;
-    pageNo: number;
-    pageSize: number;
-    orderBy?: keyof SysLogPOLike;
-    descend?: boolean;
-    filters?: Record<string, unknown>;
-  }) => {
-    return await baseLogRepository.findSysLogPage(params);
-  },
-  detail: async (id: number) => {
-    return await baseLogRepository.findSysLogById(id);
-  },
+  add: baseLogRepository.insertSysLog,
+  list: baseLogRepository.findSysLogPage,
+  detail: baseLogRepository.findSysLogById,
 };
 
 const audit = {
-  add: async (data: InferInsertModel<typeof baseAuditLogTable>) => {
-    return await baseLogRepository.insertAuditLog(data);
-  },
-  list: async (params: {
-    namespace?: string;
-    pageNo: number;
-    pageSize: number;
-    orderBy?: keyof AuditLogPOLike;
-    descend?: boolean;
-  }) => {
-    return await baseLogRepository.findAuditLogPage(params);
-  },
-  detail: async (id: number) => {
-    return await baseLogRepository.findAuditLogById(id);
-  },
+  add: baseLogRepository.insertAuditLog,
+  list: baseLogRepository.findAuditLogPage,
+  detail: baseLogRepository.findAuditLogById,
 };
 
 const biz = {
-  add: async (data: InferInsertModel<typeof baseBizLogTable>) => {
-    return await baseLogRepository.insertBizLog(data);
-  },
-  list: async (params: {
-    namespace?: string;
-    pageNo: number;
-    pageSize: number;
-    orderBy?: keyof BizLogPOLike;
-    descend?: boolean;
-    filters?: Record<string, unknown>;
-    likeFilters?: Record<string, string>;
-    status?: boolean;
-    startTime?: number;
-    endTime?: number;
-  }) => {
-    return await baseLogRepository.findBizLogPage(params);
-  },
-  detail: async (id: number) => {
-    return await baseLogRepository.findBizLogById(id);
-  },
+  add: baseLogRepository.insertBizLog,
+  list: baseLogRepository.findBizLogPage,
+  detail: baseLogRepository.findBizLogById,
 };
 
 const http = {
-  add: async (data: InferInsertModel<typeof baseHttpRequestLogTable>) => {
-    return await baseLogRepository.insertHttpRequestLog(data);
-  },
-  list: async (params: {
-    namespace?: string;
-    method?: string;
-    protocol?: string;
-    responseStatus?: number;
-    keyword?: string;
-    creatorId?: number;
-    pageNo: number;
-    pageSize: number;
-    orderBy?: keyof typeof baseHttpRequestLogTable.$inferSelect;
-    descend?: boolean;
-  }) => {
-    return await baseLogRepository.findHttpRequestLogPage(params);
-  },
+  add: baseLogRepository.insertHttpRequestLog,
+  list: baseLogRepository.findHttpRequestLogPage,
 };
 
 const baseLogService = {
