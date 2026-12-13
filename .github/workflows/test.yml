@@ -212,7 +212,7 @@ jobs:
         run: pnpm exec playwright install --with-deps --no-shell chromium
         working-directory: platform
       - name: Mocked E2E test suite
-        run: pnpm exec playwright test --project=chromium
+        run: pnpm exec playwright test --project=chromium --workers=2
         working-directory: platform
       - name: Personal asset spaces and evidence boundary tests
         run: pnpm run test:e2e:personal-assets
