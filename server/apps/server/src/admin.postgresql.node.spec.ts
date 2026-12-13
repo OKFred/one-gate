@@ -31,7 +31,7 @@ import { userRepository } from "@hodor/admin/system/user/repository";
 import { permissionRepository } from "@hodor/admin/system/permission/repository";
 import { apiTokenRepository } from "@hodor/admin/system/api-token/repository";
 import { TenantError } from "@hodor/enterprise/tenant/errors";
-import * as logs from "@hodor/admin/base/log/repository";
+import logs from "@hodor/admin/base/log/service";
 import * as languages from "@hodor/admin/i18n/language/repository";
 import * as regions from "@hodor/admin/i18n/region/repository";
 import * as translations from "@hodor/admin/i18n/translation/repository";
@@ -218,7 +218,7 @@ describe.skipIf(!postgresTestsConfigured)(
       ]);
       expect(profile.body.data.userObj).not.toHaveProperty("password");
       const audit = await harness.run(() =>
-        logs.findSysLogPage({
+        logs.sys.list({
           namespace: "login",
           filters: { userId: 11 },
           pageNo: 1,
@@ -793,6 +793,42 @@ describe.skipIf(!postgresTestsConfigured)(
       });
     });
 
+    it("keeps audit and HTTP log records separate and propagates write errors", async () => {
+      await harness.run(async () => {
+        const common = { namespace: "synthetic-logs", creatorId: 1 };
+        const page = { namespace: common.namespace, pageNo: 1, pageSize: 10 };
+        const audit = {
+          ...common,
+          action: "update",
+          payloadType: "json",
+          afterData: { enabled: false },
+        };
+        const auditId = await logs.audit.add(audit);
+        const httpId = await logs.http.add({
+          ...common,
+          method: "POST",
+          url: "https://example.invalid/resource",
+          responseStatus: 201,
+        });
+
+        expect(await logs.audit.list(page)).toMatchObject({
+          total: 1,
+          list: [{ ...audit, id: auditId }],
+        });
+        expect(await logs.audit.detail(auditId)).toMatchObject(audit);
+        expect(await logs.audit.detail(-1)).toBeNull();
+        await expect(
+          logs.audit.add({ ...audit, id: auditId })
+        ).rejects.toThrow();
+        expect(await logs.http.list({ ...page, method: "post" })).toMatchObject(
+          {
+            total: 1,
+            list: [{ id: httpId, method: "POST", responseStatus: 201 }],
+          }
+        );
+      });
+    });
+
     it("filters PostgreSQL system-log JSON by typed values and binds hostile values safely", async () => {
       await harness.run(async () => {
         for (const [index, value] of [
@@ -801,7 +837,7 @@ describe.skipIf(!postgresTestsConfigured)(
           { key: 1, enabled: false },
           { key: "' OR 1=1 --", enabled: false },
         ].entries()) {
-          await logs.insertSysLog({
+          await logs.sys.add({
             namespace: "synthetic-json",
             logLevel: "info",
             payloadType: "json",
@@ -810,7 +846,7 @@ describe.skipIf(!postgresTestsConfigured)(
             createTimeUtc: index + 1,
           });
         }
-        const page = await logs.findSysLogPage({
+        const page = await logs.sys.list({
           namespace: "synthetic-json",
           filters: { key: 1, enabled: true },
           pageNo: 1,
@@ -818,7 +854,8 @@ describe.skipIf(!postgresTestsConfigured)(
         });
         expect(page.total).toBe(1);
         expect(page.list[0].creatorId).toBe(1);
-        const quoted = await logs.findSysLogPage({
+        expect(await logs.sys.detail(page.list[0].id)).toEqual(page.list[0]);
+        const quoted = await logs.sys.list({
           namespace: "synthetic-json",
           filters: { key: "' OR 1=1 --" },
           pageNo: 1,
@@ -829,7 +866,7 @@ describe.skipIf(!postgresTestsConfigured)(
           .spyOn(console, "warn")
           .mockImplementation(() => undefined);
         try {
-          const invalidKey = await logs.findSysLogPage({
+          const invalidKey = await logs.sys.list({
             namespace: "synthetic-json",
             filters: { "x') OR 1=1 --": 1 },
             pageNo: 1,
@@ -849,7 +886,7 @@ describe.skipIf(!postgresTestsConfigured)(
           "synthetic alpha",
           "synthetic beta",
         ].entries()) {
-          await logs.insertBizLog({
+          await logs.biz.add({
             namespace: "synthetic-biz",
             payloadType: "json",
             logValue: { name, detail: { attempt: 1 } },
@@ -858,7 +895,7 @@ describe.skipIf(!postgresTestsConfigured)(
             createTimeUtc: index + 10,
           });
         }
-        const page = await logs.findBizLogPage({
+        const page = await logs.biz.list({
           namespace: "synthetic-biz",
           filters: { detail: { attempt: 1 } },
           likeFilters: { name: "alpha" },
@@ -873,6 +910,7 @@ describe.skipIf(!postgresTestsConfigured)(
           status: false,
           logValue: { name: "synthetic alpha" },
         });
+        expect(await logs.biz.detail(page.list[0].id)).toEqual(page.list[0]);
       });
     });
   }
