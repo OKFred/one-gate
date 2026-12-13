@@ -24,7 +24,94 @@ import { activeRoleIds } from "../role/reference-guards";
 import { RoleDeletionError } from "../role/errors";
 import { DepartmentDeletionError } from "../department/errors";
 import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
-import { postgresSafeInteger } from "@hodor/core/db/postgresql/sql";
+import {
+  postgresJsonArrayIsPositiveIds,
+  postgresSafeInteger,
+} from "@hodor/core/db/postgresql/sql";
+import type { UserProfile } from "@hodor/core/types/app";
+import { departmentTable } from "../department/schema.pg";
+import { roleTable } from "../role/schema.pg";
+import type { AuthorizationRole } from "../role/repository";
+import { regionTable } from "../../i18n/region/schema.pg";
+
+/** Read account details and effective role metadata from the same PG snapshot. */
+export async function getPostgresAuthIdentity(id: number): Promise<{
+  profile: UserProfile;
+  authorizationRoles: AuthorizationRole[];
+} | null> {
+  const rows = await withPostgresTransaction((db) =>
+    db
+      .select({
+        id: userTable.id,
+        username: userTable.username,
+        langCode: userTable.langCode,
+        isEnabled: userTable.isEnabled,
+        remark: userTable.remark,
+        creatorId: userTable.creatorId,
+        updaterId: userTable.updaterId,
+        createTimeUtc: userTable.createTimeUtc,
+        updateTimeUtc: userTable.updateTimeUtc,
+        departmentId: userTable.departmentId,
+        departmentName: departmentTable.name,
+        regionId: regionTable.id,
+        regionLabel: regionTable.alpha2Code,
+        role: {
+          id: roleTable.id,
+          name: roleTable.name,
+          isEnabled: roleTable.isEnabled,
+          dataScope: roleTable.dataScope,
+          customDeptIds: roleTable.customDeptIds,
+          updateTimeUtc: roleTable.updateTimeUtc,
+        },
+      })
+      .from(userTable)
+      .leftJoin(
+        roleTable,
+        and(
+          eq(roleTable.isDeleted, false),
+          postgresJsonArrayIsPositiveIds(sql`${userTable.roleIdArr}`),
+          sql`${userTable.roleIdArr} @> jsonb_build_array(${roleTable.id})`
+        )
+      )
+      .leftJoin(
+        departmentTable,
+        and(
+          eq(departmentTable.id, userTable.departmentId),
+          eq(departmentTable.isDeleted, false)
+        )
+      )
+      .leftJoin(regionTable, eq(regionTable.id, userTable.regionId))
+      .where(eq(userTable.id, id))
+      .orderBy(asc(roleTable.id))
+  );
+  if (!rows.length) return null;
+
+  const { departmentId, departmentName, regionId, regionLabel, role, ...user } =
+    rows[0];
+  const roleArr: UserProfile["roleArr"] = [];
+  const authorizationRoles: AuthorizationRole[] = [];
+  for (const { role } of rows) {
+    if (!role) continue;
+    const { name, isEnabled, ...authority } = role;
+    roleArr.push({ value: role.id, label: name });
+    if (isEnabled) authorizationRoles.push(authority);
+  }
+  return {
+    profile: {
+      ...user,
+      departmentObj:
+        departmentId === null
+          ? null
+          : { value: departmentId, label: departmentName ?? "" },
+      regionObj:
+        regionId === null || regionLabel === null
+          ? null
+          : { value: regionId, label: regionLabel },
+      roleArr,
+    },
+    authorizationRoles,
+  };
+}
 
 export const buildWhereCondition = (condition?: {
   keyword?: string;

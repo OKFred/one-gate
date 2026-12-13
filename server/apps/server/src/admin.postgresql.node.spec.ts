@@ -9,6 +9,7 @@ import {
   vi,
 } from "vitest";
 import { sql } from "drizzle-orm";
+import { Hono } from "hono";
 import {
   createPostgresTestHarness,
   postgresTestsConfigured,
@@ -16,8 +17,11 @@ import {
 } from "../test/postgresql";
 import { getEnv, setEnv } from "@hodor/core/utils/env";
 import { hashPassword } from "@hodor/core/utils/crypto";
+import { withPostgresTransaction } from "@hodor/core/db/postgresql/runtime";
 import { kv } from "@hodor/core/middleware/cache";
+import { authMiddleware } from "@hodor/core/middleware/auth";
 import { BusinessErrorCode } from "@hodor/core/middleware/errorHandler/businessError";
+import type { AppBindings } from "@hodor/core/types/app";
 import {
   InMemoryTotpAttemptCoordinator,
   TotpGateCenter,
@@ -73,6 +77,7 @@ describe.skipIf(!postgresTestsConfigured)(
     let passwordHash: string;
     let center: TotpGateCenter;
     let gateTime: number;
+    const queries: string[] = [];
     const originalEnv = {
       BASE_API_PATH: getEnv("BASE_API_PATH"),
       NODE_ENV: getEnv("NODE_ENV"),
@@ -80,7 +85,9 @@ describe.skipIf(!postgresTestsConfigured)(
     };
 
     beforeAll(async () => {
-      harness = await createPostgresTestHarness("admin_http_tests");
+      harness = await createPostgresTestHarness("admin_http_tests", (query) =>
+        queries.push(query)
+      );
       passwordHash = await hashPassword(password);
       setEnv({
         BASE_API_PATH: "/api/v1",
@@ -174,6 +181,14 @@ describe.skipIf(!postgresTestsConfigured)(
     }
 
     it("logs in through HTTP, requires TOTP, returns profile and writes a PostgreSQL login audit", async () => {
+      await harness.query(
+        sql`INSERT INTO system_department (id, name, is_enabled, is_deleted, creator_id, create_time_utc)
+          VALUES (21, 'Synthetic department', TRUE, FALSE, 1, 1);
+          INSERT INTO i18n_region (id, alpha2_code, alpha3_code, numeric, iso_3166_independent, is_enabled, creator_id, create_time_utc)
+          VALUES (31, 'ZZ', 'ZZZ', 999, FALSE, TRUE, 1, 1);
+          UPDATE "system_user" SET department_id = 21, region_id = 31 WHERE id = 11`,
+        true
+      );
       const session = await login(11, false);
       const blocked = await post("/admin/system/auth/profile", {}, session);
       expect(blocked.body).toMatchObject({
@@ -191,7 +206,13 @@ describe.skipIf(!postgresTestsConfigured)(
         userObj: { id: number; roleArr: { value: number }[] };
       }>("/admin/system/auth/profile", {}, session);
       expect(profile.body.ok).toBe(true);
-      expect(profile.body.data.userObj.id).toBe(11);
+      expect(profile.body.data.userObj).toMatchObject({
+        id: 11,
+        departmentObj: { value: 21, label: "Synthetic department" },
+        regionObj: { value: 31, label: "ZZ" },
+        updaterId: null,
+        updateTimeUtc: null,
+      });
       expect(profile.body.data.userObj.roleArr).toEqual([
         { value: 2, label: "synthetic-enterprise-role" },
       ]);
@@ -288,6 +309,136 @@ describe.skipIf(!postgresTestsConfigured)(
       expect(after.body.data.permissions).toEqual([]);
       const denied = await post("/enterprise/tenant/list", {}, session);
       expect(denied.body.ok).toBe(false);
+    });
+
+    it("reads the authenticated identity once per HTTP request and reuses loaded permissions", async () => {
+      await seedMenus();
+      const session = await login();
+      const admin = await login(1);
+
+      for (const [path, actor, tables] of [
+        ["/auth/check", session, ["system_user"]],
+        ["/auth/profile", session, ["system_user"]],
+        [
+          "/auth/getButtonPermission",
+          session,
+          ["system_user", "system_permission"],
+        ],
+        [
+          "/auth/getButtonPermission",
+          admin,
+          ["system_user", "system_permission"],
+        ],
+        [
+          "/menu/tree",
+          session,
+          ["system_user", "system_menu", "system_permission"],
+        ],
+      ] as const) {
+        queries.length = 0;
+        const response = await post(`/admin/system${path}`, {}, actor);
+        expect(response.body.ok).toBe(true);
+        const reads = queries.filter((query) =>
+          /^\s*(?:SELECT|WITH)\b/i.test(query)
+        );
+        const businessReads = reads.filter((query) =>
+          /"system_(?:user|role|role_permission|permission|menu)"/i.test(query)
+        );
+        expect(businessReads, path).toHaveLength(tables.length);
+        for (const table of tables) {
+          expect(
+            businessReads.some((query) => query.includes(`"${table}"`)),
+            path
+          ).toBe(true);
+        }
+      }
+    });
+
+    it("installs the transaction search path and timeout and rejects write upgrades", async () => {
+      await harness.run(() =>
+        withPostgresTransaction(async (database) => {
+          const { rows } = await database.execute<{
+            search_path: string;
+            statement_timeout: string;
+          }>(sql`SELECT current_setting('search_path') AS search_path,
+            current_setting('statement_timeout') AS statement_timeout`);
+          expect(rows).toEqual([
+            {
+              search_path: `"${harness.schema}", pg_catalog`,
+              statement_timeout: "30s",
+            },
+          ]);
+          await expect(
+            withPostgresTransaction(async () => {}, { write: true })
+          ).rejects.toThrow(
+            "A read transaction cannot be upgraded to a write transaction"
+          );
+        })
+      );
+    });
+
+    it("reuses permissions during concurrent checks and reloads role scope and grants on the next request", async () => {
+      await harness.query(
+        sql`UPDATE system_role SET data_scope = 'custom', custom_dept_ids = '[21,22]' WHERE id = 2;
+          INSERT INTO system_role(id, name, is_enabled, permission_count, data_scope, custom_dept_ids, creator_id, create_time_utc, is_deleted, deleted_time_utc, deleter_id) VALUES
+          (3, 'synthetic-disabled', FALSE, 0, 'all', NULL, 1, 1, FALSE, NULL, NULL),
+          (4, 'synthetic-deleted', TRUE, 0, 'all', NULL, 1, 1, TRUE, 1, 1),
+          (5, 'synthetic-custom', TRUE, 0, 'custom', '[22,23]', 1, 1, FALSE, NULL, NULL);
+          UPDATE "system_user" SET role_id_arr = '[3,4,5,2,999]'::jsonb WHERE id = 11`,
+        true
+      );
+      const session = await login();
+      const scopeApp = new Hono<AppBindings>();
+      scopeApp.post("/scope", async (context) => {
+        await authMiddleware(context);
+        const user = context.get("userObj")!;
+        await Promise.all([user.ensureLoaded(), user.ensureLoaded()]);
+        return context.json({
+          roleIds: user.roleIds,
+          displayRoleIds: user.roleArr
+            ?.map((role) => role.value)
+            .sort((a, b) => a - b),
+          dataScope: user.dataScope,
+          customDeptIds: [...user.customDeptIds].sort((a, b) => a - b),
+          mayReadAssets: user.permissions.some(
+            ({ code }) => code === "enterprise.asset:read"
+          ),
+        });
+      });
+      const readScope = () =>
+        harness.run(async () => {
+          const result = await scopeApp.request("/scope", {
+            method: "POST",
+            headers: { authorization: `Bearer ${session.token}` },
+          });
+          return result.json();
+        });
+
+      queries.length = 0;
+      expect(await readScope()).toEqual({
+        roleIds: [2, 5],
+        displayRoleIds: [2, 3, 5],
+        dataScope: "custom",
+        customDeptIds: [21, 22, 23],
+        mayReadAssets: true,
+      });
+      expect(
+        queries.filter((query) => query.includes('"system_permission"'))
+      ).toHaveLength(1);
+
+      await harness.query(
+        sql`UPDATE system_role SET is_enabled = FALSE WHERE id = 5;
+          DELETE FROM system_role_permission WHERE role_id = 2
+            AND permission_id = (SELECT id FROM system_permission WHERE code = 'enterprise.asset:read')`,
+        true
+      );
+      expect(await readScope()).toEqual({
+        roleIds: [2],
+        displayRoleIds: [2, 3, 5],
+        dataScope: "custom",
+        customDeptIds: [21, 22],
+        mayReadAssets: false,
+      });
     });
 
     it("binds TOTP cookies to the authenticated identity and rejects disabled JWT owners", async () => {

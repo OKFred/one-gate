@@ -126,11 +126,12 @@ export async function withPostgresTransaction<T>(
     await previous;
     try {
       return await scope.database.transaction(async (transaction) => {
-        // Only a strictly validated application-owned identifier enters this SQL.
+        // Keep both settings local to the transaction when the connection is reused.
         await transaction.execute(
-          sql.raw(`SET LOCAL search_path TO "${scope.schema}", pg_catalog`)
+          sql`SELECT
+            set_config('search_path', ${`"${scope.schema}", pg_catalog`}, true),
+            set_config('statement_timeout', '30s', true)`
         );
-        await transaction.execute(sql`SET LOCAL statement_timeout = '30s'`);
         if (write) {
           // Deliberately serialize first-release writes, including identity revocation.
           const guard = await transaction.execute<{ id: number }>(

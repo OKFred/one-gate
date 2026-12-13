@@ -28,8 +28,24 @@ export type AuthPrincipal =
   | { readonly kind: "user"; readonly userId: number }
   | { readonly kind: "api_token"; readonly tokenId: number };
 
+export interface UserProfile {
+  id: number;
+  username: string;
+  langCode: string;
+  isEnabled: boolean;
+  remark: string | null;
+  departmentObj: { value: number; label: string } | null;
+  regionObj: { value: number; label: string } | null;
+  roleArr: { value: number; label: string }[];
+  creatorId: number;
+  updaterId: number | null;
+  createTimeUtc: number;
+  updateTimeUtc: number | null;
+}
+
 export interface UserObj {
   readonly principal: AuthPrincipal;
+  readonly profile?: UserProfile;
   id: number;
   username: string;
   langCode: string;

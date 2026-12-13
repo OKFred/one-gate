@@ -140,14 +140,21 @@ export const authMiddleware = async (c: Context) => {
   if (!payload) {
     throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
   }
-  const user = await registry.system.getUser(payload.userId);
+  const postgresql = isPostgresBackend();
+  const identity = postgresql
+    ? await registry.system.getPostgresAuthIdentity(payload.userId)
+    : null;
+  const user = postgresql
+    ? identity?.profile
+    : await registry.system.getUser(payload.userId);
   if (!user?.isEnabled) {
     throw new BusinessError(BusinessErrorCode.NOT_EXIST_OR_DISABLED);
   }
   const { id: userId, ...rest } = user;
   const boundRoleIds = user.roleArr?.map((r) => r.value) || [];
   const authorizationRoles = (
-    await registry.system.getAuthorizationRoles(boundRoleIds)
+    identity?.authorizationRoles ??
+    (await registry.system.getAuthorizationRoles(boundRoleIds))
   )
     .map((role) => ({
       id: role.id,
@@ -159,6 +166,7 @@ export const authMiddleware = async (c: Context) => {
   const roleIds = authorizationRoles.map((role) => role.id);
   const roleFingerprint = JSON.stringify(authorizationRoles);
   const isSuperAdmin = roleIds.includes(SUPER_ADMIN_ROLE_ID);
+  let loadingAuthority: Promise<void> | undefined;
 
   // 构建初始 userObj（此时 permissions 和 dataScope 尚未计算）
   const userObj: UserObj = {
@@ -168,6 +176,7 @@ export const authMiddleware = async (c: Context) => {
     isSuperAdmin,
     roleIds: [...roleIds],
     ...rest,
+    ...(identity ? { profile: identity.profile } : {}),
     principal: Object.freeze({ kind: "user", userId }),
     remark: rest.remark ?? undefined,
     updaterId: rest.updaterId ?? undefined,
@@ -179,95 +188,100 @@ export const authMiddleware = async (c: Context) => {
 
     async ensureLoaded() {
       if (this._isLoaded) return;
-
-      const cacheKey = `system.auth.bundle:${userId}`;
-      const versionKey = "system.auth:global_version";
-      let version: string | undefined;
-
-      // Capture the version before permission queries; late writes keep their
-      // original role snapshot and cannot masquerade as a newer authority.
-      try {
-        if (!isPostgresBackend()) {
-          const [globalVersion, cached] = await Promise.all([
-            kv.get(versionKey, "text"),
-            kv.get<Partial<AuthBundle>>(cacheKey, "json"),
-          ]);
-          version = globalVersion || "1";
-
-          if (
-            cached?.schemaVersion === 2 &&
-            cached.roleFingerprint === roleFingerprint &&
-            cached.version === version &&
-            Array.isArray(cached.permissions) &&
-            isDataScope(cached.dataScope) &&
-            isDepartmentIds(cached.customDeptIds)
-          ) {
-            this.permissions = cached.permissions;
-            this.dataScope = cached.dataScope;
-            this.customDeptIds = cached.customDeptIds;
-            this._isLoaded = true;
-            return;
-          }
-        }
-      } catch {
-        console.error(
-          JSON.stringify({ event: "auth.cache.read_failed", level: "error" })
-        );
-      }
-
-      const permissions =
-        await registry.system.getPermissionsByRoleIds(roleIds);
-
-      let effectiveDataScope: DataScopeValue = DataScope.SELF_ONLY;
-      const mergedCustomDeptIds: number[] = [];
-
-      for (const role of authorizationRoles) {
-        const scopeVal = isDataScope(role.dataScope)
-          ? role.dataScope
-          : DataScope.SELF_ONLY;
-        if (SCOPE_PRIORITY[scopeVal] > SCOPE_PRIORITY[effectiveDataScope]) {
-          effectiveDataScope = scopeVal;
-        }
-        if (scopeVal === DataScope.CUSTOM && role.customDeptIds) {
-          try {
-            const ids: unknown = JSON.parse(role.customDeptIds);
-            if (isDepartmentIds(ids)) mergedCustomDeptIds.push(...ids);
-          } catch {
-            // Ignore malformed legacy role scope values and keep the safe default.
-          }
-        }
-      }
-      const customDeptIds = [...new Set(mergedCustomDeptIds)];
-      this.permissions = permissions;
-      this.dataScope = effectiveDataScope;
-      this.customDeptIds = customDeptIds;
-      this._isLoaded = true;
-
-      // A failed KV read does not establish a version suitable for cache writes.
-      if (version === undefined) return;
-      const bundle: AuthBundle = {
-        schemaVersion: 2,
-        roleFingerprint,
-        permissions,
-        dataScope: effectiveDataScope,
-        customDeptIds,
-        version,
-      };
-      const putTask = kv
-        .put(cacheKey, bundle, { expirationTtl: 3600 })
-        .catch(() => {
-          console.error(
-            JSON.stringify({ event: "auth.cache.write_failed", level: "error" })
-          );
-        });
-
-      try {
-        c.executionCtx.waitUntil(putTask);
-      } catch {
-        await putTask;
-      }
+      loadingAuthority ??= loadAuthority(this).finally(() => {
+        loadingAuthority = undefined;
+      });
+      await loadingAuthority;
     },
   };
+
+  async function loadAuthority(subject: UserObj) {
+    const cacheKey = `system.auth.bundle:${userId}`;
+    const versionKey = "system.auth:global_version";
+    let version: string | undefined;
+
+    // Capture the version before permission queries; late writes keep their
+    // original role snapshot and cannot masquerade as a newer authority.
+    try {
+      if (!postgresql) {
+        const [globalVersion, cached] = await Promise.all([
+          kv.get(versionKey, "text"),
+          kv.get<Partial<AuthBundle>>(cacheKey, "json"),
+        ]);
+        version = globalVersion || "1";
+
+        if (
+          cached?.schemaVersion === 2 &&
+          cached.roleFingerprint === roleFingerprint &&
+          cached.version === version &&
+          Array.isArray(cached.permissions) &&
+          isDataScope(cached.dataScope) &&
+          isDepartmentIds(cached.customDeptIds)
+        ) {
+          subject.permissions = cached.permissions;
+          subject.dataScope = cached.dataScope;
+          subject.customDeptIds = cached.customDeptIds;
+          subject._isLoaded = true;
+          return;
+        }
+      }
+    } catch {
+      console.error(
+        JSON.stringify({ event: "auth.cache.read_failed", level: "error" })
+      );
+    }
+
+    const permissions = await registry.system.getPermissionsByRoleIds(roleIds);
+
+    let effectiveDataScope: DataScopeValue = DataScope.SELF_ONLY;
+    const mergedCustomDeptIds: number[] = [];
+
+    for (const role of authorizationRoles) {
+      const scopeVal = isDataScope(role.dataScope)
+        ? role.dataScope
+        : DataScope.SELF_ONLY;
+      if (SCOPE_PRIORITY[scopeVal] > SCOPE_PRIORITY[effectiveDataScope]) {
+        effectiveDataScope = scopeVal;
+      }
+      if (scopeVal === DataScope.CUSTOM && role.customDeptIds) {
+        try {
+          const ids: unknown = JSON.parse(role.customDeptIds);
+          if (isDepartmentIds(ids)) mergedCustomDeptIds.push(...ids);
+        } catch {
+          // Ignore malformed legacy role scope values and keep the safe default.
+        }
+      }
+    }
+    const customDeptIds = [...new Set(mergedCustomDeptIds)];
+    subject.permissions = permissions;
+    subject.dataScope = effectiveDataScope;
+    subject.customDeptIds = customDeptIds;
+    subject._isLoaded = true;
+
+    // A failed KV read does not establish a version suitable for cache writes.
+    if (version === undefined) return;
+    const bundle: AuthBundle = {
+      schemaVersion: 2,
+      roleFingerprint,
+      permissions,
+      dataScope: effectiveDataScope,
+      customDeptIds,
+      version,
+    };
+    const putTask = kv
+      .put(cacheKey, bundle, { expirationTtl: 3600 })
+      .catch(() => {
+        console.error(
+          JSON.stringify({ event: "auth.cache.write_failed", level: "error" })
+        );
+      });
+
+    try {
+      c.executionCtx.waitUntil(putTask);
+    } catch {
+      await putTask;
+    }
+  }
 
   // 将用户信息添加到context中
   c.set("userObj", userObj);

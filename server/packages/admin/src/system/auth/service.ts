@@ -258,7 +258,8 @@ async function onProfile(
   userObj: UserObj
 ): Promise<FromSchema<typeof profileRes>> {
   const { userId } = userObj;
-  const userDataObj = await userService.get.service({ id: userId });
+  const userDataObj =
+    userObj.profile ?? (await userService.get.service({ id: userId }));
   preventEmpty(userDataObj);
 
   return {
@@ -432,9 +433,10 @@ async function onGetButtonPermission(
   await userObj.ensureLoaded();
 
   // 超级管理员应立即看到数据库中的全部有效权限，避免旧 KV 权限包遮蔽新功能按钮。
-  const buttonPermissions = userObj.isSuperAdmin
-    ? await registry.system.getPermissionsByRoleIds(userObj.roleIds)
-    : userObj.permissions;
+  const buttonPermissions =
+    userObj.isSuperAdmin && !isPostgresBackend()
+      ? await registry.system.getPermissionsByRoleIds(userObj.roleIds)
+      : userObj.permissions;
   return { permissions: buttonPermissions };
 }
 const getButtonPermissionApi = {

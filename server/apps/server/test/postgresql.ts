@@ -16,7 +16,10 @@ export const postgresTestsConfigured = Boolean(
 );
 
 /** Destructive fixture lifecycle is restricted to a fresh schema on a loopback test server. */
-export async function createPostgresTestHarness(label: string) {
+export async function createPostgresTestHarness(
+  label: string,
+  logQuery?: (query: string) => void
+) {
   const connectionString = process.env.ONE_GATE_TEST_POSTGRES_URL;
   if (!connectionString)
     throw new Error(
@@ -41,7 +44,9 @@ export async function createPostgresTestHarness(label: string) {
     max: 5,
     connectionTimeoutMillis: 5000,
   });
-  const database = drizzle(pool);
+  const database = drizzle(pool, {
+    logger: logQuery ? { logQuery } : false,
+  });
   const ddl = await readFile(
     new URL("../postgresql-schema.sql", import.meta.url),
     "utf8"
