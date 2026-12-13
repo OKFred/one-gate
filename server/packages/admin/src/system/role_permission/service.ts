@@ -42,6 +42,8 @@ import { SUPER_ADMIN_ROLE_ID } from "@hodor/core/db/init";
 import { invalidateAuthCache } from "@hodor/core/middleware/auth/cache-invalidation";
 import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
 import { rolePermissionRepository } from "./repository";
+import { getPostgresPermissionsByRoleIds } from "./repository.pg";
+import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
 
 const listAllReq = {
   type: "object",
@@ -475,6 +477,10 @@ const getPermissionsByRoleApi = {
 export async function getPermissionsByRoleIds(roleIds: number[]) {
   if (roleIds.length === 0) {
     return [];
+  }
+  if (isPostgresBackend()) {
+    const rows = await getPostgresPermissionsByRoleIds(roleIds);
+    return permissionUtils.filterEffectivePermissions(rows as PermissionInfo[]);
   }
   // The shortcut requires an existing, enabled super-administrator role.
   if (

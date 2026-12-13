@@ -382,8 +382,10 @@ async function onTree(
   let filteredMenus = allMenus;
   // 如果不是超管角色，则根据用户角色权限过滤菜单
   if (!isSuperAdmin) {
-    const userPermissions =
-      await rolePermissionUtils.getPermissionsByRoleIds(roleIds);
+    if (userObj.profile) await userObj.ensureLoaded();
+    const userPermissions = userObj.profile
+      ? userObj.permissions
+      : await rolePermissionUtils.getPermissionsByRoleIds(roleIds);
     const permissionCodes = new Set(userPermissions.map((p) => p.code));
 
     // 1. 初步过滤：有业务标识的必须有对应 :read 权限。没有业务标识的先保留。

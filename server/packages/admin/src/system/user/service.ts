@@ -22,6 +22,7 @@ import {
 import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
 import { kv } from "@hodor/core/middleware/cache";
 import { userRepository } from "./repository";
+import { getPostgresAuthIdentity } from "./repository.pg";
 
 const S = adminSystemUserBackendSchemas;
 
@@ -350,6 +351,7 @@ export const utils = {
   getUserNameById,
   getUserNameMapByIds,
   getUser,
+  getPostgresAuthIdentity,
   onInsert,
 };
 

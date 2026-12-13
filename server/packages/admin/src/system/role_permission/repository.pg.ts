@@ -5,6 +5,8 @@ import {
   eq,
   getTableColumns,
   inArray,
+  or,
+  exists,
   sql,
   type SQL,
   type InferInsertModel,
@@ -18,6 +20,7 @@ import {
   postgresSafeInteger,
 } from "@hodor/core/db/postgresql/sql";
 import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
+import { SUPER_ADMIN_ROLE_ID } from "@hodor/core/db/init";
 import { rolePermissionTable } from "./schema.pg";
 import type { RolePermissionPOLike } from "./model";
 import { permissionTable } from "../permission/schema.pg";
@@ -32,6 +35,46 @@ type AssociationInsert = Omit<
 type Filters = { roleId?: number; permissionId?: number };
 const activeOwner = sql`EXISTS (SELECT 1 FROM system_role AS association_owner
   WHERE association_owner.id = ${rolePermissionTable.roleId} AND NOT association_owner.is_deleted)`;
+
+/** Resolve the super-admin shortcut and ordinary role grants from one snapshot. */
+export async function getPostgresPermissionsByRoleIds(
+  roleIds: number[]
+): Promise<PermissionPOLike[]> {
+  if (!roleIds.length) return [];
+  return withPostgresTransaction((db) => {
+    const rolesAreActive = and(
+      eq(roleTable.isEnabled, true),
+      eq(roleTable.isDeleted, false)
+    );
+    const grants = db
+      .select({ id: rolePermissionTable.id })
+      .from(rolePermissionTable)
+      .innerJoin(roleTable, eq(rolePermissionTable.roleId, roleTable.id))
+      .where(
+        and(
+          eq(rolePermissionTable.permissionId, permissionTable.id),
+          inArray(rolePermissionTable.roleId, roleIds),
+          rolesAreActive
+        )
+      );
+    const superAdmin = roleIds.includes(SUPER_ADMIN_ROLE_ID)
+      ? exists(
+          db
+            .select({ id: roleTable.id })
+            .from(roleTable)
+            .where(and(eq(roleTable.id, SUPER_ADMIN_ROLE_ID), rolesAreActive))
+        )
+      : undefined;
+
+    return db
+      .select()
+      .from(permissionTable)
+      .where(
+        or(superAdmin, and(eq(permissionTable.isEnabled, true), exists(grants)))
+      );
+  });
+}
+
 function activeRoles(roleIds: number[]): SQL {
   return sql`NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(${JSON.stringify(roleIds)}::jsonb) AS requested_role(value)
     WHERE NOT EXISTS (SELECT 1 FROM system_role AS referenced_role WHERE referenced_role.id = requested_role.value::bigint AND NOT referenced_role.is_deleted))`;
