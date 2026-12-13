@@ -8,6 +8,24 @@ Read `.agents/AGENTS.md` and the referenced global, workflow, backend and fronte
 - Respect the existing root `.editorconfig` and `.gitattributes`; never introduce CRLF-only diffs.
 - Run `git diff --check` before handoff and do not change global Git settings.
 
+## 从业务规格到交付
+
+开发者和 Agent 先用规格驱动开发（SDD）明确用户需要的结果，再按业务复杂度采用领域驱动设计（DDD）。设计模式用来处理具体变化。交付采用极限编程（XP）中的结对审查、小步集成和持续反馈。自动化测试验证规格，测试驱动开发（TDD）可选。
+
+规划时用下面的问题检查是否遗漏关键信息。简单需求在规划对话或 PR 中合并回答即可。复杂且长期有效的规则维护在对应模块的规格文档中，PR 引用原文并说明本次变化。
+
+| 规划项 | 需要说清的问题 |
+| --- | --- |
+| 动机与目标（Why / What） | 谁遇到什么问题？希望获得什么能力？ |
+| 范围（Scope） | 本次交付什么？哪些需求留待以后？ |
+| 领域与规则（Domain / Rules） | 业务术语如何定义？谁负责决策？哪些条件始终要成立？ |
+| 行为（Behavior） | 正常和异常时，用户看到什么、状态如何变化？ |
+| 约束（Constraints） | 权限、数据一致性、安全、性能和兼容性有哪些限制？ |
+| 验收（Acceptance） | 在什么条件下做什么操作，观察到什么结果才算完成？ |
+| 设计（Design） | 复用什么、如何划分职责、选择了哪种方案？按下节说明取舍。 |
+
+验收以已确认的业务规格为准。现有测试与规则冲突时，先核对业务意图，再决定修正测试、实现或规格。具体分工和交付要求见[协作工作流](.agents/workflow.md)。
+
 ## 新功能规划与设计模式选型
 
 开发者与 Agent 规划新功能时，先完成以下步骤，再确定实现：
@@ -28,6 +46,6 @@ Read `.agents/AGENTS.md` and the referenced global, workflow, backend and fronte
 失败边界与验证：
 ```
 
-选型记录放在已有方案或规划对话中，不额外要求每个功能生成设计文档；PR 保留最终采用方案与关键取舍。模式是解决变化与协作问题的工具，不按模式数量、类名或文件名验收。
+五项选型记录可以直接写在上述规划中，无需另写设计文档。PR 保留最终方案与关键取舍。验收关注模式解决的具体问题，避免按模式数量、类名或文件名打分。
 
 参考 [Fireship 视频](https://www.youtube.com/watch?v=tv-_1er1mWI)及[作者配套讲义](https://github.com/fireship-io/fireship.io/blob/master/content/lessons/typescript-design-patterns/index.md)中的适用原则，不照搬简化示例；策略与模板方法思想是本仓库结合实际场景补充的约定。
