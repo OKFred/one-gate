@@ -18,7 +18,10 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
+  # Keep all check names on every PR. Only a known, unrelated scope skips a job.
   containers:
+    needs: secrets
+    if: ${{ !cancelled() && needs.secrets.outputs.scope != 'docs' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -26,11 +29,15 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the Node image from public sources
+        if: needs.secrets.outputs.scope != 'frontend'
         run: docker build --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-backend:$GITHUB_SHA" --file server/Dockerfile .
       - name: Build the shared frontend image from public sources
+        if: needs.secrets.outputs.scope != 'backend'
         run: docker build --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-frontend:$GITHUB_SHA" --file platform/Dockerfile .
 
   postgresql:
+    needs: secrets
+    if: ${{ !cancelled() && needs.secrets.outputs.scope != 'docs' && needs.secrets.outputs.scope != 'frontend' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -73,8 +80,13 @@ jobs:
         run: pnpm exec vitest run --config vitest.config.postgresql.mts
         working-directory: server/apps/server
       - name: Build the shared Docker and Worker frontend artifact
+        if: needs.secrets.outputs.scope != 'backend'
         run: pnpm run build:combined && node scripts/test-container-layout.mjs
         working-directory: platform
+      # Wrangler requires the configured asset directory even for a backend-only dry run.
+      - name: Prepare empty asset directory for backend-only bundling
+        if: needs.secrets.outputs.scope == 'backend'
+        run: mkdir -p platform/dist
       - name: Bundle PostgreSQL Worker locally
         run: pnpm exec wrangler deploy --config wrangler.postgresql.jsonc --dry-run --outdir .wrangler/ci-pg-bundle
         working-directory: server/apps/server
@@ -83,6 +95,8 @@ jobs:
         working-directory: server/apps/server
 
   backend:
+    needs: secrets
+    if: ${{ !cancelled() && needs.secrets.outputs.scope != 'docs' && needs.secrets.outputs.scope != 'frontend' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -149,6 +163,8 @@ jobs:
         working-directory: server/apps/server
 
   frontend:
+    needs: secrets
+    if: ${{ !cancelled() && needs.secrets.outputs.scope != 'docs' && needs.secrets.outputs.scope != 'backend' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -181,6 +197,14 @@ jobs:
       - name: Browser test types
         run: pnpm run typecheck:e2e
         working-directory: platform
+      - name: Check the combined frontend when PostgreSQL is skipped
+        if: needs.secrets.outputs.scope == 'frontend'
+        run: pnpm run build:combined && node scripts/test-container-layout.mjs
+        working-directory: platform
+      - name: Check the Worker bundle against the changed frontend assets
+        if: needs.secrets.outputs.scope == 'frontend'
+        run: pnpm exec wrangler deploy --config wrangler.postgresql.jsonc --dry-run --outdir .wrangler/ci-pg-bundle
+        working-directory: server/apps/server
       - name: Build all frontends
         run: pnpm run build:all
         working-directory: platform
@@ -197,6 +221,8 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -217,3 +243,11 @@ jobs:
           (cd "$tool_dir" && grep "  $archive$" "$checksums" | sha256sum --check --strict)
           tar -xzf "$tool_dir/$archive" -C "$tool_dir"
           "$tool_dir/gitleaks" git . --log-opts="--all --full-history -m" --redact --no-banner
+      - name: Test CI routing
+        run: node --test scripts/ci-scope.test.mjs
+      - name: Select checks using the full history already scanned
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci-scope.mjs
