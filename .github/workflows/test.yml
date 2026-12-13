@@ -201,6 +201,10 @@ jobs:
         if: needs.secrets.outputs.scope == 'frontend'
         run: pnpm run build:combined && node scripts/test-container-layout.mjs
         working-directory: platform
+      - name: Check the Worker bundle against the changed frontend assets
+        if: needs.secrets.outputs.scope == 'frontend'
+        run: pnpm exec wrangler deploy --config wrangler.postgresql.jsonc --dry-run --outdir .wrangler/ci-pg-bundle
+        working-directory: server/apps/server
       - name: Build all frontends
         run: pnpm run build:all
         working-directory: platform
