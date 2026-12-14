@@ -256,3 +256,21 @@ export function buildPagedListResult<T>(list: T[], total: number, pageNo = 1, pa
     list,
   };
 }
+
+type PageOptions<Key extends string> = {
+  orderBy?: Key;
+  descend?: boolean;
+  pageNo?: number;
+  pageSize?: number;
+};
+
+/** Normalize once before the query, then use that same page size in the response. */
+export async function readPage<Key extends string, Row>(
+  params: PageOptions<Key>,
+  query: (page: Required<PageOptions<Key | 'id'>>) => Promise<{ total: number; list: Row[] }>,
+) {
+  const { orderBy = 'id', descend = true, pageNo = 1, pageSize = 10 } = params;
+  const limit = Math.min(pageSize, 1000);
+  const { list, total } = await query({ orderBy, descend, pageNo, pageSize: limit });
+  return buildPagedListResult(list, total, pageNo, limit);
+}

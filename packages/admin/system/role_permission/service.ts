@@ -1,157 +1,45 @@
 import {
-  IndexVO,
-  RolePermissionVO,
-  RolePermissionListVO,
-  RolePermissionAddVO,
-  RolePermissionUpdateVO,
-  RolePermissionListKeys,
-  RolePermissionDetailKeys,
-  RolePermissionGetKeys,
-  RolePermissionDeleteKeys,
-  RolePermissionAddKeys,
-  RolePermissionUpdateKeys,
-  RolePermissionSortableKeys,
-  type RolePermissionPOLike,
-  type RolePermissionVOLike,
-  type RolePermissionAddVOLike,
-  type RolePermissionUpdateVOLike,
-  type RolePermissionDeleteVOLike,
-  type RolePermissionGetVOLike,
+  batchReq,
+  batchAddRes,
+  batchDeleteRes,
+  getPermissionsByRoleReq,
+  schemas as S,
 } from './model';
+import { createCrudApis, readPage } from '@hodor/core/middleware/encapsulation/crud';
 import { preventMissingRecord, preventMissingRole } from './prevention';
 import { utils as roleUtils } from '../role/service';
-import permissionService from '../permission/service';
-import { permissionRepository } from '../permission/repository';
+import { adminSystemPermissionBackendSchemas } from '@hodor/contracts/resources';
 import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
-import type { UserObj, RequiredKeys } from '@hodor/core/types/app';
+import type { UserObj } from '@hodor/core/types/app';
 import hasValue from '@hodor/core/utils/hasValue';
-import {
-  listAllReqBase,
-  listReqBase,
-  listResponseWrapper,
-  orderByWrapper,
-} from '@hodor/core/middleware/encapsulation/common.schema';
+
 import { bodyAdapter, bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
 import type { API } from '@hodor/core/middleware/encapsulation';
-import { PermissionInfo } from '../permission/service';
-import { utils as permissionUtils } from '../permission/service';
-import { SUPER_ADMIN_ROLE_ID } from '@hodor/core/db/init';
+import { type PermissionInfo, utils as permissionUtils } from '../permission/service';
 import { invalidateAuthCache } from '@hodor/core/middleware/auth/cache-invalidation';
 import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
-import { rolePermissionRepository } from './repository';
-import { getPostgresPermissionsByRoleIds } from './repository.pg';
-import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import { findAuthorizationPermissions, rolePermissionRepository } from './repository';
 
-const listAllReq = {
-  type: 'object',
-  properties: {
-    ...listAllReqBase,
-    roleId: RolePermissionVO['roleId'],
-    permissionId: RolePermissionVO['permissionId'],
-    orderBy: orderByWrapper<(keyof RolePermissionPOLike)[]>(RolePermissionSortableKeys),
-  },
-  required: [],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
-const listAllRes = {
-  type: 'array',
-  items: {
-    type: 'object',
-    properties: {
-      ...RolePermissionListVO,
-    },
-    required: [...RolePermissionListKeys],
-    additionalProperties: false,
-  },
-} as const satisfies JSONSchema;
 async function onListAll(
-  params: FromSchema<typeof listAllReq>,
-): Promise<FromSchema<typeof listAllRes>> {
+  params: FromSchema<typeof S.listAllReq>,
+): Promise<FromSchema<typeof S.listAllRes>> {
   return await rolePermissionRepository.findAll(params);
 }
-const listAllApi = {
-  req: listAllReq,
-  res: listAllRes,
-  pathInfo: {
-    path: '/listAll',
-    method: 'post',
-    summary: '获取所有角色权限关联（不分页）',
-  } as const,
-  adapter: bodyAdapter,
-  service: onListAll,
-  permission: { action: 'read' },
-} satisfies API;
 
-const listReq = {
-  type: 'object',
-  properties: {
-    ...listReqBase,
-    roleId: RolePermissionVO['roleId'],
-    permissionId: RolePermissionVO['permissionId'],
-    orderBy: orderByWrapper<(keyof RolePermissionPOLike)[]>(RolePermissionSortableKeys),
-  },
-  required: [],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
-const listRes = {
-  ...listResponseWrapper<RequiredKeys<RolePermissionPOLike>[]>(
-    {
-      ...RolePermissionListVO,
-    },
-    [...RolePermissionListKeys],
-  ),
-} as const satisfies JSONSchema;
-
-async function onList(params: FromSchema<typeof listReq>): Promise<FromSchema<typeof listRes>> {
-  const { orderBy = 'id', descend = true, pageNo = 1, pageSize = 10 } = params;
-  const finalPageSize = pageSize > 1000 ? 1000 : pageSize;
-
-  const { total, list } = await rolePermissionRepository.findPage({
-    roleId: params.roleId,
-    permissionId: params.permissionId,
-    orderBy,
-    descend,
-    pageNo,
-    pageSize: finalPageSize,
-  });
-
-  const totalPage = Math.ceil(total / finalPageSize);
-  return {
-    total,
-    totalPage,
-    currentPage: pageNo,
-    pageSize: finalPageSize,
-    list,
-  };
+async function onList(params: FromSchema<typeof S.listReq>): Promise<FromSchema<typeof S.listRes>> {
+  return readPage(params, (page) =>
+    rolePermissionRepository.findPage({
+      roleId: params.roleId,
+      permissionId: params.permissionId,
+      ...page,
+    }),
+  );
 }
-const listApi = {
-  req: listReq,
-  res: listRes,
-  pathInfo: {
-    path: '/list',
-    method: 'post',
-    summary: '获取角色权限关联列表',
-  } as const,
-  adapter: bodyAdapter,
-  service: onList,
-  permission: { action: 'read' },
-} satisfies API;
 
-const addReq = {
-  type: 'object',
-  properties: {
-    ...RolePermissionAddVO,
-  } satisfies Partial<Record<keyof RolePermissionAddVOLike, JSONSchema>>,
-  required: [...RolePermissionAddKeys] as const satisfies RequiredKeys<RolePermissionAddVOLike>[],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
-const addRes = {
-  ...IndexVO['id'],
-} as const satisfies JSONSchema;
 async function onAdd(
-  obj: FromSchema<typeof addReq>,
+  obj: FromSchema<typeof S.addReq>,
   userObj: UserObj,
-): Promise<FromSchema<typeof addRes> | null> {
+): Promise<FromSchema<typeof S.idRes> | null> {
   const { userId: creatorId } = userObj;
   const { roleId } = obj;
 
@@ -163,45 +51,14 @@ async function onAdd(
     creatorId,
   });
 
-  // 触发全局缓存失效
   await invalidateAuthCache();
 
   return insertedId;
 }
-const addApi = {
-  req: addReq,
-  res: addRes,
-  pathInfo: {
-    path: '/add',
-    method: 'post',
-    summary: '添加角色权限关联',
-  } as const,
-  adapter: bodyUserAdapter,
-  service: onAdd,
-  permission: { action: 'add' },
-} satisfies API;
 
 // 批量添加权限到角色
-const batchAddReq = {
-  type: 'object',
-  properties: {
-    roleId: RolePermissionVO['roleId'],
-    permissionIds: {
-      type: 'array',
-      items: { type: 'number' },
-      description: '权限ID列表',
-      minItems: 1,
-    },
-  },
-  required: ['roleId', 'permissionIds'],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
-const batchAddRes = {
-  type: 'number',
-  description: '成功添加的数量',
-} as const satisfies JSONSchema;
 async function onBatchAdd(
-  obj: FromSchema<typeof batchAddReq>,
+  obj: FromSchema<typeof batchReq>,
   userObj: UserObj,
 ): Promise<FromSchema<typeof batchAddRes>> {
   const { userId: creatorId } = userObj;
@@ -218,13 +75,12 @@ async function onBatchAdd(
 
   const totalAdded = await rolePermissionRepository.onBatchInsert(values);
 
-  // 触发全局缓存失效
   await invalidateAuthCache();
 
   return totalAdded;
 }
 const batchAddApi = {
-  req: batchAddReq,
+  req: batchReq,
   res: batchAddRes,
   pathInfo: {
     path: '/batchAdd',
@@ -236,23 +92,10 @@ const batchAddApi = {
   permission: { action: 'add' },
 } satisfies API;
 
-const updateReq = {
-  type: 'object',
-  properties: {
-    ...RolePermissionUpdateVO,
-  },
-  required: [
-    ...RolePermissionUpdateKeys,
-  ] as const satisfies RequiredKeys<RolePermissionUpdateVOLike>[],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
-const updateRes = {
-  ...IndexVO['id'],
-} as const satisfies JSONSchema;
 async function onUpdate(
-  params: FromSchema<typeof updateReq>,
+  params: FromSchema<typeof S.updateReq>,
   userObj: UserObj,
-): Promise<FromSchema<typeof updateRes> | null> {
+): Promise<FromSchema<typeof S.idRes> | null> {
   const { userId: updaterId } = userObj;
   const { id, roleId, permissionId, ...rest } = params;
 
@@ -268,40 +111,14 @@ async function onUpdate(
   };
 
   const updatedId = await rolePermissionRepository.onUpdate(id, updateData);
-  // 触发全局缓存失效
   await invalidateAuthCache();
   return updatedId;
 }
-const updateApi = {
-  req: updateReq,
-  res: updateRes,
-  pathInfo: {
-    path: '/update',
-    method: 'post',
-    summary: '更新角色权限关联',
-  } as const,
-  adapter: bodyUserAdapter,
-  service: onUpdate,
-  permission: { action: 'edit' },
-} satisfies API;
 
-const deleteReq = {
-  type: 'object',
-  properties: {
-    ...IndexVO,
-  },
-  required: [
-    ...RolePermissionDeleteKeys,
-  ] as const satisfies RequiredKeys<RolePermissionDeleteVOLike>[],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
-const deleteRes = {
-  ...IndexVO['id'],
-} as const satisfies JSONSchema;
 async function onDelete(
-  obj: FromSchema<typeof deleteReq>,
+  obj: FromSchema<typeof S.deleteReq>,
   _userObj: UserObj,
-): Promise<FromSchema<typeof deleteRes> | null> {
+): Promise<FromSchema<typeof S.idRes> | null> {
   const { id } = obj;
 
   // 前置校验
@@ -310,45 +127,14 @@ async function onDelete(
 
   const deletedId = await rolePermissionRepository.onDelete(id);
 
-  // 触发全局缓存失效
   await invalidateAuthCache();
 
   return deletedId;
 }
-const deleteApi = {
-  req: deleteReq,
-  res: deleteRes,
-  pathInfo: {
-    path: '/delete',
-    method: 'post',
-    summary: '删除角色权限关联',
-  } as const,
-  adapter: bodyUserAdapter,
-  service: onDelete,
-  permission: { action: 'delete' },
-} satisfies API;
 
 // 批量删除角色的权限
-const batchDeleteReq = {
-  type: 'object',
-  properties: {
-    roleId: RolePermissionVO['roleId'],
-    permissionIds: {
-      type: 'array',
-      items: { type: 'number' },
-      description: '权限ID列表',
-      minItems: 1,
-    },
-  },
-  required: ['roleId', 'permissionIds'],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
-const batchDeleteRes = {
-  type: 'number',
-  description: '成功删除的数量',
-} as const satisfies JSONSchema;
 async function onBatchDelete(
-  obj: FromSchema<typeof batchDeleteReq>,
+  obj: FromSchema<typeof batchReq>,
   _userObj: UserObj,
 ): Promise<FromSchema<typeof batchDeleteRes>> {
   const { roleId, permissionIds } = obj;
@@ -358,13 +144,12 @@ async function onBatchDelete(
 
   const totalDeleted = await rolePermissionRepository.onBatchDelete(roleId, permissionIds);
 
-  // 触发全局缓存失效
   await invalidateAuthCache();
 
   return totalDeleted;
 }
 const batchDeleteApi = {
-  req: batchDeleteReq,
+  req: batchReq,
   res: batchDeleteRes,
   pathInfo: {
     path: '/batchDelete',
@@ -376,54 +161,20 @@ const batchDeleteApi = {
   permission: { action: 'delete' },
 } satisfies API;
 
-const getReq = {
-  type: 'object',
-  properties: {
-    ...IndexVO,
-  },
-  required: [...RolePermissionGetKeys] as const satisfies RequiredKeys<RolePermissionGetVOLike>[],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
-const getRes = {
-  type: 'object',
-  properties: {
-    ...RolePermissionVO,
-  },
-  required: [...RolePermissionDetailKeys] as const satisfies RequiredKeys<RolePermissionVOLike>[],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
-async function onGet(obj: FromSchema<typeof getReq>): Promise<FromSchema<typeof getRes> | null> {
+async function onGet(
+  obj: FromSchema<typeof S.getReq>,
+): Promise<FromSchema<typeof S.getRes> | null> {
   const { id } = obj;
   const row = await rolePermissionRepository.findById(id);
   preventEmpty(row);
   return row;
 }
-const getApi = {
-  req: getReq,
-  res: getRes,
-  pathInfo: {
-    path: '/get',
-    method: 'post',
-    summary: '获取角色权限关联',
-  } as const,
-  adapter: bodyAdapter,
-  service: onGet,
-  permission: { action: 'read' },
-} satisfies API;
 
 // 获取角色的所有权限
-const getPermissionsByRoleReq = {
-  type: 'object',
-  properties: {
-    roleId: RolePermissionVO['roleId'],
-  },
-  required: ['roleId'],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
 const getPermissionsByRoleRes = {
   type: 'array',
   items: {
-    ...permissionService.get.res,
+    ...adminSystemPermissionBackendSchemas.getRes,
   },
 } as const satisfies JSONSchema;
 async function onGetPermissionsByRole(
@@ -455,26 +206,9 @@ const getPermissionsByRoleApi = {
  * @returns 权限信息数组
  */
 export async function getPermissionsByRoleIds(roleIds: number[]) {
-  if (roleIds.length === 0) {
-    return [];
-  }
-  if (isPostgresBackend()) {
-    const rows = await getPostgresPermissionsByRoleIds(roleIds);
-    return permissionUtils.filterEffectivePermissions(rows as PermissionInfo[]);
-  }
-  // The shortcut requires an existing, enabled super-administrator role.
-  if (
-    roleIds.includes(SUPER_ADMIN_ROLE_ID) &&
-    (await roleUtils.getAuthorizationRoles([SUPER_ADMIN_ROLE_ID])).some(
-      (role) => role.id === SUPER_ADMIN_ROLE_ID,
-    )
-  ) {
-    const rows = await permissionRepository.getAllPermissions();
-    return permissionUtils.filterEffectivePermissions(rows as PermissionInfo[]);
-  }
-  const rows = await rolePermissionRepository.getPermissionsByRoleIds(roleIds);
-  const permissions = permissionUtils.filterEffectivePermissions(rows as PermissionInfo[]);
-  return permissions;
+  if (!roleIds.length) return [];
+  const rows = await findAuthorizationPermissions(roleIds);
+  return permissionUtils.filterEffectivePermissions(rows as PermissionInfo[]);
 }
 
 // 工具函数：为角色添加菜单权限
@@ -501,14 +235,24 @@ export const utils = {
   verifyRoleExists,
 };
 
+const crud = createCrudApis(S, {
+  get: { summary: '获取角色权限关联', handler: onGet },
+  listAll: { summary: '获取所有角色权限关联（不分页）', handler: onListAll },
+  list: { summary: '获取角色权限关联列表', handler: onList },
+  add: { summary: '添加角色权限关联', handler: onAdd },
+  update: { summary: '更新角色权限关联', handler: onUpdate },
+  delete: { summary: '删除角色权限关联', handler: onDelete, adapter: bodyUserAdapter },
+});
+
+// Route order is part of the generated OpenAPI artifact.
 export default {
-  listAll: listAllApi,
-  list: listApi,
-  add: addApi,
+  listAll: crud.listAll,
+  list: crud.list,
+  add: crud.add,
   batchAdd: batchAddApi,
-  update: updateApi,
-  delete: deleteApi,
+  update: crud.update,
+  delete: crud.delete,
   batchDelete: batchDeleteApi,
-  get: getApi,
+  get: crud.get,
   getPermissionsByRole: getPermissionsByRoleApi,
 };

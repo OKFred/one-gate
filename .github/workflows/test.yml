@@ -183,6 +183,8 @@ jobs:
         run: pnpm run feature-map:check
       - name: Architecture guardrails
         run: pnpm run check:architecture
+      - name: Frontend module tests
+        run: pnpm run test:ui
       - name: Frontend lint
         run: pnpm run lint:frontend
       - name: Reject native browser dialogs

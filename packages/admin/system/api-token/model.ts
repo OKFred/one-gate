@@ -1,11 +1,10 @@
+import { objectSchema } from '@hodor/core/middleware/encapsulation/common.schema';
 import { sqliteTable, integer, text } from 'drizzle-orm/sqlite-core';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { JSONSchema } from 'json-schema-to-ts';
 import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
-  IndexPO,
   IndexVO,
-  AuditPO,
   AuditVO,
   IndexKey,
   AuditKeys,
@@ -15,13 +14,6 @@ import {
 import { type RequiredKeys } from '@hodor/core/types/app';
 
 //----------------- PO ----------------//
-const ApiTokenUniquePO = {
-  tokenHash: {
-    type: 'string',
-    description: '令牌哈希值（SHA-256），用于鉴权比对',
-    maxLength: 64,
-  },
-} as const satisfies Partial<Record<keyof ApiTokenPOLike, JSONSchema>>;
 
 const ApiTokenBasePO = {
   name: {
@@ -78,13 +70,6 @@ const ApiTokenBasePO = {
   },
 } as const satisfies Partial<Record<keyof ApiTokenPOLike, JSONSchema>>;
 
-const _ApiTokenPO = {
-  ...IndexPO,
-  ...ApiTokenUniquePO,
-  ...ApiTokenBasePO,
-  ...AuditPO,
-} as const satisfies Record<keyof ApiTokenPOLike, JSONSchema>;
-
 export type ApiTokenPOLike = InferSelectModel<typeof apiTokenTable>;
 type ApiTokenAddPOLike = Omit<
   ApiTokenPOLike,
@@ -98,7 +83,7 @@ export const ApiTokenVO = {
   ...IndexVO,
   ...ApiTokenBaseVO,
   ...AuditVO,
-} as const satisfies Partial<Record<keyof ApiTokenVOLike, JSONSchema>>;
+} as const satisfies Record<keyof ApiTokenVOLike, JSONSchema>;
 
 /** 列表 VO（不包含 tokenHash） */
 export const ApiTokenListVO = ApiTokenVO;
@@ -114,15 +99,7 @@ export const ApiTokenAddVO = {
 } as const satisfies Partial<Record<keyof ApiTokenAddVOLike, JSONSchema>>;
 
 /** 更新请求 VO */
-export const ApiTokenUpdateVO = {
-  ...IndexVO,
-  name: ApiTokenBasePO.name,
-  permissions: ApiTokenBasePO.permissions,
-  ipWhitelist: ApiTokenBasePO.ipWhitelist,
-  startTimeUtc: ApiTokenBasePO.startTimeUtc,
-  expireTimeUtc: ApiTokenBasePO.expireTimeUtc,
-  remark: ApiTokenBasePO.remark,
-} as const satisfies Partial<Record<keyof ApiTokenUpdateVOLike, JSONSchema>>;
+export const ApiTokenUpdateVO = { ...IndexVO, ...ApiTokenAddVO } as const;
 
 export type ApiTokenVOLike = Omit<ApiTokenPOLike, 'tokenHash'>;
 export type ApiTokenAddVOLike = Omit<
@@ -138,13 +115,9 @@ export const ApiTokenAddKeys = [
   'name',
   'permissions',
 ] as const satisfies RequiredKeys<ApiTokenAddVOLike>[];
-export const ApiTokenUpdateKeys = [
-  ...IndexKey,
-] as const satisfies RequiredKeys<ApiTokenUpdateVOLike>[];
-export const ApiTokenDeleteKeys = [
-  ...IndexKey,
-] as const satisfies RequiredKeys<ApiTokenDeleteVOLike>[];
-export const ApiTokenGetKeys = [...IndexKey] as const satisfies RequiredKeys<ApiTokenGetVOLike>[];
+export const ApiTokenUpdateKeys = IndexKey;
+export const ApiTokenDeleteKeys = IndexKey;
+export const ApiTokenGetKeys = IndexKey;
 const ApiTokenBaseKeys = [
   ...IndexKey,
   'name',
@@ -190,3 +163,10 @@ export const apiTokenTable = sqliteTable('system_api_token', {
 });
 
 export default apiTokenTable;
+
+export const addRes = objectSchema(
+  { ...IndexVO, rawToken: { type: 'string', description: '完整令牌值（仅在创建时返回一次）' } },
+  ['id', 'rawToken'],
+);
+export const revokeReq = objectSchema(IndexVO, IndexKey);
+export const revokeRes = IndexVO.id;

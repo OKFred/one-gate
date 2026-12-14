@@ -4,18 +4,12 @@ import {
   Chip,
   FormControl,
   FormHelperText,
-  IconButton,
-  InputAdornment,
   InputLabel,
   MenuItem,
   OutlinedInput,
-  Popover,
   Select,
-  TextField as MuiTextField,
 } from '@mui/material';
-import { ArrowDropDown as ArrowDropDownIcon } from '@mui/icons-material';
-import { SimpleTreeView } from '@mui/x-tree-view/SimpleTreeView';
-import { TreeItem } from '@mui/x-tree-view/TreeItem';
+import TheTreeField, { type TreeOption } from '../tree/TheTreeField';
 import { adminSystemUserContract } from '@hodor/contracts/resources';
 import { ContractCrudPage, type CrudExtensions } from '@/components/Crud/contract';
 import { useFormErrorContext } from '@/hooks/useFormError';
@@ -31,11 +25,7 @@ type RegionOptionItem = NonNullable<ListAllRegionRes>[number];
 type LanguageOptionItem = NonNullable<ListAllLanguageRes>[number];
 type RoleOptionItem = NonNullable<ListAllRoleRes>[number];
 
-interface DepartmentTreeNode {
-  id: number;
-  name: string;
-  children?: DepartmentTreeNode[];
-}
+type DepartmentTreeNode = TreeOption<number>;
 
 interface SelectOptionPair {
   value: number;
@@ -65,98 +55,6 @@ function getRegionDisplayLabel(region: RegionOptionItem, preferredLang?: string)
   const localized = (preferredLang && labels[preferredLang]) || Object.values(labels).find(Boolean);
   const code = region.alpha2Code ?? '';
   return localized ? `${localized} (${code})` : code;
-}
-
-interface UserDepartmentFieldProps {
-  label: string;
-  topLevelLabel: string;
-  value: SelectOptionPair | null;
-  tree: DepartmentTreeNode[];
-  disabled: boolean;
-  setForm: Dispatch<SetStateAction<Partial<UserRecord>>>;
-}
-
-function UserDepartmentField({
-  label,
-  topLevelLabel,
-  value,
-  tree,
-  disabled,
-  setForm,
-}: UserDepartmentFieldProps) {
-  const errorContext = useFormErrorContext();
-  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-  const open = Boolean(anchorEl);
-  const errorText = errorContext?.fieldErrors.departmentObj;
-
-  const handleSelect = (next: SelectOptionPair | null) => {
-    errorContext?.clearFieldError('departmentObj');
-    setForm((prev) => ({ ...prev, departmentObj: next }));
-    setAnchorEl(null);
-  };
-
-  const renderTree = (nodes: DepartmentTreeNode[]) =>
-    nodes.map((node) => (
-      <TreeItem
-        key={node.id}
-        itemId={String(node.id)}
-        label={node.name}
-        onClick={(e) => {
-          e.stopPropagation();
-          handleSelect({ value: node.id, label: node.name });
-        }}
-      >
-        {node.children && node.children.length > 0 ? renderTree(node.children) : null}
-      </TreeItem>
-    ));
-
-  return (
-    <Box>
-      <MuiTextField
-        fullWidth
-        label={label}
-        value={value?.label ?? ''}
-        disabled={disabled}
-        error={Boolean(errorText)}
-        helperText={errorText}
-        onClick={(e) => {
-          if (!disabled) setAnchorEl(e.currentTarget);
-        }}
-        slotProps={{
-          input: {
-            readOnly: true,
-            endAdornment: (
-              <InputAdornment position="end">
-                <IconButton
-                  size="small"
-                  disabled={disabled}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setAnchorEl(e.currentTarget.closest('.MuiTextField-root') as HTMLElement);
-                  }}
-                >
-                  <ArrowDropDownIcon />
-                </IconButton>
-              </InputAdornment>
-            ),
-          },
-        }}
-      />
-      <Popover
-        open={open}
-        anchorEl={anchorEl}
-        onClose={() => setAnchorEl(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-      >
-        <Box sx={{ p: 1, minWidth: 260, maxHeight: 320, overflowY: 'auto' }}>
-          <SimpleTreeView selectedItems={value ? String(value.value) : '0'}>
-            <TreeItem itemId="0" label={topLevelLabel} onClick={() => handleSelect(null)} />
-            {renderTree(tree)}
-          </SimpleTreeView>
-        </Box>
-      </Popover>
-    </Box>
-  );
 }
 
 interface UserRegionFieldProps {
@@ -302,7 +200,7 @@ function UserRoleField({ label, value, roles, disabled, setForm }: UserRoleField
   );
 }
 
-export default function UserManagement() {
+export default function ThePage() {
   const { userInfo } = useUserInfo();
   const [regions, setRegions] = useState<RegionOptionItem[]>([]);
   const [languages, setLanguages] = useState<LanguageOptionItem[]>([]);
@@ -384,14 +282,21 @@ export default function UserManagement() {
       };
     },
     customFormFields: {
-      departmentObj: (ctx) => (
-        <UserDepartmentField
-          label={ctx.t('me.department')}
-          topLevelLabel={ctx.t('department.table.topLevelDepartment')}
-          value={ctx.form.departmentObj ?? null}
+      departmentObj: ({ t, form, disabled, setForm }) => (
+        <TheTreeField
+          field="departmentObj"
+          label={t('me.department')}
+          rootLabel={t('department.table.topLevelDepartment')}
+          selected={form.departmentObj?.value}
+          text={form.departmentObj?.label}
           tree={departmentTree}
-          disabled={ctx.disabled}
-          setForm={ctx.setForm}
+          disabled={disabled}
+          onChange={(next) =>
+            setForm((prev) => ({
+              ...prev,
+              departmentObj: next ? { value: next.id, label: next.name } : null,
+            }))
+          }
         />
       ),
       regionObj: (ctx) => (

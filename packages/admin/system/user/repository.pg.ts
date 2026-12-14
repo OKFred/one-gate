@@ -1,18 +1,17 @@
-import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { postgresLists } from '@hodor/core/db/lists';
+import { withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
 import { userTable } from './schema.pg';
 import { type UserPOLike } from './model';
 import {
+  getTableColumns,
   asc,
   count,
-  desc,
   eq,
-  or,
   like,
   and,
   inArray,
   sql,
-  type SQL,
   type InferInsertModel,
 } from 'drizzle-orm';
 import hasValue from '@hodor/core/utils/hasValue';
@@ -99,181 +98,90 @@ export async function getPostgresAuthIdentity(id: number): Promise<{
   };
 }
 
-export const buildWhereCondition = (condition?: { keyword?: string; isEnabled?: boolean }) => {
-  const { keyword, isEnabled } = condition || {};
-  const conditions: SQL<unknown>[] = [];
-  if (hasValue(keyword)) {
-    conditions.push(or(like(userTable.username, `%${keyword}%`)) as SQL<unknown>);
-  }
-  if (isEnabled !== undefined) {
-    conditions.push(eq(userTable.isEnabled, isEnabled));
-  }
-  return conditions.length > 0
-    ? conditions.length === 1
-      ? conditions[0]
-      : and(...conditions)
-    : undefined;
-};
+export function buildWhereCondition(condition?: { keyword?: string; isEnabled?: boolean }) {
+  const { keyword, isEnabled } = condition ?? {};
+  return and(
+    hasValue(keyword) ? like(userTable.username, `%${keyword}%`) : undefined,
+    isEnabled !== undefined ? eq(userTable.isEnabled, isEnabled) : undefined,
+  );
+}
+
+const columns = getTableColumns(userTable);
+const lists = postgresLists(userTable, buildWhereCondition, columns, columns, {
+  id: userTable.id,
+  username: userTable.username,
+  langCode: userTable.langCode,
+  remark: userTable.remark,
+  departmentId: userTable.departmentId,
+  roleIdArr: userTable.roleIdArr,
+  isEnabled: userTable.isEnabled,
+});
 
 export class UserRepository {
-  async findPage(params: {
-    keyword?: string;
-    isEnabled?: boolean;
-    orderBy?: keyof UserPOLike;
-    descend?: boolean;
-    pageNo: number;
-    pageSize: number;
-  }) {
-    return withPostgresTransaction(
-      async () => {
-        const db = getPostgresDb();
-        const { keyword, isEnabled, orderBy = 'id', descend = true, pageNo, pageSize } = params;
-        const offset = (pageNo - 1) * pageSize;
-        const orderField = userTable[orderBy] || userTable.id;
-
-        // 查询总数
-        const countResult = await db
-          .select({ total: count(userTable.id).as('total') })
-          .from(userTable)
-          .where(buildWhereCondition({ keyword, isEnabled }));
-        const total = countResult[0]?.total || 0;
-
-        if (total === 0) {
-          return { total, list: [] };
-        }
-
-        // 查询列表数据
-        const rows = await db
-          .select()
-          .from(userTable)
-          .where(buildWhereCondition({ keyword, isEnabled }))
-          .orderBy(!descend ? asc(orderField) : desc(orderField))
-          .limit(pageSize)
-          .offset(offset);
-
-        return { total, list: rows };
-      },
-      { write: false },
-    );
-  }
-
-  async findAll(params: {
-    keyword?: string;
-    isEnabled?: boolean;
-    orderBy?: keyof UserPOLike;
-    descend?: boolean;
-  }) {
-    return withPostgresTransaction(
-      async () => {
-        const db = getPostgresDb();
-        const { keyword, isEnabled, orderBy = 'id', descend = true } = params;
-        const orderField = userTable[orderBy] || userTable.id;
-        const maxLimit = 10000;
-
-        const rows = await db
-          .select({
-            id: userTable.id,
-            username: userTable.username,
-            langCode: userTable.langCode,
-            remark: userTable.remark,
-            departmentId: userTable.departmentId,
-            roleIdArr: userTable.roleIdArr,
-            isEnabled: userTable.isEnabled,
-          })
-          .from(userTable)
-          .where(buildWhereCondition({ keyword, isEnabled }))
-          .orderBy(!descend ? asc(orderField) : desc(orderField))
-          .limit(maxLimit);
-
-        return rows;
-      },
-      { write: false },
-    );
-  }
-
+  readonly findPage = lists.findPage;
+  readonly findAll = lists.findAll;
   async findById(id: number): Promise<UserPOLike | null> {
-    return withPostgresTransaction(
-      async () => {
-        const db = getPostgresDb();
-        const rows = await db.select().from(userTable).where(eq(userTable.id, id)).limit(1);
-        return rows[0] || null;
-      },
-      { write: false },
-    );
+    return withPostgresTransaction(async (db) => {
+      const rows = await db.select().from(userTable).where(eq(userTable.id, id)).limit(1);
+      return rows[0] || null;
+    });
   }
 
   async findByUsername(username: string): Promise<UserPOLike | null> {
-    return withPostgresTransaction(
-      async () => {
-        const db = getPostgresDb();
-        const rows = await db
-          .select()
-          .from(userTable)
-          .where(eq(userTable.username, username))
-          .limit(1);
-        return rows[0] || null;
-      },
-      { write: false },
-    );
+    return withPostgresTransaction(async (db) => {
+      const rows = await db
+        .select()
+        .from(userTable)
+        .where(eq(userTable.username, username))
+        .limit(1);
+      return rows[0] || null;
+    });
   }
 
   async countDepartmentUsers(departmentIds: number[], isEnabled: boolean): Promise<number> {
-    return withPostgresTransaction(
-      async () => {
-        const db = getPostgresDb();
-        if (!departmentIds || departmentIds.length === 0) return 0;
-        const result = await db
-          .select({ count: count(userTable.id) })
-          .from(userTable)
-          .where(
-            and(inArray(userTable.departmentId, departmentIds), eq(userTable.isEnabled, isEnabled)),
-          );
-        return result[0]?.count || 0;
-      },
-      { write: false },
-    );
+    return withPostgresTransaction(async (db) => {
+      if (!departmentIds || departmentIds.length === 0) return 0;
+      const result = await db
+        .select({ count: count(userTable.id) })
+        .from(userTable)
+        .where(
+          and(inArray(userTable.departmentId, departmentIds), eq(userTable.isEnabled, isEnabled)),
+        );
+      return result[0]?.count || 0;
+    });
   }
 
   async getUserNameById(userId: number): Promise<string | null> {
-    return withPostgresTransaction(
-      async () => {
-        const db = getPostgresDb();
-        const rows = await db
-          .select({ username: userTable.username })
-          .from(userTable)
-          .where(eq(userTable.id, userId))
-          .limit(1);
-        return rows[0]?.username || null;
-      },
-      { write: false },
-    );
+    return withPostgresTransaction(async (db) => {
+      const rows = await db
+        .select({ username: userTable.username })
+        .from(userTable)
+        .where(eq(userTable.id, userId))
+        .limit(1);
+      return rows[0]?.username || null;
+    });
   }
 
   async getUserNameMapByIds(userIds: number[]): Promise<Record<number, string>> {
-    return withPostgresTransaction(
-      async () => {
-        const db = getPostgresDb();
-        if (!userIds || userIds.length === 0) return {};
-        const rows = await db
-          .select({ id: userTable.id, username: userTable.username })
-          .from(userTable)
-          .where(inArray(userTable.id, userIds));
-        const map: Record<number, string> = {};
-        rows.forEach((r) => {
-          map[r.id] = r.username;
-        });
-        return map;
-      },
-      { write: false },
-    );
+    return withPostgresTransaction(async (db) => {
+      if (!userIds || userIds.length === 0) return {};
+      const rows = await db
+        .select({ id: userTable.id, username: userTable.username })
+        .from(userTable)
+        .where(inArray(userTable.id, userIds));
+      const map: Record<number, string> = {};
+      rows.forEach((r) => {
+        map[r.id] = r.username;
+      });
+      return map;
+    });
   }
 
   async onInsert(
     data: Omit<InferInsertModel<typeof userTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>,
   ): Promise<number> {
     return withPostgresTransaction(
-      async () => {
-        const db = getPostgresDb();
+      async (db) => {
         const result = await db.execute<{
           id: number | string;
         }>(sql`INSERT INTO "system_user"
@@ -306,8 +214,7 @@ export class UserRepository {
     >,
   ): Promise<number> {
     return withPostgresTransaction(
-      async () => {
-        const db = getPostgresDb();
+      async (db) => {
         const res = await db
           .update(userTable)
           .set({
@@ -344,8 +251,7 @@ export class UserRepository {
 
   async onDelete(id: number): Promise<number> {
     return withPostgresTransaction(
-      async () => {
-        const db = getPostgresDb();
+      async (db) => {
         const res = await db
           .delete(userTable)
           .where(eq(userTable.id, id))

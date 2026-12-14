@@ -1,18 +1,9 @@
+import { sqliteLists } from '@hodor/core/db/lists';
 import db from '@hodor/core/db/index';
 import { rolePermissionTable, type RolePermissionPOLike } from './model';
 import { permissionTable, type PermissionPOLike } from '../permission/model';
 import { roleTable } from '../role/model';
-import {
-  asc,
-  count,
-  desc,
-  eq,
-  and,
-  inArray,
-  sql,
-  type SQL,
-  type InferInsertModel,
-} from 'drizzle-orm';
+import { getTableColumns, count, eq, and, inArray, sql, type InferInsertModel } from 'drizzle-orm';
 import hasValue from '@hodor/core/utils/hasValue';
 import { activeRoleIds } from '../role/reference-guards';
 import { RoleDeletionError } from '../role/errors';
@@ -45,72 +36,19 @@ type AssociationInsert = Omit<
 
 export const buildWhereCondition = (condition?: { roleId?: number; permissionId?: number }) => {
   const { roleId, permissionId } = condition || {};
-  const conditions: SQL<unknown>[] = [activeOwner];
-  if (hasValue(roleId)) conditions.push(eq(rolePermissionTable.roleId, roleId as number));
-  if (hasValue(permissionId))
-    conditions.push(eq(rolePermissionTable.permissionId, permissionId as number));
-
-  return conditions.length > 0
-    ? conditions.length === 1
-      ? conditions[0]
-      : and(...conditions)
-    : undefined;
+  return and(
+    activeOwner,
+    hasValue(roleId) ? eq(rolePermissionTable.roleId, roleId) : undefined,
+    hasValue(permissionId) ? eq(rolePermissionTable.permissionId, permissionId) : undefined,
+  );
 };
 
+const columns = getTableColumns(rolePermissionTable);
+const lists = sqliteLists(rolePermissionTable, buildWhereCondition, columns, columns, columns);
+
 export class RolePermissionRepository {
-  async findPage(params: {
-    roleId?: number;
-    permissionId?: number;
-    orderBy?: keyof RolePermissionPOLike;
-    descend?: boolean;
-    pageNo: number;
-    pageSize: number;
-  }) {
-    const { roleId, permissionId, orderBy = 'id', descend = true, pageNo, pageSize } = params;
-    const offset = (pageNo - 1) * pageSize;
-    const orderField = rolePermissionTable[orderBy] || rolePermissionTable.id;
-
-    const countResult = await db
-      .select({ total: count(rolePermissionTable.id).as('total') })
-      .from(rolePermissionTable)
-      .where(buildWhereCondition({ roleId, permissionId }));
-    const total = countResult[0]?.total || 0;
-
-    if (total === 0) {
-      return { total, list: [] };
-    }
-
-    const rows = await db
-      .select()
-      .from(rolePermissionTable)
-      .where(buildWhereCondition({ roleId, permissionId }))
-      .orderBy(!descend ? asc(orderField) : desc(orderField))
-      .limit(pageSize)
-      .offset(offset);
-
-    return { total, list: rows };
-  }
-
-  async findAll(params: {
-    roleId?: number;
-    permissionId?: number;
-    orderBy?: keyof RolePermissionPOLike;
-    descend?: boolean;
-  }) {
-    const { roleId, permissionId, orderBy = 'id', descend = true } = params;
-    const orderField = rolePermissionTable[orderBy] || rolePermissionTable.id;
-    const maxLimit = 10000;
-
-    const rows = await db
-      .select()
-      .from(rolePermissionTable)
-      .where(buildWhereCondition({ roleId, permissionId }))
-      .orderBy(!descend ? asc(orderField) : desc(orderField))
-      .limit(maxLimit);
-
-    return rows;
-  }
-
+  readonly findPage = lists.findPage;
+  readonly findAll = lists.findAll;
   async findById(id: number): Promise<RolePermissionPOLike | null> {
     const rows = await db
       .select()
@@ -130,20 +68,7 @@ export class RolePermissionRepository {
 
   async getPermissionsByRole(roleId: number): Promise<PermissionPOLike[]> {
     const rows = await db
-      .select({
-        id: permissionTable.id,
-        code: permissionTable.code,
-        name: permissionTable.name,
-        category: permissionTable.category,
-        resource: permissionTable.resource,
-        business: permissionTable.business,
-        remark: permissionTable.remark,
-        isEnabled: permissionTable.isEnabled,
-        creatorId: permissionTable.creatorId,
-        updaterId: permissionTable.updaterId,
-        createTimeUtc: permissionTable.createTimeUtc,
-        updateTimeUtc: permissionTable.updateTimeUtc,
-      })
+      .select(getTableColumns(permissionTable))
       .from(rolePermissionTable)
       .innerJoin(permissionTable, eq(rolePermissionTable.permissionId, permissionTable.id))
       .where(
@@ -159,20 +84,7 @@ export class RolePermissionRepository {
   async getPermissionsByRoleIds(roleIds: number[]): Promise<PermissionPOLike[]> {
     if (roleIds.length === 0) return [];
     const rows = await db
-      .select({
-        id: permissionTable.id,
-        code: permissionTable.code,
-        name: permissionTable.name,
-        category: permissionTable.category,
-        resource: permissionTable.resource,
-        business: permissionTable.business,
-        remark: permissionTable.remark,
-        isEnabled: permissionTable.isEnabled,
-        creatorId: permissionTable.creatorId,
-        updaterId: permissionTable.updaterId,
-        createTimeUtc: permissionTable.createTimeUtc,
-        updateTimeUtc: permissionTable.updateTimeUtc,
-      })
+      .select(getTableColumns(permissionTable))
       .from(rolePermissionTable)
       .innerJoin(permissionTable, eq(rolePermissionTable.permissionId, permissionTable.id))
       .innerJoin(roleTable, eq(rolePermissionTable.roleId, roleTable.id))

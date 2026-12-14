@@ -4,7 +4,7 @@ import { invalidateAuthCache } from '@hodor/core/middleware/auth/cache-invalidat
 import type { FromSchema } from 'json-schema-to-ts';
 import type { UserObj } from '@hodor/core/types/app';
 import { adminSystemRoleBackendSchemas } from '@hodor/contracts/resources';
-import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import { readPage, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
 import {
   preventSuperAdminDelete,
   preventSuperAdminUpdate,
@@ -31,19 +31,9 @@ async function onListAll(
 }
 
 async function onList(params: FromSchema<typeof S.listReq>): Promise<FromSchema<typeof S.listRes>> {
-  const { orderBy = 'id', descend = true, pageNo = 1, pageSize = 10 } = params;
-  const finalPageSize = pageSize > 1000 ? 1000 : pageSize;
-
-  const { total, list } = await roleRepository.findPage({
-    keyword: params.keyword,
-    isEnabled: params.isEnabled,
-    orderBy,
-    descend,
-    pageNo,
-    pageSize: finalPageSize,
-  });
-
-  return buildPagedListResult(list, total, pageNo, finalPageSize);
+  return readPage(params, (page) =>
+    roleRepository.findPage({ keyword: params.keyword, isEnabled: params.isEnabled, ...page }),
+  );
 }
 
 async function onAdd(obj: FromSchema<typeof S.addReq>, userObj: UserObj): Promise<number> {

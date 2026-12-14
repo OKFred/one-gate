@@ -6,7 +6,7 @@
 
 - **可访问页面路由总计**：`64` 个（纯 JSON 契约 `16` + 契约扩展壳 `18` + 自定义业务页 `30`）
 - **嵌入式契约总计**：`4` 份（挂载于 `/admin/base/log` 多 Tab，不单独注册路由）
-- **Playwright E2E 套件总计**：`23` 个
+- **Playwright E2E 套件总计**：`26` 个
 
 ## 核心用户旅程 (Top Journeys)
 
@@ -64,11 +64,11 @@
 | `/admin/swarm/docker_config` | 管理后台 / Swarm集群 / Docker配置 | 纯 JSON 契约（零 TSX） | `packages/contracts/src/resources/admin/swarm/docker_config.json` | - |
 | `/admin/swarm/nodes` | 管理后台 / Swarm集群 / 节点管理 | 契约只读 + 扩展壳 | `packages/contracts/src/resources/admin/swarm/nodes.json` + `apps/admin/swarm/nodes/ThePage.tsx` | - |
 | `/admin/system/api-token` | 管理后台 / 系统管理 / API 令牌 | 契约扩展页 (`ContractCrudPage`) | `packages/contracts/src/resources/admin/system/api-token.json` + `apps/admin/system/api-token/ThePage.tsx` | `create-reveal.spec.ts` |
-| `/admin/system/department` | 管理后台 / 系统管理 / 部门 | 自定义业务页 | `apps/admin/system/department/ThePage.tsx` | `api-failure.spec.ts`, `recycle-bin.spec.ts`, `delete-undo.spec.ts` |
-| `/admin/system/menu` | 管理后台 / 系统管理 / 菜单 | 自定义业务页 | `apps/admin/system/menu/ThePage.tsx` | - |
+| `/admin/system/department` | 管理后台 / 系统管理 / 部门 | 自定义业务页 | `apps/admin/system/department/ThePage.tsx` | `api-failure.spec.ts`, `recycle-bin.spec.ts`, `delete-undo.spec.ts`, `department-refine.spec.ts` |
+| `/admin/system/menu` | 管理后台 / 系统管理 / 菜单 | 自定义业务页 | `apps/admin/system/menu/ThePage.tsx` | `menu-refine.spec.ts` |
 | `/admin/system/permission` | 管理后台 / 系统管理 / 权限 | 契约扩展页 (`ContractCrudPage`) | `packages/contracts/src/resources/admin/system/permission.json` + `apps/admin/system/permission/ThePage.tsx` | - |
 | `/admin/system/role` | 管理后台 / 系统管理 / 角色 | 纯 JSON 契约（零 TSX） | `packages/contracts/src/resources/admin/system/role.json` | `role-delete-undo.real.spec.ts`, `api-failure.spec.ts`, `crud-resource-switch.spec.ts`, `role-delete-undo.spec.ts` |
-| `/admin/system/role_permission` | 管理后台 / 系统管理 / 角色权限 | 自定义业务页 | `apps/admin/system/role_permission/ThePage.tsx` | - |
+| `/admin/system/role_permission` | 管理后台 / 系统管理 / 角色权限 | 自定义业务页 | `apps/admin/system/role_permission/ThePage.tsx` | `role_permission-refine.spec.ts` |
 | `/admin/system/user` | 管理后台 / 系统管理 / 用户 | 契约扩展页 (`ContractCrudPage`) | `packages/contracts/src/resources/admin/system/user.json` + `apps/admin/system/user/ThePage.tsx` | - |
 | `/admin/voice` | 实时通话根重定向 | 自定义业务页 | `apps/admin/voice/ThePage.tsx` | - |
 | `/admin/voice/config` | 管理后台 / 实时通话 / 服务配置 | 纯 JSON 契约（零 TSX） | `packages/contracts/src/resources/admin/voice/config.json` | - |
@@ -134,7 +134,10 @@
 | `apps/admin/recycle-bin/__tests__/recycle-bin.spec.ts` | Mock 隔离 | `/admin/recycle-bin`, `/admin/system/department` |
 | `apps/admin/system/api-token/__tests__/create-reveal.spec.ts` | Mock 隔离 | `/admin/system/api-token` |
 | `apps/admin/system/department/__tests__/delete-undo.spec.ts` | Mock 隔离 | `/admin/recycle-bin`, `/admin/system/department` |
+| `apps/admin/system/department/__tests__/department-refine.spec.ts` | Mock 隔离 | `/admin/system/department` |
+| `apps/admin/system/menu/__tests__/menu-refine.spec.ts` | Mock 隔离 | `/admin/system/menu` |
 | `apps/admin/system/role/__tests__/role-delete-undo.spec.ts` | Mock 隔离 | `/admin/base/sys_config`, `/admin/system/role` |
+| `apps/admin/system/role_permission/__tests__/role_permission-refine.spec.ts` | Mock 隔离 | `/admin/system/role_permission` |
 | `apps/enterprise/asset/__tests__/assets.spec.ts` | Mock 隔离 | `/enterprise/asset`, `/enterprise/tenant` |
 | `apps/personal/asset/__tests__/personal-assets-model.spec.ts` | 逻辑单测 | `/personal/asset` |
 | `apps/personal/asset/__tests__/personal-assets.spec.ts` | Mock 隔离 | `/personal/asset` |

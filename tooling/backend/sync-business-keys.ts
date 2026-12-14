@@ -285,13 +285,13 @@ function main() {
   // 4. 执行 permissions 同步，更新前端 usePermission.ts
   console.log('🔄 开始执行权限码同步以更新前端 usePermission.ts...');
   try {
-    execSync('npx tsx scripts/sync-permissions.ts', {
+    execSync('pnpm run sync:permissions', {
       cwd: path.resolve(__dirname, '../..'),
       stdio: 'inherit',
     });
     console.log('✅ 权限码同步成功！');
   } catch (err) {
-    console.error('❌ 权限码同步脚本执行失败:', err);
+    throw new Error('权限码同步脚本执行失败', { cause: err });
   }
 
   console.log('🎉 全部同步任务已完成。');

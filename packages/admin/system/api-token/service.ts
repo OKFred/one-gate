@@ -1,9 +1,9 @@
 import crypto from 'crypto';
-import { IndexVO } from './model';
-import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import { addRes, revokeReq, revokeRes } from './model';
+import type { FromSchema } from 'json-schema-to-ts';
 import type { UserObj } from '@hodor/core/types/app';
 import { adminSystemApiTokenBackendSchemas } from '@hodor/contracts/resources';
-import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import { readPage, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
 import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
 import type { API } from '@hodor/core/middleware/encapsulation';
 import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
@@ -11,37 +11,21 @@ import { apiTokenRepository } from './repository';
 
 const S = adminSystemApiTokenBackendSchemas;
 
-// ==================== list ====================
 /**
  * 分页查询 API 令牌列表
  * @param params 分页与筛选参数
  * @returns 分页列表结果
  */
 async function onList(params: FromSchema<typeof S.listReq>): Promise<FromSchema<typeof S.listRes>> {
-  const { orderBy = 'id', descend = true, pageNo = 1, pageSize = 10 } = params;
-  const finalPageSize = pageSize > 1000 ? 1000 : pageSize;
-
-  const { total, list } = await apiTokenRepository.findPage({
-    keyword: params.keyword,
-    status: params.status,
-    orderBy,
-    descend,
-    pageNo,
-    pageSize: finalPageSize,
-  });
-
-  return buildPagedListResult(
-    list.map((row) => ({
-      ...row,
-      status: row.status as 'active' | 'revoked',
-    })),
-    total,
-    pageNo,
-    finalPageSize,
+  const page = await readPage(params, (page) =>
+    apiTokenRepository.findPage({ keyword: params.keyword, status: params.status, ...page }),
   );
+  return {
+    ...page,
+    list: page.list.map((row) => ({ ...row, status: row.status as 'active' | 'revoked' })),
+  };
 }
 
-// ==================== get ====================
 /**
  * 获取单个 API 令牌详情
  * @param obj 包含令牌 ID 的请求对象
@@ -56,20 +40,6 @@ async function onGet(obj: FromSchema<typeof S.getReq>): Promise<FromSchema<typeo
     status: row.status as 'active' | 'revoked',
   };
 }
-
-// ==================== add ====================
-const addRes = {
-  type: 'object',
-  properties: {
-    id: IndexVO.id,
-    rawToken: {
-      type: 'string',
-      description: '完整令牌值（仅在创建时返回一次）',
-    },
-  },
-  required: ['id', 'rawToken'] as const,
-  additionalProperties: false,
-} as const satisfies JSONSchema;
 
 /**
  * 创建新的 API 令牌
@@ -108,7 +78,6 @@ async function onAdd(
   return { id: insertedId, rawToken };
 }
 
-// ==================== update ====================
 /**
  * 更新 API 令牌（名称、权限、IP白名单、TTL、备注）
  * @param params 更新请求参数
@@ -126,7 +95,6 @@ async function onUpdate(params: FromSchema<typeof S.updateReq>, userObj: UserObj
   return updatedId;
 }
 
-// ==================== delete ====================
 /**
  * 删除 API 令牌
  * @param obj 包含令牌 ID 的请求对象
@@ -137,19 +105,6 @@ async function onDelete(obj: FromSchema<typeof S.deleteReq>, _userObj: UserObj):
   const deletedId = await apiTokenRepository.onDelete(id);
   return deletedId;
 }
-
-// ==================== revoke ====================
-const revokeReq = {
-  type: 'object',
-  properties: {
-    ...IndexVO,
-  },
-  required: ['id'] as const,
-  additionalProperties: false,
-} as const satisfies JSONSchema;
-const revokeRes = {
-  ...IndexVO['id'],
-} as const satisfies JSONSchema;
 
 /**
  * 吊销 API 令牌（将 status 修改为 revoked）

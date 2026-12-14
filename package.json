@@ -14,7 +14,7 @@
     "verify:fast": "node tooling/scripts/verify.mjs --fast",
     "verify": "node tooling/scripts/verify.mjs",
     "sync:openapi": "node tooling/scripts/sync-openapi.mjs",
-    "sync:all": "pnpm run contracts:generate && pnpm run contracts:build && pnpm run sync:business && pnpm run sync:permissions && pnpm run sync:openapi && pnpm run contracts:check && pnpm run feature-map:generate",
+    "sync:all": "pnpm run contracts:generate && pnpm run contracts:build && pnpm run sync:business && pnpm run sync:openapi && pnpm run contracts:check && pnpm run feature-map:generate",
     "format": "node tooling/scripts/format.mjs --write",
     "format:check": "node tooling/scripts/format.mjs --check",
     "format:staged": "lint-staged",
@@ -99,7 +99,8 @@
     "acceptance:auth": "node tooling/deploy/release.mjs auth",
     "acceptance:production": "node tooling/deploy/release.mjs accept",
     "test:release": "node --test tooling/deploy/__tests__/*.test.mjs",
-    "test:acceptance:mock": "node --test __tests__/acceptance/production.browser.test.mjs"
+    "test:acceptance:mock": "node --test __tests__/acceptance/production.browser.test.mjs",
+    "test:ui": "node --test \"apps/*/**/__tests__/*.test.mjs\""
   },
   "packageManager": "pnpm@12.29.0",
   "engines": {

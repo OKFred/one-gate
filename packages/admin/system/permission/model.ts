@@ -3,9 +3,7 @@ import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
 import type { JSONSchema } from 'json-schema-to-ts';
 import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
-  IndexPO,
   IndexVO,
-  AuditPO,
   AuditVO,
   IndexKey,
   AuditKeys,
@@ -61,13 +59,6 @@ const PermissionBasePO = {
   },
 } as const satisfies Partial<Record<keyof PermissionPOLike, JSONSchema>>;
 
-const _PermissionPO = {
-  ...IndexPO,
-  ...PermissionUniquePO,
-  ...PermissionBasePO,
-  ...AuditPO,
-} as const satisfies Record<keyof PermissionPOLike, JSONSchema>;
-
 export type PermissionPOLike = InferSelectModel<typeof permissionTable>;
 type PermissionSelectPOLike = InferInsertModel<typeof permissionTable>;
 type PermissionAddPOLike = Omit<PermissionPOLike, IndexKeyLike | AuditAddOmitKeyLike>;
@@ -85,7 +76,7 @@ export const PermissionVO = {
   ...PermissionUniqueVO,
   ...PermissionBaseVO,
   ...AuditVO,
-} as const satisfies Partial<Record<keyof PermissionVOLike, JSONSchema>>;
+} as const satisfies Record<keyof PermissionVOLike, JSONSchema>;
 export const PermissionListVO = PermissionVO;
 export const PermissionAddVO = {
   ...PermissionUniqueVO,
@@ -113,15 +104,9 @@ export const PermissionAddKeys = [
   'remark',
   'isEnabled',
 ] as const satisfies RequiredKeys<PermissionAddVOLike>[];
-export const PermissionUpdateKeys = [
-  ...IndexKey,
-] as const satisfies RequiredKeys<PermissionUpdateVOLike>[];
-export const PermissionDeleteKeys = [
-  ...IndexKey,
-] as const satisfies RequiredKeys<PermissionDeleteVOLike>[];
-export const PermissionGetKeys = [
-  ...IndexKey,
-] as const satisfies RequiredKeys<PermissionGetVOLike>[];
+export const PermissionUpdateKeys = IndexKey;
+export const PermissionDeleteKeys = IndexKey;
+export const PermissionGetKeys = IndexKey;
 const PermissionBaseKeys = [
   ...IndexKey,
   ...PermissionAddKeys,

@@ -97,3 +97,38 @@ export function listResponseWrapper<
     additionalProperties: false,
   } as const;
 }
+
+/** Keep the exact field and required key types for FromSchema. */
+export function objectSchema<
+  const Fields extends Record<string, JSONSchema>,
+  const Keys extends readonly (keyof Fields & string)[],
+>(properties: Fields, required: Keys) {
+  return { type: 'object', properties, required, additionalProperties: false } as const;
+}
+
+/** Delete versions are nullable until a record is first updated. */
+const safeId = { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER } as const;
+export const deleteVersionRequest = objectSchema(
+  {
+    id: safeId,
+    expectedUpdateTimeUtc: {
+      type: ['integer', 'null'],
+      minimum: 0,
+      maximum: Number.MAX_SAFE_INTEGER,
+    },
+  },
+  ['id', 'expectedUpdateTimeUtc'],
+);
+export function deleteReceipt<const Resource extends string>(resource: Resource) {
+  const time = { type: 'integer', minimum: 0 } as const;
+  return objectSchema(
+    {
+      resourceType: { type: 'string', const: resource },
+      id: safeId,
+      expectedDeletedTimeUtc: time,
+      undoExpiresTimeUtc: time,
+      serverTimeUtc: time,
+    },
+    ['resourceType', 'id', 'expectedDeletedTimeUtc', 'undoExpiresTimeUtc', 'serverTimeUtc'],
+  );
+}

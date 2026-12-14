@@ -1,11 +1,10 @@
+import { objectSchema } from '@hodor/core/middleware/encapsulation/common.schema';
 import { sqliteTable, integer, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
 import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
 import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
-  IndexPO,
   IndexVO,
-  AuditPO,
   AuditVO,
   IndexKey,
   AuditKeys,
@@ -72,96 +71,46 @@ export const UserBasePO = {
     },
   },
 } as const satisfies Partial<Record<keyof UserPOLike, JSONSchema>>;
-const _UserPO = {
-  ...IndexPO,
-  ...UserUniquePO,
-  ...UserPasswordPO,
-  ...UserBasePO,
-  ...AuditPO,
-} as const satisfies Record<keyof UserPOLike, JSONSchema>;
+
 export type UserPOLike = InferSelectModel<typeof userTable>; // 列表
 type UserSelectPOLike = InferInsertModel<typeof userTable>;
 type UserAddPOLike = Omit<UserPOLike, IndexKeyLike | AuditAddOmitKeyLike>;
 type UserUpdatePOLike = Partial<Omit<UserSelectPOLike, IndexKeyLike | AuditUpdateOmitKeyLike>> &
   Pick<UserPOLike, IndexKeyLike>;
-// type UserDeletePOLike = Pick<UserPOLike, IndexKeyLike>;
 
-//----------------- DTO ----------------//
-const UserRegionDTO = {
-  regionObj: {
+/** Shared shape for the role, department and region selectors. */
+function optionSchema(id: string, label: string, example: string) {
+  return objectSchema(
+    {
+      value: { type: 'number', description: id, examples: [1], minimum: 1 },
+      label: { type: 'string', description: label, examples: [example], maxLength: 100 },
+    },
+    ['value', 'label'],
+  );
+}
+function nullableOption(description: string, id: string, label: string, example: string) {
+  const { properties, required, additionalProperties } = optionSchema(id, label, example);
+  return {
     type: ['object', 'null'],
     nullable: true,
-    description: '国家地区对象',
-    properties: {
-      value: {
-        type: 'number',
-        description: '国家地区ID',
-        examples: [1],
-        minimum: 1,
-      },
-      label: {
-        type: 'string',
-        description: '国家地区二位编码',
-        examples: ['CN'],
-        maxLength: 100,
-      },
-    },
-    required: ['value', 'label'],
-    additionalProperties: false,
-  },
-} as const satisfies Partial<Record<string, JSONSchema>>;
-const UserDepartmentDTO = {
-  departmentObj: {
-    type: ['object', 'null'],
-    nullable: true,
-    description: '部门对象',
-    properties: {
-      value: {
-        type: 'number',
-        description: '部门ID',
-        examples: [1],
-        minimum: 1,
-      },
-      label: {
-        type: 'string',
-        description: '部门名称',
-        examples: ['研发部'],
-        maxLength: 100,
-      },
-    },
-    required: ['value', 'label'],
-    additionalProperties: false,
-  },
-} as const satisfies Partial<Record<string, JSONSchema>>;
-const UserRoleDTO = {
-  roleArr: {
-    type: 'array',
-    description: '角色数组',
-    items: {
-      type: 'object',
-      properties: {
-        value: {
-          type: 'number',
-          description: '角色ID',
-          examples: [1],
-          minimum: 1,
-        },
-        label: {
-          type: 'string',
-          description: '角色名称',
-          examples: ['管理员'],
-          maxLength: 100,
-        },
-      },
-      required: ['value', 'label'],
-      additionalProperties: false,
-    },
-  },
-} as const satisfies Partial<Record<string, JSONSchema>>;
+    description,
+    properties,
+    required,
+    additionalProperties,
+  } as const;
+}
+const regionObj = nullableOption('国家地区对象', '国家地区ID', '国家地区二位编码', 'CN');
+const departmentObj = nullableOption('部门对象', '部门ID', '部门名称', '研发部');
+const roleArr = {
+  type: 'array',
+  description: '角色数组',
+  items: optionSchema('角色ID', '角色名称', '管理员'),
+} as const;
+
 type UserDTOLike = {
-  regionObj: FromSchema<(typeof UserRegionDTO)['regionObj']> | null;
-  departmentObj: FromSchema<(typeof UserDepartmentDTO)['departmentObj']> | null;
-  roleArr: FromSchema<(typeof UserRoleDTO)['roleArr']>;
+  regionObj: FromSchema<typeof regionObj> | null;
+  departmentObj: FromSchema<typeof departmentObj> | null;
+  roleArr: FromSchema<typeof roleArr>;
 };
 type UserDTOMapKeyLike = 'regionId' | 'departmentId' | 'roleIdArr';
 
@@ -172,22 +121,22 @@ export const UserBaseVO = {
   langCode: UserBasePO['langCode'],
   isEnabled: UserBasePO['isEnabled'],
   remark: UserBasePO['remark'],
-  ...UserRegionDTO,
-  ...UserDepartmentDTO,
-  ...UserRoleDTO,
+  regionObj,
+  departmentObj,
+  roleArr,
 } as const satisfies Partial<Record<keyof UserVOLike, JSONSchema>>;
 export const UserVO = {
   ...IndexVO,
   ...UserUniqueVO,
   ...UserBaseVO,
   ...AuditVO,
-} as const satisfies Partial<Record<keyof UserVOLike, JSONSchema>>; // 详情
+} as const satisfies Record<Exclude<keyof UserVOLike, 'password'>, JSONSchema>; // 详情
 export const UserListVO = {
   ...IndexVO,
   ...UserUniqueVO,
   ...UserBasePO,
   ...AuditVO,
-} as const satisfies Partial<Record<keyof UserVOLike, JSONSchema>>; // 列表
+} as const satisfies Record<Exclude<keyof UserPOLike, 'password'>, JSONSchema>; // 列表
 export const UserAddVO = {
   ...UserUniqueVO,
   ...UserPasswordPO,
@@ -223,9 +172,9 @@ export const UserAddKeys = [
   'departmentObj',
   'roleArr',
 ] as const satisfies RequiredKeys<UserAddVOLike>[];
-export const UserUpdateKeys = [...IndexKey] as const satisfies RequiredKeys<UserUpdateVOLike>[];
-export const UserDeleteKeys = [...IndexKey] as const satisfies RequiredKeys<UserDeleteVOLike>[];
-export const UserGetKeys = [...IndexKey] as const satisfies RequiredKeys<UserGetVOLike>[];
+export const UserUpdateKeys = IndexKey;
+export const UserDeleteKeys = IndexKey;
+export const UserGetKeys = IndexKey;
 const UserBaseKeys = [
   ...IndexKey,
   'username',

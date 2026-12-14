@@ -1,180 +1,173 @@
-import { useRef, useState, useEffect, useMemo } from 'react';
-import { PageLayout } from '@/components/Responsive/index';
-import { useTranslation } from '@/hooks/useTranslation';
-import TheTree, { type TheTreeRef } from './TheTree';
-import * as RoleAPI from '@/api/admin/system/role';
-import * as RolePermissionAPI from '@/api/admin/system/role_permission';
-import type { ListAllRoleRes } from '@/api/admin/system/type';
+import { useState, useEffect } from 'react';
 import {
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  Button,
-  Box,
-  Snackbar,
   Alert,
+  Box,
+  Button,
+  CircularProgress,
   Dialog,
-  DialogTitle,
-  DialogContent,
   DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  TextField,
   Typography,
 } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import { useSearchParams } from 'react-router-dom';
+import { PageLayout } from '@/components/Responsive/index';
+import { showSnackbar } from '@/components/Notification';
+import { useTranslation } from '@/hooks/useTranslation';
+import * as RoleAPI from '@/api/admin/system/role';
+import * as RolePermissionAPI from '@/api/admin/system/role_permission';
+import * as PermissionAPI from '@/api/admin/system/permission';
+import type { ListAllRoleRes, ListAllPermissionRes } from '@/api/admin/system/type';
+import TheTree from './TheTree';
+import { changes, toggle } from './selection';
 
-export default function RolePermissionManagement() {
+interface Selection {
+  permissions: ListAllPermissionRes;
+  initial: Set<number>;
+  selected: Set<number>;
+}
+
+export default function ThePage() {
+  const [params] = useSearchParams();
+  const initialRole = Number(params.get('roleId')) || null;
+  return <RolePermissions key={initialRole} initialRole={initialRole} />;
+}
+
+function RolePermissions({ initialRole }: { initialRole: number | null }) {
   const t = useTranslation();
-  const treeRef = useRef<TheTreeRef>(null);
-  const [allRoles, setAllRoles] = useState<ListAllRoleRes>([]);
-  const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
+  const [roles, setRoles] = useState<ListAllRoleRes>([]);
+  const [roleId, setRoleId] = useState(initialRole);
+  const [selection, setSelection] = useState<Selection>();
+  const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [hasChanges, setHasChanges] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [snackbar, setSnackbar] = useState<{
-    open: boolean;
-    message: string;
-    severity: 'success' | 'error';
-  }>({ open: false, message: '', severity: 'success' });
-  const [searchParams] = useSearchParams();
+  const [revision, setRevision] = useState(0);
 
-  // URL 参数中的初始角色
-  const initialRoleId = useMemo(() => {
-    const roleIdParam = searchParams.get('roleId');
-    return roleIdParam ? Number(roleIdParam) : null;
-  }, [searchParams]);
-
-  // 获取所有角色列表
   useEffect(() => {
-    const fetchRoles = async () => {
-      try {
-        const res = await RoleAPI.listAllFn({ data: {} });
-        setAllRoles(res.data.data || []);
-      } catch {}
-    };
-    fetchRoles();
+    void RoleAPI.listAllFn({ data: {} })
+      .then(({ data }) => setRoles(data.data ?? []))
+      .catch(() => {}); // 请求层已提示
   }, []);
 
-  // 设置初始角色
   useEffect(() => {
-    if (initialRoleId && !selectedRoleId) {
-      setSelectedRoleId(initialRoleId);
-    }
-  }, [initialRoleId, selectedRoleId]);
+    if (!roleId) return;
+    let active = true;
+    void Promise.all([
+      PermissionAPI.listAllFn({ data: {} }),
+      RolePermissionAPI.getPermissionsByRoleFn({ data: { roleId } }),
+    ])
+      .then(([all, assigned]) => {
+        if (!active) return;
+        const initial = new Set((assigned.data.data ?? []).map((item) => item.id));
+        setSelection({ permissions: all.data.data ?? [], initial, selected: initial });
+      })
+      .catch((err: unknown) => {
+        if (active) setError(String(err));
+      });
+    return () => {
+      active = false;
+    };
+  }, [roleId, revision]);
 
-  // 保存变更
-  const handleSave = async () => {
+  const diff = selection && changes(selection.initial, selection.selected);
+  const dirty = diff && (diff.added.length > 0 || diff.removed.length > 0);
+  async function save() {
     setConfirmOpen(false);
-    if (!selectedRoleId || !treeRef.current) return;
-
-    const { added, removed } = treeRef.current.getChanges();
-    if (added.length === 0 && removed.length === 0) return;
-
+    if (!roleId || !diff || !dirty || saving) return;
     setSaving(true);
     try {
-      const promises: Promise<unknown>[] = [];
-
-      if (added.length > 0) {
-        promises.push(
-          RolePermissionAPI.batchAddFn({
-            data: { roleId: selectedRoleId, permissionIds: added },
-          }),
-        );
-      }
-
-      if (removed.length > 0) {
-        promises.push(
-          RolePermissionAPI.batchDeleteFn({
-            data: { roleId: selectedRoleId, permissionIds: removed },
-          }),
-        );
-      }
-
-      await Promise.all(promises);
-
-      setSnackbar({
-        open: true,
-        message: t('dialog.operationSuccess'),
-        severity: 'success',
-      });
-
-      // 重新加载以同步初始状态
-      treeRef.current.reload();
+      const { added, removed } = diff;
+      await Promise.all([
+        added.length && RolePermissionAPI.batchAddFn({ data: { roleId, permissionIds: added } }),
+        removed.length &&
+          RolePermissionAPI.batchDeleteFn({ data: { roleId, permissionIds: removed } }),
+      ]);
+      showSnackbar({ message: t('dialog.operationSuccess'), type: 'success' });
+      setSelection(undefined);
+      setRevision((value) => value + 1);
+    } catch {
+      // 保留待保存的选择，请求层已提示。
     } finally {
       setSaving(false);
     }
-  };
+  }
 
   return (
-    <>
-      <PageLayout
-        title={t('rolePermission.title')}
-        actions={
-          <Button
-            variant="contained"
-            startIcon={<SaveIcon />}
-            onClick={() => setConfirmOpen(true)}
-            disabled={saving || !selectedRoleId || !hasChanges}
-            size="small"
-          >
-            {saving ? t('common.saving') : t('dialog.save')}
-          </Button>
-        }
-      >
-        {/* 角色选择器 */}
-        <Box sx={{ px: 2, pt: 2, pb: 1 }}>
-          <FormControl fullWidth size="small">
-            <InputLabel>{t('rolePermission.selectRole')}</InputLabel>
-            <Select
-              value={selectedRoleId || ''}
-              onChange={(e) => setSelectedRoleId(e.target.value as number)}
-              label={t('rolePermission.selectRole')}
-            >
-              <MenuItem value="">
-                <em>{t('form.select')}</em>
-              </MenuItem>
-              {allRoles.map((role) => (
-                <MenuItem key={role.id} value={role.id}>
-                  {role.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+    <PageLayout
+      title={t('rolePermission.title')}
+      actions={
+        <Button
+          variant="contained"
+          startIcon={<SaveIcon />}
+          onClick={() => setConfirmOpen(true)}
+          disabled={saving || !dirty}
+          size="small"
+        >
+          {saving ? t('common.saving') : t('dialog.save')}
+        </Button>
+      }
+    >
+      <Box sx={{ px: 2, pt: 2, pb: 1 }}>
+        <TextField
+          fullWidth
+          select
+          size="small"
+          disabled={saving}
+          label={t('rolePermission.selectRole')}
+          value={roleId ?? ''}
+          onChange={({ target }) => {
+            const next = Number(target.value) || initialRole;
+            if (next === roleId) return;
+            setRoleId(next);
+            setSelection(undefined);
+            setError('');
+          }}
+        >
+          <MenuItem value="">
+            <em>{t('form.select')}</em>
+          </MenuItem>
+          {roles.map((role) => (
+            <MenuItem key={role.id} value={role.id}>
+              {role.name}
+            </MenuItem>
+          ))}
+        </TextField>
+      </Box>
+      {!roleId ? (
+        <Typography color="text.secondary" sx={{ p: 4, textAlign: 'center' }}>
+          {t('system.rolePermission.tree.selectRole')}
+        </Typography>
+      ) : error ? (
+        <Alert severity="error" sx={{ m: 2 }}>
+          {error}
+        </Alert>
+      ) : selection ? (
+        <TheTree
+          {...selection}
+          onToggle={(ids) => {
+            if (!saving)
+              setSelection((prev) => prev && { ...prev, selected: toggle(prev.selected, ids) });
+          }}
+        />
+      ) : (
+        <Box sx={{ display: 'flex', justifyContent: 'center', p: 4, gap: 1 }}>
+          <CircularProgress size={20} />
+          <Typography variant="body2">{t('common.loading')}</Typography>
         </Box>
-
-        {/* 权限勾选树 */}
-        <TheTree ref={treeRef} roleId={selectedRoleId} onChange={setHasChanges} />
-      </PageLayout>
-
-      {/* 确认弹窗 */}
+      )}
       <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
         <DialogTitle>{t('dialog.confirm')}</DialogTitle>
-        <DialogContent>
-          <Typography variant="body1">{t('dialog.confirmContent')}</Typography>
-        </DialogContent>
+        <DialogContent>{t('dialog.confirmContent')}</DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmOpen(false)}>{t('dialog.cancel')}</Button>
-          <Button onClick={handleSave} variant="contained" autoFocus>
+          <Button onClick={save} variant="contained" autoFocus>
             {t('dialog.confirm')}
           </Button>
         </DialogActions>
       </Dialog>
-
-      {/* 操作反馈 */}
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-      >
-        <Alert
-          severity={snackbar.severity}
-          onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
-          variant="filled"
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
-    </>
+    </PageLayout>
   );
 }

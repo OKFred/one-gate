@@ -1,3 +1,7 @@
+import {
+  deleteVersionRequest,
+  deleteReceipt,
+} from '@hodor/core/middleware/encapsulation/common.schema';
 import { sqliteTable, integer, text, uniqueIndex, index, check } from 'drizzle-orm/sqlite-core';
 import { sql, type InferSelectModel, type InferInsertModel } from 'drizzle-orm';
 import { softDeleteColumns } from '@hodor/core/db/soft-delete';
@@ -5,9 +9,7 @@ import type { JSONSchema } from 'json-schema-to-ts';
 import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import { DataScopeValues } from '@hodor/core/types/dataScope';
 import {
-  IndexPO,
   IndexVO,
-  AuditPO,
   AuditVO,
   IndexKey,
   AuditKeys,
@@ -53,12 +55,7 @@ const RoleBasePO = {
     description: '自定义部门ID列表（JSON序列化，仅 dataScope=custom 时有效）',
   },
 } as const satisfies Partial<Record<keyof RolePOLike, JSONSchema>>;
-const _RolePO = {
-  ...IndexPO,
-  ...RoleUniquePO,
-  ...RoleBasePO,
-  ...AuditPO,
-} as const satisfies Record<keyof RolePOLike, JSONSchema>;
+
 export type RoleRecord = InferSelectModel<typeof roleTable>;
 export type RolePOLike = Omit<RoleRecord, 'isDeleted' | 'deletedTimeUtc' | 'deleterId'>;
 type RoleSelectPOLike = Omit<
@@ -78,7 +75,7 @@ export const RoleVO = {
   ...RoleUniqueVO,
   ...RoleBaseVO,
   ...AuditVO,
-} as const satisfies Partial<Record<keyof RoleVOLike, JSONSchema>>; // 详情
+} as const satisfies Record<keyof RoleVOLike, JSONSchema>; // 详情
 export const RoleListVO = RoleVO; // 列表
 export const RoleAddVO = {
   ...RoleUniqueVO,
@@ -96,32 +93,8 @@ export type RoleUpdateVOLike = RoleUpdatePOLike;
 export type RoleDeleteVOLike = Pick<RoleVOLike, IndexKeyLike>;
 export type RoleGetVOLike = Pick<RoleVOLike, IndexKeyLike>;
 
-export const RoleDeleteWithUndoReq = {
-  type: 'object',
-  properties: {
-    id: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
-    expectedUpdateTimeUtc: {
-      type: ['integer', 'null'],
-      minimum: 0,
-      maximum: Number.MAX_SAFE_INTEGER,
-    },
-  },
-  required: ['id', 'expectedUpdateTimeUtc'],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
-
-export const RoleDeleteWithUndoRes = {
-  type: 'object',
-  properties: {
-    resourceType: { type: 'string', const: 'role' },
-    id: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
-    expectedDeletedTimeUtc: { type: 'integer', minimum: 0 },
-    undoExpiresTimeUtc: { type: 'integer', minimum: 0 },
-    serverTimeUtc: { type: 'integer', minimum: 0 },
-  },
-  required: ['resourceType', 'id', 'expectedDeletedTimeUtc', 'undoExpiresTimeUtc', 'serverTimeUtc'],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
+export const RoleDeleteWithUndoReq = deleteVersionRequest;
+export const RoleDeleteWithUndoRes = deleteReceipt('role');
 
 //----------------- Required Keys ----------------//
 export const RoleAddKeys = [
@@ -131,9 +104,9 @@ export const RoleAddKeys = [
   'dataScope',
   'customDeptIds',
 ] as const satisfies RequiredKeys<RoleAddVOLike>[];
-export const RoleUpdateKeys = [...IndexKey] as const satisfies RequiredKeys<RoleUpdateVOLike>[];
-export const RoleDeleteKeys = [...IndexKey] as const satisfies RequiredKeys<RoleDeleteVOLike>[];
-export const RoleGetKeys = [...IndexKey] as const satisfies RequiredKeys<RoleGetVOLike>[];
+export const RoleUpdateKeys = IndexKey;
+export const RoleDeleteKeys = IndexKey;
+export const RoleGetKeys = IndexKey;
 const RoleBaseKeys = [
   ...IndexKey,
   ...RoleAddKeys,

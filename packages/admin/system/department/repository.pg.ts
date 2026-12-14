@@ -1,3 +1,4 @@
+import { postgresLists } from '@hodor/core/db/lists';
 import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 import { postgresNowMilliseconds, postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
 import { isPostgresUniqueConflict } from '@hodor/core/db/postgresql/errors';
@@ -73,6 +74,15 @@ function validParentForUpdate(id: number, parentId: number | null): SQL {
     SELECT 1 FROM descendants WHERE id=${parentId})`;
 }
 
+const lists = postgresLists(departmentTable, buildWhereCondition, publicColumns, publicColumns, {
+  id: departmentTable.id,
+  name: departmentTable.name,
+  parentId: departmentTable.parentId,
+  remark: departmentTable.remark,
+  isEnabled: departmentTable.isEnabled,
+  updateTimeUtc: departmentTable.updateTimeUtc,
+});
+
 export class DepartmentRepository {
   constructor(private readonly currentTimeSql: () => SQL = postgresNowMilliseconds) {}
   private async lockAndNow(id: number): Promise<number> {
@@ -85,65 +95,10 @@ export class DepartmentRepository {
     const result = await db.execute<{ now: unknown }>(sql`SELECT ${this.currentTimeSql()} AS now`);
     return postgresSafeInteger(result.rows[0]?.now);
   }
-  async findPage(params: {
-    keyword?: string;
-    isEnabled?: boolean;
-    orderBy?: keyof DepartmentPOLike;
-    descend?: boolean;
-    pageNo: number;
-    pageSize: number;
-  }) {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
-      const { orderBy = 'id', descend = true, pageNo, pageSize } = params;
-      const orderField = publicColumns[orderBy] || departmentTable.id;
-      const where = buildWhereCondition(params);
-      const totals = await db.select({ total: count() }).from(departmentTable).where(where);
-      const total = totals[0]?.total ?? 0;
-      const list =
-        total === 0
-          ? []
-          : await db
-              .select(publicColumns)
-              .from(departmentTable)
-              .where(where)
-              .orderBy(descend ? desc(orderField) : asc(orderField))
-              .limit(pageSize)
-              .offset((pageNo - 1) * pageSize);
-      return { total, list };
-    });
-  }
-  async findAll(params: {
-    keyword?: string;
-    isEnabled?: boolean;
-    orderBy?: keyof DepartmentPOLike;
-    descend?: boolean;
-  }) {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
-      const { orderBy = 'id', descend = true } = params;
-      const orderField = publicColumns[orderBy] || departmentTable.id;
-      return db
-        .select({
-          id: departmentTable.id,
-          name: departmentTable.name,
-          parentId: departmentTable.parentId,
-          remark: departmentTable.remark,
-          isEnabled: departmentTable.isEnabled,
-          updateTimeUtc: departmentTable.updateTimeUtc,
-        })
-        .from(departmentTable)
-        .where(buildWhereCondition(params))
-        .orderBy(descend ? desc(orderField) : asc(orderField))
-        .limit(10000);
-    });
-  }
+  readonly findPage = lists.findPage;
+  readonly findAll = lists.findAll;
   async findById(id: number): Promise<DepartmentPOLike | null> {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
+    return withPostgresTransaction(async (db) => {
       const rows = await db
         .select(publicColumns)
         .from(departmentTable)
@@ -153,9 +108,7 @@ export class DepartmentRepository {
     });
   }
   async findDeletedById(id: number): Promise<DepartmentRecord | null> {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
+    return withPostgresTransaction(async (db) => {
       const rows = await db
         .select()
         .from(departmentTable)
@@ -165,9 +118,7 @@ export class DepartmentRepository {
     });
   }
   async getDepartmentNameById(id: number): Promise<string | null> {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
+    return withPostgresTransaction(async (db) => {
       const rows = await db
         .select({ name: departmentTable.name })
         .from(departmentTable)
@@ -179,9 +130,7 @@ export class DepartmentRepository {
   async getAllDepartments(
     isEnabled?: boolean,
   ): Promise<{ name: string; id: number; parentId: number }[]> {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
+    return withPostgresTransaction(async (db) => {
       const rows = await db
         .select({
           name: departmentTable.name,
@@ -194,9 +143,7 @@ export class DepartmentRepository {
     });
   }
   async getTreeData(): Promise<DepartmentPOLike[]> {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
+    return withPostgresTransaction(async (db) => {
       return db
         .select(publicColumns)
         .from(departmentTable)
@@ -391,8 +338,7 @@ export class DepartmentRepository {
     );
   }
   async listDeleted(params: { keyword?: string; pageNo: number; pageSize: number; now?: number }) {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
+    return withPostgresTransaction(async (db) => {
       const now = params.now ?? Date.now();
       const where = and(
         eq(departmentTable.isDeleted, true),
@@ -495,8 +441,7 @@ export const departmentRepository = new DepartmentRepository();
 
 export async function purgeExpiredDepartments(input: { now: number; batchSize: number }) {
   return withPostgresTransaction(
-    async () => {
-      const db = getPostgresDb();
+    async (db) => {
       const cutoff = input.now - SOFT_DELETE_RETENTION_MS;
       const limit = Math.max(1, Math.min(SOFT_DELETE_BATCH_SIZE, Math.floor(input.batchSize)));
       const where = and(

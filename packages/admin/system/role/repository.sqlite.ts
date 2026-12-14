@@ -1,3 +1,4 @@
+import { sqliteLists } from '@hodor/core/db/lists';
 import db from '@hodor/core/db/index';
 import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
@@ -24,8 +25,7 @@ import { activeDepartmentIds, normalizeDepartmentIds } from '../department/refer
 import { DepartmentDeletionError } from '../department/errors';
 import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
 import { SUPER_ADMIN_ROLE_ID } from '@hodor/core/db/init';
-import { ErrorCodes } from './prevention';
-import { RoleDeletionError, rethrowRoleNameConflict } from './errors';
+import { ErrorCodes, RoleDeletionError, rethrowRoleNameConflict } from './errors';
 import { roleHasNoUserReferences, activeSavedRoleDepartments } from './reference-guards';
 
 const publicColumns = {
@@ -72,58 +72,20 @@ function purgeGuard(
     AND ${roleHasNoUserReferences(target)}`;
 }
 
+const lists = sqliteLists(roleTable, buildWhereCondition, publicColumns, publicColumns, {
+  id: roleTable.id,
+  name: roleTable.name,
+  remark: roleTable.remark,
+  isEnabled: roleTable.isEnabled,
+  dataScope: roleTable.dataScope,
+  updateTimeUtc: roleTable.updateTimeUtc,
+});
+
 export class RoleRepository {
   constructor(private readonly currentTimeSql: () => SQL = getCurrentTimestampUtcSql) {}
 
-  async findPage(params: {
-    keyword?: string;
-    isEnabled?: boolean;
-    orderBy?: keyof RolePOLike;
-    descend?: boolean;
-    pageNo: number;
-    pageSize: number;
-  }) {
-    const { orderBy = 'id', descend = true, pageNo, pageSize } = params;
-    const where = buildWhereCondition(params);
-    const totals = await db.select({ total: count() }).from(roleTable).where(where);
-    const total = totals[0]?.total ?? 0;
-    const field = publicColumns[orderBy] || roleTable.id;
-    const list =
-      total === 0
-        ? []
-        : await db
-            .select(publicColumns)
-            .from(roleTable)
-            .where(where)
-            .orderBy(descend ? desc(field) : asc(field))
-            .limit(pageSize)
-            .offset((pageNo - 1) * pageSize);
-    return { total, list };
-  }
-
-  async findAll(params: {
-    keyword?: string;
-    isEnabled?: boolean;
-    orderBy?: keyof RolePOLike;
-    descend?: boolean;
-  }) {
-    const { orderBy = 'id', descend = true } = params;
-    const field = publicColumns[orderBy] || roleTable.id;
-    return db
-      .select({
-        id: roleTable.id,
-        name: roleTable.name,
-        remark: roleTable.remark,
-        isEnabled: roleTable.isEnabled,
-        dataScope: roleTable.dataScope,
-        updateTimeUtc: roleTable.updateTimeUtc,
-      })
-      .from(roleTable)
-      .where(buildWhereCondition(params))
-      .orderBy(descend ? desc(field) : asc(field))
-      .limit(10000);
-  }
-
+  readonly findPage = lists.findPage;
+  readonly findAll = lists.findAll;
   async findById(id: number): Promise<RolePOLike | null> {
     const [row] = await db
       .select(publicColumns)
