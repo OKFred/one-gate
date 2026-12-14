@@ -6,7 +6,7 @@
 /**
  * KV Get 方法的返回类型
  */
-export type KVGetType = "text" | "json" | "arrayBuffer" | "stream";
+export type KVGetType = 'text' | 'json' | 'arrayBuffer' | 'stream';
 
 /**
  * KV Get 方法的选项

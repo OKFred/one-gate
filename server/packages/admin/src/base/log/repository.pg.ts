@@ -1,33 +1,14 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
 import {
   baseSysLogTable,
   baseAuditLogTable,
   baseBizLogTable,
   baseHttpRequestLogTable,
-} from "./schema.pg";
-import {
-  type SysLogPOLike,
-  type AuditLogPOLike,
-  type BizLogPOLike,
-} from "./model";
-import {
-  eq,
-  like,
-  asc,
-  desc,
-  count,
-  and,
-  gte,
-  lte,
-  inArray,
-  sql,
-  type SQL,
-} from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
+} from './schema.pg';
+import { type SysLogPOLike, type AuditLogPOLike, type BizLogPOLike } from './model';
+import { eq, like, asc, desc, count, and, gte, lte, inArray, sql, type SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
 
 /**
  * 校验 JSON 动态键名是否合法（防止路径注入）。
@@ -41,9 +22,7 @@ function isValidJsonKey(key: string): boolean {
 
 // ----------------- Sys Log -----------------
 
-export async function insertSysLog(
-  data: InferInsertModel<typeof baseSysLogTable>
-) {
+export async function insertSysLog(data: InferInsertModel<typeof baseSysLogTable>) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -53,13 +32,11 @@ export async function insertSysLog(
         .returning({ id: baseSysLogTable.id });
       return result[0]?.id;
     },
-    { write: true }
+    { write: true },
   );
 }
 
-export async function insertHttpRequestLog(
-  data: InferInsertModel<typeof baseHttpRequestLogTable>
-) {
+export async function insertHttpRequestLog(data: InferInsertModel<typeof baseHttpRequestLogTable>) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -69,7 +46,7 @@ export async function insertHttpRequestLog(
         .returning({ id: baseHttpRequestLogTable.id });
       return result[0]?.id;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -97,31 +74,24 @@ export async function findHttpRequestLogPage(params: {
         creatorId,
         pageNo,
         pageSize,
-        orderBy = "id",
+        orderBy = 'id',
         descend = true,
       } = params;
       const offset = (pageNo - 1) * pageSize;
-      const orderField =
-        baseHttpRequestLogTable[orderBy] || baseHttpRequestLogTable.id;
+      const orderField = baseHttpRequestLogTable[orderBy] || baseHttpRequestLogTable.id;
 
       const conditions: SQL[] = [];
       if (namespace) {
         conditions.push(eq(baseHttpRequestLogTable.namespace, namespace));
       }
       if (method) {
-        conditions.push(
-          eq(baseHttpRequestLogTable.method, method.toUpperCase())
-        );
+        conditions.push(eq(baseHttpRequestLogTable.method, method.toUpperCase()));
       }
       if (protocol) {
-        conditions.push(
-          eq(baseHttpRequestLogTable.protocol, protocol.toLowerCase())
-        );
+        conditions.push(eq(baseHttpRequestLogTable.protocol, protocol.toLowerCase()));
       }
       if (responseStatus) {
-        conditions.push(
-          eq(baseHttpRequestLogTable.responseStatus, responseStatus)
-        );
+        conditions.push(eq(baseHttpRequestLogTable.responseStatus, responseStatus));
       }
       if (keyword) {
         conditions.push(like(baseHttpRequestLogTable.url, `%${keyword}%`));
@@ -149,7 +119,7 @@ export async function findHttpRequestLogPage(params: {
 
       return { list, total };
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -170,7 +140,7 @@ export async function findSysLogPage(params: {
         creatorId,
         pageNo,
         pageSize,
-        orderBy = "id",
+        orderBy = 'id',
         descend = true,
         filters,
       } = params;
@@ -193,16 +163,15 @@ export async function findSysLogPage(params: {
           if (v !== undefined && v !== null) {
             // 键名已通过白名单校验，使用字符串拼接构建静态路径，值仍由参数绑定保护
             conditions.push(
-              sql`(${baseSysLogTable.logValue} -> ${k}) = ${JSON.stringify(v)}::jsonb`
+              sql`(${baseSysLogTable.logValue} -> ${k}) = ${JSON.stringify(v)}::jsonb`,
             );
           }
         }
       }
-      const whereClause =
-        conditions.length > 0 ? and(...conditions) : undefined;
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
       const countResult = await db
-        .select({ total: count(baseSysLogTable.id).as("total") })
+        .select({ total: count(baseSysLogTable.id).as('total') })
         .from(baseSysLogTable)
         .where(whereClause);
       const total = countResult[0]?.total || 0;
@@ -221,15 +190,13 @@ export async function findSysLogPage(params: {
 
       return { total, list };
     },
-    { write: false }
+    { write: false },
   );
 }
 
 // ----------------- Audit Log -----------------
 
-export async function insertAuditLog(
-  data: InferInsertModel<typeof baseAuditLogTable>
-) {
+export async function insertAuditLog(data: InferInsertModel<typeof baseAuditLogTable>) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -239,7 +206,7 @@ export async function insertAuditLog(
         .returning({ id: baseAuditLogTable.id });
       return result[0]?.id;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -253,13 +220,7 @@ export async function findAuditLogPage(params: {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
-      const {
-        namespace,
-        pageNo,
-        pageSize,
-        orderBy = "id",
-        descend = true,
-      } = params;
+      const { namespace, pageNo, pageSize, orderBy = 'id', descend = true } = params;
       const offset = (pageNo - 1) * pageSize;
       const orderField = baseAuditLogTable[orderBy] || baseAuditLogTable.id;
 
@@ -267,11 +228,10 @@ export async function findAuditLogPage(params: {
       if (namespace !== undefined && namespace !== null) {
         conditions.push(eq(baseAuditLogTable.namespace, namespace));
       }
-      const whereClause =
-        conditions.length > 0 ? and(...conditions) : undefined;
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
       const countResult = await db
-        .select({ total: count(baseAuditLogTable.id).as("total") })
+        .select({ total: count(baseAuditLogTable.id).as('total') })
         .from(baseAuditLogTable)
         .where(whereClause);
       const total = countResult[0]?.total || 0;
@@ -290,15 +250,13 @@ export async function findAuditLogPage(params: {
 
       return { total, list };
     },
-    { write: false }
+    { write: false },
   );
 }
 
 // ----------------- Biz Log -----------------
 
-export async function insertBizLog(
-  data: InferInsertModel<typeof baseBizLogTable>
-) {
+export async function insertBizLog(data: InferInsertModel<typeof baseBizLogTable>) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -308,7 +266,7 @@ export async function insertBizLog(
         .returning({ id: baseBizLogTable.id });
       return result[0]?.id;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -331,7 +289,7 @@ export async function findBizLogPage(params: {
         namespace,
         pageNo,
         pageSize,
-        orderBy = "id",
+        orderBy = 'id',
         descend = true,
         filters,
         likeFilters,
@@ -364,7 +322,7 @@ export async function findBizLogPage(params: {
           if (v !== undefined && v !== null) {
             // 键名已通过白名单校验，使用字符串拼接构建静态路径，值仍由参数绑定保护
             conditions.push(
-              sql`(${baseBizLogTable.logValue} -> ${k}) = ${JSON.stringify(v)}::jsonb`
+              sql`(${baseBizLogTable.logValue} -> ${k}) = ${JSON.stringify(v)}::jsonb`,
             );
           }
         }
@@ -375,20 +333,17 @@ export async function findBizLogPage(params: {
             console.warn(`[findBizLogPage] 非法 JSON 键名已跳过: "${k}"`);
             continue;
           }
-          if (v !== undefined && v !== null && v !== "") {
+          if (v !== undefined && v !== null && v !== '') {
             // 键名已通过白名单校验，使用字符串拼接构建静态路径，值仍由参数绑定保护
             const pattern = `%${v}%`;
-            conditions.push(
-              sql`(${baseBizLogTable.logValue} ->> ${k}) LIKE ${pattern}`
-            );
+            conditions.push(sql`(${baseBizLogTable.logValue} ->> ${k}) LIKE ${pattern}`);
           }
         }
       }
-      const whereClause =
-        conditions.length > 0 ? and(...conditions) : undefined;
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
       const countResult = await db
-        .select({ total: count(baseBizLogTable.id).as("total") })
+        .select({ total: count(baseBizLogTable.id).as('total') })
         .from(baseBizLogTable)
         .where(whereClause);
       const total = countResult[0]?.total || 0;
@@ -407,7 +362,7 @@ export async function findBizLogPage(params: {
 
       return { total, list };
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -423,7 +378,7 @@ export async function findSysLogById(id: number) {
         .limit(1);
       return rows[0] || null;
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -438,7 +393,7 @@ export async function findAuditLogById(id: number) {
         .limit(1);
       return rows[0] || null;
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -453,7 +408,7 @@ export async function findBizLogById(id: number) {
         .limit(1);
       return rows[0] || null;
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -474,8 +429,7 @@ export async function findTimelineChunkSys(params: {
       if (params.cursor !== undefined) {
         conditions.push(lte(baseSysLogTable.createTimeUtc, params.cursor));
       }
-      const whereClause =
-        conditions.length > 0 ? and(...conditions) : undefined;
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
       return db
         .select()
         .from(baseSysLogTable)
@@ -483,7 +437,7 @@ export async function findTimelineChunkSys(params: {
         .orderBy(desc(baseSysLogTable.createTimeUtc), desc(baseSysLogTable.id))
         .limit(params.limit);
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -497,26 +451,20 @@ export async function findTimelineChunkAudit(params: {
       const db = getPostgresDb();
       const conditions: SQL[] = [];
       if (params.namespaces && params.namespaces.length > 0) {
-        conditions.push(
-          inArray(baseAuditLogTable.namespace, params.namespaces)
-        );
+        conditions.push(inArray(baseAuditLogTable.namespace, params.namespaces));
       }
       if (params.cursor !== undefined) {
         conditions.push(lte(baseAuditLogTable.createTimeUtc, params.cursor));
       }
-      const whereClause =
-        conditions.length > 0 ? and(...conditions) : undefined;
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
       return db
         .select()
         .from(baseAuditLogTable)
         .where(whereClause)
-        .orderBy(
-          desc(baseAuditLogTable.createTimeUtc),
-          desc(baseAuditLogTable.id)
-        )
+        .orderBy(desc(baseAuditLogTable.createTimeUtc), desc(baseAuditLogTable.id))
         .limit(params.limit);
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -535,8 +483,7 @@ export async function findTimelineChunkBiz(params: {
       if (params.cursor !== undefined) {
         conditions.push(lte(baseBizLogTable.createTimeUtc, params.cursor));
       }
-      const whereClause =
-        conditions.length > 0 ? and(...conditions) : undefined;
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
       return db
         .select()
         .from(baseBizLogTable)
@@ -544,6 +491,6 @@ export async function findTimelineChunkBiz(params: {
         .orderBy(desc(baseBizLogTable.createTimeUtc), desc(baseBizLogTable.id))
         .limit(params.limit);
     },
-    { write: false }
+    { write: false },
   );
 }

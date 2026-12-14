@@ -1,24 +1,21 @@
-import type { FromSchema } from "json-schema-to-ts";
-import { adminAiConfigBackendSchemas } from "@hodor/contracts/resources";
-import type { UserObj } from "@hodor/core/types/app";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { bodyAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import { createCrudApis } from "@hodor/core/middleware/encapsulation/crud";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import { registry } from "../../common/registry";
+import type { FromSchema } from 'json-schema-to-ts';
+import { adminAiConfigBackendSchemas } from '@hodor/contracts/resources';
+import type { UserObj } from '@hodor/core/types/app';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { bodyAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import { createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import { registry } from '../../common/registry';
 
 const S = adminAiConfigBackendSchemas;
 
-type SysConfigRow = Awaited<
-  ReturnType<typeof registry.base.sysConfig.list>
->["list"][number];
+type SysConfigRow = Awaited<ReturnType<typeof registry.base.sysConfig.list>>['list'][number];
 
 function mapOrderBy(
-  orderBy: FromSchema<typeof S.listReq>["orderBy"]
-):
-  "id" | "isPrimary" | "configKey" | "isEnabled" | "createTimeUtc" | undefined {
-  if (orderBy === "name") return "configKey";
-  if (orderBy === "isDefault") return "isPrimary";
+  orderBy: FromSchema<typeof S.listReq>['orderBy'],
+): 'id' | 'isPrimary' | 'configKey' | 'isEnabled' | 'createTimeUtc' | undefined {
+  if (orderBy === 'name') return 'configKey';
+  if (orderBy === 'isDefault') return 'isPrimary';
   return orderBy;
 }
 
@@ -27,11 +24,11 @@ function toAiConfigItem(item: SysConfigRow) {
   return {
     id: item.id,
     name: item.configKey,
-    provider: String(cv.provider ?? ""),
-    model: String(cv.model ?? ""),
-    baseUrl: typeof cv.baseUrl === "string" ? cv.baseUrl : null,
-    apiKey: String(cv.apiKey ?? ""),
-    capabilities: typeof cv.capabilities === "string" ? cv.capabilities : null,
+    provider: String(cv.provider ?? ''),
+    model: String(cv.model ?? ''),
+    baseUrl: typeof cv.baseUrl === 'string' ? cv.baseUrl : null,
+    apiKey: String(cv.apiKey ?? ''),
+    capabilities: typeof cv.capabilities === 'string' ? cv.capabilities : null,
     isDefault: item.isPrimary,
     isEnabled: item.isEnabled,
     remark: item.remark ?? null,
@@ -44,7 +41,7 @@ function toAiConfigItem(item: SysConfigRow) {
 
 async function onListAll(params: FromSchema<typeof S.listAllReq>) {
   const res = await registry.base.sysConfig.list({
-    namespace: "ai",
+    namespace: 'ai',
     isEnabled: params.isEnabled,
     orderBy: mapOrderBy(params.orderBy),
     descend: params.descend,
@@ -57,9 +54,8 @@ async function onListAll(params: FromSchema<typeof S.listAllReq>) {
     return {
       id: item.id,
       name: item.configKey,
-      provider: String(cv.provider ?? ""),
-      capabilities:
-        typeof cv.capabilities === "string" ? cv.capabilities : null,
+      provider: String(cv.provider ?? ''),
+      capabilities: typeof cv.capabilities === 'string' ? cv.capabilities : null,
       isDefault: item.isPrimary,
       isEnabled: item.isEnabled,
     };
@@ -68,7 +64,7 @@ async function onListAll(params: FromSchema<typeof S.listAllReq>) {
 
 async function onList(params: FromSchema<typeof S.listReq>) {
   const res = await registry.base.sysConfig.list({
-    namespace: "ai",
+    namespace: 'ai',
     keyword: params.keyword,
     isEnabled: params.isEnabled,
     orderBy: mapOrderBy(params.orderBy),
@@ -83,13 +79,10 @@ async function onList(params: FromSchema<typeof S.listReq>) {
   };
 }
 
-async function onAdd(
-  obj: FromSchema<typeof S.addReq>,
-  userObj: UserObj
-): Promise<number | null> {
+async function onAdd(obj: FromSchema<typeof S.addReq>, userObj: UserObj): Promise<number | null> {
   return await registry.base.sysConfig.add(
     {
-      namespace: "ai",
+      namespace: 'ai',
       configKey: obj.name,
       isPrimary: obj.isDefault,
       isEnabled: obj.isEnabled,
@@ -102,7 +95,7 @@ async function onAdd(
         capabilities: obj.capabilities,
       },
     },
-    userObj
+    userObj,
   );
 }
 
@@ -114,7 +107,7 @@ async function onGet(params: FromSchema<typeof S.getReq>) {
 
 async function onUpdate(
   params: FromSchema<typeof S.updateReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<number | null> {
   const { id, ...rest } = params;
 
@@ -145,7 +138,7 @@ async function onUpdate(
       remark: rest.remark,
       configValue,
     },
-    userObj
+    userObj,
   );
 }
 
@@ -158,36 +151,36 @@ async function onVerify(obj: FromSchema<typeof S.getReq>): Promise<boolean> {
   try {
     const headers: Record<string, string> = {};
     if (config.apiKey) {
-      headers["Authorization"] = `Bearer ${config.apiKey}`;
+      headers['Authorization'] = `Bearer ${config.apiKey}`;
     }
     const result = await registry.base.httpFetch.json<{
       data?: Array<{ id: string }>;
     }>(`${config.baseUrl}/models`, {
       headers,
-      namespace: "ai.config.verify",
-      remark: "AI LLM 配置连通性校验",
+      namespace: 'ai.config.verify',
+      remark: 'AI LLM 配置连通性校验',
     });
     return (result.data?.length ?? 0) > 0;
   } catch (e) {
-    console.error("验证 AI 配置连通性失败", e);
+    console.error('验证 AI 配置连通性失败', e);
     return false;
   }
 }
 
 const verifyApi = {
   req: S.getReq,
-  res: { type: "boolean" } as const,
-  pathInfo: { path: "/verify", method: "post", summary: "验证 AI 连通性" },
+  res: { type: 'boolean' } as const,
+  pathInfo: { path: '/verify', method: 'post', summary: '验证 AI 连通性' },
   adapter: bodyAdapter,
   service: onVerify,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 export async function getDefaultConfig() {
   const res = await registry.base.sysConfig.list({
-    namespace: "ai",
+    namespace: 'ai',
     isEnabled: true,
-    orderBy: "isPrimary",
+    orderBy: 'isPrimary',
     descend: true,
     pageNo: 1,
     pageSize: 1,
@@ -202,11 +195,11 @@ export const utils = {
 };
 
 export default createCrudApis(S, {
-  listAll: { handler: onListAll, summary: "获取所有 AI 配置" },
-  list: { handler: onList, summary: "分页获取 AI 配置" },
-  add: { handler: onAdd, summary: "添加 AI 配置" },
-  update: { handler: onUpdate, summary: "更新 AI 配置" },
-  get: { handler: onGet, summary: "获取配置详情" },
-  delete: { handler: onDelete, summary: "删除配置" },
+  listAll: { handler: onListAll, summary: '获取所有 AI 配置' },
+  list: { handler: onList, summary: '分页获取 AI 配置' },
+  add: { handler: onAdd, summary: '添加 AI 配置' },
+  update: { handler: onUpdate, summary: '更新 AI 配置' },
+  get: { handler: onGet, summary: '获取配置详情' },
+  delete: { handler: onDelete, summary: '删除配置' },
   extra: { verify: verifyApi },
 });

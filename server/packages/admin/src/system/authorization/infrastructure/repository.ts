@@ -1,17 +1,14 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import db from "@hodor/core/db/index";
-import { and, eq } from "drizzle-orm";
-import type { AuthorizationConnectionRepositoryPort } from "../application/ports.js";
-import type { AuthorizationConnection } from "../domain/authorization.js";
-import { authorizationConnectionTable } from "../model.js";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import db from '@hodor/core/db/index';
+import { and, eq } from 'drizzle-orm';
+import type { AuthorizationConnectionRepositoryPort } from '../application/ports.js';
+import type { AuthorizationConnection } from '../domain/authorization.js';
+import { authorizationConnectionTable } from '../model.js';
 
-type AuthorizationConnectionRow =
-  typeof authorizationConnectionTable.$inferSelect;
+type AuthorizationConnectionRow = typeof authorizationConnectionTable.$inferSelect;
 
-function toConnection(
-  row: AuthorizationConnectionRow
-): AuthorizationConnection {
+function toConnection(row: AuthorizationConnectionRow): AuthorizationConnection {
   return {
     id: row.id,
     issuer: row.issuer,
@@ -20,8 +17,7 @@ function toConnection(
     clientId: row.clientId,
     encryptedClientSecret: row.encryptedClientSecret,
     cloudflareAccessClientId: row.cloudflareAccessClientId,
-    encryptedCloudflareAccessClientSecret:
-      row.encryptedCloudflareAccessClientSecret,
+    encryptedCloudflareAccessClientSecret: row.encryptedCloudflareAccessClientSecret,
     status: row.status,
     configVersion: row.configVersion,
     lastTestedAtUtc: row.lastTestedAtUtc,
@@ -39,34 +35,31 @@ export class DrizzleAuthorizationConnectionRepository implements AuthorizationCo
     const rows = await db
       .select()
       .from(authorizationConnectionTable)
-      .where(eq(authorizationConnectionTable.id, "default"))
+      .where(eq(authorizationConnectionTable.id, 'default'))
       .limit(1);
     return rows[0] ? toConnection(rows[0]) : null;
   }
 
   async saveDraft(
-    input: Parameters<AuthorizationConnectionRepositoryPort["saveDraft"]>[0]
+    input: Parameters<AuthorizationConnectionRepositoryPort['saveDraft']>[0],
   ): Promise<AuthorizationConnection | null> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleAuthorizationConnectionRepository.saveDraft(
-        input
-      );
+      return postgresRepository.postgresDrizzleAuthorizationConnectionRepository.saveDraft(input);
 
     const nextVersion = input.expectedVersion + 1;
     if (input.expectedVersion === 0) {
       const rows = await db
         .insert(authorizationConnectionTable)
         .values({
-          id: "default",
+          id: 'default',
           issuer: input.values.issuer,
           authorizationBaseUrl: input.values.authorizationBaseUrl,
           audience: input.values.audience,
           clientId: input.values.clientId,
           encryptedClientSecret: input.encryptedClientSecret,
           cloudflareAccessClientId: input.values.cloudflareAccessClientId,
-          encryptedCloudflareAccessClientSecret:
-            input.encryptedCloudflareAccessClientSecret,
-          status: "draft",
+          encryptedCloudflareAccessClientSecret: input.encryptedCloudflareAccessClientSecret,
+          status: 'draft',
           configVersion: nextVersion,
           lastTestedAtUtc: null,
           updatedByUserId: input.updatedByUserId,
@@ -87,9 +80,8 @@ export class DrizzleAuthorizationConnectionRepository implements AuthorizationCo
         clientId: input.values.clientId,
         encryptedClientSecret: input.encryptedClientSecret,
         cloudflareAccessClientId: input.values.cloudflareAccessClientId,
-        encryptedCloudflareAccessClientSecret:
-          input.encryptedCloudflareAccessClientSecret,
-        status: "draft",
+        encryptedCloudflareAccessClientSecret: input.encryptedCloudflareAccessClientSecret,
+        status: 'draft',
         configVersion: nextVersion,
         lastTestedAtUtc: null,
         updatedByUserId: input.updatedByUserId,
@@ -97,26 +89,24 @@ export class DrizzleAuthorizationConnectionRepository implements AuthorizationCo
       })
       .where(
         and(
-          eq(authorizationConnectionTable.id, "default"),
-          eq(authorizationConnectionTable.configVersion, input.expectedVersion)
-        )
+          eq(authorizationConnectionTable.id, 'default'),
+          eq(authorizationConnectionTable.configVersion, input.expectedVersion),
+        ),
       )
       .returning();
     return rows[0] ? toConnection(rows[0]) : null;
   }
 
   async markReady(
-    input: Parameters<AuthorizationConnectionRepositoryPort["markReady"]>[0]
+    input: Parameters<AuthorizationConnectionRepositoryPort['markReady']>[0],
   ): Promise<AuthorizationConnection | null> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleAuthorizationConnectionRepository.markReady(
-        input
-      );
+      return postgresRepository.postgresDrizzleAuthorizationConnectionRepository.markReady(input);
 
     const rows = await db
       .update(authorizationConnectionTable)
       .set({
-        status: "ready",
+        status: 'ready',
         configVersion: input.expectedVersion + 1,
         lastTestedAtUtc: input.testedAtUtc,
         updatedByUserId: input.updatedByUserId,
@@ -124,36 +114,34 @@ export class DrizzleAuthorizationConnectionRepository implements AuthorizationCo
       })
       .where(
         and(
-          eq(authorizationConnectionTable.id, "default"),
+          eq(authorizationConnectionTable.id, 'default'),
           eq(authorizationConnectionTable.configVersion, input.expectedVersion),
-          eq(authorizationConnectionTable.status, "draft")
-        )
+          eq(authorizationConnectionTable.status, 'draft'),
+        ),
       )
       .returning();
     return rows[0] ? toConnection(rows[0]) : null;
   }
 
   async disable(
-    input: Parameters<AuthorizationConnectionRepositoryPort["disable"]>[0]
+    input: Parameters<AuthorizationConnectionRepositoryPort['disable']>[0],
   ): Promise<AuthorizationConnection | null> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleAuthorizationConnectionRepository.disable(
-        input
-      );
+      return postgresRepository.postgresDrizzleAuthorizationConnectionRepository.disable(input);
 
     const rows = await db
       .update(authorizationConnectionTable)
       .set({
-        status: "disabled",
+        status: 'disabled',
         configVersion: input.expectedVersion + 1,
         updatedByUserId: input.updatedByUserId,
         updateTimeUtc: input.nowUtc,
       })
       .where(
         and(
-          eq(authorizationConnectionTable.id, "default"),
-          eq(authorizationConnectionTable.configVersion, input.expectedVersion)
-        )
+          eq(authorizationConnectionTable.id, 'default'),
+          eq(authorizationConnectionTable.configVersion, input.expectedVersion),
+        ),
       )
       .returning();
     return rows[0] ? toConnection(rows[0]) : null;

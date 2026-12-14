@@ -3,8 +3,8 @@
  * Compatible with Cloudflare Workers and modern Node.js
  */
 
-const ALGORITHM = "PBKDF2";
-const HASH_FUNCTION = "SHA-256";
+const ALGORITHM = 'PBKDF2';
+const HASH_FUNCTION = 'SHA-256';
 const ITERATIONS = 10;
 const SALT_SIZE = 1;
 const KEY_SIZE = 8;
@@ -22,13 +22,10 @@ export async function hashPassword(password: string): Promise<string> {
 
   const salt = crypto.getRandomValues(new Uint8Array(SALT_SIZE));
 
-  const baseKey = await crypto.subtle.importKey(
-    "raw",
-    passwordBuffer,
-    ALGORITHM,
-    false,
-    ["deriveBits", "deriveKey"]
-  );
+  const baseKey = await crypto.subtle.importKey('raw', passwordBuffer, ALGORITHM, false, [
+    'deriveBits',
+    'deriveKey',
+  ]);
 
   const deriveParams = {
     name: ALGORITHM,
@@ -37,11 +34,7 @@ export async function hashPassword(password: string): Promise<string> {
     hash: HASH_FUNCTION,
   } as unknown as DeriveBitsAlgorithm;
 
-  const derivedKey = await crypto.subtle.deriveBits(
-    deriveParams,
-    baseKey,
-    KEY_SIZE * 8
-  );
+  const derivedKey = await crypto.subtle.deriveBits(deriveParams, baseKey, KEY_SIZE * 8);
 
   const saltHex = bufToHex(salt);
   const hashHex = bufToHex(new Uint8Array(derivedKey));
@@ -54,17 +47,14 @@ export async function hashPassword(password: string): Promise<string> {
  * @param password Plain text password
  * @param storedHash Formatted hash string
  */
-export async function verifyPassword(
-  password: string,
-  storedHash: string
-): Promise<boolean> {
-  if (!storedHash.startsWith("pbkdf2:")) {
+export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
+  if (!storedHash.startsWith('pbkdf2:')) {
     // Falls back to bcrypt if needed? Or just fail if we've migrated.
     // For now, we assume migration to PBKDF2.
     return false;
   }
 
-  const parts = storedHash.split(":");
+  const parts = storedHash.split(':');
   if (parts.length !== 5) return false;
 
   const [, hashFunc, iterationsStr, saltHex, hashHex] = parts;
@@ -75,13 +65,10 @@ export async function verifyPassword(
   const encoder = new TextEncoder();
   const passwordBuffer = encoder.encode(password);
 
-  const baseKey = await crypto.subtle.importKey(
-    "raw",
-    passwordBuffer,
-    ALGORITHM,
-    false,
-    ["deriveBits", "deriveKey"]
-  );
+  const baseKey = await crypto.subtle.importKey('raw', passwordBuffer, ALGORITHM, false, [
+    'deriveBits',
+    'deriveKey',
+  ]);
 
   const deriveParams = {
     name: ALGORITHM,
@@ -90,11 +77,7 @@ export async function verifyPassword(
     hash: hashFunc.toUpperCase(),
   } as unknown as DeriveBitsAlgorithm;
 
-  const derivedKey = await crypto.subtle.deriveBits(
-    deriveParams,
-    baseKey,
-    KEY_SIZE * 8
-  );
+  const derivedKey = await crypto.subtle.deriveBits(deriveParams, baseKey, KEY_SIZE * 8);
 
   const actualHash = bufToHex(new Uint8Array(derivedKey));
 
@@ -104,8 +87,8 @@ export async function verifyPassword(
 
 function bufToHex(buffer: Uint8Array): string {
   return Array.from(buffer)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 function hexToBuf(hex: string): Uint8Array<ArrayBuffer> {

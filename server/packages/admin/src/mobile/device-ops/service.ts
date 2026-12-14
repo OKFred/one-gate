@@ -1,31 +1,28 @@
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
 
-import type { API } from "@hodor/core/middleware/encapsulation";
+import type { API } from '@hodor/core/middleware/encapsulation';
 import {
   bodyUserAdapter,
   bodyUserContextAdapter,
-} from "@hodor/core/middleware/encapsulation/adapter";
+} from '@hodor/core/middleware/encapsulation/adapter';
 import {
   listReqBase,
   listResponseWrapper,
-} from "@hodor/core/middleware/encapsulation/common.schema";
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
-import type { Context, UserObj } from "@hodor/core/types/app";
-import { getEnv } from "@hodor/core/utils/env.js";
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime.js";
+} from '@hodor/core/middleware/encapsulation/common.schema';
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
+import type { Context, UserObj } from '@hodor/core/types/app';
+import { getEnv } from '@hodor/core/utils/env.js';
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime.js';
 import {
   createBackplaneClient,
   readBackplaneConfiguration,
-} from "@hodor/core/runtime/backplane.js";
-import baseLogService from "../../base/log/service.js";
-import { publishDeviceManagementCommand } from "../../mqtt/service.js";
-import { findDeviceTaskTarget } from "../device/facade.js";
-import {
-  decryptSensitiveText,
-  hashDeviceToken,
-} from "../device/infrastructure/crypto.js";
-import { DeviceOpsAuditVO, DeviceOpsSessionVO } from "./model.js";
-import { deviceOpsRepository } from "./repository.js";
+} from '@hodor/core/runtime/backplane.js';
+import baseLogService from '../../base/log/service.js';
+import { publishDeviceManagementCommand } from '../../mqtt/service.js';
+import { findDeviceTaskTarget } from '../device/facade.js';
+import { decryptSensitiveText, hashDeviceToken } from '../device/infrastructure/crypto.js';
+import { DeviceOpsAuditVO, DeviceOpsSessionVO } from './model.js';
+import { deviceOpsRepository } from './repository.js';
 
 interface MobileOpsControlStub {
   fetch(input: string, init?: RequestInit): Promise<Response>;
@@ -34,112 +31,94 @@ interface MobileOpsControlStub {
 function privateBackplane() {
   try {
     const configuration = readBackplaneConfiguration({
-      BACKPLANE_ORIGIN: getEnv("BACKPLANE_ORIGIN"),
-      BACKPLANE_TOKEN: getEnv("BACKPLANE_TOKEN"),
-      APP_PUBLIC_ORIGIN: getEnv("APP_PUBLIC_ORIGIN"),
+      BACKPLANE_ORIGIN: getEnv('BACKPLANE_ORIGIN'),
+      BACKPLANE_TOKEN: getEnv('BACKPLANE_TOKEN'),
+      APP_PUBLIC_ORIGIN: getEnv('APP_PUBLIC_ORIGIN'),
     });
     return configuration ? createBackplaneClient(configuration) : undefined;
   } catch {
-    throw new BusinessError("OPS_REALTIME_UNAVAILABLE");
+    throw new BusinessError('OPS_REALTIME_UNAVAILABLE');
   }
 }
 
 function sessionWebsocketUrl(context: Context, sessionId: string): string {
   const backplane = privateBackplane();
   if (backplane) return backplane.websocketUrl(sessionId);
-  if (isPostgresBackend()) throw new BusinessError("OPS_REALTIME_UNAVAILABLE");
+  if (isPostgresBackend()) throw new BusinessError('OPS_REALTIME_UNAVAILABLE');
   const url = new URL(context.req.url);
-  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.pathname = `/api/v1/admin/mobile/device-ops/ws/${sessionId}`;
-  url.search = "";
-  url.hash = "";
+  url.search = '';
+  url.hash = '';
   return url.href;
 }
 
 /** Encode cryptographically random bytes as URL-safe Base64. */
 function randomToken(bytes = 32): string {
-  let binary = "";
+  let binary = '';
   crypto.getRandomValues(new Uint8Array(bytes)).forEach((value) => {
     binary += String.fromCharCode(value);
   });
-  return btoa(binary)
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
 
 /** Return the Durable Object stub for one session. */
-function sessionStub(
-  context: Context,
-  sessionId: string
-): MobileOpsControlStub {
+function sessionStub(context: Context, sessionId: string): MobileOpsControlStub {
   const namespace = context.env?.MOBILE_OPS;
   if (namespace) return namespace.getByName(sessionId);
   const backplane = privateBackplane();
-  if (!backplane) throw new BusinessError("OPS_REALTIME_UNAVAILABLE");
+  if (!backplane) throw new BusinessError('OPS_REALTIME_UNAVAILABLE');
   return {
     async fetch(input, init) {
       const url = new URL(input);
       const matched = /^\/(init|ticket|close)$/.exec(url.pathname);
-      if (
-        url.origin !== "https://mobile-ops.internal" ||
-        !matched ||
-        init?.method !== "POST"
-      )
-        throw new BusinessError("OPS_REALTIME_UNAVAILABLE");
-      const action = matched[1] as "init" | "ticket" | "close";
+      if (url.origin !== 'https://mobile-ops.internal' || !matched || init?.method !== 'POST')
+        throw new BusinessError('OPS_REALTIME_UNAVAILABLE');
+      const action = matched[1] as 'init' | 'ticket' | 'close';
       try {
-        const body: unknown =
-          typeof init.body === "string" ? JSON.parse(init.body) : {};
-        const result = await backplane.post(
-          `/internal/mobile/${sessionId}/${action}`,
-          body
-        );
+        const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : {};
+        const result = await backplane.post(`/internal/mobile/${sessionId}/${action}`, body);
         return Response.json(result);
       } catch {
-        throw new BusinessError("OPS_REALTIME_UNAVAILABLE");
+        throw new BusinessError('OPS_REALTIME_UNAVAILABLE');
       }
     },
   };
 }
 
 /** Convert a session database row to its public shape. */
-function sessionView(
-  row: Awaited<ReturnType<typeof deviceOpsRepository.getSession>>
-) {
-  if (!row) throw new BusinessError("运维会话不存在");
+function sessionView(row: Awaited<ReturnType<typeof deviceOpsRepository.getSession>>) {
+  if (!row) throw new BusinessError('运维会话不存在');
   const { id: _id, activeClientId: _activeClientId, ...view } = row;
   return view;
 }
 
 /** Convert an audit row to non-sensitive index fields. */
-function auditView(
-  row: Awaited<ReturnType<typeof deviceOpsRepository.getAudit>>
-) {
-  if (!row) throw new BusinessError("运维审计不存在");
+function auditView(row: Awaited<ReturnType<typeof deviceOpsRepository.getAudit>>) {
+  if (!row) throw new BusinessError('运维审计不存在');
   const { requestCiphertext, responseCiphertext, ...view } = row;
   return view;
 }
 
 const openReq = {
-  type: "object",
+  type: 'object',
   properties: {
     clientId: DeviceOpsSessionVO.clientId,
-    durationMinutes: { type: "integer", minimum: 1, maximum: 30, default: 10 },
+    durationMinutes: { type: 'integer', minimum: 1, maximum: 30, default: 10 },
   },
-  required: ["clientId"],
+  required: ['clientId'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const ticketRes = {
-  type: "object",
+  type: 'object',
   properties: {
     sessionId: DeviceOpsSessionVO.sessionId,
     status: DeviceOpsSessionVO.status,
-    wsUrl: { type: "string" },
-    operatorTicket: { type: "string" },
-    expiresAtUtc: { type: "integer" },
+    wsUrl: { type: 'string' },
+    operatorTicket: { type: 'string' },
+    expiresAtUtc: { type: 'integer' },
   },
-  required: ["sessionId", "status", "wsUrl", "operatorTicket", "expiresAtUtc"],
+  required: ['sessionId', 'status', 'wsUrl', 'operatorTicket', 'expiresAtUtc'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
@@ -147,13 +126,13 @@ const ticketRes = {
 async function onOpen(
   params: FromSchema<typeof openReq>,
   user: UserObj,
-  context: Context
+  context: Context,
 ): Promise<FromSchema<typeof ticketRes>> {
   const target = await findDeviceTaskTarget(params.clientId);
-  if (!target?.isEnabled) throw new BusinessError("设备不存在或已停用");
+  if (!target?.isEnabled) throw new BusinessError('设备不存在或已停用');
   const issuedAt = Date.now();
   const expiresAt = issuedAt + (params.durationMinutes || 10) * 60_000;
-  const sessionId = `ops_${crypto.randomUUID().replaceAll("-", "")}`;
+  const sessionId = `ops_${crypto.randomUUID().replaceAll('-', '')}`;
   const nonce = randomToken(16);
   const operatorTicket = randomToken();
   const ticketHash = await hashDeviceToken(operatorTicket);
@@ -167,9 +146,9 @@ async function onOpen(
     expiresAtUtc: expiresAt,
   });
   const stub = sessionStub(context, sessionId);
-  const initResponse = await stub.fetch("https://mobile-ops.internal/init", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-ops-internal": "1" },
+  const initResponse = await stub.fetch('https://mobile-ops.internal/init', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-ops-internal': '1' },
     body: JSON.stringify({
       sessionId,
       clientId: params.clientId,
@@ -178,13 +157,13 @@ async function onOpen(
       expiresAt,
     }),
   });
-  if (!initResponse.ok) throw new BusinessError("运维实时会话初始化失败");
+  if (!initResponse.ok) throw new BusinessError('运维实时会话初始化失败');
   try {
     await publishDeviceManagementCommand({
       topic: `autojs6/ops/v1/devices/${params.clientId}/commands`,
       payload: {
         protocolVersion: 1,
-        type: "OPEN_SESSION",
+        type: 'OPEN_SESSION',
         sessionId,
         deviceId: params.clientId,
         wsUrl,
@@ -195,24 +174,24 @@ async function onOpen(
       actor: { userId: user.userId, username: user.username },
       sessionId,
       clientId: params.clientId,
-      commandType: "OPEN_SESSION",
+      commandType: 'OPEN_SESSION',
     });
   } catch (error) {
     await deviceOpsRepository.updateSession(sessionId, {
-      status: "REJECTED",
-      code: "OPS_MQTT_PUBLISH_FAILED",
+      status: 'REJECTED',
+      code: 'OPS_MQTT_PUBLISH_FAILED',
       message: error instanceof Error ? error.message : String(error),
       terminal: true,
     });
-    await stub.fetch("https://mobile-ops.internal/close", {
-      method: "POST",
-      headers: { "x-ops-internal": "1" },
+    await stub.fetch('https://mobile-ops.internal/close', {
+      method: 'POST',
+      headers: { 'x-ops-internal': '1' },
     });
     throw error;
   }
   return {
     sessionId,
-    status: "PENDING_DEVICE",
+    status: 'PENDING_DEVICE',
     wsUrl,
     operatorTicket,
     expiresAtUtc: expiresAt,
@@ -223,23 +202,23 @@ const openApi = {
   req: openReq,
   res: ticketRes,
   pathInfo: {
-    path: "/session/open",
-    method: "post",
-    summary: "开启短期设备运维会话",
+    path: '/session/open',
+    method: 'post',
+    summary: '开启短期设备运维会话',
   },
   adapter: bodyUserContextAdapter,
   service: onOpen,
-  permission: { action: "write" },
+  permission: { action: 'write' },
 } satisfies API;
 
 const sessionIdReq = {
-  type: "object",
+  type: 'object',
   properties: { sessionId: DeviceOpsSessionVO.sessionId },
-  required: ["sessionId"],
+  required: ['sessionId'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const sessionRes = {
-  type: "object",
+  type: 'object',
   properties: DeviceOpsSessionVO,
   required: Object.keys(DeviceOpsSessionVO),
   additionalProperties: false,
@@ -250,34 +229,31 @@ const getApi = {
   req: sessionIdReq,
   res: sessionRes,
   pathInfo: {
-    path: "/session/get",
-    method: "post",
-    summary: "查询设备运维会话",
+    path: '/session/get',
+    method: 'post',
+    summary: '查询设备运维会话',
   },
   adapter: bodyUserAdapter,
   service: async (params: FromSchema<typeof sessionIdReq>) =>
     sessionView(await deviceOpsRepository.getSession(params.sessionId)),
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 const listReq = {
-  type: "object",
+  type: 'object',
   properties: { ...listReqBase, clientId: DeviceOpsSessionVO.clientId },
   additionalProperties: false,
 } as const satisfies JSONSchema;
-const listRes = listResponseWrapper(
-  DeviceOpsSessionVO,
-  Object.keys(DeviceOpsSessionVO)
-);
+const listRes = listResponseWrapper(DeviceOpsSessionVO, Object.keys(DeviceOpsSessionVO));
 
 /** List operations sessions. */
 const listApi = {
   req: listReq,
   res: listRes,
   pathInfo: {
-    path: "/session/list",
-    method: "post",
-    summary: "分页查询设备运维会话",
+    path: '/session/list',
+    method: 'post',
+    summary: '分页查询设备运维会话',
   },
   adapter: bodyUserAdapter,
   service: async (params: FromSchema<typeof listReq>) => {
@@ -290,15 +266,15 @@ const listApi = {
     });
     return { ...result, pageNo, pageSize };
   },
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 /** Ensure only the creating operator or a super administrator controls a session. */
 async function requireSessionOwner(sessionId: string, user: UserObj) {
   const row = await deviceOpsRepository.getSession(sessionId);
-  if (!row) throw new BusinessError("运维会话不存在");
+  if (!row) throw new BusinessError('运维会话不存在');
   if (row.actorId !== user.userId && !user.isSuperAdmin) {
-    throw new BusinessError("只能管理自己创建的运维会话");
+    throw new BusinessError('只能管理自己创建的运维会话');
   }
   return row;
 }
@@ -308,32 +284,28 @@ const reconnectApi = {
   req: sessionIdReq,
   res: ticketRes,
   pathInfo: {
-    path: "/session/reconnect",
-    method: "post",
-    summary: "刷新运维会话浏览器票据",
+    path: '/session/reconnect',
+    method: 'post',
+    summary: '刷新运维会话浏览器票据',
   },
   adapter: bodyUserContextAdapter,
-  service: async (
-    params: FromSchema<typeof sessionIdReq>,
-    user: UserObj,
-    context: Context
-  ) => {
+  service: async (params: FromSchema<typeof sessionIdReq>, user: UserObj, context: Context) => {
     const row = await requireSessionOwner(params.sessionId, user);
     if (!row.activeClientId || row.expiresAtUtc <= Date.now()) {
-      throw new BusinessError("运维会话已结束");
+      throw new BusinessError('运维会话已结束');
     }
     const operatorTicket = randomToken();
     const response = await sessionStub(context, row.sessionId).fetch(
-      "https://mobile-ops.internal/ticket",
+      'https://mobile-ops.internal/ticket',
       {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-ops-internal": "1" },
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-ops-internal': '1' },
         body: JSON.stringify({
           ticketHash: await hashDeviceToken(operatorTicket),
         }),
-      }
+      },
     );
-    if (!response.ok) throw new BusinessError("运维会话票据刷新失败");
+    if (!response.ok) throw new BusinessError('运维会话票据刷新失败');
     return {
       sessionId: row.sessionId,
       status: row.status,
@@ -342,45 +314,38 @@ const reconnectApi = {
       expiresAtUtc: row.expiresAtUtc,
     };
   },
-  permission: { action: "write" },
+  permission: { action: 'write' },
 } satisfies API;
 
 /** Close an operations session immediately. */
 const closeApi = {
   req: sessionIdReq,
-  res: { type: "boolean" } as const,
+  res: { type: 'boolean' } as const,
   pathInfo: {
-    path: "/session/close",
-    method: "post",
-    summary: "关闭设备运维会话",
+    path: '/session/close',
+    method: 'post',
+    summary: '关闭设备运维会话',
   },
   adapter: bodyUserContextAdapter,
-  service: async (
-    params: FromSchema<typeof sessionIdReq>,
-    user: UserObj,
-    context: Context
-  ) => {
+  service: async (params: FromSchema<typeof sessionIdReq>, user: UserObj, context: Context) => {
     await requireSessionOwner(params.sessionId, user);
-    await sessionStub(context, params.sessionId).fetch(
-      "https://mobile-ops.internal/close",
-      {
-        method: "POST",
-        headers: { "x-ops-internal": "1" },
-      }
-    );
+    await sessionStub(context, params.sessionId).fetch('https://mobile-ops.internal/close', {
+      method: 'POST',
+      headers: { 'x-ops-internal': '1' },
+    });
     await deviceOpsRepository.updateSession(params.sessionId, {
-      status: "CLOSED",
-      code: "OPS_OPERATOR_CLOSED",
-      message: "Operations session was closed by its operator",
+      status: 'CLOSED',
+      code: 'OPS_OPERATOR_CLOSED',
+      message: 'Operations session was closed by its operator',
       terminal: true,
     });
     return true;
   },
-  permission: { action: "write" },
+  permission: { action: 'write' },
 } satisfies API;
 
 const auditListReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...listReqBase,
     clientId: DeviceOpsSessionVO.clientId,
@@ -388,19 +353,16 @@ const auditListReq = {
   },
   additionalProperties: false,
 } as const satisfies JSONSchema;
-const auditListRes = listResponseWrapper(
-  DeviceOpsAuditVO,
-  Object.keys(DeviceOpsAuditVO)
-);
+const auditListRes = listResponseWrapper(DeviceOpsAuditVO, Object.keys(DeviceOpsAuditVO));
 
 /** List non-sensitive operation audit indexes. */
 const auditListApi = {
   req: auditListReq,
   res: auditListRes,
   pathInfo: {
-    path: "/audit/list",
-    method: "post",
-    summary: "分页查询设备运维审计",
+    path: '/audit/list',
+    method: 'post',
+    summary: '分页查询设备运维审计',
   },
   adapter: bodyUserAdapter,
   service: async (params: FromSchema<typeof auditListReq>) => {
@@ -419,13 +381,13 @@ const auditListApi = {
       pageSize,
     };
   },
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 const revealReq = {
-  type: "object",
-  properties: { id: { type: "integer", minimum: 1 } },
-  required: ["id"],
+  type: 'object',
+  properties: { id: { type: 'integer', minimum: 1 } },
+  required: ['id'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
@@ -433,40 +395,39 @@ const revealReq = {
 const revealApi = {
   req: revealReq,
   res: {
-    type: "object",
+    type: 'object',
     properties: { request: {}, response: {} },
-    required: ["request", "response"],
+    required: ['request', 'response'],
     additionalProperties: false,
   } as const,
   pathInfo: {
-    path: "/audit/reveal",
-    method: "post",
-    summary: "解密查看设备运维审计内容",
+    path: '/audit/reveal',
+    method: 'post',
+    summary: '解密查看设备运维审计内容',
   },
   adapter: bodyUserAdapter,
   service: async (params: FromSchema<typeof revealReq>, user: UserObj) => {
-    if (!user.isSuperAdmin)
-      throw new BusinessError("仅超级管理员可查看完整运维审计");
+    if (!user.isSuperAdmin) throw new BusinessError('仅超级管理员可查看完整运维审计');
     const row = await deviceOpsRepository.getAudit(params.id);
-    if (!row) throw new BusinessError("运维审计不存在");
+    if (!row) throw new BusinessError('运维审计不存在');
     const request = JSON.parse(
       await decryptSensitiveText(
         row.requestCiphertext,
-        `mobile-ops:${row.sessionId}:${row.requestId}:request`
-      )
+        `mobile-ops:${row.sessionId}:${row.requestId}:request`,
+      ),
     ) as unknown;
     const response = row.responseCiphertext
       ? (JSON.parse(
           await decryptSensitiveText(
             row.responseCiphertext,
-            `mobile-ops:${row.sessionId}:${row.requestId}:response`
-          )
+            `mobile-ops:${row.sessionId}:${row.requestId}:response`,
+          ),
         ) as unknown)
       : null;
     await baseLogService.biz.add({
-      namespace: "mobile.device_ops.reveal",
+      namespace: 'mobile.device_ops.reveal',
       status: true,
-      payloadType: "json",
+      payloadType: 'json',
       remark: `超级管理员查看了设备运维审计 ${row.id}`,
       creatorId: user.userId,
       creatorName: user.username,
@@ -478,7 +439,7 @@ const revealApi = {
     });
     return { request, response };
   },
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 export default {

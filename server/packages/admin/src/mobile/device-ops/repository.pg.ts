@@ -1,18 +1,12 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import { and, count, desc, eq, lte, sql } from "drizzle-orm";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { and, count, desc, eq, lte, sql } from 'drizzle-orm';
 
-import {
-  mobileDeviceOpsAuditTable,
-  mobileDeviceOpsSessionTable,
-} from "./schema.pg.js";
+import { mobileDeviceOpsAuditTable, mobileDeviceOpsSessionTable } from './schema.pg.js';
 import {
   type DeviceOpsSessionStatus,
   type MobileDeviceOpsAudit,
   type MobileDeviceOpsSession,
-} from "./model.js";
+} from './model.js';
 
 /** D1 persistence for short-lived operations sessions and encrypted audits. */
 export class DeviceOpsRepository {
@@ -26,20 +20,20 @@ export class DeviceOpsRepository {
           .update(mobileDeviceOpsSessionTable)
           .set({
             activeClientId: null,
-            status: "EXPIRED",
+            status: 'EXPIRED',
             closedAtUtc: now,
-            closeCode: "OPS_SESSION_EXPIRED",
-            closeMessage: "Operations session expired",
+            closeCode: 'OPS_SESSION_EXPIRED',
+            closeMessage: 'Operations session expired',
             updateTimeUtc: now,
           })
           .where(
             and(
               lte(mobileDeviceOpsSessionTable.expiresAtUtc, now),
-              sql`${mobileDeviceOpsSessionTable.activeClientId} is not null`
-            )
+              sql`${mobileDeviceOpsSessionTable.activeClientId} is not null`,
+            ),
           );
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -61,19 +55,17 @@ export class DeviceOpsRepository {
           .values({
             ...input,
             activeClientId: input.clientId,
-            status: "PENDING_DEVICE",
+            status: 'PENDING_DEVICE',
           })
           .returning();
         return row;
       },
-      { write: true }
+      { write: true },
     );
   }
 
   /** Get a session by public identifier. */
-  async getSession(
-    sessionId: string
-  ): Promise<MobileDeviceOpsSession | undefined> {
+  async getSession(sessionId: string): Promise<MobileDeviceOpsSession | undefined> {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
 
@@ -122,7 +114,7 @@ export class DeviceOpsRepository {
       connectedAtUtc?: number | null;
       lastActiveAtUtc?: number | null;
       terminal?: boolean;
-    }
+    },
   ): Promise<void> {
     return withPostgresTransaction(
       async () => {
@@ -143,7 +135,7 @@ export class DeviceOpsRepository {
           })
           .where(eq(mobileDeviceOpsSessionTable.sessionId, sessionId));
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -200,7 +192,7 @@ export class DeviceOpsRepository {
           .delete(mobileDeviceOpsAuditTable)
           .where(lte(mobileDeviceOpsAuditTable.createTimeUtc, before));
       },
-      { write: true }
+      { write: true },
     );
   }
 }

@@ -2,34 +2,27 @@
  * 缓存抽象层
  * 提供类似 Cloudflare Workers KV 的 API
  */
-import { createCache, type Cache } from "cache-manager";
-import { getEnv } from "../../utils/env";
-import { getRuntimeKey } from "hono/adapter";
-import type {
-  KVGetOptions,
-  KVPutOptions,
-  KVListOptions,
-  KVListResult,
-} from "./index.d";
+import { createCache, type Cache } from 'cache-manager';
+import { getEnv } from '../../utils/env';
+import { getRuntimeKey } from 'hono/adapter';
+import type { KVGetOptions, KVPutOptions, KVListOptions, KVListResult } from './index.d';
 
 export interface CloudflareKVBinding {
   get(
     key: string,
-    options?: KVGetOptions | "text" | "json" | "arrayBuffer" | "stream"
+    options?: KVGetOptions | 'text' | 'json' | 'arrayBuffer' | 'stream',
   ): Promise<unknown>;
   put(
     key: string,
     value: string | ArrayBuffer | ReadableStream,
-    options?: KVPutOptions
+    options?: KVPutOptions,
   ): Promise<void>;
   delete(key: string): Promise<void>;
   list(options?: KVListOptions): Promise<KVListResult>;
 }
 
 interface IterableCacheStore {
-  iterator?: (
-    options: Record<string, unknown>
-  ) => AsyncIterable<[string, unknown]>;
+  iterator?: (options: Record<string, unknown>) => AsyncIterable<[string, unknown]>;
 }
 
 type CacheWithStores = Cache & {
@@ -38,16 +31,16 @@ type CacheWithStores = Cache & {
 
 function isCloudflareKVBinding(value: unknown): value is CloudflareKVBinding {
   return (
-    typeof value === "object" &&
+    typeof value === 'object' &&
     value !== null &&
-    "get" in value &&
-    typeof (value as { get: unknown }).get === "function" &&
-    "put" in value &&
-    typeof (value as { put: unknown }).put === "function" &&
-    "delete" in value &&
-    typeof (value as { delete: unknown }).delete === "function" &&
-    "list" in value &&
-    typeof (value as { list: unknown }).list === "function"
+    'get' in value &&
+    typeof (value as { get: unknown }).get === 'function' &&
+    'put' in value &&
+    typeof (value as { put: unknown }).put === 'function' &&
+    'delete' in value &&
+    typeof (value as { delete: unknown }).delete === 'function' &&
+    'list' in value &&
+    typeof (value as { list: unknown }).list === 'function'
   );
 }
 
@@ -64,7 +57,7 @@ export class KVStorage {
   private bindingName: string;
   private ttlSeconds: number;
 
-  constructor(bindingName: string = "KV", ttlSeconds: number = 3600) {
+  constructor(bindingName: string = 'KV', ttlSeconds: number = 3600) {
     this.bindingName = bindingName;
     this.ttlSeconds = ttlSeconds;
   }
@@ -76,7 +69,7 @@ export class KVStorage {
   private getExecutor(): { realKV?: CloudflareKVBinding; cache?: Cache } {
     const runtime = getRuntimeKey();
 
-    if (runtime === "workerd") {
+    if (runtime === 'workerd') {
       const binding = _kvBindings.get(this.bindingName);
       const envKV = binding || getEnv(this.bindingName);
 
@@ -103,7 +96,7 @@ export class KVStorage {
    */
   async get<T = string>(
     key: string,
-    options?: KVGetOptions | "text" | "json" | "arrayBuffer" | "stream"
+    options?: KVGetOptions | 'text' | 'json' | 'arrayBuffer' | 'stream',
   ): Promise<T | null> {
     const { realKV, cache } = this.getExecutor();
     let value: unknown;
@@ -122,21 +115,21 @@ export class KVStorage {
     if (realKV) return value as T;
 
     // 处理 cache-manager 的类型参数
-    let type: string = "text";
-    if (typeof options === "string") {
+    let type: string = 'text';
+    if (typeof options === 'string') {
       type = options;
     } else if (options?.type) {
       type = options.type;
     }
 
     switch (type) {
-      case "json":
+      case 'json':
         try {
           return JSON.parse(value as string) as T;
         } catch {
           return null;
         }
-      case "text":
+      case 'text':
       default:
         return value as T;
     }
@@ -148,14 +141,14 @@ export class KVStorage {
   async put(
     key: string,
     value: string | object | ArrayBuffer | ReadableStream,
-    options?: KVPutOptions
+    options?: KVPutOptions,
   ): Promise<void> {
     const { realKV, cache } = this.getExecutor();
 
     if (realKV) {
       let finalValue: string | ArrayBuffer | ReadableStream;
       if (
-        typeof value === "object" &&
+        typeof value === 'object' &&
         !(value instanceof ArrayBuffer) &&
         !(value instanceof ReadableStream)
       ) {
@@ -169,10 +162,10 @@ export class KVStorage {
 
     if (cache) {
       let serializedValue: string;
-      if (typeof value === "string") {
+      if (typeof value === 'string') {
         serializedValue = value;
       } else if (value instanceof ArrayBuffer) {
-        serializedValue = Buffer.from(value).toString("base64");
+        serializedValue = Buffer.from(value).toString('base64');
       } else {
         serializedValue = JSON.stringify(value);
       }
@@ -215,7 +208,7 @@ export class KVStorage {
     }
 
     const keys: { name: string }[] = [];
-    const prefix = options?.prefix || "";
+    const prefix = options?.prefix || '';
     const limit = options?.limit || 1000;
 
     if (cache) {
@@ -232,7 +225,7 @@ export class KVStorage {
           }
         }
       } catch (error) {
-        console.warn("Iterator not supported or error occurred:", error);
+        console.warn('Iterator not supported or error occurred:', error);
       }
     }
 
@@ -265,7 +258,7 @@ export class KVStorage {
 /**
  * 设置 KV 绑定
  */
-export function setKVBinding(kvBinding: unknown, name: string = "KV") {
+export function setKVBinding(kvBinding: unknown, name: string = 'KV') {
   if (!isCloudflareKVBinding(kvBinding)) return;
   _kvBindings.set(name, kvBinding);
 }
@@ -273,11 +266,8 @@ export function setKVBinding(kvBinding: unknown, name: string = "KV") {
 /**
  * 创建或获取 KV 存储实例
  */
-export function getKVStorage(
-  bindingName: string = "KV",
-  ttlSeconds?: number
-): KVStorage {
-  const cacheKey = `${bindingName}:${ttlSeconds || "default"}`;
+export function getKVStorage(bindingName: string = 'KV', ttlSeconds?: number): KVStorage {
+  const cacheKey = `${bindingName}:${ttlSeconds || 'default'}`;
   if (!_kvInstances.has(cacheKey)) {
     _kvInstances.set(cacheKey, new KVStorage(bindingName, ttlSeconds));
   }
@@ -288,7 +278,7 @@ export function getKVStorage(
  * 获取全局默认的 KV 存储实例
  */
 export function getKV(): KVStorage {
-  return getKVStorage("KV");
+  return getKVStorage('KV');
 }
 
 /**
@@ -299,7 +289,7 @@ export const kv = new Proxy({} as KVStorage, {
   get(_, prop) {
     const target = getKV();
     const value: unknown = Reflect.get(target, prop, target);
-    return typeof value === "function"
+    return typeof value === 'function'
       ? (value as (...args: unknown[]) => unknown).bind(target)
       : value;
   },

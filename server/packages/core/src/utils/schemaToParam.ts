@@ -1,8 +1,4 @@
-import type {
-  ParameterLocation,
-  ParameterObject,
-  SchemaObjectType,
-} from "openapi3-ts/oas31";
+import type { ParameterLocation, ParameterObject, SchemaObjectType } from 'openapi3-ts/oas31';
 
 /**
  * @description This function is used to convert the schema object to the parameter object
@@ -20,7 +16,7 @@ export default function schemaToParam(
     };
     required?: string[];
   },
-  reqType: ParameterLocation
+  reqType: ParameterLocation,
 ): ParameterObject[] {
   const { $ref, properties, required } = obj;
   const arr: ParameterObject[] = [];

@@ -1,9 +1,9 @@
-import { and, asc, desc, eq, like, or, sql, type SQL } from "drizzle-orm";
-import db from "@hodor/core/db/index";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
-import { registry } from "@hodor/admin/common/registry";
-import type { AuthPrincipal } from "@hodor/core/types/app";
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
+import { and, asc, desc, eq, like, or, sql, type SQL } from 'drizzle-orm';
+import db from '@hodor/core/db/index';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
+import { registry } from '@hodor/admin/common/registry';
+import type { AuthPrincipal } from '@hodor/core/types/app';
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
 import {
   tenantTable,
   tenantMemberTable,
@@ -17,13 +17,13 @@ import {
   type TenantOwnerTransferInput,
   type TenantOwnerRecoverInput,
   type TenantTokenGrantSetInput,
-} from "./model";
-import { activeOwnerExists, tenantGuard, type TenantContext } from "./context";
-import { TenantError, isTenantBatchConflict, tenantConflict } from "./errors";
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import { postgresTenantRepository } from "./repository.pg";
+} from './model';
+import { activeOwnerExists, tenantGuard, type TenantContext } from './context';
+import { TenantError, isTenantBatchConflict, tenantConflict } from './errors';
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import { postgresTenantRepository } from './repository.pg';
 
-type Human = Extract<AuthPrincipal, { kind: "user" }>;
+type Human = Extract<AuthPrincipal, { kind: 'user' }>;
 const now = getCurrentTimestampUtcSql;
 const version = (column: SQL) => sql<number>`MAX(${now()}, ${column} + 1)`;
 
@@ -46,11 +46,10 @@ async function checked<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 function manageGuard(context: TenantContext): SQL {
-  return tenantGuard({ ...context, capability: "manage" });
+  return tenantGuard({ ...context, capability: 'manage' });
 }
 function humanId(context: TenantContext): number {
-  if (context.principal.kind !== "user")
-    throw new BusinessError(TenantError.HUMAN_REQUIRED);
+  if (context.principal.kind !== 'user') throw new BusinessError(TenantError.HUMAN_REQUIRED);
   return context.principal.userId;
 }
 function ownerGuard(context: TenantContext): SQL {
@@ -71,8 +70,8 @@ function touchTenant(context: TenantContext) {
         eq(tenantTable.id, context.tenantId),
         eq(tenantTable.isEnabled, true),
         registry.system.access.userActiveSql(humanId(context)),
-        sql`changes() = 1`
-      )
+        sql`changes() = 1`,
+      ),
     );
 }
 function pagination(input: { pageNo?: number; pageSize?: number }) {
@@ -81,12 +80,7 @@ function pagination(input: { pageNo?: number; pageSize?: number }) {
     pageSize: Math.min(input.pageSize ?? 20, 1000),
   };
 }
-function pageResult<T>(
-  list: T[],
-  total: number,
-  pageNo: number,
-  pageSize: number
-) {
+function pageResult<T>(list: T[], total: number, pageNo: number, pageSize: number) {
   return {
     list,
     total,
@@ -99,7 +93,7 @@ function pageResult<T>(
 const sqliteTenantRepository = {
   async canManagePlatform(principal: Human): Promise<boolean> {
     const [allowed] = await db.all<{ allowed: number }>(
-      sql`SELECT 1 AS allowed WHERE ${registry.system.access.platformAdminSql(principal.userId)} LIMIT 1`
+      sql`SELECT 1 AS allowed WHERE ${registry.system.access.platformAdminSql(principal.userId)} LIMIT 1`,
     );
     return !!allowed;
   },
@@ -117,16 +111,16 @@ const sqliteTenantRepository = {
       input.keyword
         ? or(
             like(tenantTable.key, `%${input.keyword}%`),
-            like(tenantTable.name, `%${input.keyword}%`)
+            like(tenantTable.name, `%${input.keyword}%`),
           )
-        : undefined
+        : undefined,
     );
     const sort = {
       id: tenantTable.id,
       key: tenantTable.key,
       name: tenantTable.name,
       createTimeUtc: tenantTable.createTimeUtc,
-    }[input.orderBy ?? "id"];
+    }[input.orderBy ?? 'id'];
     const rows = await db
       .select({
         id: tenantTable.id,
@@ -142,7 +136,7 @@ const sqliteTenantRepository = {
           AND visible_member.is_enabled = 1 LIMIT 1)`,
         frozen:
           sql`(${tenantTable.isEnabled} = 0 OR NOT ${activeOwnerExists(sql`${tenantTable.id}`)})`.mapWith(
-            Boolean
+            Boolean,
           ),
       })
       .from(tenantTable)
@@ -170,7 +164,7 @@ const sqliteTenantRepository = {
               sql`SELECT NULL, ${input.key}, ${input.name}, 1, NULL,
             ${actor.userId}, NULL, ${now()}, ${now()}
             WHERE ${registry.system.access.platformAdminSql(actor.userId)}
-              AND ${registry.system.access.userActiveSql(input.ownerUserId)}`
+              AND ${registry.system.access.userActiveSql(input.ownerUserId)}`,
             )
             .returning({ id: tenantTable.id }),
           assertOne(),
@@ -187,9 +181,7 @@ const sqliteTenantRepository = {
       } catch (error: unknown) {
         if (
           error instanceof Error &&
-          /enterprise_tenant\.key|enterprise_tenant_key_unique/.test(
-            error.message
-          )
+          /enterprise_tenant\.key|enterprise_tenant_key_unique/.test(error.message)
         )
           throw new BusinessError(TenantError.KEY_CONFLICT);
         throw error;
@@ -210,8 +202,8 @@ const sqliteTenantRepository = {
         and(
           eq(tenantTable.id, input.tenantId),
           eq(tenantTable.updateTimeUtc, input.expectedUpdateTimeUtc),
-          registry.system.access.platformAdminSql(actor.userId)
-        )
+          registry.system.access.platformAdminSql(actor.userId),
+        ),
       )
       .returning({ id: tenantTable.id });
     return updated?.id ?? tenantConflict();
@@ -219,10 +211,7 @@ const sqliteTenantRepository = {
 
   async members(input: TenantChildrenListInput, context: TenantContext) {
     const { pageNo, pageSize } = pagination(input);
-    const where = and(
-      eq(tenantMemberTable.tenantId, context.tenantId),
-      manageGuard(context)
-    );
+    const where = and(eq(tenantMemberTable.tenantId, context.tenantId), manageGuard(context));
     const members = await db
       .select()
       .from(tenantMemberTable)
@@ -232,15 +221,13 @@ const sqliteTenantRepository = {
       .offset((pageNo - 1) * pageSize);
     const rows = await Promise.all(
       members.map(async (member) => {
-        const user = await registry.system.access.getUserMetadata(
-          member.userId
-        );
+        const user = await registry.system.access.getUserMetadata(member.userId);
         return {
           ...member,
           username: user?.username ?? null,
           userIsEnabled: user?.isEnabled ?? false,
         };
-      })
+      }),
     );
     const [count] = await db
       .select({ total: sql<number>`count(*)`.mapWith(Number) })
@@ -257,21 +244,17 @@ const sqliteTenantRepository = {
         and(
           eq(tenantMemberTable.tenantId, context.tenantId),
           eq(tenantMemberTable.userId, input.userId),
-          manageGuard(context)
-        )
+          manageGuard(context),
+        ),
       )
       .limit(1);
     return member ?? null;
   },
 
-  async memberSet(
-    input: TenantMemberSetInput,
-    context: TenantContext
-  ): Promise<number> {
+  async memberSet(input: TenantMemberSetInput, context: TenantContext): Promise<number> {
     const actorId = humanId(context);
     const actorOwner = ownerGuard(context);
-    const targetPolicy =
-      input.role === "owner" ? actorOwner : manageGuard(context);
+    const targetPolicy = input.role === 'owner' ? actorOwner : manageGuard(context);
     return checked(async () => {
       const operation =
         input.expectedUpdateTimeUtc === null
@@ -282,7 +265,7 @@ const sqliteTenantRepository = {
             ${actorId}, NULL, ${now()}, ${now()}
             WHERE ${targetPolicy} AND ${registry.system.access.userActiveSql(input.userId)}
               AND NOT EXISTS (SELECT 1 FROM enterprise_tenant_member AS existing_member
-                WHERE existing_member.tenant_id = ${context.tenantId} AND existing_member.user_id = ${input.userId})`
+                WHERE existing_member.tenant_id = ${context.tenantId} AND existing_member.user_id = ${input.userId})`,
               )
               .returning({ id: tenantMemberTable.id })
           : db
@@ -297,37 +280,24 @@ const sqliteTenantRepository = {
                 and(
                   eq(tenantMemberTable.tenantId, context.tenantId),
                   eq(tenantMemberTable.userId, input.userId),
-                  eq(
-                    tenantMemberTable.updateTimeUtc,
-                    input.expectedUpdateTimeUtc
-                  ),
+                  eq(tenantMemberTable.updateTimeUtc, input.expectedUpdateTimeUtc),
                   targetPolicy,
                   sql`(${tenantMemberTable.role} != 'owner' OR ${actorOwner})`,
-                  input.isEnabled
-                    ? registry.system.access.userActiveSql(input.userId)
-                    : undefined,
-                  input.role !== "owner" || !input.isEnabled
+                  input.isEnabled ? registry.system.access.userActiveSql(input.userId) : undefined,
+                  input.role !== 'owner' || !input.isEnabled
                     ? sql`(${tenantMemberTable.role} != 'owner' OR ${tenantMemberTable.isEnabled} = 0
                   OR NOT ${registry.system.access.userActiveSql(input.userId)}
                   OR ${activeOwnerExists(context.tenantId, input.userId)})`
-                    : undefined
-                )
+                    : undefined,
+                ),
               )
               .returning({ id: tenantMemberTable.id });
-      const [changed] = await db.batch([
-        operation,
-        assertOne(),
-        touchTenant(context),
-        assertOne(),
-      ]);
+      const [changed] = await db.batch([operation, assertOne(), touchTenant(context), assertOne()]);
       return changed[0]?.id ?? tenantConflict();
     });
   },
 
-  async transferOwner(
-    input: TenantOwnerTransferInput,
-    context: TenantContext
-  ): Promise<number> {
+  async transferOwner(input: TenantOwnerTransferInput, context: TenantContext): Promise<number> {
     const actorId = humanId(context);
     if (actorId === input.toUserId) tenantConflict();
     return checked(async () => {
@@ -335,7 +305,7 @@ const sqliteTenantRepository = {
         db
           .update(tenantMemberTable)
           .set({
-            role: "owner",
+            role: 'owner',
             updaterId: actorId,
             updateTimeUtc: version(sql`${tenantMemberTable.updateTimeUtc}`),
           })
@@ -350,14 +320,14 @@ const sqliteTenantRepository = {
               sql`EXISTS (SELECT 1 FROM enterprise_tenant_member AS original_owner
               WHERE original_owner.tenant_id = ${context.tenantId} AND original_owner.user_id = ${actorId}
                 AND original_owner.role = 'owner' AND original_owner.is_enabled = 1
-                AND original_owner.update_time_utc = ${input.expectedSourceTimeUtc})`
-            )
+                AND original_owner.update_time_utc = ${input.expectedSourceTimeUtc})`,
+            ),
           ),
         assertOne(),
         db
           .update(tenantMemberTable)
           .set({
-            role: "admin",
+            role: 'admin',
             updaterId: actorId,
             updateTimeUtc: version(sql`${tenantMemberTable.updateTimeUtc}`),
           })
@@ -368,8 +338,8 @@ const sqliteTenantRepository = {
               eq(tenantMemberTable.updateTimeUtc, input.expectedSourceTimeUtc),
               ownerGuard(context),
               activeOwnerExists(context.tenantId, actorId),
-              sql`changes() = 1`
-            )
+              sql`changes() = 1`,
+            ),
           ),
         assertOne(),
         touchTenant(context),
@@ -379,10 +349,7 @@ const sqliteTenantRepository = {
     });
   },
 
-  async recoverOwner(
-    input: TenantOwnerRecoverInput,
-    actor: Human
-  ): Promise<number> {
+  async recoverOwner(input: TenantOwnerRecoverInput, actor: Human): Promise<number> {
     return checked(async () => {
       const [changed] = await db.batch([
         db
@@ -397,8 +364,8 @@ const sqliteTenantRepository = {
               eq(tenantTable.id, input.tenantId),
               eq(tenantTable.updateTimeUtc, input.expectedUpdateTimeUtc),
               registry.system.access.platformAdminSql(actor.userId),
-              registry.system.access.userActiveSql(input.userId)
-            )
+              registry.system.access.userActiveSql(input.userId),
+            ),
           )
           .returning({ id: tenantTable.id }),
         assertOne(),
@@ -408,12 +375,12 @@ const sqliteTenantRepository = {
             sql`SELECT NULL, ${input.tenantId}, ${input.userId}, 'owner', 1,
           ${actor.userId}, NULL, ${now()}, ${now()}
           WHERE changes() = 1 AND ${registry.system.access.platformAdminSql(actor.userId)}
-            AND ${registry.system.access.userActiveSql(input.userId)}`
+            AND ${registry.system.access.userActiveSql(input.userId)}`,
           )
           .onConflictDoUpdate({
             target: [tenantMemberTable.tenantId, tenantMemberTable.userId],
             set: {
-              role: "owner",
+              role: 'owner',
               isEnabled: true,
               updaterId: actor.userId,
               updateTimeUtc: version(sql`${tenantMemberTable.updateTimeUtc}`),
@@ -429,7 +396,7 @@ const sqliteTenantRepository = {
     const { pageNo, pageSize } = pagination(input);
     const where = and(
       eq(tenantApiTokenGrantTable.tenantId, context.tenantId),
-      manageGuard(context)
+      manageGuard(context),
     );
     const rows = await db
       .select()
@@ -448,13 +415,13 @@ const sqliteTenantRepository = {
   async tokenGrantSet(
     input: TenantTokenGrantSetInput,
     context: TenantContext,
-    ownedTokenId: number | null
+    ownedTokenId: number | null,
   ): Promise<number> {
     const actorId = humanId(context);
     const tokenPolicy = input.isEnabled
       ? sql`${input.tokenId} = ${ownedTokenId ?? -1}
           AND ${registry.system.access.tokenOwnedBySql(input.tokenId, actorId)}
-          AND ${registry.system.access.tokenUsableSql(input.tokenId, "enterprise.asset.mapping:read")}`
+          AND ${registry.system.access.tokenUsableSql(input.tokenId, 'enterprise.asset.mapping:read')}`
       : sql`1`;
     return checked(async () => {
       const operation =
@@ -465,7 +432,7 @@ const sqliteTenantRepository = {
                 sql`SELECT NULL, ${context.tenantId}, ${input.tokenId}, ${input.isEnabled ? 1 : 0},
             ${actorId}, NULL, ${now()}, ${now()}
             WHERE ${manageGuard(context)} AND ${input.isEnabled ? 1 : 0} = 1 AND ${tokenPolicy}
-              AND NOT EXISTS (SELECT 1 FROM enterprise_tenant_api_token_grant AS existing_grant WHERE existing_grant.token_id = ${input.tokenId})`
+              AND NOT EXISTS (SELECT 1 FROM enterprise_tenant_api_token_grant AS existing_grant WHERE existing_grant.token_id = ${input.tokenId})`,
               )
               .returning({ id: tenantApiTokenGrantTable.id })
           : db
@@ -473,29 +440,19 @@ const sqliteTenantRepository = {
               .set({
                 isEnabled: input.isEnabled,
                 updaterId: actorId,
-                updateTimeUtc: version(
-                  sql`${tenantApiTokenGrantTable.updateTimeUtc}`
-                ),
+                updateTimeUtc: version(sql`${tenantApiTokenGrantTable.updateTimeUtc}`),
               })
               .where(
                 and(
                   eq(tenantApiTokenGrantTable.tenantId, context.tenantId),
                   eq(tenantApiTokenGrantTable.tokenId, input.tokenId),
-                  eq(
-                    tenantApiTokenGrantTable.updateTimeUtc,
-                    input.expectedUpdateTimeUtc
-                  ),
+                  eq(tenantApiTokenGrantTable.updateTimeUtc, input.expectedUpdateTimeUtc),
                   manageGuard(context),
-                  tokenPolicy
-                )
+                  tokenPolicy,
+                ),
               )
               .returning({ id: tenantApiTokenGrantTable.id });
-      const [changed] = await db.batch([
-        operation,
-        assertOne(),
-        touchTenant(context),
-        assertOne(),
-      ]);
+      const [changed] = await db.batch([operation, assertOne(), touchTenant(context), assertOne()]);
       return changed[0]?.id ?? tenantConflict();
     });
   },

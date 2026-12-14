@@ -1,58 +1,57 @@
-import { type JSONSchema } from "json-schema-to-ts";
+import { type JSONSchema } from 'json-schema-to-ts';
 
 export const AskReq = {
-  type: "object",
+  type: 'object',
   properties: {
     q: {
-      type: "string",
-      description: "用户提问内容",
+      type: 'string',
+      description: '用户提问内容',
     },
     image: {
-      type: "string",
-      description:
-        "可选 PNG/JPEG data URI，当前及历史最多一张，解码后最大 5 MiB",
+      type: 'string',
+      description: '可选 PNG/JPEG data URI，当前及历史最多一张，解码后最大 5 MiB',
     },
     modelKey: {
-      type: "string",
+      type: 'string',
       minLength: 1,
-      description: "models 接口返回的受控模型键，配置修改后须重新选择",
+      description: 'models 接口返回的受控模型键，配置修改后须重新选择',
     },
     history: {
-      type: "array",
+      type: 'array',
       items: {
-        type: "object",
+        type: 'object',
         properties: {
-          role: { type: "string", enum: ["user", "assistant", "system"] },
+          role: { type: 'string', enum: ['user', 'assistant', 'system'] },
           content: {
             oneOf: [
-              { type: "string" },
+              { type: 'string' },
               {
-                type: "array",
+                type: 'array',
                 items: {
                   oneOf: [
                     {
-                      type: "object",
+                      type: 'object',
                       properties: {
-                        type: { type: "string", const: "text" },
-                        text: { type: "string" },
+                        type: { type: 'string', const: 'text' },
+                        text: { type: 'string' },
                       },
-                      required: ["type", "text"],
+                      required: ['type', 'text'],
                       additionalProperties: false,
                     },
                     {
-                      type: "object",
+                      type: 'object',
                       properties: {
-                        type: { type: "string", const: "image_url" },
+                        type: { type: 'string', const: 'image_url' },
                         image_url: {
-                          type: "object",
+                          type: 'object',
                           properties: {
-                            url: { type: "string" },
+                            url: { type: 'string' },
                           },
-                          required: ["url"],
+                          required: ['url'],
                           additionalProperties: false,
                         },
                       },
-                      required: ["type", "image_url"],
+                      required: ['type', 'image_url'],
                       additionalProperties: false,
                     },
                   ],
@@ -61,65 +60,65 @@ export const AskReq = {
             ],
           },
         },
-        required: ["role", "content"],
+        required: ['role', 'content'],
         additionalProperties: false,
       },
-      description: "对话上下文历史",
+      description: '对话上下文历史',
     },
   },
-  required: ["q"],
+  required: ['q'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 export const AskRes = {
-  type: "string",
-  description: "AI 返回的内容",
+  type: 'string',
+  description: 'AI 返回的内容',
 } as const satisfies JSONSchema;
 
 export const ModelsReq = {
-  type: "object",
+  type: 'object',
   properties: {},
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 export const ChatModelVO = {
-  modelKey: { type: "string" },
-  label: { type: "string" },
+  modelKey: { type: 'string' },
+  label: { type: 'string' },
   providerKind: {
-    type: "string",
-    enum: ["cloudflare", "openai_compatible"],
+    type: 'string',
+    enum: ['cloudflare', 'openai_compatible'],
   },
   capabilities: {
-    type: "array",
-    items: { type: "string", enum: ["text", "image"] },
+    type: 'array',
+    items: { type: 'string', enum: ['text', 'image'] },
   },
-  available: { type: "boolean" },
-  unavailableReason: { type: ["string", "null"] },
-  isDefault: { type: "boolean" },
+  available: { type: 'boolean' },
+  unavailableReason: { type: ['string', 'null'] },
+  isDefault: { type: 'boolean' },
 } as const satisfies Record<string, JSONSchema>;
 
 export const ModelsRes = {
-  type: "object",
+  type: 'object',
   properties: {
-    defaultModelKey: { type: ["string", "null"] },
+    defaultModelKey: { type: ['string', 'null'] },
     models: {
-      type: "array",
+      type: 'array',
       items: {
-        type: "object",
+        type: 'object',
         properties: ChatModelVO,
         required: [
-          "modelKey",
-          "label",
-          "providerKind",
-          "capabilities",
-          "available",
-          "unavailableReason",
-          "isDefault",
+          'modelKey',
+          'label',
+          'providerKind',
+          'capabilities',
+          'available',
+          'unavailableReason',
+          'isDefault',
         ],
         additionalProperties: false,
       },
     },
   },
-  required: ["defaultModelKey", "models"],
+  required: ['defaultModelKey', 'models'],
   additionalProperties: false,
 } as const satisfies JSONSchema;

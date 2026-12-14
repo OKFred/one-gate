@@ -70,7 +70,11 @@
     },
     {
       "name": "status",
-      "schema": { "type": "string", "enum": ["ready", "down", "disconnected"], "description": "状态" },
+      "schema": {
+        "type": "string",
+        "enum": ["ready", "down", "disconnected"],
+        "description": "状态"
+      },
       "requiredOn": ["list"],
       "in": { "list": true, "detail": true, "add": false, "update": false, "listAll": false },
       "ui": {
@@ -90,7 +94,11 @@
     },
     {
       "name": "availability",
-      "schema": { "type": "string", "enum": ["active", "drain", "pause"], "description": "调度可用性" },
+      "schema": {
+        "type": "string",
+        "enum": ["active", "drain", "pause"],
+        "description": "调度可用性"
+      },
       "requiredOn": ["list"],
       "in": { "list": true, "detail": true, "add": false, "update": false, "listAll": false },
       "ui": {

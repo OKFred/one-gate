@@ -1,22 +1,9 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { menuTable } from "./schema.pg";
-import { type MenuPOLike } from "./model";
-import {
-  asc,
-  count,
-  desc,
-  eq,
-  or,
-  and,
-  like,
-  type SQL,
-  type InferInsertModel,
-} from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { menuTable } from './schema.pg';
+import { type MenuPOLike } from './model';
+import { asc, count, desc, eq, or, and, like, type SQL, type InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
 export const buildWhereCondition = (condition?: {
   id?: number;
@@ -64,7 +51,7 @@ export class MenuRepository {
           keyword,
           isEnabled,
           business,
-          orderBy = "id",
+          orderBy = 'id',
           descend = true,
           pageNo,
           pageSize,
@@ -73,7 +60,7 @@ export class MenuRepository {
         const orderField = menuTable[orderBy] || menuTable.id;
 
         const countResult = await db
-          .select({ total: count(menuTable.id).as("total") })
+          .select({ total: count(menuTable.id).as('total') })
           .from(menuTable)
           .where(buildWhereCondition({ keyword, isEnabled, business }));
         const total = countResult[0]?.total || 0;
@@ -92,7 +79,7 @@ export class MenuRepository {
 
         return { total, list: rows };
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -106,13 +93,7 @@ export class MenuRepository {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
-        const {
-          keyword,
-          isEnabled,
-          business,
-          orderBy = "id",
-          descend = true,
-        } = params;
+        const { keyword, isEnabled, business, orderBy = 'id', descend = true } = params;
         const orderField = menuTable[orderBy] || menuTable.id;
         const maxLimit = 10000;
 
@@ -135,7 +116,7 @@ export class MenuRepository {
 
         return rows;
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -143,14 +124,10 @@ export class MenuRepository {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
-        const rows = await db
-          .select()
-          .from(menuTable)
-          .where(eq(menuTable.id, id))
-          .limit(1);
+        const rows = await db.select().from(menuTable).where(eq(menuTable.id, id)).limit(1);
         return rows[0] || null;
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -164,14 +141,10 @@ export class MenuRepository {
         }
         const where = conditions.length > 0 ? conditions[0] : undefined;
 
-        const rows = await db
-          .select()
-          .from(menuTable)
-          .where(where)
-          .orderBy(asc(menuTable.sort));
+        const rows = await db.select().from(menuTable).where(where).orderBy(asc(menuTable.sort));
         return rows;
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -185,12 +158,12 @@ export class MenuRepository {
           .where(eq(menuTable.parentId, menuId));
         return rows;
       },
-      { write: false }
+      { write: false },
     );
   }
 
   async getAllMenus(
-    isEnabled?: boolean
+    isEnabled?: boolean,
   ): Promise<{ name: string; id: number; parentId: number | null }[]> {
     return withPostgresTransaction(
       async () => {
@@ -202,14 +175,10 @@ export class MenuRepository {
             parentId: menuTable.parentId,
           })
           .from(menuTable)
-          .where(
-            isEnabled !== undefined
-              ? eq(menuTable.isEnabled, isEnabled)
-              : undefined
-          );
+          .where(isEnabled !== undefined ? eq(menuTable.isEnabled, isEnabled) : undefined);
         return rows;
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -218,22 +187,17 @@ export class MenuRepository {
       async () => {
         const db = getPostgresDb();
         const result = await db
-          .select({ total: count(menuTable.id).as("total") })
+          .select({ total: count(menuTable.id).as('total') })
           .from(menuTable)
-          .where(
-            and(eq(menuTable.parentId, menuId), eq(menuTable.isEnabled, true))
-          );
+          .where(and(eq(menuTable.parentId, menuId), eq(menuTable.isEnabled, true)));
         return result[0]?.total ?? 0;
       },
-      { write: false }
+      { write: false },
     );
   }
 
   async onInsert(
-    data: Omit<
-      InferInsertModel<typeof menuTable>,
-      "id" | "createTimeUtc" | "updateTimeUtc"
-    >
+    data: Omit<InferInsertModel<typeof menuTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>,
   ): Promise<number> {
     return withPostgresTransaction(
       async () => {
@@ -247,18 +211,15 @@ export class MenuRepository {
           .returning({ id: menuTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
   async onUpdate(
     id: number,
     data: Partial<
-      Omit<
-        InferInsertModel<typeof menuTable>,
-        "id" | "createTimeUtc" | "updateTimeUtc"
-      >
-    >
+      Omit<InferInsertModel<typeof menuTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>
+    >,
   ): Promise<number> {
     return withPostgresTransaction(
       async () => {
@@ -273,7 +234,7 @@ export class MenuRepository {
           .returning({ id: menuTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -287,7 +248,7 @@ export class MenuRepository {
           .returning({ id: menuTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 }

@@ -34,7 +34,9 @@ function showDashboard() {
 
   if (!fs.existsSync(tasksJsonPath)) {
     console.log(`ℹ️  暂无正在运行或已完成的 AI CR 任务。`);
-    console.log(`================================================================================\n`);
+    console.log(
+      `================================================================================\n`,
+    );
     return;
   }
 
@@ -72,8 +74,15 @@ function showDashboard() {
       const chunksStr = task.chunksCount ? ` (共 ${task.chunksCount} 份)` : '';
       console.log(` ├─ [${task.commitHash}] ${task.commitSubject}${chunksStr}`);
       console.log(` │  ├─ 结果: ${statusIcon}`);
-      console.log(` │  ├─ 耗时: API ${task.apiDurationSec ?? '-'}s | 总计 ${task.durationSec ?? '-'}s`);
-      const rList = task.reports && task.reports.length > 0 ? task.reports : ((task as any).reportPath ? [(task as any).reportPath] : []);
+      console.log(
+        ` │  ├─ 耗时: API ${task.apiDurationSec ?? '-'}s | 总计 ${task.durationSec ?? '-'}s`,
+      );
+      const rList =
+        task.reports && task.reports.length > 0
+          ? task.reports
+          : (task as any).reportPath
+            ? [(task as any).reportPath]
+            : [];
       if (rList.length > 0) {
         console.log(` │  └─ 报告列表 (${rList.length} 份):`);
         rList.forEach((rPath, idx) => {
@@ -87,7 +96,9 @@ function showDashboard() {
     console.log(`📜 【历史记录】暂无审查历史。`);
   }
 
-  console.log(`\n================================================================================\n`);
+  console.log(
+    `\n================================================================================\n`,
+  );
 }
 
 showDashboard();

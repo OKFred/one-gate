@@ -1,4 +1,4 @@
-import { sql, type SQL } from "drizzle-orm";
+import { sql, type SQL } from 'drizzle-orm';
 
 /** Unlike now(), this clock advances after lock waits inside a transaction. */
 export function postgresNowMilliseconds() {
@@ -7,13 +7,13 @@ export function postgresNowMilliseconds() {
 
 export function postgresSafeInteger(value: unknown): number {
   const parsed =
-    typeof value === "number"
+    typeof value === 'number'
       ? value
-      : typeof value === "string" && /^-?\d+$/.test(value)
+      : typeof value === 'string' && /^-?\d+$/.test(value)
         ? Number(value)
         : Number.NaN;
   if (!Number.isSafeInteger(parsed))
-    throw new Error("PostgreSQL integer is outside the supported safe range");
+    throw new Error('PostgreSQL integer is outside the supported safe range');
   return parsed;
 }
 

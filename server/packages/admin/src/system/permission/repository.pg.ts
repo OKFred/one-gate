@@ -1,22 +1,9 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { permissionTable } from "./schema.pg";
-import { type PermissionPOLike } from "./model";
-import {
-  asc,
-  count,
-  desc,
-  eq,
-  or,
-  like,
-  and,
-  type SQL,
-  type InferInsertModel,
-} from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { permissionTable } from './schema.pg';
+import { type PermissionPOLike } from './model';
+import { asc, count, desc, eq, or, like, and, type SQL, type InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
 export const buildWhereCondition = (condition?: {
   keyword?: string;
@@ -31,8 +18,8 @@ export const buildWhereCondition = (condition?: {
     conditions.push(
       or(
         like(permissionTable.code, `%${keyword}%`),
-        like(permissionTable.name, `%${keyword}%`)
-      ) as SQL<unknown>
+        like(permissionTable.name, `%${keyword}%`),
+      ) as SQL<unknown>,
     );
   }
   if (hasValue(code)) {
@@ -75,7 +62,7 @@ export class PermissionRepository {
           code,
           name,
           category,
-          orderBy = "id",
+          orderBy = 'id',
           descend = true,
           pageNo,
           pageSize,
@@ -84,11 +71,9 @@ export class PermissionRepository {
         const orderField = permissionTable[orderBy] || permissionTable.id;
 
         const countResult = await db
-          .select({ total: count(permissionTable.id).as("total") })
+          .select({ total: count(permissionTable.id).as('total') })
           .from(permissionTable)
-          .where(
-            buildWhereCondition({ keyword, isEnabled, code, name, category })
-          );
+          .where(buildWhereCondition({ keyword, isEnabled, code, name, category }));
         const total = countResult[0]?.total || 0;
 
         if (total === 0) {
@@ -98,16 +83,14 @@ export class PermissionRepository {
         const rows = await db
           .select()
           .from(permissionTable)
-          .where(
-            buildWhereCondition({ keyword, isEnabled, code, name, category })
-          )
+          .where(buildWhereCondition({ keyword, isEnabled, code, name, category }))
           .orderBy(!descend ? asc(orderField) : desc(orderField))
           .limit(pageSize)
           .offset(offset);
 
         return { total, list: rows };
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -123,15 +106,7 @@ export class PermissionRepository {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
-        const {
-          keyword,
-          isEnabled,
-          code,
-          name,
-          category,
-          orderBy = "id",
-          descend = true,
-        } = params;
+        const { keyword, isEnabled, code, name, category, orderBy = 'id', descend = true } = params;
         const orderField = permissionTable[orderBy] || permissionTable.id;
         const maxLimit = 10000;
 
@@ -147,15 +122,13 @@ export class PermissionRepository {
             isEnabled: permissionTable.isEnabled,
           })
           .from(permissionTable)
-          .where(
-            buildWhereCondition({ keyword, isEnabled, code, name, category })
-          )
+          .where(buildWhereCondition({ keyword, isEnabled, code, name, category }))
           .orderBy(!descend ? asc(orderField) : desc(orderField))
           .limit(maxLimit);
 
         return rows;
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -170,7 +143,7 @@ export class PermissionRepository {
           .limit(1);
         return rows[0] || null;
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -181,15 +154,12 @@ export class PermissionRepository {
         const rows = await db.select().from(permissionTable);
         return rows;
       },
-      { write: false }
+      { write: false },
     );
   }
 
   async onInsert(
-    data: Omit<
-      InferInsertModel<typeof permissionTable>,
-      "id" | "createTimeUtc" | "updateTimeUtc"
-    >
+    data: Omit<InferInsertModel<typeof permissionTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>,
   ): Promise<number> {
     return withPostgresTransaction(
       async () => {
@@ -203,18 +173,15 @@ export class PermissionRepository {
           .returning({ id: permissionTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
   async onUpdate(
     id: number,
     data: Partial<
-      Omit<
-        InferInsertModel<typeof permissionTable>,
-        "id" | "createTimeUtc" | "updateTimeUtc"
-      >
-    >
+      Omit<InferInsertModel<typeof permissionTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>
+    >,
   ): Promise<number> {
     return withPostgresTransaction(
       async () => {
@@ -229,7 +196,7 @@ export class PermissionRepository {
           .returning({ id: permissionTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -243,7 +210,7 @@ export class PermissionRepository {
           .returning({ id: permissionTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 }

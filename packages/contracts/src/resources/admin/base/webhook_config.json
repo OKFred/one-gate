@@ -45,7 +45,12 @@
         "table": { "show": true, "renderer": "enumChip", "color": "info", "variant": "outlined" },
         "card": { "role": "title" },
         "filter": { "show": true, "type": "text", "transform": "emptyToUndefined" },
-        "form": { "show": true, "widget": "text", "placeholder": "feishu", "defaultValue": "feishu" }
+        "form": {
+          "show": true,
+          "widget": "text",
+          "placeholder": "feishu",
+          "defaultValue": "feishu"
+        }
       }
     },
     {
@@ -78,7 +83,12 @@
       "ui": {
         "labelKey": "common.isEnabled",
         "table": { "titleKey": "common.isEnabled" },
-        "filter": { "show": true, "type": "select", "labelKey": "filter.enabledStatus", "includeAllOption": true },
+        "filter": {
+          "show": true,
+          "type": "select",
+          "labelKey": "filter.enabledStatus",
+          "includeAllOption": true
+        },
         "form": { "labelKey": "common.isEnabled" }
       }
     },

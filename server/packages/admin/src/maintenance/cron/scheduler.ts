@@ -1,14 +1,14 @@
-import db from "@hodor/core/db/index";
-import { CronExpressionParser } from "cron-parser";
-import { jobExecutors } from "./executor";
-import * as repo from "./repository";
-import * as postgresRepository from "./repository.pg";
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import db from '@hodor/core/db/index';
+import { CronExpressionParser } from 'cron-parser';
+import { jobExecutors } from './executor';
+import * as repo from './repository';
+import * as postgresRepository from './repository.pg';
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
 import {
   backgroundDatabaseTime,
   checkBackgroundLease,
   requireBackgroundLease,
-} from "@hodor/core/db/hybrid/lease";
+} from '@hodor/core/db/hybrid/lease';
 
 /**
  * 扫描并运行所有待执行的定时任务 (两端通用核心调度方法)
@@ -42,18 +42,11 @@ export async function runPendingJobs() {
         : null;
       const success = postgresql
         ? executionId !== null
-        : await repo.optimisticLockUpdateJob(
-            job.id,
-            now,
-            nextRunTime,
-            job.nextRunTimeUtc
-          );
+        : await repo.optimisticLockUpdateJob(job.id, now, nextRunTime, job.nextRunTimeUtc);
 
       // 如果更新影响行数为 0，说明有其他实例并发抢占成功，本轮跳过
       if (!success) {
-        console.log(
-          `[Scheduler] 任务 [${job.name}] 乐观锁争抢失败，已被其他节点执行。`
-        );
+        console.log(`[Scheduler] 任务 [${job.name}] 乐观锁争抢失败，已被其他节点执行。`);
         continue;
       }
 
@@ -97,9 +90,7 @@ export async function runPendingJobs() {
       if (status) {
         console.log(`[Scheduler] 任务 [${job.name}] 执行完毕。`);
       } else {
-        console.error(
-          `[Scheduler] 任务 [${job.name}] 执行出错: ${errorMessage}`
-        );
+        console.error(`[Scheduler] 任务 [${job.name}] 执行出错: ${errorMessage}`);
       }
 
       const endTime = Date.now();
@@ -116,18 +107,10 @@ export async function runPendingJobs() {
         durationMs,
       };
       if (postgresql && executionId !== null)
-        await postgresRepository.finishCronOccurrence(
-          executionId,
-          log,
-          outcomeUnknown,
-          retrySafe
-        );
+        await postgresRepository.finishCronOccurrence(executionId, log, outcomeUnknown, retrySafe);
       else await repo.addCronLog(log);
     } catch (err) {
-      console.error(
-        `[Scheduler] 调度处理任务 [${job.name}] 过程中发生异常:`,
-        err
-      );
+      console.error(`[Scheduler] 调度处理任务 [${job.name}] 过程中发生异常:`, err);
     }
   }
 }

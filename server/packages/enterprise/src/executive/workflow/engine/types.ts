@@ -73,24 +73,21 @@ export interface LogStep {
   nodeId: string;
   nodeName: string;
   type: string;
-  status: "success" | "failed" | "skipped";
+  status: 'success' | 'failed' | 'skipped';
   message: string;
   screenshot?: string; // base64
   result?: unknown; // 执行返回值
   time: number;
 }
 
-export type AppendStepLog = (step: Omit<LogStep, "time">) => Promise<void>;
+export type AppendStepLog = (step: Omit<LogStep, 'time'>) => Promise<void>;
 
 export function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
   }
-  if (error && typeof error === "object") {
-    if (
-      "message" in error &&
-      typeof (error as { message?: unknown }).message === "string"
-    ) {
+  if (error && typeof error === 'object') {
+    if ('message' in error && typeof (error as { message?: unknown }).message === 'string') {
       return (error as { message: string }).message;
     }
     return JSON.stringify(error);

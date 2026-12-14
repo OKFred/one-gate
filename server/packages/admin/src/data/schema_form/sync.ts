@@ -6,11 +6,8 @@
  * 在服务启动并注册完所有路由后调用。
  */
 
-import {
-  getAllSchemas,
-  getVersionHash,
-} from "@hodor/core/utils/schemaRegistry";
-import { schemaFormRepository } from "./repository";
+import { getAllSchemas, getVersionHash } from '@hodor/core/utils/schemaRegistry';
+import { schemaFormRepository } from './repository';
 
 /**
  * 同步系统 schema 到数据库
@@ -23,13 +20,11 @@ export async function syncSystemSchemas(): Promise<void> {
   const schemaCount = allSchemas.size;
 
   if (schemaCount === 0) {
-    console.log("[Schema Sync] 未检测到已注册的系统 schema，跳过同步。");
+    console.log('[Schema Sync] 未检测到已注册的系统 schema，跳过同步。');
     return;
   }
 
-  console.log(
-    `[Schema Sync] 开始同步 ${schemaCount} 个系统 schema 到数据库...`
-  );
+  console.log(`[Schema Sync] 开始同步 ${schemaCount} 个系统 schema 到数据库...`);
 
   const activeCodes: string[] = [];
   let upsertCount = 0;
@@ -52,11 +47,11 @@ export async function syncSystemSchemas(): Promise<void> {
   try {
     await schemaFormRepository.deleteStaleSystemSchemas(activeCodes);
   } catch (error) {
-    console.error("[Schema Sync] 清理过期系统 schema 失败:", error);
+    console.error('[Schema Sync] 清理过期系统 schema 失败:', error);
   }
 
   const version = getVersionHash();
   console.log(
-    `[Schema Sync] 同步完成: ${upsertCount}/${schemaCount} 个 schema, 版本号: ${version}`
+    `[Schema Sync] 同步完成: ${upsertCount}/${schemaCount} 个 schema, 版本号: ${version}`,
   );
 }

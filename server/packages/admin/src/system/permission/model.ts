@@ -1,7 +1,7 @@
-import { sqliteTable, integer, text } from "drizzle-orm/sqlite-core";
-import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
-import type { JSONSchema } from "json-schema-to-ts";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
+import { sqliteTable, integer, text } from 'drizzle-orm/sqlite-core';
+import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
+import type { JSONSchema } from 'json-schema-to-ts';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
   IndexPO,
   IndexVO,
@@ -12,52 +12,52 @@ import {
   type IndexKeyLike,
   type AuditAddOmitKeyLike,
   type AuditUpdateOmitKeyLike,
-} from "@hodor/core/db/common/schema";
-import { type RequiredKeys } from "@hodor/core/types/app";
+} from '@hodor/core/db/common/schema';
+import { type RequiredKeys } from '@hodor/core/types/app';
 
 //----------------- PO ----------------//
 const PermissionUniquePO = {
   code: {
-    type: "string",
-    description: "权限代码，唯一标识",
-    examples: ["user:read", "file:write:own"],
+    type: 'string',
+    description: '权限代码，唯一标识',
+    examples: ['user:read', 'file:write:own'],
     maxLength: 100,
   },
 } as const satisfies Partial<Record<keyof PermissionPOLike, JSONSchema>>;
 
 const PermissionBasePO = {
   name: {
-    type: "string",
-    description: "权限名称",
-    examples: ["查看用户", "编辑文件"],
+    type: 'string',
+    description: '权限名称',
+    examples: ['查看用户', '编辑文件'],
     maxLength: 100,
   },
   category: {
-    type: "string",
-    enum: ["action"],
-    description: "权限类别：action-动作",
+    type: 'string',
+    enum: ['action'],
+    description: '权限类别：action-动作',
   },
   resource: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "资源路径",
-    examples: ["/api/users/:id", "/dashboard/users"],
+    description: '资源路径',
+    examples: ['/api/users/:id', '/dashboard/users'],
     maxLength: 500,
   },
   business: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "业务标识",
+    description: '业务标识',
   },
   remark: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "备注说明",
+    description: '备注说明',
     maxLength: 500,
   },
   isEnabled: {
-    type: "boolean",
-    description: "是否启用",
+    type: 'boolean',
+    description: '是否启用',
   },
 } as const satisfies Partial<Record<keyof PermissionPOLike, JSONSchema>>;
 
@@ -70,10 +70,7 @@ const _PermissionPO = {
 
 export type PermissionPOLike = InferSelectModel<typeof permissionTable>;
 type PermissionSelectPOLike = InferInsertModel<typeof permissionTable>;
-type PermissionAddPOLike = Omit<
-  PermissionPOLike,
-  IndexKeyLike | AuditAddOmitKeyLike
->;
+type PermissionAddPOLike = Omit<PermissionPOLike, IndexKeyLike | AuditAddOmitKeyLike>;
 type PermissionUpdatePOLike = Partial<
   Omit<PermissionSelectPOLike, IndexKeyLike | AuditUpdateOmitKeyLike>
 > &
@@ -101,20 +98,20 @@ export const PermissionUpdateVO = {
 } as const satisfies Partial<Record<keyof PermissionVOLike, JSONSchema>>;
 
 export type PermissionVOLike = PermissionPOLike;
-export type PermissionAddVOLike = Omit<PermissionAddPOLike, "creatorId">;
+export type PermissionAddVOLike = Omit<PermissionAddPOLike, 'creatorId'>;
 export type PermissionUpdateVOLike = PermissionUpdatePOLike;
 export type PermissionDeleteVOLike = Pick<PermissionVOLike, IndexKeyLike>;
 export type PermissionGetVOLike = Pick<PermissionVOLike, IndexKeyLike>;
 
 //----------------- Required Keys ----------------//
 export const PermissionAddKeys = [
-  "code",
-  "name",
-  "category",
-  "resource",
-  "business",
-  "remark",
-  "isEnabled",
+  'code',
+  'name',
+  'category',
+  'resource',
+  'business',
+  'remark',
+  'isEnabled',
 ] as const satisfies RequiredKeys<PermissionAddVOLike>[];
 export const PermissionUpdateKeys = [
   ...IndexKey,
@@ -132,33 +129,31 @@ const PermissionBaseKeys = [
 ] as const satisfies RequiredKeys<PermissionPOLike>[];
 export const PermissionListKeys = PermissionBaseKeys;
 export const PermissionDetailKeys = PermissionBaseKeys;
-export const PermissionUniqueKeys = ["code"] as const;
+export const PermissionUniqueKeys = ['code'] as const;
 
 // 可排序字段
 export const PermissionSortableKeys = [
-  "id",
-  "code",
-  "name",
-  "category",
-  "isEnabled",
-  "createTimeUtc",
+  'id',
+  'code',
+  'name',
+  'category',
+  'isEnabled',
+  'createTimeUtc',
 ] as const satisfies RequiredKeys<PermissionPOLike>[];
 
-export const permissionTable = sqliteTable("system_permission", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  code: text("code").notNull().unique(),
-  name: text("name").notNull(),
-  category: text("category").notNull(), // menu, action
-  resource: text("resource"),
-  business: text("business"),
-  remark: text("remark"),
-  isEnabled: integer("is_enabled", { mode: "boolean" }).notNull(),
-  creatorId: integer("creator_id").notNull(),
-  updaterId: integer("updater_id"),
-  createTimeUtc: integer("create_time_utc")
-    .notNull()
-    .default(getCurrentTimestampUtcSql()),
-  updateTimeUtc: integer("update_time_utc"),
+export const permissionTable = sqliteTable('system_permission', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  category: text('category').notNull(), // menu, action
+  resource: text('resource'),
+  business: text('business'),
+  remark: text('remark'),
+  isEnabled: integer('is_enabled', { mode: 'boolean' }).notNull(),
+  creatorId: integer('creator_id').notNull(),
+  updaterId: integer('updater_id'),
+  createTimeUtc: integer('create_time_utc').notNull().default(getCurrentTimestampUtcSql()),
+  updateTimeUtc: integer('update_time_utc'),
 });
 
 export default permissionTable;

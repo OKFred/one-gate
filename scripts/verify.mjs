@@ -7,13 +7,17 @@ const fastOnly = process.argv.includes('--fast');
 
 /** @type {Array<{ name: string; args: string[] }>} */
 const fastSteps = [
+  { name: 'format:check', args: ['run', 'format:check'] },
   { name: 'contracts:build', args: ['run', 'contracts:build'] },
   { name: 'contracts:check', args: ['run', 'contracts:check'] },
   { name: 'contracts:test', args: ['--filter', '@hodor/contracts', 'test'] },
   { name: 'contracts:typecheck', args: ['--filter', '@hodor/contracts', 'typecheck'] },
   { name: 'feature-map:check', args: ['run', 'feature-map:check'] },
   { name: 'check:architecture', args: ['run', 'check:architecture'] },
-  { name: 'platform:check:native-dialogs', args: ['--dir', 'platform', 'run', 'check:native-dialogs'] },
+  {
+    name: 'platform:check:native-dialogs',
+    args: ['--dir', 'platform', 'run', 'check:native-dialogs'],
+  },
   { name: 'platform:lint:check', args: ['--dir', 'platform', 'run', 'lint:check'] },
   { name: 'server:lint:check', args: ['--dir', 'server', 'run', 'lint:check'] },
   { name: 'platform:typecheck:e2e', args: ['--dir', 'platform', 'run', 'typecheck:e2e'] },
@@ -26,7 +30,16 @@ const fullExtraSteps = [
   { name: 'server:build', args: ['--dir', 'server', 'run', 'build'] },
   {
     name: 'server:vitest:node',
-    args: ['--dir', 'server/apps/server', 'exec', 'vitest', 'run', '--config', 'vitest.config.node.mts', '--maxWorkers=2'],
+    args: [
+      '--dir',
+      'server/apps/server',
+      'exec',
+      'vitest',
+      'run',
+      '--config',
+      'vitest.config.node.mts',
+      '--maxWorkers=2',
+    ],
   },
 ];
 
@@ -51,9 +64,9 @@ for (const [index, step] of steps.entries()) {
     console.error(`FAILED ${label} after ${elapsedSec}s:`, result.error.message);
     process.exit(1);
   }
-  if (typeof result.status === 'number' && result.status !== 0) {
+  if (result.status !== 0) {
     console.error(`FAILED ${label} with exit code ${result.status} (${elapsedSec}s)`);
-    process.exit(result.status);
+    process.exit(result.status ?? 1);
   }
   console.log(`PASSED ${label} (${elapsedSec}s)`);
 }

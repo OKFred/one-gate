@@ -1,16 +1,10 @@
-import type { DeviceTaskResultPayload } from "../domain/task.js";
-import {
-  isTrustedScriptId,
-  type TrustedScriptId,
-} from "../domain/trusted-script.js";
-import type { DeviceTaskResultHandler } from "./ports.js";
+import type { DeviceTaskResultPayload } from '../domain/task.js';
+import { isTrustedScriptId, type TrustedScriptId } from '../domain/trusted-script.js';
+import type { DeviceTaskResultHandler } from './ports.js';
 
 /** 按可信脚本标识管理任务结果后处理器。 */
 export class DeviceTaskResultHandlerRegistry {
-  private readonly handlers = new Map<
-    TrustedScriptId,
-    DeviceTaskResultHandler
-  >();
+  private readonly handlers = new Map<TrustedScriptId, DeviceTaskResultHandler>();
 
   /** 注册或幂等替换一个脚本结果处理器。 */
   register(scriptId: TrustedScriptId, handler: DeviceTaskResultHandler): void {

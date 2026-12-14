@@ -1,7 +1,7 @@
-import db from "@hodor/core/db/index";
-import { rolePermissionTable, type RolePermissionPOLike } from "./model";
-import { permissionTable, type PermissionPOLike } from "../permission/model";
-import { roleTable } from "../role/model";
+import db from '@hodor/core/db/index';
+import { rolePermissionTable, type RolePermissionPOLike } from './model';
+import { permissionTable, type PermissionPOLike } from '../permission/model';
+import { roleTable } from '../role/model';
 import {
   asc,
   count,
@@ -12,13 +12,13 @@ import {
   sql,
   type SQL,
   type InferInsertModel,
-} from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
-import { activeRoleIds } from "../role/reference-guards";
-import { RoleDeletionError } from "../role/errors";
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import { postgresRolePermissionRepository } from "./repository.pg";
+} from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
+import { activeRoleIds } from '../role/reference-guards';
+import { RoleDeletionError } from '../role/errors';
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import { postgresRolePermissionRepository } from './repository.pg';
 
 const activeOwner = sql`EXISTS (SELECT 1 FROM system_role AS association_owner WHERE association_owner.id = ${rolePermissionTable.roleId} AND association_owner.is_deleted = 0)`;
 
@@ -35,28 +35,22 @@ function updateOwnerCounts(roleIds: number[]) {
       and(
         sql`changes() > 0`,
         sql`${roleTable.id} IN (SELECT value FROM json_each(${JSON.stringify(roleIds)}))`,
-        eq(roleTable.isDeleted, false)
-      )
+        eq(roleTable.isDeleted, false),
+      ),
     );
 }
 
 type AssociationInsert = Omit<
   InferInsertModel<typeof rolePermissionTable>,
-  "id" | "createTimeUtc" | "updateTimeUtc"
+  'id' | 'createTimeUtc' | 'updateTimeUtc'
 >;
 
-export const buildWhereCondition = (condition?: {
-  roleId?: number;
-  permissionId?: number;
-}) => {
+export const buildWhereCondition = (condition?: { roleId?: number; permissionId?: number }) => {
   const { roleId, permissionId } = condition || {};
   const conditions: SQL<unknown>[] = [activeOwner];
-  if (hasValue(roleId))
-    conditions.push(eq(rolePermissionTable.roleId, roleId as number));
+  if (hasValue(roleId)) conditions.push(eq(rolePermissionTable.roleId, roleId as number));
   if (hasValue(permissionId))
-    conditions.push(
-      eq(rolePermissionTable.permissionId, permissionId as number)
-    );
+    conditions.push(eq(rolePermissionTable.permissionId, permissionId as number));
 
   return conditions.length > 0
     ? conditions.length === 1
@@ -74,19 +68,12 @@ export class RolePermissionRepository {
     pageNo: number;
     pageSize: number;
   }) {
-    const {
-      roleId,
-      permissionId,
-      orderBy = "id",
-      descend = true,
-      pageNo,
-      pageSize,
-    } = params;
+    const { roleId, permissionId, orderBy = 'id', descend = true, pageNo, pageSize } = params;
     const offset = (pageNo - 1) * pageSize;
     const orderField = rolePermissionTable[orderBy] || rolePermissionTable.id;
 
     const countResult = await db
-      .select({ total: count(rolePermissionTable.id).as("total") })
+      .select({ total: count(rolePermissionTable.id).as('total') })
       .from(rolePermissionTable)
       .where(buildWhereCondition({ roleId, permissionId }));
     const total = countResult[0]?.total || 0;
@@ -112,7 +99,7 @@ export class RolePermissionRepository {
     orderBy?: keyof RolePermissionPOLike;
     descend?: boolean;
   }) {
-    const { roleId, permissionId, orderBy = "id", descend = true } = params;
+    const { roleId, permissionId, orderBy = 'id', descend = true } = params;
     const orderField = rolePermissionTable[orderBy] || rolePermissionTable.id;
     const maxLimit = 10000;
 
@@ -137,7 +124,7 @@ export class RolePermissionRepository {
 
   async getCurrentPermissionCount(roleId: number): Promise<number> {
     const countResult = await db
-      .select({ count: count(rolePermissionTable.id).as("count") })
+      .select({ count: count(rolePermissionTable.id).as('count') })
       .from(rolePermissionTable)
       .where(and(eq(rolePermissionTable.roleId, roleId), activeOwner));
     return countResult[0]?.count || 0;
@@ -160,23 +147,18 @@ export class RolePermissionRepository {
         updateTimeUtc: permissionTable.updateTimeUtc,
       })
       .from(rolePermissionTable)
-      .innerJoin(
-        permissionTable,
-        eq(rolePermissionTable.permissionId, permissionTable.id)
-      )
+      .innerJoin(permissionTable, eq(rolePermissionTable.permissionId, permissionTable.id))
       .where(
         and(
           eq(rolePermissionTable.roleId, roleId),
           activeOwner,
-          eq(permissionTable.isEnabled, true)
-        )
+          eq(permissionTable.isEnabled, true),
+        ),
       );
     return rows;
   }
 
-  async getPermissionsByRoleIds(
-    roleIds: number[]
-  ): Promise<PermissionPOLike[]> {
+  async getPermissionsByRoleIds(roleIds: number[]): Promise<PermissionPOLike[]> {
     if (roleIds.length === 0) return [];
     const rows = await db
       .select({
@@ -194,18 +176,15 @@ export class RolePermissionRepository {
         updateTimeUtc: permissionTable.updateTimeUtc,
       })
       .from(rolePermissionTable)
-      .innerJoin(
-        permissionTable,
-        eq(rolePermissionTable.permissionId, permissionTable.id)
-      )
+      .innerJoin(permissionTable, eq(rolePermissionTable.permissionId, permissionTable.id))
       .innerJoin(roleTable, eq(rolePermissionTable.roleId, roleTable.id))
       .where(
         and(
           inArray(rolePermissionTable.roleId, roleIds),
           eq(roleTable.isEnabled, true),
           eq(roleTable.isDeleted, false),
-          eq(permissionTable.isEnabled, true)
-        )
+          eq(permissionTable.isEnabled, true),
+        ),
       );
     return rows;
   }
@@ -225,7 +204,7 @@ export class RolePermissionRepository {
         .insert(rolePermissionTable)
         .select(
           sql`SELECT NULL, ${data.roleId}, ${data.permissionId}, ${data.creatorId}, ${data.updaterId ?? null}, ${Date.now()}, NULL
-        WHERE ${activeRoleIds([data.roleId])}`
+        WHERE ${activeRoleIds([data.roleId])}`,
         )
         .returning({ id: rolePermissionTable.id }),
       updateOwnerCounts([data.roleId]),
@@ -245,20 +224,16 @@ export class RolePermissionRepository {
           sql`SELECT NULL,
         json_extract(association.value, '$.roleId'), json_extract(association.value, '$.permissionId'),
         json_extract(association.value, '$.creatorId'), json_extract(association.value, '$.updaterId'), ${Date.now()}, NULL
-        FROM json_each(${JSON.stringify(values)}) AS association WHERE ${activeRoleIds(roleIds)}`
+        FROM json_each(${JSON.stringify(values)}) AS association WHERE ${activeRoleIds(roleIds)}`,
         )
         .returning({ id: rolePermissionTable.id }),
       updateOwnerCounts(roleIds),
     ]);
-    if (rows.length !== values.length)
-      throw new BusinessError(RoleDeletionError.NOT_ACTIVE);
+    if (rows.length !== values.length) throw new BusinessError(RoleDeletionError.NOT_ACTIVE);
     return rows.length;
   }
 
-  async onUpdate(
-    id: number,
-    data: Partial<AssociationInsert>
-  ): Promise<number> {
+  async onUpdate(id: number, data: Partial<AssociationInsert>): Promise<number> {
     const current = await this.findById(id);
     if (!current) throw new BusinessError(RoleDeletionError.STATE_CONFLICT);
     const targetRoleId = data.roleId ?? current.roleId;
@@ -274,8 +249,8 @@ export class RolePermissionRepository {
             eq(rolePermissionTable.id, id),
             eq(rolePermissionTable.roleId, current.roleId),
             sql`${rolePermissionTable.updateTimeUtc} IS ${current.updateTimeUtc}`,
-            activeRoleIds([current.roleId, targetRoleId])
-          )
+            activeRoleIds([current.roleId, targetRoleId]),
+          ),
         )
         .returning({ id: rolePermissionTable.id }),
       updateOwnerCounts([current.roleId, targetRoleId]),
@@ -295,8 +270,8 @@ export class RolePermissionRepository {
             eq(rolePermissionTable.id, id),
             eq(rolePermissionTable.roleId, current.roleId),
             sql`${rolePermissionTable.updateTimeUtc} IS ${current.updateTimeUtc}`,
-            activeRoleIds([current.roleId])
-          )
+            activeRoleIds([current.roleId]),
+          ),
         )
         .returning({ id: rolePermissionTable.id }),
       updateOwnerCounts([current.roleId]),
@@ -305,10 +280,7 @@ export class RolePermissionRepository {
     return rows[0].id;
   }
 
-  async onBatchDelete(
-    roleId: number,
-    permissionIds: number[]
-  ): Promise<number> {
+  async onBatchDelete(roleId: number, permissionIds: number[]): Promise<number> {
     if (permissionIds.length === 0) return 0;
     const [rows] = await db.batch([
       db
@@ -317,8 +289,8 @@ export class RolePermissionRepository {
           and(
             eq(rolePermissionTable.roleId, roleId),
             sql`${rolePermissionTable.permissionId} IN (SELECT value FROM json_each(${JSON.stringify(permissionIds)}))`,
-            activeRoleIds([roleId])
-          )
+            activeRoleIds([roleId]),
+          ),
         )
         .returning({ id: rolePermissionTable.id }),
       updateOwnerCounts([roleId]),

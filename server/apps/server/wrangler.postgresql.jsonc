@@ -55,12 +55,8 @@
     ],
   },
   // Create a cache-disabled Hyperdrive configuration; point its origin at the direct database endpoint.
-  "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000" },
-  ],
-  "kv_namespaces": [
-    { "binding": "KV", "id": "00000000000000000000000000000000" },
-  ],
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000" }],
+  "kv_namespaces": [{ "binding": "KV", "id": "00000000000000000000000000000000" }],
   "durable_objects": {
     "bindings": [
       {

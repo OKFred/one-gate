@@ -1,21 +1,16 @@
-import { kv } from "../../middleware/cache/index.js";
-import { findByKeyAndLang } from "../../../../admin/src/i18n/translation/repository";
-import { isPostgresBackend } from "../../db/postgresql/runtime";
+import { kv } from '../../middleware/cache/index.js';
+import { findByKeyAndLang } from '../../../../admin/src/i18n/translation/repository';
+import { isPostgresBackend } from '../../db/postgresql/runtime';
 
 /**
  * 占位符替换函数
  */
-function interpolate(
-  template: string,
-  params?: Record<string, unknown>
-): string {
+function interpolate(template: string, params?: Record<string, unknown>): string {
   if (!params || Object.keys(params).length === 0) {
     return template;
   }
   return template.replace(/\{(\w+)\}/g, (match, key) => {
-    return params[key] !== undefined && params[key] !== null
-      ? String(params[key])
-      : match;
+    return params[key] !== undefined && params[key] !== null ? String(params[key]) : match;
   });
 }
 
@@ -26,23 +21,21 @@ function interpolate(
 export async function getTranslation(
   langCode: string,
   key: string,
-  params?: Record<string, unknown>
+  params?: Record<string, unknown>,
 ): Promise<string> {
   const cacheKey = `i18n.translation:${langCode}.${key}`;
   const template = key;
 
   try {
     // 1. 尝试从 KV 缓存获取
-    const cachedValue = isPostgresBackend()
-      ? null
-      : await kv.get<string>(cacheKey);
+    const cachedValue = isPostgresBackend() ? null : await kv.get<string>(cacheKey);
     if (cachedValue !== null) {
       return interpolate(cachedValue, params);
     }
 
     // 2. 缓存未命中，从数据库精确获取
     const match = await findByKeyAndLang({
-      application: "backend",
+      application: 'backend',
       tKey: key,
       langCode: langCode,
     });
@@ -53,10 +46,7 @@ export async function getTranslation(
       return interpolate(match.tValue as string, params);
     }
   } catch (error) {
-    console.error(
-      `[I18n Cache] Failed to fetch translation for ${cacheKey}:`,
-      error
-    );
+    console.error(`[I18n Cache] Failed to fetch translation for ${cacheKey}:`, error);
   }
 
   // 4. 最终兜底返回原始 key 或插值后的模版

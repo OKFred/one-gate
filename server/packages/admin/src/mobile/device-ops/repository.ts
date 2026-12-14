@@ -1,15 +1,15 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import { and, count, desc, eq, lte, sql } from "drizzle-orm";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import { and, count, desc, eq, lte, sql } from 'drizzle-orm';
 
-import db from "@hodor/core/db";
+import db from '@hodor/core/db';
 import {
   mobileDeviceOpsAuditTable,
   mobileDeviceOpsSessionTable,
   type DeviceOpsSessionStatus,
   type MobileDeviceOpsAudit,
   type MobileDeviceOpsSession,
-} from "./model.js";
+} from './model.js';
 
 /** D1 persistence for short-lived operations sessions and encrypted audits. */
 export class DeviceOpsRepository {
@@ -22,17 +22,17 @@ export class DeviceOpsRepository {
       .update(mobileDeviceOpsSessionTable)
       .set({
         activeClientId: null,
-        status: "EXPIRED",
+        status: 'EXPIRED',
         closedAtUtc: now,
-        closeCode: "OPS_SESSION_EXPIRED",
-        closeMessage: "Operations session expired",
+        closeCode: 'OPS_SESSION_EXPIRED',
+        closeMessage: 'Operations session expired',
         updateTimeUtc: now,
       })
       .where(
         and(
           lte(mobileDeviceOpsSessionTable.expiresAtUtc, now),
-          sql`${mobileDeviceOpsSessionTable.activeClientId} is not null`
-        )
+          sql`${mobileDeviceOpsSessionTable.activeClientId} is not null`,
+        ),
       );
   }
 
@@ -45,9 +45,7 @@ export class DeviceOpsRepository {
     expiresAtUtc: number;
   }): Promise<MobileDeviceOpsSession> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDeviceOpsRepository.createSession(
-        input
-      );
+      return postgresRepository.postgresDeviceOpsRepository.createSession(input);
 
     await this.expireSessions(Date.now());
     const [row] = await db
@@ -55,20 +53,16 @@ export class DeviceOpsRepository {
       .values({
         ...input,
         activeClientId: input.clientId,
-        status: "PENDING_DEVICE",
+        status: 'PENDING_DEVICE',
       })
       .returning();
     return row;
   }
 
   /** Get a session by public identifier. */
-  async getSession(
-    sessionId: string
-  ): Promise<MobileDeviceOpsSession | undefined> {
+  async getSession(sessionId: string): Promise<MobileDeviceOpsSession | undefined> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDeviceOpsRepository.getSession(
-        sessionId
-      );
+      return postgresRepository.postgresDeviceOpsRepository.getSession(sessionId);
 
     const [row] = await db
       .select()
@@ -113,13 +107,10 @@ export class DeviceOpsRepository {
       connectedAtUtc?: number | null;
       lastActiveAtUtc?: number | null;
       terminal?: boolean;
-    }
+    },
   ): Promise<void> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDeviceOpsRepository.updateSession(
-        sessionId,
-        input
-      );
+      return postgresRepository.postgresDeviceOpsRepository.updateSession(sessionId, input);
 
     const now = Date.now();
     await db
@@ -168,8 +159,7 @@ export class DeviceOpsRepository {
 
   /** Get an encrypted audit row. */
   async getAudit(id: number): Promise<MobileDeviceOpsAudit | undefined> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresDeviceOpsRepository.getAudit(id);
+    if (isPostgresBackend()) return postgresRepository.postgresDeviceOpsRepository.getAudit(id);
 
     const [row] = await db
       .select()
@@ -181,9 +171,7 @@ export class DeviceOpsRepository {
   /** Delete encrypted operations audits after the retention period. */
   async cleanupAudits(before: number): Promise<void> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDeviceOpsRepository.cleanupAudits(
-        before
-      );
+      return postgresRepository.postgresDeviceOpsRepository.cleanupAudits(before);
 
     await db
       .delete(mobileDeviceOpsAuditTable)

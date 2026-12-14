@@ -9,23 +9,20 @@ import {
   WorkflowListKeys,
   WorkflowSortableKeys,
   type WorkflowPOLike,
-} from "./model";
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import type { UserObj, RequiredKeys } from "@hodor/core/types/app";
+} from './model';
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import type { UserObj, RequiredKeys } from '@hodor/core/types/app';
 import {
   listAllReqBase,
   listReqBase,
   listResponseWrapper,
   orderByWrapper,
-} from "@hodor/core/middleware/encapsulation/common.schema";
-import {
-  bodyAdapter,
-  bodyUserAdapter,
-} from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import * as repository from "./repository";
-import { runWorkflow } from "./engine";
+} from '@hodor/core/middleware/encapsulation/common.schema';
+import { bodyAdapter, bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import * as repository from './repository';
+import { runWorkflow } from './engine';
 
 //====================================================================
 // 1. Workflow APIs
@@ -33,10 +30,10 @@ import { runWorkflow } from "./engine";
 
 // 列表 (全部)
 const listAllReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...listAllReqBase,
-    isEnabled: WorkflowVO["isEnabled"],
+    isEnabled: WorkflowVO['isEnabled'],
     orderBy: orderByWrapper<(keyof WorkflowPOLike)[]>(WorkflowSortableKeys),
   },
   required: [],
@@ -44,21 +41,21 @@ const listAllReq = {
 } as const satisfies JSONSchema;
 
 const listAllRes = {
-  type: "array",
+  type: 'array',
   items: {
-    type: "object",
+    type: 'object',
     properties: {
       ...IndexVO,
-      name: WorkflowVO["name"],
-      isEnabled: WorkflowVO["isEnabled"],
+      name: WorkflowVO['name'],
+      isEnabled: WorkflowVO['isEnabled'],
     },
-    required: ["id", "name", "isEnabled"],
+    required: ['id', 'name', 'isEnabled'],
     additionalProperties: false,
   },
 } as const satisfies JSONSchema;
 
 async function onListAll(
-  params: FromSchema<typeof listAllReq>
+  params: FromSchema<typeof listAllReq>,
 ): Promise<FromSchema<typeof listAllRes>> {
   return await repository.findWorkflowPageAll(params);
 }
@@ -66,18 +63,18 @@ async function onListAll(
 const listAllApi = {
   req: listAllReq,
   res: listAllRes,
-  pathInfo: { path: "/listAll", method: "post", summary: "获取所有工作流" },
+  pathInfo: { path: '/listAll', method: 'post', summary: '获取所有工作流' },
   adapter: bodyAdapter,
   service: onListAll,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 // 列表 (分页)
 const listReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...listReqBase,
-    isEnabled: WorkflowVO["isEnabled"],
+    isEnabled: WorkflowVO['isEnabled'],
     orderBy: orderByWrapper<(keyof WorkflowPOLike)[]>(WorkflowSortableKeys),
   },
   required: [],
@@ -85,14 +82,10 @@ const listReq = {
 } as const satisfies JSONSchema;
 
 const listRes = {
-  ...listResponseWrapper<RequiredKeys<WorkflowPOLike>[]>({ ...WorkflowVO }, [
-    ...WorkflowListKeys,
-  ]),
+  ...listResponseWrapper<RequiredKeys<WorkflowPOLike>[]>({ ...WorkflowVO }, [...WorkflowListKeys]),
 } as const satisfies JSONSchema;
 
-async function onList(
-  params: FromSchema<typeof listReq>
-): Promise<FromSchema<typeof listRes>> {
+async function onList(params: FromSchema<typeof listReq>): Promise<FromSchema<typeof listRes>> {
   const { pageNo = 1, pageSize = 10 } = params;
   const maxPageSize = 1000;
   const finalPageSize = pageSize > maxPageSize ? maxPageSize : pageSize;
@@ -115,25 +108,25 @@ async function onList(
 const listApi = {
   req: listReq,
   res: listRes,
-  pathInfo: { path: "/list", method: "post", summary: "分页获取工作流" },
+  pathInfo: { path: '/list', method: 'post', summary: '分页获取工作流' },
   adapter: bodyAdapter,
   service: onList,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 // 新增
 const addReq = {
-  type: "object",
+  type: 'object',
   properties: { ...WorkflowAddVO },
   required: [...WorkflowAddKeys],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
-const addRes = { ...IndexVO["id"] } as const satisfies JSONSchema;
+const addRes = { ...IndexVO['id'] } as const satisfies JSONSchema;
 
 async function onAdd(
   obj: FromSchema<typeof addReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof addRes> | null> {
   const { userId: creatorId } = userObj;
   const insertedId = await repository.onWorkflowInsert({
@@ -146,15 +139,15 @@ async function onAdd(
 const addApi = {
   req: addReq,
   res: addRes,
-  pathInfo: { path: "/add", method: "post", summary: "新建工作流" },
+  pathInfo: { path: '/add', method: 'post', summary: '新建工作流' },
   adapter: bodyUserAdapter,
   service: onAdd,
-  permission: { action: "add" },
+  permission: { action: 'add' },
 } satisfies API;
 
 // 更新
 const updateReq = {
-  type: "object",
+  type: 'object',
   properties: { ...WorkflowUpdateVO },
   required: [...WorkflowUpdateKeys],
   additionalProperties: false,
@@ -162,7 +155,7 @@ const updateReq = {
 
 async function onUpdate(
   params: FromSchema<typeof updateReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<number | null> {
   const { userId: updaterId } = userObj;
   const { id, ...rest } = params;
@@ -182,15 +175,15 @@ async function onUpdate(
 const updateApi = {
   req: updateReq,
   res: addRes,
-  pathInfo: { path: "/update", method: "post", summary: "更新工作流" },
+  pathInfo: { path: '/update', method: 'post', summary: '更新工作流' },
   adapter: bodyUserAdapter,
   service: onUpdate,
-  permission: { action: "edit" },
+  permission: { action: 'edit' },
 } satisfies API;
 
 // 详情
 const getReq = {
-  type: "object",
+  type: 'object',
   properties: { ...IndexVO },
   required: [...WorkflowGetKeys],
 } as const satisfies JSONSchema;
@@ -204,14 +197,14 @@ async function onGet(params: FromSchema<typeof getReq>) {
 const getApi = {
   req: getReq,
   res: {
-    type: "object",
+    type: 'object',
     properties: { ...WorkflowVO },
-    required: ["id", "name", "flowData", "isEnabled"],
+    required: ['id', 'name', 'flowData', 'isEnabled'],
   },
-  pathInfo: { path: "/get", method: "post", summary: "工作流详情" },
+  pathInfo: { path: '/get', method: 'post', summary: '工作流详情' },
   adapter: bodyAdapter,
   service: onGet,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 // 删除
@@ -224,15 +217,15 @@ async function onDelete(obj: FromSchema<typeof getReq>) {
 const deleteApi = {
   req: getReq,
   res: addRes,
-  pathInfo: { path: "/delete", method: "post", summary: "删除工作流" },
+  pathInfo: { path: '/delete', method: 'post', summary: '删除工作流' },
   adapter: bodyAdapter,
   service: onDelete,
-  permission: { action: "delete" },
+  permission: { action: 'delete' },
 } satisfies API;
 
 // 执行工作流
 async function onRun(obj: FromSchema<typeof getReq>) {
-  await runWorkflow(obj.id as number, "manual").catch((err) => {
+  await runWorkflow(obj.id as number, 'manual').catch((err) => {
     console.error(`Workflow engine execute failed async:`, err);
   });
 
@@ -241,11 +234,11 @@ async function onRun(obj: FromSchema<typeof getReq>) {
 
 const runApi = {
   req: getReq,
-  res: { type: "boolean" },
-  pathInfo: { path: "/run", method: "post", summary: "手动运行工作流" },
+  res: { type: 'boolean' },
+  pathInfo: { path: '/run', method: 'post', summary: '手动运行工作流' },
   adapter: bodyAdapter,
   service: onRun,
-  permission: { action: "edit" },
+  permission: { action: 'edit' },
 } satisfies API;
 
 //====================================================================
@@ -253,47 +246,47 @@ const runApi = {
 //====================================================================
 
 const listLogsReq = {
-  type: "object",
+  type: 'object',
   properties: {
-    pageNo: { type: "number" },
-    pageSize: { type: "number" },
-    workflowId: { type: "number" },
+    pageNo: { type: 'number' },
+    pageSize: { type: 'number' },
+    workflowId: { type: 'number' },
   },
-  required: ["workflowId"],
+  required: ['workflowId'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 const listLogsRes = {
-  type: "object",
+  type: 'object',
   properties: {
-    total: { type: "number" },
-    totalPage: { type: "number" },
-    currentPage: { type: "number" },
-    pageSize: { type: "number" },
+    total: { type: 'number' },
+    totalPage: { type: 'number' },
+    currentPage: { type: 'number' },
+    pageSize: { type: 'number' },
     list: {
-      type: "array",
+      type: 'array',
       items: {
-        type: "object",
+        type: 'object',
         properties: {
-          id: { type: "number" },
-          workflowId: { type: "number" },
-          status: { type: "string" },
-          triggerType: { type: "string" },
-          startTimeUtc: { type: "number" },
-          endTimeUtc: { type: ["number", "null"], nullable: true },
-          logs: { type: ["string", "null"], nullable: true },
-          creatorId: { type: "number" },
-          createTimeUtc: { type: "number" },
+          id: { type: 'number' },
+          workflowId: { type: 'number' },
+          status: { type: 'string' },
+          triggerType: { type: 'string' },
+          startTimeUtc: { type: 'number' },
+          endTimeUtc: { type: ['number', 'null'], nullable: true },
+          logs: { type: ['string', 'null'], nullable: true },
+          creatorId: { type: 'number' },
+          createTimeUtc: { type: 'number' },
         },
-        required: ["id", "workflowId", "status", "triggerType", "startTimeUtc"],
+        required: ['id', 'workflowId', 'status', 'triggerType', 'startTimeUtc'],
       },
     },
   },
-  required: ["total", "totalPage", "currentPage", "pageSize", "list"],
+  required: ['total', 'totalPage', 'currentPage', 'pageSize', 'list'],
 } as const satisfies JSONSchema;
 
 async function onListLogs(
-  params: FromSchema<typeof listLogsReq>
+  params: FromSchema<typeof listLogsReq>,
 ): Promise<FromSchema<typeof listLogsRes>> {
   const { pageNo = 1, pageSize = 10, workflowId } = params;
   const { total, list } = await repository.findLogPage({
@@ -315,13 +308,13 @@ const listLogsApi = {
   req: listLogsReq,
   res: listLogsRes,
   pathInfo: {
-    path: "/log/list",
-    method: "post",
-    summary: "分页查询工作流执行日志",
+    path: '/log/list',
+    method: 'post',
+    summary: '分页查询工作流执行日志',
   },
   adapter: bodyAdapter,
   service: onListLogs,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 export default {

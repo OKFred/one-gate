@@ -1,11 +1,8 @@
-import type { FromSchema } from "json-schema-to-ts";
-import {
-  bodyAdapter,
-  bodyUserAdapter,
-} from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import type { UserObj } from "@hodor/core/types/app";
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError/index";
+import type { FromSchema } from 'json-schema-to-ts';
+import { bodyAdapter, bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import type { UserObj } from '@hodor/core/types/app';
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError/index';
 import {
   VoiceMeetingCreateReqSchema,
   VoiceMeetingCreateResSchema,
@@ -15,9 +12,9 @@ import {
   VoiceEndResSchema,
   VoiceSessionListReqSchema,
   VoiceSessionListResSchema,
-} from "./model.js";
-import * as voiceRepository from "./repository.js";
-import { registry } from "../common/registry.js";
+} from './model.js';
+import * as voiceRepository from './repository.js';
+import { registry } from '../common/registry.js';
 
 // ─── RTK Config Helper ────────────────────────────────────────────────────────
 
@@ -27,7 +24,7 @@ interface RtkConfig {
   appId: string;
 }
 
-import { voiceConfigProvider } from "./driver.js";
+import { voiceConfigProvider } from './driver.js';
 
 /**
  * 从数据库读取 RealtimeKit 动态配置
@@ -38,7 +35,7 @@ import { voiceConfigProvider } from "./driver.js";
 async function getRtkConfig(): Promise<RtkConfig> {
   const config = await voiceConfigProvider.getActiveConfig();
   if (!config) {
-    throw new BusinessError("RealtimeKit 未配置，请先在配置管理中添加凭证");
+    throw new BusinessError('RealtimeKit 未配置，请先在配置管理中添加凭证');
   }
 
   const accountId = config.cfAccountId;
@@ -46,9 +43,7 @@ async function getRtkConfig(): Promise<RtkConfig> {
   const appId = config.rtkAppId;
 
   if (!accountId || !apiToken || !appId) {
-    throw new BusinessError(
-      "RealtimeKit 凭证不完整，请检查 CF Account ID / API Token / App ID"
-    );
+    throw new BusinessError('RealtimeKit 凭证不完整，请检查 CF Account ID / API Token / App ID');
   }
 
   return { accountId, apiToken, appId };
@@ -62,7 +57,7 @@ async function getRtkConfig(): Promise<RtkConfig> {
  */
 function rtkHeaders(apiToken: string): Record<string, string> {
   return {
-    "Content-Type": "application/json",
+    'Content-Type': 'application/json',
     Authorization: `Bearer ${apiToken}`,
   };
 }
@@ -78,19 +73,19 @@ function rtkHeaders(apiToken: string): Record<string, string> {
  */
 async function onCreateMeeting(
   params: FromSchema<typeof VoiceMeetingCreateReqSchema>,
-  userObj?: UserObj
+  userObj?: UserObj,
 ) {
   const { accountId, apiToken, appId } = await getRtkConfig();
 
   const res = await registry.base.httpFetch.fetch(
     `https://api.cloudflare.com/client/v4/accounts/${accountId}/realtime/kit/${appId}/meetings`,
     {
-      method: "POST",
+      method: 'POST',
       headers: rtkHeaders(apiToken),
-      body: JSON.stringify({ title: params.title ?? "HODOR_TALK Session" }),
-      namespace: "voice.meeting.create",
-      remark: "Voice Meeting Create",
-    }
+      body: JSON.stringify({ title: params.title ?? 'HODOR_TALK Session' }),
+      namespace: 'voice.meeting.create',
+      remark: 'Voice Meeting Create',
+    },
   );
 
   if (!res.ok) {
@@ -106,7 +101,7 @@ async function onCreateMeeting(
 
   if (!meetingId) {
     throw new BusinessError(
-      `创建通话会话失败：RealtimeKit 未返回 meetingId, 返回内容: ${jsonText}`
+      `创建通话会话失败：RealtimeKit 未返回 meetingId, 返回内容: ${jsonText}`,
     );
   }
 
@@ -115,7 +110,7 @@ async function onCreateMeeting(
   await voiceRepository.insertSessionLog({
     meetingId,
     meetingTitle: params.title ?? null,
-    status: "active",
+    status: 'active',
     taskId,
     creatorId: userObj?.id ?? 0,
     updateTimeUtc: null,
@@ -125,7 +120,7 @@ async function onCreateMeeting(
   return {
     meetingId,
     taskId,
-    status: "EXECUTING",
+    status: 'EXECUTING',
   };
 }
 
@@ -136,13 +131,13 @@ export const createMeetingApi = {
   req: VoiceMeetingCreateReqSchema,
   res: VoiceMeetingCreateResSchema,
   pathInfo: {
-    path: "/meeting",
-    method: "post",
-    summary: "创建 RealtimeKit 通话会话",
+    path: '/meeting',
+    method: 'post',
+    summary: '创建 RealtimeKit 通话会话',
   },
   adapter: bodyUserAdapter,
   service: onCreateMeeting,
-  permission: { action: "add" },
+  permission: { action: 'add' },
 } satisfies API;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -154,24 +149,18 @@ export const createMeetingApi = {
  * @param userObj 当前登录用户信息
  * @returns authToken（用于前端 SDK 初始化）及 meetingId
  */
-async function onJoinMeeting(
-  params: FromSchema<typeof VoiceJoinReqSchema>,
-  userObj?: UserObj
-) {
+async function onJoinMeeting(params: FromSchema<typeof VoiceJoinReqSchema>, userObj?: UserObj) {
   const { accountId, apiToken, appId } = await getRtkConfig();
 
-  const session = await voiceRepository.findSessionByMeetingId(
-    params.meetingId
-  );
+  const session = await voiceRepository.findSessionByMeetingId(params.meetingId);
   if (!session) {
     throw new BusinessError(`通话会话不存在: ${params.meetingId}`);
   }
 
   const isHost = userObj?.id && userObj.id === session.creatorId;
-  const preset = isHost ? "group_call_host" : "group_call_guest";
+  const preset = isHost ? 'group_call_host' : 'group_call_guest';
 
-  const displayName =
-    params.displayName ?? userObj?.username ?? `user_${userObj?.id ?? 0}`;
+  const displayName = params.displayName ?? userObj?.username ?? `user_${userObj?.id ?? 0}`;
 
   const customParticipantId = userObj?.id
     ? String(userObj.id)
@@ -180,16 +169,16 @@ async function onJoinMeeting(
   const res = await registry.base.httpFetch.fetch(
     `https://api.cloudflare.com/client/v4/accounts/${accountId}/realtime/kit/${appId}/meetings/${params.meetingId}/participants`,
     {
-      method: "POST",
+      method: 'POST',
       headers: rtkHeaders(apiToken),
       body: JSON.stringify({
         name: displayName,
         preset_name: preset,
         custom_participant_id: customParticipantId,
       }),
-      namespace: "voice.meeting.join",
-      remark: "Voice Meeting Join",
-    }
+      namespace: 'voice.meeting.join',
+      remark: 'Voice Meeting Join',
+    },
   );
 
   if (!res.ok) {
@@ -205,7 +194,7 @@ async function onJoinMeeting(
 
   if (!authToken) {
     throw new BusinessError(
-      `加入通话会话失败：RealtimeKit 未返回 authToken, 返回内容: ${jsonText}`
+      `加入通话会话失败：RealtimeKit 未返回 authToken, 返回内容: ${jsonText}`,
     );
   }
 
@@ -222,13 +211,13 @@ export const joinMeetingApi = {
   req: VoiceJoinReqSchema,
   res: VoiceJoinResSchema,
   pathInfo: {
-    path: "/join",
-    method: "post",
-    summary: "加入通话会话，获取参与者 authToken",
+    path: '/join',
+    method: 'post',
+    summary: '加入通话会话，获取参与者 authToken',
   },
   adapter: bodyUserAdapter,
   service: onJoinMeeting,
-  permission: { action: "add" },
+  permission: { action: 'add' },
 } satisfies API;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -239,13 +228,8 @@ export const joinMeetingApi = {
  * @param params 包含 meetingId
  * @param userObj 当前登录用户信息
  */
-async function onEndMeeting(
-  params: FromSchema<typeof VoiceEndReqSchema>,
-  _userObj?: UserObj
-) {
-  const session = await voiceRepository.findSessionByMeetingId(
-    params.meetingId
-  );
+async function onEndMeeting(params: FromSchema<typeof VoiceEndReqSchema>, _userObj?: UserObj) {
+  const session = await voiceRepository.findSessionByMeetingId(params.meetingId);
 
   if (!session) {
     throw new BusinessError(`通话会话不存在: ${params.meetingId}`);
@@ -257,17 +241,17 @@ async function onEndMeeting(
     await registry.base.httpFetch.fetch(
       `https://api.cloudflare.com/client/v4/accounts/${accountId}/realtime/kit/${appId}/meetings/${params.meetingId}`,
       {
-        method: "DELETE",
+        method: 'DELETE',
         headers: rtkHeaders(apiToken),
-        namespace: "voice.meeting.end",
-        remark: "Voice Meeting End",
-      }
+        namespace: 'voice.meeting.end',
+        remark: 'Voice Meeting End',
+      },
     );
   } catch {}
 
   const nowUtc = Date.now();
   await voiceRepository.updateSessionLog(params.meetingId, {
-    status: "ended",
+    status: 'ended',
     endTimeUtc: nowUtc,
     updateTimeUtc: nowUtc,
   });
@@ -282,13 +266,13 @@ export const endMeetingApi = {
   req: VoiceEndReqSchema,
   res: VoiceEndResSchema,
   pathInfo: {
-    path: "/meeting/end",
-    method: "post",
-    summary: "结束通话会话（更新本地日志状态为 ended）",
+    path: '/meeting/end',
+    method: 'post',
+    summary: '结束通话会话（更新本地日志状态为 ended）',
   },
   adapter: bodyAdapter,
   service: onEndMeeting,
-  permission: { action: "edit" },
+  permission: { action: 'edit' },
 } satisfies API;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -299,9 +283,7 @@ export const endMeetingApi = {
  * @param params 分页与状态过滤参数
  * @returns 会话日志列表及分页信息
  */
-async function onListSessions(
-  params: FromSchema<typeof VoiceSessionListReqSchema>
-) {
+async function onListSessions(params: FromSchema<typeof VoiceSessionListReqSchema>) {
   const page = params.page ?? 1;
   const pageSize = params.pageSize ?? 20;
 
@@ -326,13 +308,13 @@ export const listSessionsApi = {
   req: VoiceSessionListReqSchema,
   res: VoiceSessionListResSchema,
   pathInfo: {
-    path: "/meeting/list",
-    method: "post",
-    summary: "分页查询通话会话历史记录",
+    path: '/meeting/list',
+    method: 'post',
+    summary: '分页查询通话会话历史记录',
   },
   adapter: bodyAdapter,
   service: onListSessions,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -340,8 +322,8 @@ export const listSessionsApi = {
 const service = {
   meeting: createMeetingApi,
   join: joinMeetingApi,
-  "meeting/end": endMeetingApi,
-  "meeting/list": listSessionsApi,
+  'meeting/end': endMeetingApi,
+  'meeting/list': listSessionsApi,
 };
 
 export default service;

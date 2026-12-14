@@ -12,7 +12,7 @@ import type {
   mailRegister,
   mqttRegister,
   voiceRegister,
-} from "../register.js";
+} from '../register.js';
 
 export interface IAdminServices {
   system: typeof systemRegister;
@@ -43,7 +43,7 @@ export class ServiceRegistry {
         if (!service) {
           throw new Error(
             `[ServiceRegistry] Domain service '${String(prop)}' is not registered yet. ` +
-              `Ensure 'initAdminRegistry()' is called at bootstrap.`
+              `Ensure 'initAdminRegistry()' is called at bootstrap.`,
           );
         }
         return service;
@@ -64,12 +64,11 @@ export const registry = new Proxy(
   {},
   {
     get: (target, prop) => {
-      if (prop === "__getDomains")
-        return Object.keys(getActiveRegistry()["services"]);
+      if (prop === '__getDomains') return Object.keys(getActiveRegistry()['services']);
       return getActiveRegistry().domains[prop as keyof IAdminServices];
     },
     ownKeys: () => {
-      return Object.keys(getActiveRegistry()["services"]);
+      return Object.keys(getActiveRegistry()['services']);
     },
     getOwnPropertyDescriptor: (_target, _prop) => {
       return {
@@ -77,14 +76,14 @@ export const registry = new Proxy(
         configurable: true,
       };
     },
-  }
+  },
 ) as unknown as IAdminServices & { __getDomains: () => string[] };
 
 function getActiveRegistry(): ServiceRegistry {
   if (!currentRegistry) {
     throw new Error(
       `[ServiceRegistry] Registry has not been initialized. ` +
-        `Make sure 'setRegistry()' is called during application bootstrap.`
+        `Make sure 'setRegistry()' is called during application bootstrap.`,
     );
   }
   return currentRegistry;

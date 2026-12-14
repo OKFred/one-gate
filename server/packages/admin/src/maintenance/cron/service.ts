@@ -1,36 +1,26 @@
-import { getTranslation } from "@hodor/core/utils/i18n/shared";
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import type { UserObj } from "@hodor/core/types/app";
-import { adminMaintenanceCronBackendSchemas } from "@hodor/contracts/resources";
-import {
-  buildPagedListResult,
-  createCrudApis,
-} from "@hodor/core/middleware/encapsulation/crud";
-import { listReqBase } from "@hodor/core/middleware/encapsulation/common.schema";
-import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
+import { getTranslation } from '@hodor/core/utils/i18n/shared';
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import type { UserObj } from '@hodor/core/types/app';
+import { adminMaintenanceCronBackendSchemas } from '@hodor/contracts/resources';
+import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import { listReqBase } from '@hodor/core/middleware/encapsulation/common.schema';
+import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError/index";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import { CronExpressionParser } from "cron-parser";
-import * as cronRepository from "./repository";
+} from '@hodor/core/middleware/errorHandler/businessError/index';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import { CronExpressionParser } from 'cron-parser';
+import * as cronRepository from './repository';
 
 const S = adminMaintenanceCronBackendSchemas;
 
 async function onList(
   params: FromSchema<typeof S.listReq>,
-  _userObj?: UserObj
+  _userObj?: UserObj,
 ): Promise<FromSchema<typeof S.listRes>> {
-  const {
-    orderBy = "id",
-    descend = true,
-    pageNo = 1,
-    pageSize = 10,
-    keyword,
-    status,
-  } = params;
+  const { orderBy = 'id', descend = true, pageNo = 1, pageSize = 10, keyword, status } = params;
   const maxPageSize = 1000;
   const finalPageSize = pageSize > maxPageSize ? maxPageSize : pageSize;
 
@@ -48,7 +38,7 @@ async function onList(
 
 async function onAdd(
   params: FromSchema<typeof S.addReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<number | null> {
   const { userId: creatorId } = userObj;
   const { jobKey, name, cronExpression, status = true, parameters } = params;
@@ -78,10 +68,7 @@ async function onAdd(
   });
 }
 
-async function onUpdate(
-  params: FromSchema<typeof S.updateReq>,
-  userObj: UserObj
-): Promise<number> {
+async function onUpdate(params: FromSchema<typeof S.updateReq>, userObj: UserObj): Promise<number> {
   const { userId: updaterId } = userObj;
   const { id, jobKey, name, cronExpression, status, parameters } = params;
 
@@ -89,8 +76,7 @@ async function onUpdate(
   preventEmpty(row);
 
   let nextRunTimeUtc = row.nextRunTimeUtc;
-  const targetCron =
-    cronExpression !== undefined ? cronExpression : row.cronExpression;
+  const targetCron = cronExpression !== undefined ? cronExpression : row.cronExpression;
   const targetStatus = status !== undefined ? status : row.status;
 
   if (targetStatus === true) {
@@ -125,7 +111,7 @@ async function onUpdate(
 
 async function onDelete(
   params: FromSchema<typeof S.deleteReq>,
-  _userObj: UserObj
+  _userObj: UserObj,
 ): Promise<number> {
   const { id } = params;
 
@@ -140,7 +126,7 @@ async function onDelete(
 
 async function onGet(
   params: FromSchema<typeof S.getReq>,
-  _userObj?: UserObj
+  _userObj?: UserObj,
 ): Promise<FromSchema<typeof S.getRes>> {
   const { id } = params;
   const row = await cronRepository.findById(id);
@@ -150,55 +136,48 @@ async function onGet(
 
 //----------------- 6. 获取任务运行日志 ----------------//
 const listLogsReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...listReqBase,
-    jobId: { type: "number", description: "关联的任务ID" },
+    jobId: { type: 'number', description: '关联的任务ID' },
   },
-  required: ["jobId"],
+  required: ['jobId'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 const listLogsRes = {
-  type: "object",
+  type: 'object',
   properties: {
-    total: { type: "number" },
-    totalPage: { type: "number" },
-    currentPage: { type: "number" },
-    pageSize: { type: "number" },
+    total: { type: 'number' },
+    totalPage: { type: 'number' },
+    currentPage: { type: 'number' },
+    pageSize: { type: 'number' },
     list: {
-      type: "array",
+      type: 'array',
       items: {
-        type: "object",
+        type: 'object',
         properties: {
-          id: { type: "number" },
-          jobId: { type: "number" },
-          status: { type: "boolean" },
-          errorMessage: { type: ["string", "null"], nullable: true },
-          responseBody: { type: ["string", "null"], nullable: true },
-          startTimeUtc: { type: "number" },
-          endTimeUtc: { type: "number" },
-          durationMs: { type: "number" },
+          id: { type: 'number' },
+          jobId: { type: 'number' },
+          status: { type: 'boolean' },
+          errorMessage: { type: ['string', 'null'], nullable: true },
+          responseBody: { type: ['string', 'null'], nullable: true },
+          startTimeUtc: { type: 'number' },
+          endTimeUtc: { type: 'number' },
+          durationMs: { type: 'number' },
         },
-        required: [
-          "id",
-          "jobId",
-          "status",
-          "startTimeUtc",
-          "endTimeUtc",
-          "durationMs",
-        ],
+        required: ['id', 'jobId', 'status', 'startTimeUtc', 'endTimeUtc', 'durationMs'],
         additionalProperties: false,
       },
     },
   },
-  required: ["total", "totalPage", "currentPage", "pageSize", "list"],
+  required: ['total', 'totalPage', 'currentPage', 'pageSize', 'list'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 async function onListLogs(
   params: FromSchema<typeof listLogsReq>,
-  _userObj?: UserObj
+  _userObj?: UserObj,
 ): Promise<FromSchema<typeof listLogsRes>> {
   const { jobId, pageNo = 1, pageSize = 10 } = params;
   const maxPageSize = 1000;
@@ -217,44 +196,44 @@ const listLogsApi = {
   req: listLogsReq,
   res: listLogsRes,
   pathInfo: {
-    path: "/listLogs",
-    method: "post",
-    summary: "获取定时任务的执行日志列表",
+    path: '/listLogs',
+    method: 'post',
+    summary: '获取定时任务的执行日志列表',
   } as const,
   adapter: bodyUserAdapter,
   service: onListLogs,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 //----------------- 7. 解析 Cron 表达式 ----------------//
 const parseReq = {
-  type: "object",
+  type: 'object',
   properties: {
-    cronExpression: { type: "string", description: "Cron 表达式" },
+    cronExpression: { type: 'string', description: 'Cron 表达式' },
   },
-  required: ["cronExpression"],
+  required: ['cronExpression'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 const parseRes = {
-  type: "object",
+  type: 'object',
   properties: {
-    valid: { type: "boolean" },
-    error: { type: ["string", "null"], nullable: true },
-    frequency: { type: "string", description: "频率提示文字" },
+    valid: { type: 'boolean' },
+    error: { type: ['string', 'null'], nullable: true },
+    frequency: { type: 'string', description: '频率提示文字' },
     nextTimes: {
-      type: "array",
-      items: { type: "string" },
-      description: "未来 5 次的运行时间 (格式化字符串)",
+      type: 'array',
+      items: { type: 'string' },
+      description: '未来 5 次的运行时间 (格式化字符串)',
     },
   },
-  required: ["valid", "frequency", "nextTimes"],
+  required: ['valid', 'frequency', 'nextTimes'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 async function onParse(
   params: FromSchema<typeof parseReq>,
-  userObj?: UserObj
+  userObj?: UserObj,
 ): Promise<FromSchema<typeof parseRes>> {
   const { cronExpression } = params;
   try {
@@ -266,12 +245,12 @@ async function onParse(
     }
 
     const nextTimes = nextDates.map((date) => {
-      const pad = (n: number) => n.toString().padStart(2, "0");
+      const pad = (n: number) => n.toString().padStart(2, '0');
       return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
     });
 
-    const lang = userObj?.langCode || "zh-CN";
-    let frequency = await getTranslation(lang, "cron.frequency.custom");
+    const lang = userObj?.langCode || 'zh-CN';
+    let frequency = await getTranslation(lang, 'cron.frequency.custom');
 
     if (nextDates.length >= 2) {
       const diffMs = nextDates[1].getTime() - nextDates[0].getTime();
@@ -281,31 +260,23 @@ async function onParse(
       if (diffMs === diffMs2 && diffMs2 === diffMs3) {
         const diffSeconds = Math.round(diffMs / 1000);
         if (diffSeconds === 60) {
-          frequency = await getTranslation(lang, "cron.frequency.minutely");
-        } else if (
-          diffSeconds > 60 &&
-          diffSeconds < 3600 &&
-          diffSeconds % 60 === 0
-        ) {
-          const raw = await getTranslation(lang, "cron.frequency.minutes");
-          frequency = raw.replace("{minutes}", String(diffSeconds / 60));
+          frequency = await getTranslation(lang, 'cron.frequency.minutely');
+        } else if (diffSeconds > 60 && diffSeconds < 3600 && diffSeconds % 60 === 0) {
+          const raw = await getTranslation(lang, 'cron.frequency.minutes');
+          frequency = raw.replace('{minutes}', String(diffSeconds / 60));
         } else if (diffSeconds === 3600) {
-          frequency = await getTranslation(lang, "cron.frequency.hourly");
-        } else if (
-          diffSeconds > 3600 &&
-          diffSeconds < 86400 &&
-          diffSeconds % 3600 === 0
-        ) {
-          const raw = await getTranslation(lang, "cron.frequency.hours");
-          frequency = raw.replace("{hours}", String(diffSeconds / 3600));
+          frequency = await getTranslation(lang, 'cron.frequency.hourly');
+        } else if (diffSeconds > 3600 && diffSeconds < 86400 && diffSeconds % 3600 === 0) {
+          const raw = await getTranslation(lang, 'cron.frequency.hours');
+          frequency = raw.replace('{hours}', String(diffSeconds / 3600));
         } else if (diffSeconds === 86400) {
-          frequency = await getTranslation(lang, "cron.frequency.daily");
+          frequency = await getTranslation(lang, 'cron.frequency.daily');
         } else if (diffSeconds > 86400 && diffSeconds % 86400 === 0) {
-          const raw = await getTranslation(lang, "cron.frequency.days");
-          frequency = raw.replace("{days}", String(diffSeconds / 86400));
+          const raw = await getTranslation(lang, 'cron.frequency.days');
+          frequency = raw.replace('{days}', String(diffSeconds / 86400));
         } else {
-          const raw = await getTranslation(lang, "cron.frequency.seconds");
-          frequency = raw.replace("{seconds}", String(diffSeconds));
+          const raw = await getTranslation(lang, 'cron.frequency.seconds');
+          frequency = raw.replace('{seconds}', String(diffSeconds));
         }
       }
     }
@@ -319,10 +290,8 @@ async function onParse(
   } catch (err: unknown) {
     return {
       valid: false,
-      error:
-        (err instanceof Error ? err.message : String(err)) ||
-        "无效的 Cron 表达式",
-      frequency: "无法解析频率",
+      error: (err instanceof Error ? err.message : String(err)) || '无效的 Cron 表达式',
+      frequency: '无法解析频率',
       nextTimes: [],
     };
   }
@@ -332,9 +301,9 @@ const parseApi = {
   req: parseReq,
   res: parseRes,
   pathInfo: {
-    path: "/parse",
-    method: "post",
-    summary: "解析并验证 Cron 表达式",
+    path: '/parse',
+    method: 'post',
+    summary: '解析并验证 Cron 表达式',
   } as const,
   adapter: bodyUserAdapter,
   service: onParse,
@@ -344,19 +313,19 @@ const parseApi = {
 export default createCrudApis(S, {
   list: {
     adapter: bodyUserAdapter,
-    summary: "获取定时任务列表",
+    summary: '获取定时任务列表',
     handler: onList,
   },
-  add: { summary: "添加定时任务", handler: onAdd },
-  update: { summary: "更新定时任务", handler: onUpdate },
+  add: { summary: '添加定时任务', handler: onAdd },
+  update: { summary: '更新定时任务', handler: onUpdate },
   delete: {
     adapter: bodyUserAdapter,
-    summary: "删除定时任务",
+    summary: '删除定时任务',
     handler: onDelete,
   },
   get: {
     adapter: bodyUserAdapter,
-    summary: "获取定时任务信息",
+    summary: '获取定时任务信息',
     handler: onGet,
   },
   extra: {

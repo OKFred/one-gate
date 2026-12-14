@@ -1,30 +1,30 @@
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import type { Context, UserObj } from "@hodor/core/types/app";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { bodyUserContextAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import { buildTaskCallbackUrl } from "../async-task/interfaces/http/callback-url.js";
-import { dispatchTikTokTask } from "./facade.js";
-import { TikTokTaskDispatchReqVO, TikTokTaskDispatchResVO } from "./model.js";
-import { adaptTikTokTaskHttpError } from "./interfaces/http/error.js";
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import type { Context, UserObj } from '@hodor/core/types/app';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { bodyUserContextAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import { buildTaskCallbackUrl } from '../async-task/interfaces/http/callback-url.js';
+import { dispatchTikTokTask } from './facade.js';
+import { TikTokTaskDispatchReqVO, TikTokTaskDispatchResVO } from './model.js';
+import { adaptTikTokTaskHttpError } from './interfaces/http/error.js';
 
 const dispatchReq = {
-  type: "object",
+  type: 'object',
   properties: TikTokTaskDispatchReqVO,
-  required: ["clientId", "contractVersion", "action"],
+  required: ['clientId', 'contractVersion', 'action'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 const dispatchRes = {
-  type: "object",
+  type: 'object',
   properties: TikTokTaskDispatchResVO,
   required: [
-    "taskId",
-    "status",
-    "traceId",
-    "expiresAtUtc",
-    "contractVersion",
-    "action",
-    "publicationId",
+    'taskId',
+    'status',
+    'traceId',
+    'expiresAtUtc',
+    'contractVersion',
+    'action',
+    'publicationId',
   ],
   additionalProperties: false,
 } as const satisfies JSONSchema;
@@ -33,7 +33,7 @@ const dispatchRes = {
 async function onDispatch(
   params: FromSchema<typeof dispatchReq>,
   userObj: UserObj,
-  context: Context
+  context: Context,
 ): Promise<FromSchema<typeof dispatchRes>> {
   return adaptTikTokTaskHttpError(() =>
     dispatchTikTokTask(
@@ -55,8 +55,8 @@ async function onDispatch(
         remark: params.remark,
         callbackUrl: buildTaskCallbackUrl(context.req.url),
       },
-      userObj
-    )
+      userObj,
+    ),
   );
 }
 
@@ -64,13 +64,13 @@ const dispatchApi = {
   req: dispatchReq,
   res: dispatchRes,
   pathInfo: {
-    path: "/v2/dispatch",
-    method: "post",
-    summary: "下发 TikTok v2 预检、发布、补链或状态任务",
+    path: '/v2/dispatch',
+    method: 'post',
+    summary: '下发 TikTok v2 预检、发布、补链或状态任务',
   },
   adapter: bodyUserContextAdapter,
   service: onDispatch,
-  permission: { action: "dispatch" },
+  permission: { action: 'dispatch' },
 } satisfies API;
 
 export default { dispatch: dispatchApi };

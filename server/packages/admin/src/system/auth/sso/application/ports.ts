@@ -8,13 +8,13 @@ import type {
   SsoIntent,
   SsoTransaction,
   VerifiedSsoPrincipal,
-} from "../domain/sso.js";
+} from '../domain/sso.js';
 
-export type NewSsoBinding = Omit<SsoBinding, "id">;
+export type NewSsoBinding = Omit<SsoBinding, 'id'>;
 export type SsoBindingCreateResult =
-  | { outcome: "created"; bindingId: number }
-  | { outcome: "subject_conflict" }
-  | { outcome: "user_conflict" };
+  | { outcome: 'created'; bindingId: number }
+  | { outcome: 'subject_conflict' }
+  | { outcome: 'user_conflict' };
 
 export interface SsoRepositoryPort {
   createTransaction(transaction: SsoTransaction): Promise<void>;
@@ -30,19 +30,13 @@ export interface SsoRepositoryPort {
   }): Promise<SsoTransaction | null>;
   /** Delete consumed or expired transactions before creating another flow. */
   deleteRetiredTransactions(nowUtc: number): Promise<number>;
-  findBindingBySubject(
-    issuer: string,
-    subject: string
-  ): Promise<SsoBinding | null>;
-  findBindingByUserAndIssuer(
-    userId: number,
-    issuer: string
-  ): Promise<SsoBinding | null>;
+  findBindingBySubject(issuer: string, subject: string): Promise<SsoBinding | null>;
+  findBindingByUserAndIssuer(userId: number, issuer: string): Promise<SsoBinding | null>;
   createBinding(binding: NewSsoBinding): Promise<SsoBindingCreateResult>;
   updateBindingVerification(
     bindingId: number,
     principal: VerifiedSsoPrincipal,
-    verifiedAtUtc: number
+    verifiedAtUtc: number,
   ): Promise<void>;
   deleteBinding(userId: number, issuer: string): Promise<boolean>;
   findLocalUser(userId: number): Promise<LocalSsoUser | null>;
@@ -76,7 +70,7 @@ export interface SsoOidcProviderPort {
     redirectUri: string;
     state: string;
     nonce: string;
-    pkce: Pick<S256PkceInput, "codeChallenge" | "codeChallengeMethod">;
+    pkce: Pick<S256PkceInput, 'codeChallenge' | 'codeChallengeMethod'>;
   }): Promise<string>;
   exchangeCode(input: {
     requestId: string;
@@ -119,10 +113,7 @@ export interface SsoCipherPort {
 }
 
 export interface SsoTokenIssuerPort {
-  issue(input: {
-    user: LocalSsoUser;
-    principal: VerifiedSsoPrincipal;
-  }): Promise<string>;
+  issue(input: { user: LocalSsoUser; principal: VerifiedSsoPrincipal }): Promise<string>;
 }
 
 export type SsoCenterDependencies = {

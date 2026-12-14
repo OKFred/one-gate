@@ -1,10 +1,10 @@
-import { type IDomainConfigProvider } from "../../base/sys_config/model";
-import { type JSONSchema } from "json-schema-to-ts";
-import { AiLlmConfigAddVO } from "./model";
+import { type IDomainConfigProvider } from '../../base/sys_config/model';
+import { type JSONSchema } from 'json-schema-to-ts';
+import { AiLlmConfigAddVO } from './model';
 
 export class AiConfigProvider implements IDomainConfigProvider {
   getNamespace(): string {
-    return "ai";
+    return 'ai';
   }
 
   getJsonSchema(): Record<string, JSONSchema> {
@@ -19,11 +19,11 @@ export class AiConfigProvider implements IDomainConfigProvider {
 
   getDefaultValues() {
     return {
-      name: "",
-      provider: "OpenAI",
-      baseUrl: "",
-      apiKey: "",
-      model: "gpt-4o",
+      name: '',
+      provider: 'OpenAI',
+      baseUrl: '',
+      apiKey: '',
+      model: 'gpt-4o',
       capabilities: null,
       isEnabled: true,
       isDefault: false,

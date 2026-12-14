@@ -1,31 +1,16 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { apiTokenTable } from "./schema.pg";
-import { type ApiTokenPOLike } from "./model";
-import {
-  asc,
-  count,
-  desc,
-  eq,
-  like,
-  and,
-  type SQL,
-  type InferInsertModel,
-} from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { apiTokenTable } from './schema.pg';
+import { type ApiTokenPOLike } from './model';
+import { asc, count, desc, eq, like, and, type SQL, type InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
 /**
  * 构建 API 令牌列表查询条件
  * @param condition 查询条件
  * @returns Drizzle SQL 条件
  */
-export const buildWhereCondition = (condition?: {
-  keyword?: string;
-  status?: string;
-}) => {
+export const buildWhereCondition = (condition?: { keyword?: string; status?: string }) => {
   const { keyword, status } = condition || {};
   const conditions: SQL<unknown>[] = [];
   if (hasValue(keyword)) {
@@ -58,19 +43,12 @@ export class ApiTokenRepository {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
-        const {
-          keyword,
-          status,
-          orderBy = "id",
-          descend = true,
-          pageNo,
-          pageSize,
-        } = params;
+        const { keyword, status, orderBy = 'id', descend = true, pageNo, pageSize } = params;
         const offset = (pageNo - 1) * pageSize;
         const orderField = apiTokenTable[orderBy] || apiTokenTable.id;
 
         const countResult = await db
-          .select({ total: count(apiTokenTable.id).as("total") })
+          .select({ total: count(apiTokenTable.id).as('total') })
           .from(apiTokenTable)
           .where(buildWhereCondition({ keyword, status }));
         const total = countResult[0]?.total || 0;
@@ -104,7 +82,7 @@ export class ApiTokenRepository {
 
         return { total, list: rows };
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -139,7 +117,7 @@ export class ApiTokenRepository {
           .limit(1);
         return rows[0] || null;
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -159,7 +137,7 @@ export class ApiTokenRepository {
           .limit(1);
         return rows[0] || null;
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -169,10 +147,7 @@ export class ApiTokenRepository {
    * @returns 新记录 ID
    */
   async onInsert(
-    data: Omit<
-      InferInsertModel<typeof apiTokenTable>,
-      "id" | "createTimeUtc" | "updateTimeUtc"
-    >
+    data: Omit<InferInsertModel<typeof apiTokenTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>,
   ): Promise<number> {
     return withPostgresTransaction(
       async () => {
@@ -186,7 +161,7 @@ export class ApiTokenRepository {
           .returning({ id: apiTokenTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -201,9 +176,9 @@ export class ApiTokenRepository {
     data: Partial<
       Omit<
         InferInsertModel<typeof apiTokenTable>,
-        "id" | "createTimeUtc" | "updateTimeUtc" | "tokenHash" | "tokenPrefix"
+        'id' | 'createTimeUtc' | 'updateTimeUtc' | 'tokenHash' | 'tokenPrefix'
       >
-    >
+    >,
   ): Promise<number> {
     return withPostgresTransaction(
       async () => {
@@ -218,7 +193,7 @@ export class ApiTokenRepository {
           .returning({ id: apiTokenTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -237,7 +212,7 @@ export class ApiTokenRepository {
           .returning({ id: apiTokenTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -254,7 +229,7 @@ export class ApiTokenRepository {
           .set({ lastUsedTimeUtc: Date.now() })
           .where(eq(apiTokenTable.id, id));
       },
-      { write: true }
+      { write: true },
     );
   }
 }

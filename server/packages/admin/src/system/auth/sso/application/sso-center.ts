@@ -13,12 +13,8 @@ import {
   type SsoIntent,
   type SsoTransaction,
   type VerifiedSsoPrincipal,
-} from "../domain/sso.js";
-import type {
-  CreateSsoAuthorizationInput,
-  NewSsoBinding,
-  SsoCenterDependencies,
-} from "./ports.js";
+} from '../domain/sso.js';
+import type { CreateSsoAuthorizationInput, NewSsoBinding, SsoCenterDependencies } from './ports.js';
 
 const TRANSACTION_TTL_MS = 10 * 60 * 1000;
 
@@ -33,7 +29,7 @@ export type SsoLoginResult = {
 
 export type SsoBindingResult = {
   message: string;
-  binding: Omit<SsoBinding, "id">;
+  binding: Omit<SsoBinding, 'id'>;
 };
 
 export class SsoCenter {
@@ -44,7 +40,7 @@ export class SsoCenter {
     requestId: string;
   }): Promise<{ url: string }> {
     return this.createAuthorization({
-      intent: "login",
+      intent: 'login',
       redirectUri: params.redirectUri,
       userId: null,
       requestId: params.requestId,
@@ -58,7 +54,7 @@ export class SsoCenter {
   }): Promise<{ url: string }> {
     await this.requireEnabledUser(params.userId);
     return this.createAuthorization({
-      intent: "bind",
+      intent: 'bind',
       redirectUri: params.redirectUri,
       userId: params.userId,
       requestId: params.requestId,
@@ -72,29 +68,22 @@ export class SsoCenter {
   }): Promise<SsoLoginResult> {
     const completed = await this.completeAuthorization({
       ...params,
-      expectedIntent: "login",
+      expectedIntent: 'login',
       currentUserId: null,
     });
     const binding = await this.dependencies.repository.findBindingBySubject(
       completed.principal.issuer,
-      completed.principal.subject
+      completed.principal.subject,
     );
     if (!binding) {
-      throw new SsoError(
-        SsoErrorCode.ACCOUNT_NOT_BOUND,
-        "账号未绑定，请联系管理员"
-      );
+      throw new SsoError(SsoErrorCode.ACCOUNT_NOT_BOUND, '账号未绑定，请联系管理员');
     }
-    assertPrincipalMatchesBinding(
-      completed.principal,
-      binding,
-      completed.configuration
-    );
+    assertPrincipalMatchesBinding(completed.principal, binding, completed.configuration);
     const user = await this.requireEnabledUser(binding.userId);
     await this.dependencies.repository.updateBindingVerification(
       binding.id,
       completed.principal,
-      this.dependencies.clock.now()
+      this.dependencies.clock.now(),
     );
     const token = await this.dependencies.tokenIssuer.issue({
       user,
@@ -118,45 +107,43 @@ export class SsoCenter {
   }): Promise<SsoBindingResult> {
     const completed = await this.completeAuthorization({
       ...params,
-      expectedIntent: "bind",
+      expectedIntent: 'bind',
       currentUserId: params.userId,
     });
     await this.requireEnabledUser(params.userId);
-    const existingBySubject =
-      await this.dependencies.repository.findBindingBySubject(
-        completed.principal.issuer,
-        completed.principal.subject
-      );
-    const existingByUser =
-      await this.dependencies.repository.findBindingByUserAndIssuer(
-        params.userId,
-        completed.principal.issuer
-      );
+    const existingBySubject = await this.dependencies.repository.findBindingBySubject(
+      completed.principal.issuer,
+      completed.principal.subject,
+    );
+    const existingByUser = await this.dependencies.repository.findBindingByUserAndIssuer(
+      params.userId,
+      completed.principal.issuer,
+    );
     this.assertBindingAvailability(
       params.userId,
       completed.principal,
       existingBySubject,
       existingByUser,
-      completed.configuration
+      completed.configuration,
     );
 
     const binding = this.toNewBinding(
       params.userId,
       completed.principal,
-      this.dependencies.clock.now()
+      this.dependencies.clock.now(),
     );
     if (!existingBySubject && !existingByUser) {
       const created = await this.dependencies.repository.createBinding(binding);
-      if (created.outcome !== "created") {
+      if (created.outcome !== 'created') {
         throw new SsoError(
           SsoErrorCode.BINDING_CONFLICT,
-          created.outcome === "subject_conflict"
-            ? "此 SSO 身份已被其他本地用户绑定"
-            : "当前本地用户已绑定其他 SSO 身份"
+          created.outcome === 'subject_conflict'
+            ? '此 SSO 身份已被其他本地用户绑定'
+            : '当前本地用户已绑定其他 SSO 身份',
         );
       }
     }
-    return { message: "绑定成功", binding };
+    return { message: '绑定成功', binding };
   }
 
   async unbind(params: { userId: number }): Promise<{ message: string }> {
@@ -164,37 +151,31 @@ export class SsoCenter {
     const configuration = await this.getConfiguration();
     const removed = await this.dependencies.repository.deleteBinding(
       params.userId,
-      configuration.issuer
+      configuration.issuer,
     );
     if (!removed) {
-      throw new SsoError(SsoErrorCode.BINDING_NOT_FOUND, "SSO 绑定不存在");
+      throw new SsoError(SsoErrorCode.BINDING_NOT_FOUND, 'SSO 绑定不存在');
     }
-    return { message: "解绑成功" };
+    return { message: '解绑成功' };
   }
 
   async getBindingSummary(userId: number): Promise<SsoBinding | null> {
     await this.requireEnabledUser(userId);
     const configuration = await this.getConfiguration();
-    return this.dependencies.repository.findBindingByUserAndIssuer(
-      userId,
-      configuration.issuer
-    );
+    return this.dependencies.repository.findBindingByUserAndIssuer(userId, configuration.issuer);
   }
 
   private async createAuthorization(
-    input: CreateSsoAuthorizationInput & { requestId: string }
+    input: CreateSsoAuthorizationInput & { requestId: string },
   ): Promise<{ url: string }> {
     if (
-      (input.intent === "login" && input.userId !== null) ||
-      (input.intent === "bind" && input.userId === null)
+      (input.intent === 'login' && input.userId !== null) ||
+      (input.intent === 'bind' && input.userId === null)
     ) {
-      throw new SsoError(SsoErrorCode.INVALID_REQUEST, "SSO 操作上下文无效");
+      throw new SsoError(SsoErrorCode.INVALID_REQUEST, 'SSO 操作上下文无效');
     }
     const configuration = await this.getConfiguration();
-    const redirectUri = validateSsoRedirectUri(
-      input.redirectUri,
-      configuration
-    );
+    const redirectUri = validateSsoRedirectUri(input.redirectUri, configuration);
     const id = this.dependencies.idGenerator.nextId();
     const state = this.dependencies.random.randomBase64Url(32);
     const nonce = this.dependencies.random.randomBase64Url(32);
@@ -206,10 +187,7 @@ export class SsoCenter {
     ]);
     const pkce = createS256PkceInput(codeVerifier, codeChallenge);
     const now = this.dependencies.clock.now();
-    const encryptedCodeVerifier = await this.encryptVerifier(
-      id,
-      pkce.codeVerifier
-    );
+    const encryptedCodeVerifier = await this.encryptVerifier(id, pkce.codeVerifier);
     await this.dependencies.repository.deleteRetiredTransactions(now);
     await this.dependencies.repository.createTransaction({
       id,
@@ -253,12 +231,10 @@ export class SsoCenter {
     configuration: SsoClientConfiguration;
   }> {
     if (!params.code.trim() || !params.state.trim()) {
-      throw new SsoError(SsoErrorCode.INVALID_REQUEST, "SSO 回调参数无效");
+      throw new SsoError(SsoErrorCode.INVALID_REQUEST, 'SSO 回调参数无效');
     }
     const now = this.dependencies.clock.now();
-    const stateDigest = await this.dependencies.hash.sha256Base64Url(
-      params.state
-    );
+    const stateDigest = await this.dependencies.hash.sha256Base64Url(params.state);
     const transaction = await this.dependencies.repository.consumeTransaction({
       stateDigest,
       expectedIntent: params.expectedIntent,
@@ -266,10 +242,7 @@ export class SsoCenter {
       consumedAtUtc: now,
     });
     if (!transaction || transaction.expiresAtUtc <= now) {
-      throw new SsoError(
-        SsoErrorCode.INVALID_STATE,
-        "SSO state 无效、已过期或已被使用"
-      );
+      throw new SsoError(SsoErrorCode.INVALID_STATE, 'SSO state 无效、已过期或已被使用');
     }
     const configuration = await this.getConfiguration();
     if (
@@ -278,10 +251,7 @@ export class SsoCenter {
       transaction.tenantId !== configuration.tenantId ||
       !configuration.redirectUris.includes(transaction.redirectUri)
     ) {
-      throw new SsoError(
-        SsoErrorCode.INVALID_STATE,
-        "SSO transaction 与当前客户端配置不匹配"
-      );
+      throw new SsoError(SsoErrorCode.INVALID_STATE, 'SSO transaction 与当前客户端配置不匹配');
     }
     const codeVerifier = await this.decryptVerifier(transaction);
     const verifiedPrincipal = await this.dependencies.provider.exchangeCode({
@@ -306,10 +276,7 @@ export class SsoCenter {
     const raw = await this.dependencies.configuration();
     const issuer = normalizeSsoIssuer(raw.issuer, raw);
     if (!raw.clientId.trim() || !raw.audience.trim() || !raw.tenantId.trim()) {
-      throw new SsoError(
-        SsoErrorCode.INVALID_REQUEST,
-        "SSO 客户端或租户配置无效"
-      );
+      throw new SsoError(SsoErrorCode.INVALID_REQUEST, 'SSO 客户端或租户配置无效');
     }
     return { ...raw, issuer };
   }
@@ -317,10 +284,7 @@ export class SsoCenter {
   private async requireEnabledUser(userId: number): Promise<LocalSsoUser> {
     const user = await this.dependencies.repository.findLocalUser(userId);
     if (!user || !user.isEnabled) {
-      throw new SsoError(
-        SsoErrorCode.ACCOUNT_DISABLED,
-        "关联的本地账号不存在或已停用"
-      );
+      throw new SsoError(SsoErrorCode.ACCOUNT_DISABLED, '关联的本地账号不存在或已停用');
     }
     return user;
   }
@@ -330,19 +294,13 @@ export class SsoCenter {
     principal: VerifiedSsoPrincipal,
     existingBySubject: SsoBinding | null,
     existingByUser: SsoBinding | null,
-    configuration: SsoClientConfiguration
+    configuration: SsoClientConfiguration,
   ): void {
     if (existingBySubject && existingBySubject.userId !== userId) {
-      throw new SsoError(
-        SsoErrorCode.BINDING_CONFLICT,
-        "此 SSO 身份已被其他本地用户绑定"
-      );
+      throw new SsoError(SsoErrorCode.BINDING_CONFLICT, '此 SSO 身份已被其他本地用户绑定');
     }
     if (existingByUser && existingByUser.subject !== principal.subject) {
-      throw new SsoError(
-        SsoErrorCode.BINDING_CONFLICT,
-        "当前本地用户已绑定其他 SSO 身份"
-      );
+      throw new SsoError(SsoErrorCode.BINDING_CONFLICT, '当前本地用户已绑定其他 SSO 身份');
     }
     const existing = existingBySubject ?? existingByUser;
     if (existing) {
@@ -355,7 +313,7 @@ export class SsoCenter {
   private toNewBinding(
     userId: number,
     principal: VerifiedSsoPrincipal,
-    now: number
+    now: number,
   ): NewSsoBinding {
     return {
       userId,
@@ -372,20 +330,11 @@ export class SsoCenter {
     };
   }
 
-  private async encryptVerifier(
-    transactionId: string,
-    codeVerifier: string
-  ): Promise<string> {
+  private async encryptVerifier(transactionId: string, codeVerifier: string): Promise<string> {
     try {
-      return await this.dependencies.cipher.encrypt(
-        codeVerifier,
-        ssoTransactionAad(transactionId)
-      );
+      return await this.dependencies.cipher.encrypt(codeVerifier, ssoTransactionAad(transactionId));
     } catch {
-      throw new SsoError(
-        SsoErrorCode.SENSITIVE_DATA_FAILURE,
-        "SSO PKCE verifier 加密失败"
-      );
+      throw new SsoError(SsoErrorCode.SENSITIVE_DATA_FAILURE, 'SSO PKCE verifier 加密失败');
     }
   }
 
@@ -393,13 +342,10 @@ export class SsoCenter {
     try {
       return await this.dependencies.cipher.decrypt(
         transaction.encryptedCodeVerifier,
-        ssoTransactionAad(transaction.id)
+        ssoTransactionAad(transaction.id),
       );
     } catch {
-      throw new SsoError(
-        SsoErrorCode.SENSITIVE_DATA_FAILURE,
-        "SSO PKCE verifier 解密失败"
-      );
+      throw new SsoError(SsoErrorCode.SENSITIVE_DATA_FAILURE, 'SSO PKCE verifier 解密失败');
     }
   }
 }

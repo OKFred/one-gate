@@ -6,12 +6,12 @@ import {
   type SsoConnection,
   type SsoConnectionValues,
   type SsoIssuerPolicy,
-} from "../domain/sso.js";
+} from '../domain/sso.js';
 import type {
   SsoClockPort,
   SsoConfigurationProbePort,
   SsoConfigurationRepositoryPort,
-} from "./ports.js";
+} from './ports.js';
 
 export type SsoConfigurationCenterDependencies = {
   repository: SsoConfigurationRepositoryPort;
@@ -21,9 +21,7 @@ export type SsoConfigurationCenterDependencies = {
 };
 
 export class SsoConfigurationCenter {
-  constructor(
-    private readonly dependencies: SsoConfigurationCenterDependencies
-  ) {}
+  constructor(private readonly dependencies: SsoConfigurationCenterDependencies) {}
 
   get(): Promise<SsoConnection | null> {
     return this.dependencies.repository.findConnection();
@@ -36,10 +34,7 @@ export class SsoConfigurationCenter {
   }): Promise<SsoConnection> {
     assertVersion(input.expectedVersion, true);
     assertUserId(input.updatedByUserId);
-    const values = normalizeSsoConnectionValues(
-      input.values,
-      this.dependencies.policy
-    );
+    const values = normalizeSsoConnectionValues(input.values, this.dependencies.policy);
     const connection = await this.dependencies.repository.saveDraft({
       values,
       expectedVersion: input.expectedVersion,
@@ -59,15 +54,12 @@ export class SsoConfigurationCenter {
     const connection = await this.dependencies.repository.findConnection();
     if (
       !connection ||
-      connection.status !== "draft" ||
+      connection.status !== 'draft' ||
       connection.configVersion !== input.expectedVersion
     ) {
       throw configurationConflict();
     }
-    const configuration = createSsoClientConfiguration(
-      connection,
-      this.dependencies.policy
-    );
+    const configuration = createSsoClientConfiguration(connection, this.dependencies.policy);
     await this.dependencies.probe.testConfiguration({
       requestId: input.requestId,
       configuration,
@@ -98,22 +90,17 @@ export class SsoConfigurationCenter {
 function assertVersion(value: number, allowCreate: boolean): void {
   const minimum = allowCreate ? 0 : 1;
   if (!Number.isSafeInteger(value) || value < minimum) {
-    throw new SsoError(SsoErrorCode.CONFIGURATION_INVALID, "SSO 配置版本无效");
+    throw new SsoError(SsoErrorCode.CONFIGURATION_INVALID, 'SSO 配置版本无效');
   }
 }
 
 function assertUserId(value: number): void {
   if (!Number.isSafeInteger(value) || value < 1) {
-    throw new SsoError(
-      SsoErrorCode.CONFIGURATION_INVALID,
-      "SSO 配置修改者无效"
-    );
+    throw new SsoError(SsoErrorCode.CONFIGURATION_INVALID, 'SSO 配置修改者无效');
   }
 }
 
-function requireUpdatedConnection(
-  connection: SsoConnection | null
-): SsoConnection {
+function requireUpdatedConnection(connection: SsoConnection | null): SsoConnection {
   if (!connection) throw configurationConflict();
   return connection;
 }
@@ -121,6 +108,6 @@ function requireUpdatedConnection(
 function configurationConflict(): SsoError {
   return new SsoError(
     SsoErrorCode.CONFIGURATION_CONFLICT,
-    "SSO 配置已被其他操作修改，请刷新后重试"
+    'SSO 配置已被其他操作修改，请刷新后重试',
   );
 }

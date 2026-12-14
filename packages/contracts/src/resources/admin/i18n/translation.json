@@ -46,7 +46,14 @@
     {
       "name": "id",
       "preset": "id",
-      "in": { "list": true, "detail": true, "add": false, "update": true, "get": true, "listAll": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": true,
+        "get": true,
+        "listAll": true
+      },
       "ui": {
         "labelKey": "columns.id",
         "table": { "show": true, "renderer": "text" },
@@ -62,12 +69,29 @@
         "maxLength": 100
       },
       "requiredOn": ["add", "list", "detail"],
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": true,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "translation.table.application",
-        "table": { "show": true, "renderer": "enumChip", "color": "primary", "variant": "outlined" },
+        "table": {
+          "show": true,
+          "renderer": "enumChip",
+          "color": "primary",
+          "variant": "outlined"
+        },
         "card": { "role": "tag", "color": "primary", "variant": "outlined" },
-        "filter": { "show": true, "type": "text", "placeholderKey": "translation.table.application", "transform": "emptyToUndefined" },
+        "filter": {
+          "show": true,
+          "type": "text",
+          "placeholderKey": "translation.table.application",
+          "transform": "emptyToUndefined"
+        },
         "form": { "show": true, "widget": "text", "span": 6, "required": true, "defaultValue": "" }
       }
     },
@@ -80,12 +104,29 @@
         "maxLength": 100
       },
       "requiredOn": ["add", "list", "detail"],
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": true,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "translation.table.business",
-        "table": { "show": true, "renderer": "enumChip", "color": "secondary", "variant": "outlined" },
+        "table": {
+          "show": true,
+          "renderer": "enumChip",
+          "color": "secondary",
+          "variant": "outlined"
+        },
         "card": { "role": "tag", "color": "secondary", "variant": "outlined" },
-        "filter": { "show": true, "type": "text", "placeholderKey": "translation.table.business", "transform": "emptyToUndefined" },
+        "filter": {
+          "show": true,
+          "type": "text",
+          "placeholderKey": "translation.table.business",
+          "transform": "emptyToUndefined"
+        },
         "form": { "show": true, "widget": "text", "span": 6, "required": true, "defaultValue": "" }
       }
     },
@@ -98,12 +139,24 @@
         "maxLength": 10
       },
       "requiredOn": ["add", "list", "detail"],
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": true,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "translation.table.langCode",
         "table": { "show": true, "renderer": "enumChip", "variant": "outlined" },
         "card": { "role": "tag", "variant": "outlined" },
-        "filter": { "show": true, "type": "text", "placeholderKey": "translation.table.langCode", "transform": "emptyToUndefined" },
+        "filter": {
+          "show": true,
+          "type": "text",
+          "placeholderKey": "translation.table.langCode",
+          "transform": "emptyToUndefined"
+        },
         "form": { "show": true, "widget": "text", "span": 6, "required": true, "defaultValue": "" }
       }
     },
@@ -139,7 +192,13 @@
         "labelKey": "translation.table.tValue",
         "table": { "show": true },
         "card": { "role": "content", "labelKey": "translation.table.tValue" },
-        "form": { "show": true, "widget": "textarea", "rows": 4, "required": true, "defaultValue": "" }
+        "form": {
+          "show": true,
+          "widget": "textarea",
+          "rows": 4,
+          "required": true,
+          "defaultValue": ""
+        }
       }
     },
     {
@@ -157,7 +216,14 @@
     {
       "name": "isEnabled",
       "preset": "isEnabled",
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": true,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "filter.enabledStatus",
         "table": {
@@ -170,8 +236,18 @@
           "variant": "outlined"
         },
         "card": { "role": "tag" },
-        "filter": { "show": true, "type": "select", "labelKey": "status.enabled", "includeAllOption": true },
-        "form": { "show": true, "widget": "switch", "labelKey": "status.enabled", "defaultValue": true }
+        "filter": {
+          "show": true,
+          "type": "select",
+          "labelKey": "status.enabled",
+          "includeAllOption": true
+        },
+        "form": {
+          "show": true,
+          "widget": "switch",
+          "labelKey": "status.enabled",
+          "defaultValue": true
+        }
       }
     },
     {

@@ -1,15 +1,15 @@
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { bodyUserContextAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import type { UserObj } from "@hodor/core/types/app";
-import type { FromSchema } from "json-schema-to-ts";
-import { HTTPException } from "hono/http-exception";
-import type { AuthorizationCenter } from "../../application/authorization-center.js";
-import type { AuthorizationConnection } from "../../domain/authorization.js";
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { bodyUserContextAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { UserObj } from '@hodor/core/types/app';
+import type { FromSchema } from 'json-schema-to-ts';
+import { HTTPException } from 'hono/http-exception';
+import type { AuthorizationCenter } from '../../application/authorization-center.js';
+import type { AuthorizationConnection } from '../../domain/authorization.js';
 import {
   HodorAuthorizationError,
   HodorAuthorizationErrorCode,
-} from "../../domain/authorization.js";
-import { getAuthorizationCenter } from "../../infrastructure/container.js";
+} from '../../domain/authorization.js';
+import { getAuthorizationCenter } from '../../infrastructure/container.js';
 import {
   AuthorizationConnectionSaveReq,
   AuthorizationConnectionSummaryRes,
@@ -17,38 +17,30 @@ import {
   AuthorizationEmptyReq,
   AuthorizationPilotDecisionReq,
   AuthorizationPilotDecisionRes,
-} from "./model.js";
+} from './model.js';
 
-type ConfigurationAdmin = Pick<
-  UserObj,
-  "ensureLoaded" | "isSuperAdmin" | "roleIds" | "userId"
->;
+type ConfigurationAdmin = Pick<UserObj, 'ensureLoaded' | 'isSuperAdmin' | 'roleIds' | 'userId'>;
 
-type GetConnectionCenter = Pick<AuthorizationCenter, "getConnection">;
-type SaveConnectionCenter = Pick<AuthorizationCenter, "saveDraft">;
-type TestConnectionCenter = Pick<AuthorizationCenter, "testConnection">;
-type DisableConnectionCenter = Pick<AuthorizationCenter, "disableConnection">;
-type PilotDecisionCenter = Pick<AuthorizationCenter, "checkPilotDecision">;
+type GetConnectionCenter = Pick<AuthorizationCenter, 'getConnection'>;
+type SaveConnectionCenter = Pick<AuthorizationCenter, 'saveDraft'>;
+type TestConnectionCenter = Pick<AuthorizationCenter, 'testConnection'>;
+type DisableConnectionCenter = Pick<AuthorizationCenter, 'disableConnection'>;
+type PilotDecisionCenter = Pick<AuthorizationCenter, 'checkPilotDecision'>;
 const MAX_PILOT_REQUEST_BYTES = 64 * 1024;
 
 export interface AuthorizationRequestContext {
-  get(key: "requestId"): string;
+  get(key: 'requestId'): string;
 }
 
 function requestIdFrom(context: AuthorizationRequestContext): string {
-  return context.get("requestId");
+  return context.get('requestId');
 }
 
-function ensurePilotRequestSize(
-  params: FromSchema<typeof AuthorizationPilotDecisionReq>
-): void {
-  if (
-    new TextEncoder().encode(JSON.stringify(params)).byteLength >
-    MAX_PILOT_REQUEST_BYTES
-  ) {
+function ensurePilotRequestSize(params: FromSchema<typeof AuthorizationPilotDecisionReq>): void {
+  if (new TextEncoder().encode(JSON.stringify(params)).byteLength > MAX_PILOT_REQUEST_BYTES) {
     throw new HodorAuthorizationError(
       HodorAuthorizationErrorCode.CONFIGURATION_INVALID,
-      "Authorization 决策请求超过 64 KiB 限制"
+      'Authorization 决策请求超过 64 KiB 限制',
     );
   }
 }
@@ -56,7 +48,7 @@ function ensurePilotRequestSize(
 function throwAuthorizationHttpError(
   status: 400 | 403 | 409 | 500 | 502 | 503,
   message: string,
-  code: string
+  code: string,
 ): never {
   throw new HTTPException(status, {
     message,
@@ -78,42 +70,28 @@ export function mapAuthorizationHttpError(error: unknown): never {
     error.code === HodorAuthorizationErrorCode.UPSTREAM_INVALID_RESPONSE ||
     error.code === HodorAuthorizationErrorCode.UPSTREAM_UNAVAILABLE
   ) {
-    return throwAuthorizationHttpError(
-      503,
-      "Authorization 服务暂不可用",
-      error.code
-    );
+    return throwAuthorizationHttpError(503, 'Authorization 服务暂不可用', error.code);
   }
   if (error.code === HodorAuthorizationErrorCode.UPSTREAM_REJECTED) {
-    return throwAuthorizationHttpError(
-      502,
-      "Authorization 上游拒绝了请求",
-      error.code
-    );
+    return throwAuthorizationHttpError(502, 'Authorization 上游拒绝了请求', error.code);
   }
-  return throwAuthorizationHttpError(
-    500,
-    "errorHandler.unknownError",
-    error.code
-  );
+  return throwAuthorizationHttpError(500, 'errorHandler.unknownError', error.code);
 }
 
-async function requireConfigurationAdmin(
-  user: ConfigurationAdmin
-): Promise<ConfigurationAdmin> {
+async function requireConfigurationAdmin(user: ConfigurationAdmin): Promise<ConfigurationAdmin> {
   await user.ensureLoaded();
   if (!user.isSuperAdmin) {
     return throwAuthorizationHttpError(
       403,
-      "仅超级管理员可以管理 Authorization 配置",
-      "AUTHORIZATION_CONFIGURATION_FORBIDDEN"
+      '仅超级管理员可以管理 Authorization 配置',
+      'AUTHORIZATION_CONFIGURATION_FORBIDDEN',
     );
   }
   return user;
 }
 
 export function toAuthorizationConnectionSummary(
-  connection: AuthorizationConnection | null
+  connection: AuthorizationConnection | null,
 ): FromSchema<typeof AuthorizationConnectionSummaryRes> {
   return connection === null
     ? {
@@ -140,8 +118,7 @@ export function toAuthorizationConnectionSummary(
         clientId: connection.clientId,
         hasClientSecret: connection.encryptedClientSecret.length > 0,
         cloudflareAccessClientId: connection.cloudflareAccessClientId,
-        hasCloudflareAccessClientSecret:
-          connection.encryptedCloudflareAccessClientSecret !== null,
+        hasCloudflareAccessClientSecret: connection.encryptedCloudflareAccessClientSecret !== null,
         usesCloudflareAccess:
           connection.cloudflareAccessClientId !== null &&
           connection.encryptedCloudflareAccessClientSecret !== null,
@@ -155,7 +132,7 @@ export async function onAuthorizationConfigurationGet(
   _params: FromSchema<typeof AuthorizationEmptyReq>,
   user: ConfigurationAdmin,
   _context: AuthorizationRequestContext,
-  center: GetConnectionCenter = getAuthorizationCenter()
+  center: GetConnectionCenter = getAuthorizationCenter(),
 ): Promise<FromSchema<typeof AuthorizationConnectionSummaryRes>> {
   try {
     await requireConfigurationAdmin(user);
@@ -169,7 +146,7 @@ export async function onAuthorizationConfigurationSave(
   params: FromSchema<typeof AuthorizationConnectionSaveReq>,
   user: ConfigurationAdmin,
   _context: AuthorizationRequestContext,
-  center: SaveConnectionCenter = getAuthorizationCenter()
+  center: SaveConnectionCenter = getAuthorizationCenter(),
 ): Promise<FromSchema<typeof AuthorizationConnectionSummaryRes>> {
   try {
     const admin = await requireConfigurationAdmin(user);
@@ -181,9 +158,7 @@ export async function onAuthorizationConfigurationSave(
         clientId: params.clientId,
         cloudflareAccessClientId: params.cloudflareAccess?.clientId ?? null,
       },
-      ...(params.clientSecret === undefined
-        ? {}
-        : { clientSecret: params.clientSecret }),
+      ...(params.clientSecret === undefined ? {} : { clientSecret: params.clientSecret }),
       ...(params.cloudflareAccess?.clientSecret === undefined
         ? {}
         : {
@@ -202,7 +177,7 @@ export async function onAuthorizationConfigurationTest(
   params: FromSchema<typeof AuthorizationConnectionVersionReq>,
   user: ConfigurationAdmin,
   context: AuthorizationRequestContext,
-  center: TestConnectionCenter = getAuthorizationCenter()
+  center: TestConnectionCenter = getAuthorizationCenter(),
 ): Promise<FromSchema<typeof AuthorizationConnectionSummaryRes>> {
   try {
     const admin = await requireConfigurationAdmin(user);
@@ -221,7 +196,7 @@ export async function onAuthorizationConfigurationDisable(
   params: FromSchema<typeof AuthorizationConnectionVersionReq>,
   user: ConfigurationAdmin,
   _context: AuthorizationRequestContext,
-  center: DisableConnectionCenter = getAuthorizationCenter()
+  center: DisableConnectionCenter = getAuthorizationCenter(),
 ): Promise<FromSchema<typeof AuthorizationConnectionSummaryRes>> {
   try {
     const admin = await requireConfigurationAdmin(user);
@@ -239,7 +214,7 @@ export async function onAuthorizationPilotCheck(
   params: FromSchema<typeof AuthorizationPilotDecisionReq>,
   user: ConfigurationAdmin,
   context: AuthorizationRequestContext,
-  center: PilotDecisionCenter = getAuthorizationCenter()
+  center: PilotDecisionCenter = getAuthorizationCenter(),
 ): Promise<FromSchema<typeof AuthorizationPilotDecisionRes>> {
   try {
     const admin = await requireConfigurationAdmin(user);
@@ -274,9 +249,9 @@ const configurationGetApi = {
   req: AuthorizationEmptyReq,
   res: AuthorizationConnectionSummaryRes,
   pathInfo: {
-    path: "/config/get",
-    method: "post",
-    summary: "读取 Authorization 连接配置",
+    path: '/config/get',
+    method: 'post',
+    summary: '读取 Authorization 连接配置',
   } as const,
   adapter: bodyUserContextAdapter,
   service: onAuthorizationConfigurationGet,
@@ -287,9 +262,9 @@ const configurationSaveApi = {
   req: AuthorizationConnectionSaveReq,
   res: AuthorizationConnectionSummaryRes,
   pathInfo: {
-    path: "/config/save",
-    method: "post",
-    summary: "保存 Authorization 连接草稿",
+    path: '/config/save',
+    method: 'post',
+    summary: '保存 Authorization 连接草稿',
   } as const,
   adapter: bodyUserContextAdapter,
   service: onAuthorizationConfigurationSave,
@@ -300,9 +275,9 @@ const configurationTestApi = {
   req: AuthorizationConnectionVersionReq,
   res: AuthorizationConnectionSummaryRes,
   pathInfo: {
-    path: "/config/test",
-    method: "post",
-    summary: "探测并启用 Authorization 连接",
+    path: '/config/test',
+    method: 'post',
+    summary: '探测并启用 Authorization 连接',
   } as const,
   adapter: bodyUserContextAdapter,
   service: onAuthorizationConfigurationTest,
@@ -313,9 +288,9 @@ const configurationDisableApi = {
   req: AuthorizationConnectionVersionReq,
   res: AuthorizationConnectionSummaryRes,
   pathInfo: {
-    path: "/config/disable",
-    method: "post",
-    summary: "停用 Authorization 连接",
+    path: '/config/disable',
+    method: 'post',
+    summary: '停用 Authorization 连接',
   } as const,
   adapter: bodyUserContextAdapter,
   service: onAuthorizationConfigurationDisable,
@@ -326,9 +301,9 @@ const pilotCheckApi = {
   req: AuthorizationPilotDecisionReq,
   res: AuthorizationPilotDecisionRes,
   pathInfo: {
-    path: "/pilot/check",
-    method: "post",
-    summary: "执行服务主体 ABAC 试决策",
+    path: '/pilot/check',
+    method: 'post',
+    summary: '执行服务主体 ABAC 试决策',
   } as const,
   adapter: bodyUserContextAdapter,
   service: onAuthorizationPilotCheck,

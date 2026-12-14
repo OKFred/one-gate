@@ -39,7 +39,14 @@
     {
       "name": "id",
       "preset": "id",
-      "in": { "list": true, "detail": true, "add": false, "update": true, "get": true, "listAll": false },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": true,
+        "get": true,
+        "listAll": false
+      },
       "ui": {
         "labelKey": "columns.id",
         "table": { "show": true, "renderer": "text" },
@@ -81,7 +88,11 @@
       "ui": {
         "labelKey": "apiToken.tokenPrefix",
         "table": { "show": true, "renderer": "code", "template": "${tokenPrefix}••••" },
-        "card": { "role": "subtitle", "labelKey": "apiToken.tokenPrefix", "template": "${tokenPrefix}••••" },
+        "card": {
+          "role": "subtitle",
+          "labelKey": "apiToken.tokenPrefix",
+          "template": "${tokenPrefix}••••"
+        },
         "form": false
       }
     },
@@ -178,7 +189,12 @@
       "in": { "list": true, "detail": true, "add": false, "update": false },
       "ui": {
         "labelKey": "apiToken.lastUsed",
-        "table": { "show": true, "renderer": "datetime", "format": "YYYY-MM-DD HH:mm", "fallback": "--" },
+        "table": {
+          "show": true,
+          "renderer": "datetime",
+          "format": "YYYY-MM-DD HH:mm",
+          "fallback": "--"
+        },
         "card": { "role": "content", "labelKey": "apiToken.lastUsed", "fallback": "--" },
         "form": false
       }
@@ -195,7 +211,12 @@
       "in": { "list": true, "detail": true, "add": true, "update": true },
       "ui": {
         "labelKey": "apiToken.expireTime",
-        "table": { "show": true, "renderer": "datetime", "format": "YYYY-MM-DD HH:mm", "fallbackKey": "apiToken.never" },
+        "table": {
+          "show": true,
+          "renderer": "datetime",
+          "format": "YYYY-MM-DD HH:mm",
+          "fallbackKey": "apiToken.never"
+        },
         "card": { "role": "content", "labelKey": "apiToken.expireTime" },
         "form": {
           "show": true,

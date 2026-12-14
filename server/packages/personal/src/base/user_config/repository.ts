@@ -1,37 +1,27 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepositoryImplementation from "./repository.pg";
-import {
-  eq,
-  and,
-  desc,
-  inArray,
-  like,
-  or,
-  ne,
-  not,
-  type SQL,
-} from "drizzle-orm";
-import type { UserObj } from "@hodor/core/types/app";
-import db from "@hodor/core/db/index";
-import type { InferInsertModel } from "drizzle-orm";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepositoryImplementation from './repository.pg';
+import { eq, and, desc, inArray, like, or, ne, not, type SQL } from 'drizzle-orm';
+import type { UserObj } from '@hodor/core/types/app';
+import db from '@hodor/core/db/index';
+import type { InferInsertModel } from 'drizzle-orm';
 
 import {
   baseUserConfigTable,
   type BaseUserConfigInsertPOLike,
   type BaseUserConfigPOLike,
-} from "./model";
+} from './model';
 
 // 杈呭姪宸ュ叿锛氭牴鎹?key 浠庣粨鏋滀腑鎵惧埌瀵瑰簲鐨?config
 export function pickConfig(
   configs: BaseUserConfigPOLike[],
-  key: string
+  key: string,
 ): BaseUserConfigPOLike | undefined {
   return configs.find((c) => c.configKey === key);
 }
 
 export async function findByNamespace(
   userId: number,
-  namespace: string
+  namespace: string,
 ): Promise<BaseUserConfigPOLike[]> {
   if (isPostgresBackend())
     return postgresRepositoryImplementation.findByNamespace(userId, namespace);
@@ -49,14 +39,10 @@ export async function findByNamespace(
 export async function findByNamespaceAndKey(
   userId: number,
   namespace: string,
-  key: string
+  key: string,
 ): Promise<BaseUserConfigPOLike | undefined> {
   if (isPostgresBackend())
-    return postgresRepositoryImplementation.findByNamespaceAndKey(
-      userId,
-      namespace,
-      key
-    );
+    return postgresRepositoryImplementation.findByNamespaceAndKey(userId, namespace, key);
 
   const conditions: SQL<unknown>[] = [
     eq(baseUserConfigTable.userId, userId),
@@ -74,13 +60,10 @@ export async function findByNamespaceAndKey(
 
 export async function findPrimaryByNamespace(
   userId: number,
-  namespace: string
+  namespace: string,
 ): Promise<BaseUserConfigPOLike | undefined> {
   if (isPostgresBackend())
-    return postgresRepositoryImplementation.findPrimaryByNamespace(
-      userId,
-      namespace
-    );
+    return postgresRepositoryImplementation.findPrimaryByNamespace(userId, namespace);
 
   const conditions: SQL<unknown>[] = [
     eq(baseUserConfigTable.userId, userId),
@@ -96,11 +79,8 @@ export async function findPrimaryByNamespace(
   return result[0];
 }
 
-export async function findNamespaces(
-  userId: number
-): Promise<{ namespace: string }[]> {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findNamespaces(userId);
+export async function findNamespaces(userId: number): Promise<{ namespace: string }[]> {
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findNamespaces(userId);
 
   return db
     .selectDistinct({ namespace: baseUserConfigTable.namespace })
@@ -124,32 +104,21 @@ export async function findPage(params: {
   pageSize: number;
   list: BaseUserConfigPOLike[];
 }> {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findPage(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findPage(params);
 
-  const {
-    pageNo,
-    pageSize,
-    namespace,
-    keyword,
-    isEnabled,
-    orderBy,
-    descend,
-    userId,
-  } = params;
+  const { pageNo, pageSize, namespace, keyword, isEnabled, orderBy, descend, userId } = params;
 
   const conditions: SQL<unknown>[] = [eq(baseUserConfigTable.userId, userId)];
 
   if (namespace) conditions.push(eq(baseUserConfigTable.namespace, namespace));
-  if (isEnabled !== undefined)
-    conditions.push(eq(baseUserConfigTable.isEnabled, isEnabled));
+  if (isEnabled !== undefined) conditions.push(eq(baseUserConfigTable.isEnabled, isEnabled));
 
   if (keyword) {
     conditions.push(
       or(
         like(baseUserConfigTable.namespace, `%${keyword}%`),
-        like(baseUserConfigTable.configKey, `%${keyword}%`)
-      )!
+        like(baseUserConfigTable.configKey, `%${keyword}%`),
+      )!,
     );
   }
 
@@ -184,20 +153,14 @@ export async function findPage(params: {
 
 export async function findById(
   userId: number,
-  id: number
+  id: number,
 ): Promise<BaseUserConfigPOLike | undefined> {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findById(userId, id);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findById(userId, id);
 
   const result = await db
     .select()
     .from(baseUserConfigTable)
-    .where(
-      and(
-        eq(baseUserConfigTable.id, id),
-        eq(baseUserConfigTable.userId, userId)
-      )
-    )
+    .where(and(eq(baseUserConfigTable.id, id), eq(baseUserConfigTable.userId, userId)))
     .limit(1);
   return result[0];
 }
@@ -206,14 +169,14 @@ export async function findIdByCondition(
   userId: number,
   namespace: string,
   configKey: string,
-  excludeId?: number
+  excludeId?: number,
 ) {
   if (isPostgresBackend())
     return postgresRepositoryImplementation.findIdByCondition(
       userId,
       namespace,
       configKey,
-      excludeId
+      excludeId,
     );
 
   const records = await db
@@ -224,20 +187,15 @@ export async function findIdByCondition(
         eq(baseUserConfigTable.userId, userId),
         eq(baseUserConfigTable.namespace, namespace),
         eq(baseUserConfigTable.configKey, configKey),
-        excludeId !== undefined
-          ? ne(baseUserConfigTable.id, excludeId)
-          : undefined
-      )
+        excludeId !== undefined ? ne(baseUserConfigTable.id, excludeId) : undefined,
+      ),
     )
     .limit(1);
   return records[0]?.id || null;
 }
 
-export async function onInsert(
-  data: InferInsertModel<typeof baseUserConfigTable>
-) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.onInsert(data);
+export async function onInsert(data: InferInsertModel<typeof baseUserConfigTable>) {
+  if (isPostgresBackend()) return postgresRepositoryImplementation.onInsert(data);
 
   const result = await db
     .insert(baseUserConfigTable)
@@ -249,51 +207,31 @@ export async function onInsert(
 export async function onUpdate(
   userId: number,
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof baseUserConfigTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof baseUserConfigTable>, 'id'>>,
 ) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.onUpdate(userId, id, data);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.onUpdate(userId, id, data);
 
   const result = await db
     .update(baseUserConfigTable)
     .set(data)
-    .where(
-      and(
-        eq(baseUserConfigTable.id, id),
-        eq(baseUserConfigTable.userId, userId)
-      )
-    )
+    .where(and(eq(baseUserConfigTable.id, id), eq(baseUserConfigTable.userId, userId)))
     .returning({ id: baseUserConfigTable.id });
   return result[0] || null;
 }
 
 export async function onDelete(userId: number, id: number) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.onDelete(userId, id);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.onDelete(userId, id);
 
   const result = await db
     .delete(baseUserConfigTable)
-    .where(
-      and(
-        eq(baseUserConfigTable.id, id),
-        eq(baseUserConfigTable.userId, userId)
-      )
-    )
+    .where(and(eq(baseUserConfigTable.id, id), eq(baseUserConfigTable.userId, userId)))
     .returning({ id: baseUserConfigTable.id });
   return result[0] || null;
 }
 
-export async function resetPrimaryFlags(
-  userId: number,
-  namespace: string,
-  excludeId?: number
-) {
+export async function resetPrimaryFlags(userId: number, namespace: string, excludeId?: number) {
   if (isPostgresBackend())
-    return postgresRepositoryImplementation.resetPrimaryFlags(
-      userId,
-      namespace,
-      excludeId
-    );
+    return postgresRepositoryImplementation.resetPrimaryFlags(userId, namespace, excludeId);
 
   const updateQuery = db.update(baseUserConfigTable).set({ isPrimary: false });
   const conditions: SQL<unknown>[] = [
@@ -308,14 +246,10 @@ export async function resetPrimaryFlags(
 
 export async function insert(
   userId: number,
-  data: Omit<
-    BaseUserConfigInsertPOLike,
-    "creatorId" | "createTimeUtc" | "userId"
-  >,
-  userObj: UserObj
+  data: Omit<BaseUserConfigInsertPOLike, 'creatorId' | 'createTimeUtc' | 'userId'>,
+  userObj: UserObj,
 ): Promise<number> {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.insert(userId, data, userObj);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.insert(userId, data, userObj);
 
   const insertData = {
     userId,
@@ -324,28 +258,18 @@ export async function insert(
     createTimeUtc: Date.now(),
   };
 
-  const result = await db
-    .insert(baseUserConfigTable)
-    .values(insertData)
-    .returning();
+  const result = await db.insert(baseUserConfigTable).values(insertData).returning();
   return result[0].id;
 }
 
 export async function updateById(
   userId: number,
   id: number,
-  data: Partial<
-    Omit<BaseUserConfigInsertPOLike, "creatorId" | "createTimeUtc" | "userId">
-  >,
-  userObj: UserObj
+  data: Partial<Omit<BaseUserConfigInsertPOLike, 'creatorId' | 'createTimeUtc' | 'userId'>>,
+  userObj: UserObj,
 ): Promise<number> {
   if (isPostgresBackend())
-    return postgresRepositoryImplementation.updateById(
-      userId,
-      id,
-      data,
-      userObj
-    );
+    return postgresRepositoryImplementation.updateById(userId, id, data, userObj);
 
   const updateData = {
     ...data,
@@ -356,30 +280,16 @@ export async function updateById(
   await db
     .update(baseUserConfigTable)
     .set(updateData)
-    .where(
-      and(
-        eq(baseUserConfigTable.id, id),
-        eq(baseUserConfigTable.userId, userId)
-      )
-    );
+    .where(and(eq(baseUserConfigTable.id, id), eq(baseUserConfigTable.userId, userId)));
 
   return id;
 }
 
-export async function deleteByIds(
-  userId: number,
-  ids: number[]
-): Promise<number> {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.deleteByIds(userId, ids);
+export async function deleteByIds(userId: number, ids: number[]): Promise<number> {
+  if (isPostgresBackend()) return postgresRepositoryImplementation.deleteByIds(userId, ids);
 
   const result = await db
     .delete(baseUserConfigTable)
-    .where(
-      and(
-        inArray(baseUserConfigTable.id, ids),
-        eq(baseUserConfigTable.userId, userId)
-      )
-    );
+    .where(and(inArray(baseUserConfigTable.id, ids), eq(baseUserConfigTable.userId, userId)));
   return result.rowsAffected;
 }

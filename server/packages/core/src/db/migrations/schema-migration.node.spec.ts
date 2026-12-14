@@ -1,24 +1,24 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-import { createClient, type Client } from "@libsql/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { createClient, type Client } from '@libsql/client';
+import { afterEach, describe, expect, it } from 'vitest';
 
 const clients: Client[] = [];
 
 function createMemoryClient(): Client {
-  const client = createClient({ url: ":memory:" });
+  const client = createClient({ url: ':memory:' });
   clients.push(client);
   return client;
 }
 
 function readMigration(name: string): string {
-  return readFileSync(fileURLToPath(new URL(name, import.meta.url)), "utf8");
+  return readFileSync(fileURLToPath(new URL(name, import.meta.url)), 'utf8');
 }
 
 async function executeSqlFile(client: Client, sql: string): Promise<void> {
   for (const statement of sql
-    .split(";")
+    .split(';')
     .map((item) => item.trim())
     .filter(Boolean)) {
     await client.execute(statement);
@@ -29,8 +29,8 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.close();
 });
 
-describe("archived SQLite schema migrations", () => {
-  it("upgrades the legacy mobile device table without losing existing rows", async () => {
+describe('archived SQLite schema migrations', () => {
+  it('upgrades the legacy mobile device table without losing existing rows', async () => {
     const client = createMemoryClient();
     await client.execute(`
       CREATE TABLE admin_mobile_device (
@@ -49,31 +49,24 @@ describe("archived SQLite schema migrations", () => {
       sql: `INSERT INTO admin_mobile_device
         (client_id, device_name, is_enabled, remark, creator_id, create_time_utc)
         VALUES (?, ?, ?, ?, ?, ?)`,
-      args: ["legacy-device", "pixel", 1, "keep-me", 1, 1],
+      args: ['legacy-device', 'pixel', 1, 'keep-me', 1, 1],
     });
 
-    await executeSqlFile(
-      client,
-      readMigration("./20260810_11_mobile_device_reporting.sql")
-    );
+    await executeSqlFile(client, readMigration('./20260810_11_mobile_device_reporting.sql'));
 
-    const columns = await client.execute(
-      "PRAGMA table_info('admin_mobile_device')"
-    );
+    const columns = await client.execute("PRAGMA table_info('admin_mobile_device')");
     expect(columns.rows.map((row) => String(row.name))).toHaveLength(36);
     expect(columns.rows.map((row) => String(row.name))).toEqual(
       expect.arrayContaining([
-        "reported_status",
-        "last_heartbeat_time_utc",
-        "model",
-        "report_token_hash",
-      ])
+        'reported_status',
+        'last_heartbeat_time_utc',
+        'model',
+        'report_token_hash',
+      ]),
     );
-    const row = await client.execute(
-      "SELECT client_id, remark, model FROM admin_mobile_device"
-    );
+    const row = await client.execute('SELECT client_id, remark, model FROM admin_mobile_device');
     expect(row.rows).toMatchObject([
-      { client_id: "legacy-device", remark: "keep-me", model: null },
+      { client_id: 'legacy-device', remark: 'keep-me', model: null },
     ]);
 
     const objects = await client.execute(`
@@ -89,17 +82,17 @@ describe("archived SQLite schema migrations", () => {
     `);
     expect(new Set(objects.rows.map((item) => String(item.name)))).toEqual(
       new Set([
-        "admin_mobile_device_last_heartbeat_idx",
-        "admin_mobile_device_status_idx",
-        "admin_mobile_device_event",
-        "admin_mobile_device_event_client_event_unique",
-        "admin_mobile_device_event_client_time_idx",
-        "admin_mobile_device_event_type_idx",
-      ])
+        'admin_mobile_device_last_heartbeat_idx',
+        'admin_mobile_device_status_idx',
+        'admin_mobile_device_event',
+        'admin_mobile_device_event_client_event_unique',
+        'admin_mobile_device_event_client_time_idx',
+        'admin_mobile_device_event_type_idx',
+      ]),
     );
   });
 
-  it("upgrades the legacy async task table to the current 26-column contract", async () => {
+  it('upgrades the legacy async task table to the current 26-column contract', async () => {
     const client = createMemoryClient();
     await client.execute(`
       CREATE TABLE admin_mobile_async_task (
@@ -120,39 +113,37 @@ describe("archived SQLite schema migrations", () => {
     `);
 
     for (const name of [
-      "20260810_01_autojs6_protocol_version.sql",
-      "20260810_02_autojs6_script_id.sql",
-      "20260810_03_autojs6_script_version.sql",
-      "20260810_04_autojs6_params_json.sql",
-      "20260810_05_autojs6_timeout_ms.sql",
-      "20260810_06_autojs6_trace_id.sql",
-      "20260810_07_autojs6_result_code.sql",
-      "20260810_08_autojs6_result_data_json.sql",
-      "20260810_09_autojs6_started_at.sql",
-      "20260810_10_autojs6_finished_at.sql",
-      "20260811_01_autojs6_task_priority.sql",
-      "20260811_02_autojs6_preempt_running.sql",
-      "20260811_03_autojs6_preempted_by_task_id.sql",
+      '20260810_01_autojs6_protocol_version.sql',
+      '20260810_02_autojs6_script_id.sql',
+      '20260810_03_autojs6_script_version.sql',
+      '20260810_04_autojs6_params_json.sql',
+      '20260810_05_autojs6_timeout_ms.sql',
+      '20260810_06_autojs6_trace_id.sql',
+      '20260810_07_autojs6_result_code.sql',
+      '20260810_08_autojs6_result_data_json.sql',
+      '20260810_09_autojs6_started_at.sql',
+      '20260810_10_autojs6_finished_at.sql',
+      '20260811_01_autojs6_task_priority.sql',
+      '20260811_02_autojs6_preempt_running.sql',
+      '20260811_03_autojs6_preempted_by_task_id.sql',
     ]) {
       await executeSqlFile(client, readMigration(`./${name}`));
     }
 
-    const columns = await client.execute(
-      "PRAGMA table_info('admin_mobile_async_task')"
-    );
+    const columns = await client.execute("PRAGMA table_info('admin_mobile_async_task')");
     expect(columns.rows.map((row) => String(row.name))).toHaveLength(26);
     expect(columns.rows.map((row) => String(row.name))).toEqual(
       expect.arrayContaining([
-        "protocol_version",
-        "script_id",
-        "priority",
-        "preempt_running",
-        "preempted_by_task_id",
-      ])
+        'protocol_version',
+        'script_id',
+        'priority',
+        'preempt_running',
+        'preempted_by_task_id',
+      ]),
     );
   });
 
-  it("upgrades OAuth bindings with encrypted data columns and unique identities", async () => {
+  it('upgrades OAuth bindings with encrypted data columns and unique identities', async () => {
     const client = createMemoryClient();
     await client.execute(`
       CREATE TABLE system_user_oauth (
@@ -169,28 +160,23 @@ describe("archived SQLite schema migrations", () => {
       sql: `INSERT INTO system_user_oauth
         (user_id, provider, provider_id, provider_username, create_time_utc)
         VALUES (?, ?, ?, ?, ?)`,
-      args: [7, "github", "provider-user-7", "octocat", 1],
+      args: [7, 'github', 'provider-user-7', 'octocat', 1],
     });
 
-    await executeSqlFile(
-      client,
-      readMigration("./20260813_01_system_user_oauth_security.sql")
-    );
+    await executeSqlFile(client, readMigration('./20260813_01_system_user_oauth_security.sql'));
 
-    const columns = await client.execute(
-      "PRAGMA table_info('system_user_oauth')"
-    );
+    const columns = await client.execute("PRAGMA table_info('system_user_oauth')");
     expect(columns.rows.map((row) => String(row.name))).toHaveLength(14);
     expect(columns.rows.map((row) => String(row.name))).toEqual(
       expect.arrayContaining([
-        "provider_tenant_id",
-        "encrypted_profile",
-        "encrypted_access_token",
-        "encrypted_refresh_token",
-        "scopes",
-        "token_expires_at_utc",
-        "last_verified_at_utc",
-      ])
+        'provider_tenant_id',
+        'encrypted_profile',
+        'encrypted_access_token',
+        'encrypted_refresh_token',
+        'scopes',
+        'token_expires_at_utc',
+        'last_verified_at_utc',
+      ]),
     );
 
     const indexes = await client.execute(`
@@ -199,9 +185,9 @@ describe("archived SQLite schema migrations", () => {
     `);
     expect(new Set(indexes.rows.map((item) => String(item.name)))).toEqual(
       new Set([
-        "system_user_oauth_provider_identity_unique",
-        "system_user_oauth_user_provider_unique",
-      ])
+        'system_user_oauth_provider_identity_unique',
+        'system_user_oauth_user_provider_unique',
+      ]),
     );
 
     await expect(
@@ -209,22 +195,22 @@ describe("archived SQLite schema migrations", () => {
         sql: `INSERT INTO system_user_oauth
           (user_id, provider, provider_id, create_time_utc)
           VALUES (?, ?, ?, ?)`,
-        args: [8, "github", "provider-user-7", 2],
-      })
+        args: [8, 'github', 'provider-user-7', 2],
+      }),
     ).rejects.toThrow();
     await expect(
       client.execute({
         sql: `INSERT INTO system_user_oauth
           (user_id, provider, provider_id, create_time_utc)
           VALUES (?, ?, ?, ?)`,
-        args: [7, "github", "provider-user-8", 2],
-      })
+        args: [7, 'github', 'provider-user-8', 2],
+      }),
     ).rejects.toThrow();
   });
 
-  it("creates SSO bindings and one-time OIDC transactions without foreign keys", async () => {
+  it('creates SSO bindings and one-time OIDC transactions without foreign keys', async () => {
     const client = createMemoryClient();
-    const migration = readMigration("./20260827_01_sso_gateway_identity.sql");
+    const migration = readMigration('./20260827_01_sso_gateway_identity.sql');
 
     expect(migration).not.toMatch(/\bFOREIGN\s+KEY\b/i);
     expect(migration).not.toMatch(/\bREFERENCES\b/i);
@@ -237,88 +223,80 @@ describe("archived SQLite schema migrations", () => {
     `);
     expect(new Set(objects.rows.map((row) => String(row.name)))).toEqual(
       new Set([
-        "system_user_sso_identity",
-        "system_user_sso_identity_issuer_subject_unique",
-        "system_user_sso_identity_user_issuer_unique",
-        "system_sso_oidc_transaction",
-        "system_sso_oidc_transaction_state_unique",
-        "system_sso_oidc_transaction_expiry_idx",
-      ])
+        'system_user_sso_identity',
+        'system_user_sso_identity_issuer_subject_unique',
+        'system_user_sso_identity_user_issuer_unique',
+        'system_sso_oidc_transaction',
+        'system_sso_oidc_transaction_state_unique',
+        'system_sso_oidc_transaction_expiry_idx',
+      ]),
     );
 
     const identityForeignKeys = await client.execute(
-      "PRAGMA foreign_key_list('system_user_sso_identity')"
+      "PRAGMA foreign_key_list('system_user_sso_identity')",
     );
     const transactionForeignKeys = await client.execute(
-      "PRAGMA foreign_key_list('system_sso_oidc_transaction')"
+      "PRAGMA foreign_key_list('system_sso_oidc_transaction')",
     );
     expect(identityForeignKeys.rows).toHaveLength(0);
     expect(transactionForeignKeys.rows).toHaveLength(0);
 
-    const identityColumns = await client.execute(
-      "PRAGMA table_info('system_user_sso_identity')"
-    );
+    const identityColumns = await client.execute("PRAGMA table_info('system_user_sso_identity')");
     expect(identityColumns.rows.map((row) => String(row.name))).toEqual([
-      "id",
-      "user_id",
-      "issuer",
-      "subject",
-      "principal_user_id",
-      "tenant_id",
-      "membership_id",
-      "client_id",
-      "amr",
-      "scope",
-      "create_time_utc",
-      "update_time_utc",
+      'id',
+      'user_id',
+      'issuer',
+      'subject',
+      'principal_user_id',
+      'tenant_id',
+      'membership_id',
+      'client_id',
+      'amr',
+      'scope',
+      'create_time_utc',
+      'update_time_utc',
     ]);
 
     const transactionColumns = await client.execute(
-      "PRAGMA table_info('system_sso_oidc_transaction')"
+      "PRAGMA table_info('system_sso_oidc_transaction')",
     );
     expect(transactionColumns.rows.map((row) => String(row.name))).toEqual([
-      "id",
-      "state_digest",
-      "intent",
-      "expected_user_id",
-      "issuer",
-      "client_id",
-      "tenant_id",
-      "redirect_uri",
-      "encrypted_code_verifier",
-      "nonce_digest",
-      "expires_at_utc",
-      "consumed_at_utc",
-      "create_time_utc",
+      'id',
+      'state_digest',
+      'intent',
+      'expected_user_id',
+      'issuer',
+      'client_id',
+      'tenant_id',
+      'redirect_uri',
+      'encrypted_code_verifier',
+      'nonce_digest',
+      'expires_at_utc',
+      'consumed_at_utc',
+      'create_time_utc',
     ]);
   });
 
-  it("creates one-time OAuth state storage without foreign keys", async () => {
+  it('creates one-time OAuth state storage without foreign keys', async () => {
     const client = createMemoryClient();
-    const migration = readMigration(
-      "./20260828_01_oauth_state_consistency.sql"
-    );
+    const migration = readMigration('./20260828_01_oauth_state_consistency.sql');
 
     expect(migration).not.toMatch(/\bFOREIGN\s+KEY\b/i);
     expect(migration).not.toMatch(/\bREFERENCES\b/i);
     await executeSqlFile(client, migration);
 
-    const columns = await client.execute(
-      "PRAGMA table_info('system_oauth_state')"
-    );
+    const columns = await client.execute("PRAGMA table_info('system_oauth_state')");
     expect(columns.rows.map((row) => String(row.name))).toEqual([
-      "state_digest",
-      "provider",
-      "intent",
-      "redirect_uri",
-      "user_id",
-      "expires_at_utc",
-      "consumed_at_utc",
-      "create_time_utc",
+      'state_digest',
+      'provider',
+      'intent',
+      'redirect_uri',
+      'user_id',
+      'expires_at_utc',
+      'consumed_at_utc',
+      'create_time_utc',
     ]);
-    const foreignKeys = await client.execute(
-      "PRAGMA foreign_key_list('system_oauth_state')"
-    );
+    const foreignKeys = await client.execute("PRAGMA foreign_key_list('system_oauth_state')");
     expect(foreignKeys.rows).toHaveLength(0);
     const indexes = await client.execute(`
       SELECT name FROM sqlite_master
@@ -327,36 +305,30 @@ describe("archived SQLite schema migrations", () => {
     expect(indexes.rows).toHaveLength(1);
   });
 
-  it("creates a versioned SSO connection configuration without foreign keys", async () => {
+  it('creates a versioned SSO connection configuration without foreign keys', async () => {
     const client = createMemoryClient();
-    const migration = readMigration(
-      "./20260901_01_sso_connection_configuration.sql"
-    );
+    const migration = readMigration('./20260901_01_sso_connection_configuration.sql');
 
     expect(migration).not.toMatch(/\bFOREIGN\s+KEY\b/i);
     expect(migration).not.toMatch(/\bREFERENCES\b/i);
     await executeSqlFile(client, migration);
 
-    const columns = await client.execute(
-      "PRAGMA table_info('system_sso_connection')"
-    );
+    const columns = await client.execute("PRAGMA table_info('system_sso_connection')");
     expect(columns.rows.map((row) => String(row.name))).toEqual([
-      "id",
-      "issuer",
-      "client_id",
-      "audience",
-      "allowed_tenant_id",
-      "redirect_uris_json",
-      "status",
-      "config_version",
-      "last_tested_at_utc",
-      "updated_by_user_id",
-      "create_time_utc",
-      "update_time_utc",
+      'id',
+      'issuer',
+      'client_id',
+      'audience',
+      'allowed_tenant_id',
+      'redirect_uris_json',
+      'status',
+      'config_version',
+      'last_tested_at_utc',
+      'updated_by_user_id',
+      'create_time_utc',
+      'update_time_utc',
     ]);
-    const foreignKeys = await client.execute(
-      "PRAGMA foreign_key_list('system_sso_connection')"
-    );
+    const foreignKeys = await client.execute("PRAGMA foreign_key_list('system_sso_connection')");
     expect(foreignKeys.rows).toHaveLength(0);
 
     await client.execute(`
@@ -377,18 +349,14 @@ describe("archived SQLite schema migrations", () => {
           'other', 'https://sso.example.com', 'hodor', 'urn:hodor', 'tenant-1',
           '[]', 'ready', 1, 1
         )
-      `)
+      `),
     ).rejects.toThrow();
   });
 
-  it("creates a versioned authorization connection without foreign keys", async () => {
+  it('creates a versioned authorization connection without foreign keys', async () => {
     const client = createMemoryClient();
-    const migration = readMigration(
-      "./20260901_02_authorization_connection_configuration.sql"
-    );
-    const accessMigration = readMigration(
-      "./20260901_03_authorization_access_credentials.sql"
-    );
+    const migration = readMigration('./20260901_02_authorization_connection_configuration.sql');
+    const accessMigration = readMigration('./20260901_03_authorization_access_credentials.sql');
 
     expect(migration).not.toMatch(/\bFOREIGN\s+KEY\b/i);
     expect(migration).not.toMatch(/\bREFERENCES\b/i);
@@ -397,27 +365,25 @@ describe("archived SQLite schema migrations", () => {
     await executeSqlFile(client, migration);
     await executeSqlFile(client, accessMigration);
 
-    const columns = await client.execute(
-      "PRAGMA table_info('system_authorization_connection')"
-    );
+    const columns = await client.execute("PRAGMA table_info('system_authorization_connection')");
     expect(columns.rows.map((row) => String(row.name))).toEqual([
-      "id",
-      "issuer",
-      "authorization_base_url",
-      "audience",
-      "client_id",
-      "encrypted_client_secret",
-      "status",
-      "config_version",
-      "last_tested_at_utc",
-      "updated_by_user_id",
-      "create_time_utc",
-      "update_time_utc",
-      "cloudflare_access_client_id",
-      "encrypted_cloudflare_access_client_secret",
+      'id',
+      'issuer',
+      'authorization_base_url',
+      'audience',
+      'client_id',
+      'encrypted_client_secret',
+      'status',
+      'config_version',
+      'last_tested_at_utc',
+      'updated_by_user_id',
+      'create_time_utc',
+      'update_time_utc',
+      'cloudflare_access_client_id',
+      'encrypted_cloudflare_access_client_secret',
     ]);
     const foreignKeys = await client.execute(
-      "PRAGMA foreign_key_list('system_authorization_connection')"
+      "PRAGMA foreign_key_list('system_authorization_connection')",
     );
     expect(foreignKeys.rows).toHaveLength(0);
 
@@ -445,16 +411,13 @@ describe("archived SQLite schema migrations", () => {
           'https://one.example.com/authorization/api/v1', 'hodor-service',
           'ciphertext', 'ready', 1, 1, 1
         )
-      `)
+      `),
     ).rejects.toThrow();
   });
 
-  it("creates immutable client release, environment revision, and deployment tables", async () => {
+  it('creates immutable client release, environment revision, and deployment tables', async () => {
     const client = createMemoryClient();
-    await executeSqlFile(
-      client,
-      readMigration("./20260814_01_mobile_client_deployment.sql")
-    );
+    await executeSqlFile(client, readMigration('./20260814_01_mobile_client_deployment.sql'));
 
     const objects = await client.execute(`
       SELECT name FROM sqlite_master
@@ -463,20 +426,20 @@ describe("archived SQLite schema migrations", () => {
     const names = new Set(objects.rows.map((item) => String(item.name)));
     expect(names).toEqual(
       new Set([
-        "admin_mobile_client_release",
-        "admin_mobile_client_release_version_unique",
-        "admin_mobile_client_release_digest_unique",
-        "admin_mobile_client_release_status_idx",
-        "admin_mobile_client_environment",
-        "admin_mobile_client_environment_name_unique",
-        "admin_mobile_client_environment_revision",
-        "admin_mobile_client_env_revision_unique",
-        "admin_mobile_client_deployment",
-        "admin_mobile_client_deployment_id_unique",
-        "admin_mobile_client_deployment_active_device_unique",
-        "admin_mobile_client_deployment_device_time_idx",
-        "admin_mobile_client_deployment_phase_idx",
-      ])
+        'admin_mobile_client_release',
+        'admin_mobile_client_release_version_unique',
+        'admin_mobile_client_release_digest_unique',
+        'admin_mobile_client_release_status_idx',
+        'admin_mobile_client_environment',
+        'admin_mobile_client_environment_name_unique',
+        'admin_mobile_client_environment_revision',
+        'admin_mobile_client_env_revision_unique',
+        'admin_mobile_client_deployment',
+        'admin_mobile_client_deployment_id_unique',
+        'admin_mobile_client_deployment_active_device_unique',
+        'admin_mobile_client_deployment_device_time_idx',
+        'admin_mobile_client_deployment_phase_idx',
+      ]),
     );
 
     await client.execute(`
@@ -503,11 +466,11 @@ describe("archived SQLite schema migrations", () => {
           'v1.2.3', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 1,
           'production', 1, 'GRACEFUL', 900000, 'PENDING', 1, 1
         )
-      `)
+      `),
     ).rejects.toThrow();
   });
 
-  it("adds mobile client control-plane permissions idempotently", async () => {
+  it('adds mobile client control-plane permissions idempotently', async () => {
     const client = createMemoryClient();
     await client.execute(`
       CREATE TABLE system_permission (
@@ -522,9 +485,7 @@ describe("archived SQLite schema migrations", () => {
         creator_id INTEGER NOT NULL
       )
     `);
-    const migration = readMigration(
-      "./20260822_01_mobile_client_permissions.sql"
-    );
+    const migration = readMigration('./20260822_01_mobile_client_permissions.sql');
     await executeSqlFile(client, migration);
     await executeSqlFile(client, migration);
 
@@ -534,16 +495,16 @@ describe("archived SQLite schema migrations", () => {
       ORDER BY code
     `);
     expect(rows.rows.map((row) => String(row.code))).toEqual([
-      "admin.mobile.client_deployment:dispatch",
-      "admin.mobile.client_deployment:read",
-      "admin.mobile.client_environment:dispatch",
-      "admin.mobile.client_environment:read",
-      "admin.mobile.client_release:dispatch",
-      "admin.mobile.client_release:read",
+      'admin.mobile.client_deployment:dispatch',
+      'admin.mobile.client_deployment:read',
+      'admin.mobile.client_environment:dispatch',
+      'admin.mobile.client_environment:read',
+      'admin.mobile.client_release:dispatch',
+      'admin.mobile.client_release:read',
     ]);
   });
 
-  it("creates per-device network routing state and permissions idempotently", async () => {
+  it('creates per-device network routing state and permissions idempotently', async () => {
     const client = createMemoryClient();
     await client.execute(`
       CREATE TABLE system_permission (
@@ -558,12 +519,9 @@ describe("archived SQLite schema migrations", () => {
         creator_id INTEGER NOT NULL
       )
     `);
-    await executeSqlFile(
-      client,
-      readMigration("./20260822_02_mobile_network_routing.sql")
-    );
+    await executeSqlFile(client, readMigration('./20260822_02_mobile_network_routing.sql'));
     const permissionMigration = readMigration(
-      "./20260822_03_mobile_network_routing_permissions.sql"
+      './20260822_03_mobile_network_routing_permissions.sql',
     );
     await executeSqlFile(client, permissionMigration);
     await executeSqlFile(client, permissionMigration);
@@ -574,11 +532,11 @@ describe("archived SQLite schema migrations", () => {
     `);
     expect(new Set(objects.rows.map((row) => String(row.name)))).toEqual(
       new Set([
-        "admin_mobile_network_routing",
-        "admin_mobile_network_routing_client_unique",
-        "admin_mobile_network_routing_active_task_unique",
-        "admin_mobile_network_routing_state_idx",
-      ])
+        'admin_mobile_network_routing',
+        'admin_mobile_network_routing_client_unique',
+        'admin_mobile_network_routing_active_task_unique',
+        'admin_mobile_network_routing_state_idx',
+      ]),
     );
     const permissions = await client.execute(`
       SELECT code FROM system_permission
@@ -586,12 +544,12 @@ describe("archived SQLite schema migrations", () => {
       ORDER BY code
     `);
     expect(permissions.rows.map((row) => String(row.code))).toEqual([
-      "admin.mobile.network_routing:edit",
-      "admin.mobile.network_routing:read",
+      'admin.mobile.network_routing:edit',
+      'admin.mobile.network_routing:read',
     ]);
   });
 
-  it("creates Webhook config and seeds the Treasury task idempotently", async () => {
+  it('creates Webhook config and seeds the Treasury task idempotently', async () => {
     const client = createMemoryClient();
     await client.execute(`
       CREATE TABLE maintenance_api_task (
@@ -621,23 +579,23 @@ describe("archived SQLite schema migrations", () => {
       )
     `);
 
-    const migration = readMigration("./20260823_01_webhook_config.sql");
+    const migration = readMigration('./20260823_01_webhook_config.sql');
     await executeSqlFile(client, migration);
     await executeSqlFile(client, migration);
 
     const webhookTable = await client.execute(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'base_webhook_config'"
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'base_webhook_config'",
     );
     expect(webhookTable.rows).toHaveLength(1);
     const tasks = await client.execute(
-      "SELECT task_key FROM maintenance_api_task WHERE task_key = 'us_treasury_30y_yield'"
+      "SELECT task_key FROM maintenance_api_task WHERE task_key = 'us_treasury_30y_yield'",
     );
     const jobs = await client.execute(
-      "SELECT job_key, cron_expression FROM system_cron_job WHERE job_key = 'us_treasury_30y_yield'"
+      "SELECT job_key, cron_expression FROM system_cron_job WHERE job_key = 'us_treasury_30y_yield'",
     );
     expect(tasks.rows).toHaveLength(1);
     expect(jobs.rows).toMatchObject([
-      { job_key: "us_treasury_30y_yield", cron_expression: "0 1 * * *" },
+      { job_key: 'us_treasury_30y_yield', cron_expression: '0 1 * * *' },
     ]);
   });
 });

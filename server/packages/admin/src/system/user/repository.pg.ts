@@ -1,10 +1,7 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { userTable } from "./schema.pg";
-import { type UserPOLike } from "./model";
+import { userTable } from './schema.pg';
+import { type UserPOLike } from './model';
 import {
   asc,
   count,
@@ -17,22 +14,19 @@ import {
   sql,
   type SQL,
   type InferInsertModel,
-} from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
-import { activeDepartmentReference } from "../department/reference-guards";
-import { activeRoleIds } from "../role/reference-guards";
-import { RoleDeletionError } from "../role/errors";
-import { DepartmentDeletionError } from "../department/errors";
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
-import {
-  postgresJsonArrayIsPositiveIds,
-  postgresSafeInteger,
-} from "@hodor/core/db/postgresql/sql";
-import type { UserProfile } from "@hodor/core/types/app";
-import { departmentTable } from "../department/schema.pg";
-import { roleTable } from "../role/schema.pg";
-import type { AuthorizationRole } from "../role/repository";
-import { regionTable } from "../../i18n/region/schema.pg";
+} from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
+import { activeDepartmentReference } from '../department/reference-guards';
+import { activeRoleIds } from '../role/reference-guards';
+import { RoleDeletionError } from '../role/errors';
+import { DepartmentDeletionError } from '../department/errors';
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
+import { postgresJsonArrayIsPositiveIds, postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
+import type { UserProfile } from '@hodor/core/types/app';
+import { departmentTable } from '../department/schema.pg';
+import { roleTable } from '../role/schema.pg';
+import type { AuthorizationRole } from '../role/repository';
+import { regionTable } from '../../i18n/region/schema.pg';
 
 /** Read account details and effective role metadata from the same PG snapshot. */
 export async function getPostgresAuthIdentity(id: number): Promise<{
@@ -70,25 +64,21 @@ export async function getPostgresAuthIdentity(id: number): Promise<{
         and(
           eq(roleTable.isDeleted, false),
           postgresJsonArrayIsPositiveIds(sql`${userTable.roleIdArr}`),
-          sql`${userTable.roleIdArr} @> jsonb_build_array(${roleTable.id})`
-        )
+          sql`${userTable.roleIdArr} @> jsonb_build_array(${roleTable.id})`,
+        ),
       )
       .leftJoin(
         departmentTable,
-        and(
-          eq(departmentTable.id, userTable.departmentId),
-          eq(departmentTable.isDeleted, false)
-        )
+        and(eq(departmentTable.id, userTable.departmentId), eq(departmentTable.isDeleted, false)),
       )
       .leftJoin(regionTable, eq(regionTable.id, userTable.regionId))
       .where(eq(userTable.id, id))
-      .orderBy(asc(roleTable.id))
+      .orderBy(asc(roleTable.id)),
   );
   if (!rows.length) return null;
 
-  const { departmentId, departmentName, regionId, regionLabel, role, ...user } =
-    rows[0];
-  const roleArr: UserProfile["roleArr"] = [];
+  const { departmentId, departmentName, regionId, regionLabel, role, ...user } = rows[0];
+  const roleArr: UserProfile['roleArr'] = [];
   const authorizationRoles: AuthorizationRole[] = [];
   for (const { role } of rows) {
     if (!role) continue;
@@ -100,29 +90,20 @@ export async function getPostgresAuthIdentity(id: number): Promise<{
     profile: {
       ...user,
       departmentObj:
-        departmentId === null
-          ? null
-          : { value: departmentId, label: departmentName ?? "" },
+        departmentId === null ? null : { value: departmentId, label: departmentName ?? '' },
       regionObj:
-        regionId === null || regionLabel === null
-          ? null
-          : { value: regionId, label: regionLabel },
+        regionId === null || regionLabel === null ? null : { value: regionId, label: regionLabel },
       roleArr,
     },
     authorizationRoles,
   };
 }
 
-export const buildWhereCondition = (condition?: {
-  keyword?: string;
-  isEnabled?: boolean;
-}) => {
+export const buildWhereCondition = (condition?: { keyword?: string; isEnabled?: boolean }) => {
   const { keyword, isEnabled } = condition || {};
   const conditions: SQL<unknown>[] = [];
   if (hasValue(keyword)) {
-    conditions.push(
-      or(like(userTable.username, `%${keyword}%`)) as SQL<unknown>
-    );
+    conditions.push(or(like(userTable.username, `%${keyword}%`)) as SQL<unknown>);
   }
   if (isEnabled !== undefined) {
     conditions.push(eq(userTable.isEnabled, isEnabled));
@@ -146,20 +127,13 @@ export class UserRepository {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
-        const {
-          keyword,
-          isEnabled,
-          orderBy = "id",
-          descend = true,
-          pageNo,
-          pageSize,
-        } = params;
+        const { keyword, isEnabled, orderBy = 'id', descend = true, pageNo, pageSize } = params;
         const offset = (pageNo - 1) * pageSize;
         const orderField = userTable[orderBy] || userTable.id;
 
         // 查询总数
         const countResult = await db
-          .select({ total: count(userTable.id).as("total") })
+          .select({ total: count(userTable.id).as('total') })
           .from(userTable)
           .where(buildWhereCondition({ keyword, isEnabled }));
         const total = countResult[0]?.total || 0;
@@ -179,7 +153,7 @@ export class UserRepository {
 
         return { total, list: rows };
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -192,7 +166,7 @@ export class UserRepository {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
-        const { keyword, isEnabled, orderBy = "id", descend = true } = params;
+        const { keyword, isEnabled, orderBy = 'id', descend = true } = params;
         const orderField = userTable[orderBy] || userTable.id;
         const maxLimit = 10000;
 
@@ -213,7 +187,7 @@ export class UserRepository {
 
         return rows;
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -221,14 +195,10 @@ export class UserRepository {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
-        const rows = await db
-          .select()
-          .from(userTable)
-          .where(eq(userTable.id, id))
-          .limit(1);
+        const rows = await db.select().from(userTable).where(eq(userTable.id, id)).limit(1);
         return rows[0] || null;
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -243,14 +213,11 @@ export class UserRepository {
           .limit(1);
         return rows[0] || null;
       },
-      { write: false }
+      { write: false },
     );
   }
 
-  async countDepartmentUsers(
-    departmentIds: number[],
-    isEnabled: boolean
-  ): Promise<number> {
+  async countDepartmentUsers(departmentIds: number[], isEnabled: boolean): Promise<number> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
@@ -259,14 +226,11 @@ export class UserRepository {
           .select({ count: count(userTable.id) })
           .from(userTable)
           .where(
-            and(
-              inArray(userTable.departmentId, departmentIds),
-              eq(userTable.isEnabled, isEnabled)
-            )
+            and(inArray(userTable.departmentId, departmentIds), eq(userTable.isEnabled, isEnabled)),
           );
         return result[0]?.count || 0;
       },
-      { write: false }
+      { write: false },
     );
   }
 
@@ -281,13 +245,11 @@ export class UserRepository {
           .limit(1);
         return rows[0]?.username || null;
       },
-      { write: false }
+      { write: false },
     );
   }
 
-  async getUserNameMapByIds(
-    userIds: number[]
-  ): Promise<Record<number, string>> {
+  async getUserNameMapByIds(userIds: number[]): Promise<Record<number, string>> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
@@ -302,15 +264,12 @@ export class UserRepository {
         });
         return map;
       },
-      { write: false }
+      { write: false },
     );
   }
 
   async onInsert(
-    data: Omit<
-      InferInsertModel<typeof userTable>,
-      "id" | "createTimeUtc" | "updateTimeUtc"
-    >
+    data: Omit<InferInsertModel<typeof userTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>,
   ): Promise<number> {
     return withPostgresTransaction(
       async () => {
@@ -326,28 +285,25 @@ export class UserRepository {
           const {
             rows: [department],
           } = await db.execute<{ available: boolean }>(
-            sql`SELECT ${activeDepartmentReference(data.departmentId ?? null)} AS available`
+            sql`SELECT ${activeDepartmentReference(data.departmentId ?? null)} AS available`,
           );
           throw new BusinessError(
             department?.available
               ? RoleDeletionError.NOT_ACTIVE
-              : DepartmentDeletionError.REFERENCE_UNAVAILABLE
+              : DepartmentDeletionError.REFERENCE_UNAVAILABLE,
           );
         }
         return postgresSafeInteger(rows[0].id);
       },
-      { write: true }
+      { write: true },
     );
   }
 
   async onUpdate(
     id: number,
     data: Partial<
-      Omit<
-        InferInsertModel<typeof userTable>,
-        "id" | "createTimeUtc" | "updateTimeUtc"
-      >
-    >
+      Omit<InferInsertModel<typeof userTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>
+    >,
   ): Promise<number> {
     return withPostgresTransaction(
       async () => {
@@ -364,27 +320,25 @@ export class UserRepository {
               data.departmentId !== undefined
                 ? activeDepartmentReference(data.departmentId)
                 : undefined,
-              data.roleIdArr !== undefined
-                ? activeRoleIds(data.roleIdArr)
-                : undefined
-            )
+              data.roleIdArr !== undefined ? activeRoleIds(data.roleIdArr) : undefined,
+            ),
           )
           .returning({ id: userTable.id });
         if (!res[0]) {
           const {
             rows: [department],
           } = await db.execute<{ available: boolean }>(
-            sql`SELECT ${activeDepartmentReference(data.departmentId ?? null)} AS available`
+            sql`SELECT ${activeDepartmentReference(data.departmentId ?? null)} AS available`,
           );
           throw new BusinessError(
             department?.available
               ? RoleDeletionError.NOT_ACTIVE
-              : DepartmentDeletionError.REFERENCE_UNAVAILABLE
+              : DepartmentDeletionError.REFERENCE_UNAVAILABLE,
           );
         }
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -398,7 +352,7 @@ export class UserRepository {
           .returning({ id: userTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 }

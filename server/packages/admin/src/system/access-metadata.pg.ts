@@ -1,10 +1,10 @@
-import { eq, sql, type SQL } from "drizzle-orm";
-import { withPostgresTransaction } from "@hodor/core/db/postgresql/runtime";
-import { postgresNowMilliseconds } from "@hodor/core/db/postgresql/sql";
-import { userTable } from "./user/schema.pg";
-import { roleTable } from "./role/schema.pg";
-import { apiTokenTable } from "./api-token/schema.pg";
-import { currentUserPermissionSql } from "./soft-delete-authorization.pg";
+import { eq, sql, type SQL } from 'drizzle-orm';
+import { withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { postgresNowMilliseconds } from '@hodor/core/db/postgresql/sql';
+import { userTable } from './user/schema.pg';
+import { roleTable } from './role/schema.pg';
+import { apiTokenTable } from './api-token/schema.pg';
+import { currentUserPermissionSql } from './soft-delete-authorization.pg';
 
 /** Legacy text JSON remains text; corrupt values grant no capabilities. */
 function permissionsArray() {

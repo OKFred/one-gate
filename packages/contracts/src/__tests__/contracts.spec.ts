@@ -108,7 +108,10 @@ describe('@hodor/contracts defaults & compilers', () => {
       ],
     };
     const reorderedCompiled = compileBackendSchemas(reorderedContract);
-    expect(reorderedCompiled.voProperties.note).toEqual({ nullable: true, type: ['string', 'null'] });
+    expect(reorderedCompiled.voProperties.note).toEqual({
+      nullable: true,
+      type: ['string', 'null'],
+    });
     expect(reorderedCompiled.deleteWithUndoReq?.required).toEqual(['id', 'expectedUpdateTimeUtc']);
   });
 

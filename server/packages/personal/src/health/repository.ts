@@ -1,13 +1,13 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg.js";
-import db from "@hodor/core/db";
-import { medicalRecordsTable, type MedicalRecordPOLike } from "./model.js";
-import { eq, like, or, and, count, desc, asc, type SQL } from "drizzle-orm";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg.js';
+import db from '@hodor/core/db';
+import { medicalRecordsTable, type MedicalRecordPOLike } from './model.js';
+import { eq, like, or, and, count, desc, asc, type SQL } from 'drizzle-orm';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
+} from '@hodor/core/middleware/errorHandler/businessError';
 function owned(creatorId: number) {
   if (!Number.isSafeInteger(creatorId) || creatorId <= 0)
     throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
@@ -15,16 +15,16 @@ function owned(creatorId: number) {
 }
 type EditableFields = Pick<
   MedicalRecordPOLike,
-  | "category"
-  | "title"
-  | "hospitalName"
-  | "doctorName"
-  | "visitDateUtc"
-  | "diagnosis"
-  | "prescription"
-  | "reportUrl"
-  | "cost"
-  | "remark"
+  | 'category'
+  | 'title'
+  | 'hospitalName'
+  | 'doctorName'
+  | 'visitDateUtc'
+  | 'diagnosis'
+  | 'prescription'
+  | 'reportUrl'
+  | 'cost'
+  | 'remark'
 >;
 export const healthRepository = {
   async findPage(params: {
@@ -36,13 +36,12 @@ export const healthRepository = {
     pageNo?: number;
     pageSize?: number;
   }) {
-    if (isPostgresBackend())
-      return postgresRepository.healthRepository.findPage(params);
+    if (isPostgresBackend()) return postgresRepository.healthRepository.findPage(params);
     const {
       keyword,
       category,
       creatorId,
-      orderBy = "visitDateUtc",
+      orderBy = 'visitDateUtc',
       descend = true,
       pageNo = 1,
       pageSize = 10,
@@ -58,8 +57,8 @@ export const healthRepository = {
           like(medicalRecordsTable.title, pattern),
           like(medicalRecordsTable.hospitalName, pattern),
           like(medicalRecordsTable.doctorName, pattern),
-          like(medicalRecordsTable.diagnosis, pattern)
-        )!
+          like(medicalRecordsTable.diagnosis, pattern),
+        )!,
       );
     }
     const whereClause = and(...conditions);
@@ -69,19 +68,13 @@ export const healthRepository = {
       .where(whereClause);
     const total = totalRow?.total || 0;
     const getHealthOrder = () => {
-      if (orderBy === "id")
-        return descend
-          ? desc(medicalRecordsTable.id)
-          : asc(medicalRecordsTable.id);
-      if (orderBy === "category")
-        return descend
-          ? desc(medicalRecordsTable.category)
-          : asc(medicalRecordsTable.category);
-      if (orderBy === "cost")
-        return descend
-          ? desc(medicalRecordsTable.cost)
-          : asc(medicalRecordsTable.cost);
-      if (orderBy === "createTimeUtc")
+      if (orderBy === 'id')
+        return descend ? desc(medicalRecordsTable.id) : asc(medicalRecordsTable.id);
+      if (orderBy === 'category')
+        return descend ? desc(medicalRecordsTable.category) : asc(medicalRecordsTable.category);
+      if (orderBy === 'cost')
+        return descend ? desc(medicalRecordsTable.cost) : asc(medicalRecordsTable.cost);
+      if (orderBy === 'createTimeUtc')
         return descend
           ? desc(medicalRecordsTable.createTimeUtc)
           : asc(medicalRecordsTable.createTimeUtc);
@@ -99,19 +92,15 @@ export const healthRepository = {
     return { total, list };
   },
   async findById(creatorId: number, id: number) {
-    if (isPostgresBackend())
-      return postgresRepository.healthRepository.findById(creatorId, id);
+    if (isPostgresBackend()) return postgresRepository.healthRepository.findById(creatorId, id);
     const [row] = await db
       .select()
       .from(medicalRecordsTable)
       .where(and(owned(creatorId), eq(medicalRecordsTable.id, id)));
     return row || null;
   },
-  async insert(
-    data: Omit<MedicalRecordPOLike, "id" | "createTimeUtc" | "updateTimeUtc">
-  ) {
-    if (isPostgresBackend())
-      return postgresRepository.healthRepository.insert(data);
+  async insert(data: Omit<MedicalRecordPOLike, 'id' | 'createTimeUtc' | 'updateTimeUtc'>) {
+    if (isPostgresBackend()) return postgresRepository.healthRepository.insert(data);
     owned(data.creatorId);
     const [result] = await db
       .insert(medicalRecordsTable)
@@ -125,11 +114,9 @@ export const healthRepository = {
   async update(
     creatorId: number,
     id: number,
-    data: Partial<EditableFields> &
-      Pick<MedicalRecordPOLike, "updaterId" | "updaterName">
+    data: Partial<EditableFields> & Pick<MedicalRecordPOLike, 'updaterId' | 'updaterName'>,
   ) {
-    if (isPostgresBackend())
-      return postgresRepository.healthRepository.update(creatorId, id, data);
+    if (isPostgresBackend()) return postgresRepository.healthRepository.update(creatorId, id, data);
     const [row] = await db
       .update(medicalRecordsTable)
       .set({
@@ -141,8 +128,7 @@ export const healthRepository = {
     return row?.id ?? null;
   },
   async delete(creatorId: number, id: number) {
-    if (isPostgresBackend())
-      return postgresRepository.healthRepository.delete(creatorId, id);
+    if (isPostgresBackend()) return postgresRepository.healthRepository.delete(creatorId, id);
     const [row] = await db
       .delete(medicalRecordsTable)
       .where(and(owned(creatorId), eq(medicalRecordsTable.id, id)))

@@ -1,22 +1,19 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
 
-import type { DeviceTaskResultPayload } from "../async-task/domain/task.js";
+import type { DeviceTaskResultPayload } from '../async-task/domain/task.js';
 import {
   DEFAULT_NETWORK_ROUTING_CONFIG,
   type NetworkRoutingConfig,
   type NetworkRoutingStatusEvent,
   type NetworkRoutingTarget,
-} from "./domain.js";
-import { mobileNetworkRoutingTable } from "./schema.pg.js";
-import { type MobileNetworkRouting } from "./model.js";
+} from './domain.js';
+import { mobileNetworkRoutingTable } from './schema.pg.js';
+import { type MobileNetworkRouting } from './model.js';
 
 export interface NetworkRoutingView extends Omit<
   MobileNetworkRouting,
-  "activeTaskClientId" | "lanCidrsJson" | "lanProbeUrlsJson" | "lastResultJson"
+  'activeTaskClientId' | 'lanCidrsJson' | 'lanProbeUrlsJson' | 'lastResultJson'
 > {
   lanCidrs: string[];
   lanProbeUrls: string[];
@@ -24,25 +21,22 @@ export interface NetworkRoutingView extends Omit<
 }
 
 function affected(result: unknown): boolean {
-  if (typeof result !== "object" || result === null) return false;
+  if (typeof result !== 'object' || result === null) return false;
   const record = result as Record<string, unknown>;
-  if (typeof record.rowCount === "number") return record.rowCount > 0;
-  if (typeof record.rowsAffected === "number") return record.rowsAffected > 0;
+  if (typeof record.rowCount === 'number') return record.rowCount > 0;
+  if (typeof record.rowsAffected === 'number') return record.rowsAffected > 0;
   const meta = record.meta;
-  return typeof meta === "object" &&
+  return typeof meta === 'object' &&
     meta !== null &&
-    typeof (meta as Record<string, unknown>).changes === "number"
+    typeof (meta as Record<string, unknown>).changes === 'number'
     ? Number((meta as Record<string, unknown>).changes) > 0
     : false;
 }
 
 function parseStringArray(value: string): string[] {
   const parsed: unknown = JSON.parse(value);
-  if (
-    !Array.isArray(parsed) ||
-    !parsed.every((item) => typeof item === "string")
-  ) {
-    throw new Error("Stored routing string array is invalid");
+  if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === 'string')) {
+    throw new Error('Stored routing string array is invalid');
   }
   return parsed;
 }
@@ -55,17 +49,13 @@ function view(row: MobileNetworkRouting): NetworkRoutingView {
     lastResultJson,
     ...rest
   } = row;
-  const parsedResult: unknown = lastResultJson
-    ? JSON.parse(lastResultJson)
-    : null;
+  const parsedResult: unknown = lastResultJson ? JSON.parse(lastResultJson) : null;
   return {
     ...rest,
     lanCidrs: parseStringArray(lanCidrsJson),
     lanProbeUrls: parseStringArray(lanProbeUrlsJson),
     lastResult:
-      typeof parsedResult === "object" &&
-      parsedResult !== null &&
-      !Array.isArray(parsedResult)
+      typeof parsedResult === 'object' && parsedResult !== null && !Array.isArray(parsedResult)
         ? (parsedResult as Record<string, unknown>)
         : null,
   };
@@ -85,10 +75,7 @@ export class NetworkRoutingRepository {
     }, {});
   }
 
-  async getOrCreate(
-    clientId: string,
-    actorId: number
-  ): Promise<NetworkRoutingView> {
+  async getOrCreate(clientId: string, actorId: number): Promise<NetworkRoutingView> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
@@ -100,33 +87,28 @@ export class NetworkRoutingRepository {
             activeTaskClientId: null,
             policyRevision: 1,
             generation: 0,
-            lanCidrsJson: JSON.stringify(
-              DEFAULT_NETWORK_ROUTING_CONFIG.lanCidrs
-            ),
-            lanProbeUrlsJson: JSON.stringify(
-              DEFAULT_NETWORK_ROUTING_CONFIG.lanProbeUrls
-            ),
+            lanCidrsJson: JSON.stringify(DEFAULT_NETWORK_ROUTING_CONFIG.lanCidrs),
+            lanProbeUrlsJson: JSON.stringify(DEFAULT_NETWORK_ROUTING_CONFIG.lanProbeUrls),
             internetProbeUrl: DEFAULT_NETWORK_ROUTING_CONFIG.internetProbeUrl,
             probeTimeoutMs: DEFAULT_NETWORK_ROUTING_CONFIG.probeTimeoutMs,
             desiredTarget: null,
             actualTarget: null,
-            state: "DISABLED",
+            state: 'DISABLED',
             creatorId: actorId,
           })
           .onConflictDoNothing({ target: mobileNetworkRoutingTable.clientId });
         const result = await this.get(clientId);
-        if (!result)
-          throw new Error("Failed to initialize network routing policy");
+        if (!result) throw new Error('Failed to initialize network routing policy');
         return result;
       },
-      { write: true }
+      { write: true },
     );
   }
 
   async updateConfig(
     clientId: string,
     config: NetworkRoutingConfig,
-    actorId: number
+    actorId: number,
   ): Promise<NetworkRoutingView | undefined> {
     return withPostgresTransaction(
       async () => {
@@ -146,19 +128,19 @@ export class NetworkRoutingRepository {
           .where(
             and(
               eq(mobileNetworkRoutingTable.clientId, clientId),
-              isNull(mobileNetworkRoutingTable.activeTaskClientId)
-            )
+              isNull(mobileNetworkRoutingTable.activeTaskClientId),
+            ),
           );
         return affected(result) ? this.get(clientId) : undefined;
       },
-      { write: true }
+      { write: true },
     );
   }
 
   async beginAction(
     clientId: string,
     target: NetworkRoutingTarget | null,
-    actorId: number
+    actorId: number,
   ): Promise<NetworkRoutingView | undefined> {
     return withPostgresTransaction(
       async () => {
@@ -170,7 +152,7 @@ export class NetworkRoutingRepository {
             activeTaskClientId: clientId,
             generation: sql`${mobileNetworkRoutingTable.generation} + 1`,
             desiredTarget: target,
-            state: "APPLYING",
+            state: 'APPLYING',
             lastTaskId: null,
             lastErrorCode: null,
             lastResultJson: null,
@@ -180,20 +162,16 @@ export class NetworkRoutingRepository {
           .where(
             and(
               eq(mobileNetworkRoutingTable.clientId, clientId),
-              isNull(mobileNetworkRoutingTable.activeTaskClientId)
-            )
+              isNull(mobileNetworkRoutingTable.activeTaskClientId),
+            ),
           );
         return affected(result) ? this.get(clientId) : undefined;
       },
-      { write: true }
+      { write: true },
     );
   }
 
-  async attachTask(
-    clientId: string,
-    generation: number,
-    taskId: string
-  ): Promise<void> {
+  async attachTask(clientId: string, generation: number, taskId: string): Promise<void> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
@@ -204,19 +182,15 @@ export class NetworkRoutingRepository {
           .where(
             and(
               eq(mobileNetworkRoutingTable.clientId, clientId),
-              eq(mobileNetworkRoutingTable.generation, generation)
-            )
+              eq(mobileNetworkRoutingTable.generation, generation),
+            ),
           );
       },
-      { write: true }
+      { write: true },
     );
   }
 
-  async failDispatch(
-    clientId: string,
-    generation: number,
-    code: string
-  ): Promise<void> {
+  async failDispatch(clientId: string, generation: number, code: string): Promise<void> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
@@ -225,18 +199,18 @@ export class NetworkRoutingRepository {
           .update(mobileNetworkRoutingTable)
           .set({
             activeTaskClientId: null,
-            state: "FAILED",
+            state: 'FAILED',
             lastErrorCode: code,
             updateTimeUtc: Date.now(),
           })
           .where(
             and(
               eq(mobileNetworkRoutingTable.clientId, clientId),
-              eq(mobileNetworkRoutingTable.generation, generation)
-            )
+              eq(mobileNetworkRoutingTable.generation, generation),
+            ),
           );
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -245,11 +219,7 @@ export class NetworkRoutingRepository {
       async () => {
         const db = getPostgresDb();
 
-        if (
-          typeof result.data !== "object" ||
-          result.data === null ||
-          Array.isArray(result.data)
-        )
+        if (typeof result.data !== 'object' || result.data === null || Array.isArray(result.data))
           return;
         const data = result.data as Record<string, unknown>;
         const generation = data.generation;
@@ -257,76 +227,65 @@ export class NetworkRoutingRepository {
         const current = await this.get(result.deviceId);
         if (!current || current.generation !== generation) return;
 
-        const isDisable = result.scriptId === "device.network.routing.disable";
-        const succeeded = result.status === "SUCCESS";
+        const isDisable = result.scriptId === 'device.network.routing.disable';
+        const succeeded = result.status === 'SUCCESS';
         const target =
-          data.target === "default" ||
-          data.target === "wifi" ||
-          data.target === "carrier"
+          data.target === 'default' || data.target === 'wifi' || data.target === 'carrier'
             ? data.target
             : current.desiredTarget;
         await db
           .update(mobileNetworkRoutingTable)
           .set({
             activeTaskClientId: null,
-            desiredTarget:
-              isDisable && succeeded ? null : current.desiredTarget,
-            actualTarget: succeeded
-              ? isDisable
-                ? null
-                : target
-              : current.actualTarget,
+            desiredTarget: isDisable && succeeded ? null : current.desiredTarget,
+            actualTarget: succeeded ? (isDisable ? null : target) : current.actualTarget,
             state: succeeded
               ? isDisable
-                ? "DISABLED"
-                : "ACTIVE"
-              : result.code === "NETWORK_ROUTING_ROLLBACK_FAILED"
-                ? "ROLLBACK_FAILED"
-                : "FAILED",
+                ? 'DISABLED'
+                : 'ACTIVE'
+              : result.code === 'NETWORK_ROUTING_ROLLBACK_FAILED'
+                ? 'ROLLBACK_FAILED'
+                : 'FAILED',
             lastTaskId: result.taskId,
             lastErrorCode: succeeded ? null : result.code,
             lastResultJson: JSON.stringify(data),
-            lastVerifiedTimeUtc: succeeded
-              ? result.finishedAt
-              : current.lastVerifiedTimeUtc,
+            lastVerifiedTimeUtc: succeeded ? result.finishedAt : current.lastVerifiedTimeUtc,
             updaterId: 0,
             updateTimeUtc: Date.now(),
           })
           .where(
             and(
               eq(mobileNetworkRoutingTable.clientId, result.deviceId),
-              eq(mobileNetworkRoutingTable.generation, Number(generation))
-            )
+              eq(mobileNetworkRoutingTable.generation, Number(generation)),
+            ),
           );
       },
-      { write: true }
+      { write: true },
     );
   }
 
   /** 仅在 generation 精确匹配时更新设备主动上报的运行状态。 */
-  async updateRuntimeStatus(
-    event: NetworkRoutingStatusEvent
-  ): Promise<boolean> {
+  async updateRuntimeStatus(event: NetworkRoutingStatusEvent): Promise<boolean> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
 
         const current = await this.get(event.deviceId);
         if (!current || current.generation !== event.generation) return false;
-        const healthy = event.state === "ACTIVE" || event.state === "DISABLED";
+        const healthy = event.state === 'ACTIVE' || event.state === 'DISABLED';
         const result = await db
           .update(mobileNetworkRoutingTable)
           .set({
             actualTarget:
-              event.state === "DISABLED"
+              event.state === 'DISABLED'
                 ? null
-                : event.state === "ACTIVE"
+                : event.state === 'ACTIVE'
                   ? event.target
                   : current.actualTarget || event.target,
             state: event.state,
             lastErrorCode: healthy ? null : event.code,
             lastVerifiedTimeUtc:
-              event.state === "ACTIVE"
+              event.state === 'ACTIVE'
                 ? (event.verifiedAt ?? event.timestamp)
                 : current.lastVerifiedTimeUtc,
             updaterId: 0,
@@ -335,12 +294,12 @@ export class NetworkRoutingRepository {
           .where(
             and(
               eq(mobileNetworkRoutingTable.clientId, event.deviceId),
-              eq(mobileNetworkRoutingTable.generation, event.generation)
-            )
+              eq(mobileNetworkRoutingTable.generation, event.generation),
+            ),
           );
         return affected(result);
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -356,12 +315,12 @@ export class NetworkRoutingRepository {
             eq(mobileNetworkRoutingTable.clientId, clientId),
             or(
               sql`${mobileNetworkRoutingTable.actualTarget} is not null`,
-              eq(mobileNetworkRoutingTable.state, "APPLYING"),
-              eq(mobileNetworkRoutingTable.state, "RECOVERING"),
-              eq(mobileNetworkRoutingTable.state, "DEGRADED"),
-              eq(mobileNetworkRoutingTable.state, "ROLLBACK_FAILED")
-            )
-          )
+              eq(mobileNetworkRoutingTable.state, 'APPLYING'),
+              eq(mobileNetworkRoutingTable.state, 'RECOVERING'),
+              eq(mobileNetworkRoutingTable.state, 'DEGRADED'),
+              eq(mobileNetworkRoutingTable.state, 'ROLLBACK_FAILED'),
+            ),
+          ),
         );
       return Boolean(row);
     }, {});

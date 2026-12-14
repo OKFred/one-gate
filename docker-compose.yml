@@ -10,12 +10,12 @@ services:
     init: true
     stop_grace_period: 6m
     expose:
-      - "8787"
+      - '8787'
     environment:
       NODE_ENV: production
       DATABASE_BACKEND: postgresql
       HOST: 0.0.0.0
-      PORT: "8787"
+      PORT: '8787'
       PG_SSL_CA_FILE: /run/secrets/postgresql-ca.pem
     volumes:
       - type: bind
@@ -35,9 +35,9 @@ services:
     healthcheck:
       test:
         [
-          "CMD",
-          "node",
-          "-e",
+          'CMD',
+          'node',
+          '-e',
           "fetch('http://127.0.0.1:8787/readyz',{redirect:'manual',signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))",
         ]
       interval: 30s
@@ -70,7 +70,7 @@ services:
     healthcheck:
       test:
         [
-          "CMD-SHELL",
+          'CMD-SHELL',
           'test "$$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 5 --header "Host: $$ONEGATE_PUBLIC_HOST" http://127.0.0.1/readyz)" = 200',
         ]
       interval: 30s

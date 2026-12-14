@@ -1,17 +1,17 @@
-import { sql, type SQL } from "drizzle-orm";
-import db from "@hodor/core/db/index";
-import type { AuthPrincipal, UserObj } from "@hodor/core/types/app";
-import { registry } from "@hodor/admin/common/registry";
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
-import { TenantError } from "./errors";
+import { sql, type SQL } from 'drizzle-orm';
+import db from '@hodor/core/db/index';
+import type { AuthPrincipal, UserObj } from '@hodor/core/types/app';
+import { registry } from '@hodor/admin/common/registry';
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
+import { TenantError } from './errors';
 import {
   getPostgresDb,
   isPostgresBackend,
   withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import { postgresActiveOwnerExists, postgresTenantGuard } from "./context.pg";
+} from '@hodor/core/db/postgresql/runtime';
+import { postgresActiveOwnerExists, postgresTenantGuard } from './context.pg';
 
-export type TenantCapability = "read" | "edit" | "manage";
+export type TenantCapability = 'read' | 'edit' | 'manage';
 export interface TenantContext {
   readonly tenantId: number;
   readonly principal: AuthPrincipal;
@@ -21,12 +21,8 @@ export interface TenantContext {
 }
 
 /** A disabled/deleted global owner freezes ordinary tenant access until platform recovery. */
-export function activeOwnerExists(
-  tenantId: number | SQL,
-  exceptUserId?: number
-): SQL {
-  if (isPostgresBackend())
-    return postgresActiveOwnerExists(tenantId, exceptUserId);
+export function activeOwnerExists(tenantId: number | SQL, exceptUserId?: number): SQL {
+  if (isPostgresBackend()) return postgresActiveOwnerExists(tenantId, exceptUserId);
   return sql`EXISTS (SELECT 1 FROM enterprise_tenant_member AS effective_owner
     WHERE effective_owner.tenant_id = ${tenantId} AND effective_owner.role = 'owner'
       AND effective_owner.is_enabled = 1
@@ -38,19 +34,19 @@ export function tenantGuard(context: TenantContext): SQL {
   if (isPostgresBackend()) return postgresTenantGuard(context);
   const { tenantId, principal, capability } = context;
   const permission =
-    capability === "read"
+    capability === 'read'
       ? sql``
-      : capability === "edit"
+      : capability === 'edit'
         ? sql`AND member.role IN ('owner','admin','editor')`
         : sql`AND member.role IN ('owner','admin')`;
   const subject =
-    principal.kind === "user"
+    principal.kind === 'user'
       ? sql`${registry.system.access.userActiveSql(principal.userId)}
         AND EXISTS (SELECT 1 FROM enterprise_tenant_member AS member
           WHERE member.tenant_id = ${tenantId} AND member.user_id = ${principal.userId}
             AND member.is_enabled = 1 ${permission})`
-      : capability === "read"
-        ? sql`${registry.system.access.tokenUsableSql(principal.tokenId, "enterprise.asset.mapping:read")}
+      : capability === 'read'
+        ? sql`${registry.system.access.tokenUsableSql(principal.tokenId, 'enterprise.asset.mapping:read')}
           AND EXISTS (SELECT 1 FROM enterprise_tenant_api_token_grant AS token_grant
             WHERE token_grant.tenant_id = ${tenantId} AND token_grant.token_id = ${principal.tokenId}
               AND token_grant.is_enabled = 1)`
@@ -60,10 +56,8 @@ export function tenantGuard(context: TenantContext): SQL {
       AND ${activeOwnerExists(tenantId)} AND ${subject})`;
 }
 
-export function requireHuman(
-  user: UserObj
-): Extract<AuthPrincipal, { kind: "user" }> {
-  if (user.principal?.kind !== "user" || user.principal.userId !== user.userId)
+export function requireHuman(user: UserObj): Extract<AuthPrincipal, { kind: 'user' }> {
+  if (user.principal?.kind !== 'user' || user.principal.userId !== user.userId)
     throw new BusinessError(TenantError.HUMAN_REQUIRED);
   return user.principal;
 }
@@ -72,7 +66,7 @@ export async function getTenantContext(
   tenantId: number,
   user: UserObj,
   capability: TenantCapability,
-  permissionCode?: string
+  permissionCode?: string,
 ): Promise<TenantContext> {
   const principal = requireHuman(user);
   const context: TenantContext = {
@@ -92,7 +86,7 @@ export async function getTenantContext(
     });
   }
   const [row] = await db.all<{ allowed: number }>(
-    sql`SELECT 1 AS allowed WHERE ${tenantGuard(context)} LIMIT 1`
+    sql`SELECT 1 AS allowed WHERE ${tenantGuard(context)} LIMIT 1`,
   );
   if (!row) throw new BusinessError(TenantError.NOT_VISIBLE);
   return context;
@@ -101,19 +95,16 @@ export async function getTenantContext(
 export async function getMappingContext(
   tenantId: number,
   user: UserObj,
-  permissionCode?: string
+  permissionCode?: string,
 ): Promise<TenantContext> {
-  if (
-    !user.principal ||
-    (user.principal.kind !== "user" && user.principal.kind !== "api_token")
-  )
+  if (!user.principal || (user.principal.kind !== 'user' && user.principal.kind !== 'api_token'))
     throw new BusinessError(TenantError.NOT_VISIBLE);
-  if (user.principal.kind === "user")
-    return getTenantContext(tenantId, user, "read", permissionCode);
+  if (user.principal.kind === 'user')
+    return getTenantContext(tenantId, user, 'read', permissionCode);
   const context: TenantContext = {
     tenantId,
     principal: user.principal,
-    capability: "read",
+    capability: 'read',
   };
   if (isPostgresBackend()) {
     return withPostgresTransaction(async () => {
@@ -126,7 +117,7 @@ export async function getMappingContext(
     });
   }
   const [row] = await db.all<{ allowed: number }>(
-    sql`SELECT 1 AS allowed WHERE ${tenantGuard(context)} LIMIT 1`
+    sql`SELECT 1 AS allowed WHERE ${tenantGuard(context)} LIMIT 1`,
   );
   if (!row) throw new BusinessError(TenantError.NOT_VISIBLE);
   return context;

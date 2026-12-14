@@ -1,23 +1,20 @@
-import type { FromSchema } from "json-schema-to-ts";
-import type { UserObj } from "@hodor/core/types/app";
-import { adminMobileAppVersionBackendSchemas } from "@hodor/contracts/resources";
-import {
-  buildPagedListResult,
-  createCrudApis,
-} from "@hodor/core/middleware/encapsulation/crud";
-import type { MobileAppVersionPOLike } from "./model";
-import { mobileAppVersionRepo } from "./repository";
+import type { FromSchema } from 'json-schema-to-ts';
+import type { UserObj } from '@hodor/core/types/app';
+import { adminMobileAppVersionBackendSchemas } from '@hodor/contracts/resources';
+import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import type { MobileAppVersionPOLike } from './model';
+import { mobileAppVersionRepo } from './repository';
 
 const S = adminMobileAppVersionBackendSchemas;
 
 const SORTABLE_FIELDS: ReadonlySet<keyof MobileAppVersionPOLike> = new Set([
-  "id",
-  "appId",
-  "versionName",
-  "versionCode",
-  "isForced",
-  "isEnabled",
-  "createTimeUtc",
+  'id',
+  'appId',
+  'versionName',
+  'versionCode',
+  'isForced',
+  'isEnabled',
+  'createTimeUtc',
 ]);
 
 function mapAppVersionRow(row: MobileAppVersionPOLike) {
@@ -39,14 +36,11 @@ function mapAppVersionRow(row: MobileAppVersionPOLike) {
 }
 
 // 列表 (分页)
-async function onList(
-  params: FromSchema<typeof S.listReq>
-): Promise<FromSchema<typeof S.listRes>> {
+async function onList(params: FromSchema<typeof S.listReq>): Promise<FromSchema<typeof S.listRes>> {
   const pageNo = params.pageNo ?? 1;
   const pageSize = params.pageSize ?? 10;
   const orderBy =
-    params.orderBy &&
-    SORTABLE_FIELDS.has(params.orderBy as keyof MobileAppVersionPOLike)
+    params.orderBy && SORTABLE_FIELDS.has(params.orderBy as keyof MobileAppVersionPOLike)
       ? (params.orderBy as keyof MobileAppVersionPOLike)
       : undefined;
 
@@ -60,27 +54,14 @@ async function onList(
     pageSize,
   });
 
-  return buildPagedListResult(
-    res.list.map(mapAppVersionRow),
-    res.total,
-    pageNo,
-    pageSize
-  );
+  return buildPagedListResult(res.list.map(mapAppVersionRow), res.total, pageNo, pageSize);
 }
 
 // 新增
-async function onAdd(
-  obj: FromSchema<typeof S.addReq>,
-  userObj: UserObj
-): Promise<number> {
-  const existing = await mobileAppVersionRepo.getByAppIdAndVersionCode(
-    obj.appId,
-    obj.versionCode
-  );
+async function onAdd(obj: FromSchema<typeof S.addReq>, userObj: UserObj): Promise<number> {
+  const existing = await mobileAppVersionRepo.getByAppIdAndVersionCode(obj.appId, obj.versionCode);
   if (existing) {
-    throw new Error(
-      `Version ${obj.versionCode} already exists for appId ${obj.appId}`
-    );
+    throw new Error(`Version ${obj.versionCode} already exists for appId ${obj.appId}`);
   }
   return await mobileAppVersionRepo.add({
     ...obj,
@@ -91,10 +72,7 @@ async function onAdd(
 }
 
 // 更新
-async function onUpdate(
-  params: FromSchema<typeof S.updateReq>,
-  userObj: UserObj
-): Promise<number> {
+async function onUpdate(params: FromSchema<typeof S.updateReq>, userObj: UserObj): Promise<number> {
   await mobileAppVersionRepo.update({
     ...params,
     updaterId: userObj.id,
@@ -103,11 +81,9 @@ async function onUpdate(
 }
 
 // 获取详情
-async function onGet(
-  params: FromSchema<typeof S.getReq>
-): Promise<FromSchema<typeof S.getRes>> {
+async function onGet(params: FromSchema<typeof S.getReq>): Promise<FromSchema<typeof S.getRes>> {
   const row = await mobileAppVersionRepo.getById(params.id);
-  if (!row) throw new Error("Version not found");
+  if (!row) throw new Error('Version not found');
   return mapAppVersionRow(row);
 }
 
@@ -118,9 +94,9 @@ async function onDelete(obj: FromSchema<typeof S.deleteReq>): Promise<number> {
 }
 
 export default createCrudApis(S, {
-  list: { summary: "获取应用版本列表", handler: onList },
-  add: { summary: "登记新版本", handler: onAdd },
-  update: { summary: "更新应用版本", handler: onUpdate },
-  get: { summary: "获取版本详情", handler: onGet },
-  delete: { summary: "删除应用版本", handler: onDelete },
+  list: { summary: '获取应用版本列表', handler: onList },
+  add: { summary: '登记新版本', handler: onAdd },
+  update: { summary: '更新应用版本', handler: onUpdate },
+  get: { summary: '获取版本详情', handler: onGet },
+  delete: { summary: '删除应用版本', handler: onDelete },
 });

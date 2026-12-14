@@ -1,8 +1,8 @@
-import { AsyncLocalStorage } from "node:async_hooks";
-import { sql } from "drizzle-orm";
-import type { PgDatabase } from "drizzle-orm/pg-core";
-import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
-import { getEnv } from "../../utils/env";
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { sql } from 'drizzle-orm';
+import type { PgDatabase } from 'drizzle-orm/pg-core';
+import type { NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
+import { getEnv } from '../../utils/env';
 
 export type PostgresDatabase = PgDatabase<NodePgQueryResultHKT>;
 type TransactionScope = {
@@ -23,12 +23,11 @@ const scopes = new AsyncLocalStorage<TransactionScope>();
 /** Scope a trusted authorization check to business work, without committing HTTP error responses. */
 export async function withPostgresWriteCheck<T>(
   check: () => Promise<void>,
-  operation: () => Promise<T>
+  operation: () => Promise<T>,
 ): Promise<T> {
   if (!isPostgresBackend()) return operation();
   const scope = scopes.getStore();
-  if (!scope || scope.lifetime.closed)
-    throw new Error("PostgreSQL database scope is missing");
+  if (!scope || scope.lifetime.closed) throw new Error('PostgreSQL database scope is missing');
   const previous = scope.writeCheck;
   return scopes.run(
     {
@@ -38,35 +37,31 @@ export async function withPostgresWriteCheck<T>(
         await check();
       },
     },
-    operation
+    operation,
   );
 }
 
 export function isPostgresBackend(): boolean {
   if (scopes.getStore()) return true;
-  const selected = getEnv("DATABASE_BACKEND");
-  if (!selected || selected === "sqlite" || selected === "d1") return false;
-  if (selected !== "postgresql")
-    throw new Error("Unsupported DATABASE_BACKEND configuration");
+  const selected = getEnv('DATABASE_BACKEND');
+  if (!selected || selected === 'sqlite' || selected === 'd1') return false;
+  if (selected !== 'postgresql') throw new Error('Unsupported DATABASE_BACKEND configuration');
   return true;
 }
 
 /** Schemas are application-owned identifiers, never arbitrary SQL or public data. */
 export function validatePostgresSchema(schema: string): string {
   if (!/^one_gate(?:_[a-z0-9_]+)?$/.test(schema) || schema.length > 63)
-    throw new Error(
-      "PG_SCHEMA must be one_gate or an application-owned one_gate_* schema"
-    );
+    throw new Error('PG_SCHEMA must be one_gate or an application-owned one_gate_* schema');
   return schema;
 }
 
 export async function withPostgresDatabase<T>(
   database: PostgresDatabase,
   schema: string,
-  operation: () => Promise<T>
+  operation: () => Promise<T>,
 ): Promise<T> {
-  if (scopes.getStore())
-    throw new Error("A PostgreSQL database scope is already active");
+  if (scopes.getStore()) throw new Error('A PostgreSQL database scope is already active');
   const scope: TransactionScope = {
     database,
     schema: validatePostgresSchema(schema),
@@ -79,8 +74,7 @@ export async function withPostgresDatabase<T>(
       return await operation();
     } finally {
       // Authentication and log hooks may register database work with waitUntil.
-      while (scope.lifetime.pending.size)
-        await Promise.allSettled([...scope.lifetime.pending]);
+      while (scope.lifetime.pending.size) await Promise.allSettled([...scope.lifetime.pending]);
       scope.lifetime.closed = true;
     }
   });
@@ -89,31 +83,27 @@ export async function withPostgresDatabase<T>(
 export function getPostgresDb(): PostgresDatabase {
   const scope = scopes.getStore();
   if (!scope?.transaction || scope.lifetime.closed)
-    throw new Error("PostgreSQL access requires an active transaction scope");
+    throw new Error('PostgreSQL access requires an active transaction scope');
   return scope.database;
 }
 
 export function getPostgresSchema(): string {
   const scope = scopes.getStore();
-  if (!scope || scope.lifetime.closed)
-    throw new Error("PostgreSQL database scope is missing");
+  if (!scope || scope.lifetime.closed) throw new Error('PostgreSQL database scope is missing');
   return scope.schema;
 }
 
 /** Every operation has a transaction-local search_path, including pooled reads. */
 export async function withPostgresTransaction<T>(
   operation: (database: PostgresDatabase) => Promise<T>,
-  options: { readonly write?: boolean } = {}
+  options: { readonly write?: boolean } = {},
 ): Promise<T> {
   const scope = scopes.getStore();
-  if (!scope || scope.lifetime.closed)
-    throw new Error("PostgreSQL database scope is missing");
+  if (!scope || scope.lifetime.closed) throw new Error('PostgreSQL database scope is missing');
   const write = options.write === true;
   if (scope.transaction) {
     if (write && !scope.write)
-      throw new Error(
-        "A read transaction cannot be upgraded to a write transaction"
-      );
+      throw new Error('A read transaction cannot be upgraded to a write transaction');
     return operation(scope.database);
   }
   const previous = scope.lifetime.queue;
@@ -130,22 +120,21 @@ export async function withPostgresTransaction<T>(
         await transaction.execute(
           sql`SELECT
             set_config('search_path', ${`"${scope.schema}", pg_catalog`}, true),
-            set_config('statement_timeout', '30s', true)`
+            set_config('statement_timeout', '30s', true)`,
         );
         if (write) {
           // Deliberately serialize first-release writes, including identity revocation.
           const guard = await transaction.execute<{ id: number }>(
-            sql`SELECT id FROM one_gate_write_guard WHERE id = 1 FOR UPDATE`
+            sql`SELECT id FROM one_gate_write_guard WHERE id = 1 FOR UPDATE`,
           );
-          if (guard.rows.length !== 1)
-            throw new Error("PostgreSQL write guard is not initialized");
+          if (guard.rows.length !== 1) throw new Error('PostgreSQL write guard is not initialized');
         }
         return scopes.run(
           { ...scope, database: transaction, transaction: true, write },
           async () => {
             if (write) await scope.writeCheck?.();
             return operation(transaction);
-          }
+          },
         );
       });
     } finally {

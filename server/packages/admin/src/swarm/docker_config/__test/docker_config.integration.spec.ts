@@ -1,14 +1,14 @@
-import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
-import db from "@hodor/core/db/index";
-import { setupTestDb, clearTestData } from "@hodor/core/db/testHelper";
-import swarmDockerConfigService from "../service";
-import type { UserObj } from "@hodor/core/types/app";
+import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
+import db from '@hodor/core/db/index';
+import { setupTestDb, clearTestData } from '@hodor/core/db/testHelper';
+import swarmDockerConfigService from '../service';
+import type { UserObj } from '@hodor/core/types/app';
 
 // 静态导入 SQL 文件
-import swarmDockerConfigSql from "@hodor/core/db/sql/admin/base_sys_config.sql?raw";
+import swarmDockerConfigSql from '@hodor/core/db/sql/admin/base_sys_config.sql?raw';
 
 // 模拟 dockerClient 以防止网络调用与真实连接
-vi.mock("../../docker/client", () => {
+vi.mock('../../docker/client', () => {
   return {
     dockerClient: {
       reset: vi.fn(),
@@ -17,10 +17,10 @@ vi.mock("../../docker/client", () => {
   };
 });
 
-import { initAdminRegistry } from "../../../register";
+import { initAdminRegistry } from '../../../register';
 
-describe("Swarm Docker Config 模块集成测试", () => {
-  const testTables = ["base_sys_config"];
+describe('Swarm Docker Config 模块集成测试', () => {
+  const testTables = ['base_sys_config'];
   const userObj = { userId: 1 } as unknown as UserObj;
 
   beforeAll(async () => {
@@ -33,20 +33,20 @@ describe("Swarm Docker Config 模块集成测试", () => {
     await clearTestData(db, testTables);
   });
 
-  describe("Docker 配置 (CRUD & default排他)", () => {
-    it("全流程配置管理与默认值排他逻辑测试", async () => {
+  describe('Docker 配置 (CRUD & default排他)', () => {
+    it('全流程配置管理与默认值排他逻辑测试', async () => {
       // 1. Add first config as default
       const config1Id = await swarmDockerConfigService.add.service(
         {
-          name: "Docker Swarm Core",
-          host: "tcp://127.0.0.1:2375",
-          apiVersion: "v1.45",
+          name: 'Docker Swarm Core',
+          host: 'tcp://127.0.0.1:2375',
+          apiVersion: 'v1.45',
           tlsVerify: false,
           isEnabled: true,
           isDefault: true,
-          remark: "First swarm config",
+          remark: 'First swarm config',
         },
-        userObj
+        userObj,
       );
       expect(config1Id).toBeGreaterThan(0);
 
@@ -59,15 +59,15 @@ describe("Swarm Docker Config 模块集成测试", () => {
       // 2. Add second config as default (should clear first config's default)
       const config2Id = await swarmDockerConfigService.add.service(
         {
-          name: "Docker Swarm Backup",
-          host: "tcp://127.0.0.1:2376",
-          apiVersion: "v1.45",
+          name: 'Docker Swarm Backup',
+          host: 'tcp://127.0.0.1:2376',
+          apiVersion: 'v1.45',
           tlsVerify: false,
           isEnabled: true,
           isDefault: true,
-          remark: "Second swarm config",
+          remark: 'Second swarm config',
         },
-        userObj
+        userObj,
       );
       expect(config2Id).toBeGreaterThan(0);
 
@@ -85,10 +85,10 @@ describe("Swarm Docker Config 模块集成测试", () => {
       await swarmDockerConfigService.update.service(
         {
           id: config1Id!,
-          name: "Docker Swarm Core Updated",
+          name: 'Docker Swarm Core Updated',
           isDefault: true,
         },
-        userObj
+        userObj,
       );
 
       // Verify first is default again, second is NOT
@@ -99,7 +99,7 @@ describe("Swarm Docker Config 模块集成测试", () => {
         id: config2Id!,
       });
       expect(config1Updated?.isDefault).toBe(true);
-      expect(config1Updated?.name).toBe("Docker Swarm Core Updated");
+      expect(config1Updated?.name).toBe('Docker Swarm Core Updated');
       expect(config2Updated?.isDefault).toBe(false);
 
       // 4. Delete config1
@@ -108,34 +108,32 @@ describe("Swarm Docker Config 模块集成测试", () => {
       });
       expect(deletedId).toBe(config1Id);
 
-      await expect(
-        swarmDockerConfigService.get.service({ id: config1Id! })
-      ).rejects.toThrow();
+      await expect(swarmDockerConfigService.get.service({ id: config1Id! })).rejects.toThrow();
     });
 
-    it("列表查询分页与过滤测试", async () => {
+    it('列表查询分页与过滤测试', async () => {
       await swarmDockerConfigService.add.service(
         {
-          name: "Swarm A",
-          host: "tcp://10.0.0.1:2375",
-          apiVersion: "v1.45",
+          name: 'Swarm A',
+          host: 'tcp://10.0.0.1:2375',
+          apiVersion: 'v1.45',
           tlsVerify: false,
           isEnabled: true,
           isDefault: false,
         },
-        userObj
+        userObj,
       );
 
       await swarmDockerConfigService.add.service(
         {
-          name: "Swarm B",
-          host: "tcp://10.0.0.2:2375",
-          apiVersion: "v1.45",
+          name: 'Swarm B',
+          host: 'tcp://10.0.0.2:2375',
+          apiVersion: 'v1.45',
           tlsVerify: false,
           isEnabled: false,
           isDefault: false,
         },
-        userObj
+        userObj,
       );
 
       // listAll (不分页)
@@ -149,20 +147,20 @@ describe("Swarm Docker Config 模块集成测试", () => {
         pageSize: 10,
       });
       expect(pageResult.total).toBe(1);
-      expect(pageResult.list[0].name).toBe("Swarm A");
+      expect(pageResult.list[0].name).toBe('Swarm A');
     });
 
-    it("连通性验证接口测试", async () => {
+    it('连通性验证接口测试', async () => {
       const configId = await swarmDockerConfigService.add.service(
         {
-          name: "Swarm Connection Test",
-          host: "tcp://10.0.0.3:2375",
-          apiVersion: "v1.45",
+          name: 'Swarm Connection Test',
+          host: 'tcp://10.0.0.3:2375',
+          apiVersion: 'v1.45',
           tlsVerify: false,
           isEnabled: true,
           isDefault: false,
         },
-        userObj
+        userObj,
       );
 
       const verifyResult = await swarmDockerConfigService.verify.service({

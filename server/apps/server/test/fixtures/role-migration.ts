@@ -26,46 +26,46 @@ INSERT INTO system_role_permission VALUES (30,2,20,7,8,100,101);
 export const invalidRoleMigrationFixtures = [
   {
     sql: "UPDATE system_user SET role_id_arr='broken'",
-    issue: "user_role_arrays",
+    issue: 'user_role_arrays',
   },
-  { sql: "UPDATE system_user SET role_id_arr='{}'", issue: "user_role_arrays" },
+  { sql: "UPDATE system_user SET role_id_arr='{}'", issue: 'user_role_arrays' },
   {
     sql: "UPDATE system_user SET role_id_arr='null'",
-    issue: "user_role_arrays",
+    issue: 'user_role_arrays',
   },
-  { sql: `UPDATE system_user SET role_id_arr='["1"]'`, issue: "user_role_ids" },
-  { sql: "UPDATE system_user SET role_id_arr='[1.5]'", issue: "user_role_ids" },
-  { sql: "UPDATE system_user SET role_id_arr='[0]'", issue: "user_role_ids" },
+  { sql: `UPDATE system_user SET role_id_arr='["1"]'`, issue: 'user_role_ids' },
+  { sql: "UPDATE system_user SET role_id_arr='[1.5]'", issue: 'user_role_ids' },
+  { sql: "UPDATE system_user SET role_id_arr='[0]'", issue: 'user_role_ids' },
   {
     sql: "UPDATE system_user SET role_id_arr='[9007199254740992]'",
-    issue: "user_role_ids",
+    issue: 'user_role_ids',
   },
   {
     sql: "UPDATE system_user SET role_id_arr='[999]'",
-    issue: "user_role_orphans",
+    issue: 'user_role_orphans',
   },
   {
     sql: "UPDATE system_role SET custom_dept_ids='broken' WHERE id=2",
-    issue: "role_department_arrays",
+    issue: 'role_department_arrays',
   },
   {
     sql: "UPDATE system_role SET custom_dept_ids='{}' WHERE id=2",
-    issue: "role_department_arrays",
+    issue: 'role_department_arrays',
   },
   {
     sql: `UPDATE system_role SET custom_dept_ids='["7"]' WHERE id=2`,
-    issue: "role_department_ids",
+    issue: 'role_department_ids',
   },
   {
     sql: "UPDATE system_role SET custom_dept_ids='[-1]' WHERE id=2",
-    issue: "role_department_ids",
+    issue: 'role_department_ids',
   },
   {
     sql: "UPDATE system_role SET custom_dept_ids='[8]' WHERE id=2",
-    issue: "role_department_orphans",
+    issue: 'role_department_orphans',
   },
   {
-    sql: "UPDATE system_role_permission SET role_id=999",
-    issue: "role_permission_orphans",
+    sql: 'UPDATE system_role_permission SET role_id=999',
+    issue: 'role_permission_orphans',
   },
 ] as const;

@@ -2,13 +2,7 @@ import { axiosPlus } from '../../config';
 
 export type NetworkRoutingTarget = 'default' | 'wifi' | 'carrier';
 export type NetworkRoutingState =
-  | 'DISABLED'
-  | 'APPLYING'
-  | 'RECOVERING'
-  | 'ACTIVE'
-  | 'FAILED'
-  | 'ROLLBACK_FAILED'
-  | 'DEGRADED';
+  'DISABLED' | 'APPLYING' | 'RECOVERING' | 'ACTIVE' | 'FAILED' | 'ROLLBACK_FAILED' | 'DEGRADED';
 
 export interface NetworkRoutingView {
   id: number;

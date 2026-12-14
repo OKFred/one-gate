@@ -1,39 +1,21 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import {
-  eq,
-  and,
-  desc,
-  inArray,
-  like,
-  or,
-  ne,
-  not,
-  type SQL,
-} from "drizzle-orm";
-import type { UserObj } from "@hodor/core/types/app";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { eq, and, desc, inArray, like, or, ne, not, type SQL } from 'drizzle-orm';
+import type { UserObj } from '@hodor/core/types/app';
 
-import type { InferInsertModel } from "drizzle-orm";
+import type { InferInsertModel } from 'drizzle-orm';
 
-import { baseSysConfigTable } from "./schema.pg";
-import {
-  type BaseSysConfigInsertPOLike,
-  type BaseSysConfigPOLike,
-} from "./model";
+import { baseSysConfigTable } from './schema.pg';
+import { type BaseSysConfigInsertPOLike, type BaseSysConfigPOLike } from './model';
 
 // 杈呭姪宸ュ叿锛氭牴鎹?key 浠庣粨鏋滀腑鎵惧埌瀵瑰簲鐨?config
 export function pickConfig(
   configs: BaseSysConfigPOLike[],
-  key: string
+  key: string,
 ): BaseSysConfigPOLike | undefined {
   return configs.find((c) => c.configKey === key);
 }
 
-export async function findByNamespace(
-  namespace: string
-): Promise<BaseSysConfigPOLike[]> {
+export async function findByNamespace(namespace: string): Promise<BaseSysConfigPOLike[]> {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -43,13 +25,13 @@ export async function findByNamespace(
         .from(baseSysConfigTable)
         .where(and(...conditions));
     },
-    { write: false }
+    { write: false },
   );
 }
 
 export async function findByNamespaceAndKey(
   namespace: string,
-  key: string
+  key: string,
 ): Promise<BaseSysConfigPOLike | undefined> {
   return withPostgresTransaction(
     async () => {
@@ -65,12 +47,12 @@ export async function findByNamespaceAndKey(
         .limit(1);
       return result[0];
     },
-    { write: false }
+    { write: false },
   );
 }
 
 export async function findPrimaryByNamespace(
-  namespace: string
+  namespace: string,
 ): Promise<BaseSysConfigPOLike | undefined> {
   return withPostgresTransaction(
     async () => {
@@ -86,7 +68,7 @@ export async function findPrimaryByNamespace(
         .limit(1);
       return result[0];
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -99,7 +81,7 @@ export async function findNamespaces(): Promise<{ namespace: string }[]> {
         .from(baseSysConfigTable)
         .orderBy(baseSysConfigTable.namespace);
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -120,34 +102,23 @@ export async function findPage(params: {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
-      const {
-        pageNo,
-        pageSize,
-        namespace,
-        keyword,
-        isEnabled,
-        orderBy,
-        descend,
-      } = params;
+      const { pageNo, pageSize, namespace, keyword, isEnabled, orderBy, descend } = params;
 
       const conditions: SQL<unknown>[] = [];
 
-      if (namespace)
-        conditions.push(eq(baseSysConfigTable.namespace, namespace));
-      if (isEnabled !== undefined)
-        conditions.push(eq(baseSysConfigTable.isEnabled, isEnabled));
+      if (namespace) conditions.push(eq(baseSysConfigTable.namespace, namespace));
+      if (isEnabled !== undefined) conditions.push(eq(baseSysConfigTable.isEnabled, isEnabled));
 
       if (keyword) {
         conditions.push(
           or(
             like(baseSysConfigTable.namespace, `%${keyword}%`),
-            like(baseSysConfigTable.configKey, `%${keyword}%`)
-          )!
+            like(baseSysConfigTable.configKey, `%${keyword}%`),
+          )!,
         );
       }
 
-      const whereClause =
-        conditions.length > 0 ? and(...conditions) : undefined;
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
       const orderByClause = orderBy
         ? descend
@@ -175,13 +146,11 @@ export async function findPage(params: {
         list,
       };
     },
-    { write: false }
+    { write: false },
   );
 }
 
-export async function findById(
-  id: number
-): Promise<BaseSysConfigPOLike | undefined> {
+export async function findById(id: number): Promise<BaseSysConfigPOLike | undefined> {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -192,15 +161,11 @@ export async function findById(
         .limit(1);
       return result[0];
     },
-    { write: false }
+    { write: false },
   );
 }
 
-export async function findIdByCondition(
-  namespace: string,
-  configKey: string,
-  excludeId?: number
-) {
+export async function findIdByCondition(namespace: string, configKey: string, excludeId?: number) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -211,21 +176,17 @@ export async function findIdByCondition(
           and(
             eq(baseSysConfigTable.namespace, namespace),
             eq(baseSysConfigTable.configKey, configKey),
-            excludeId !== undefined
-              ? ne(baseSysConfigTable.id, excludeId)
-              : undefined
-          )
+            excludeId !== undefined ? ne(baseSysConfigTable.id, excludeId) : undefined,
+          ),
         )
         .limit(1);
       return records[0]?.id || null;
     },
-    { write: false }
+    { write: false },
   );
 }
 
-export async function onInsert(
-  data: InferInsertModel<typeof baseSysConfigTable>
-) {
+export async function onInsert(data: InferInsertModel<typeof baseSysConfigTable>) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -235,13 +196,13 @@ export async function onInsert(
         .returning({ id: baseSysConfigTable.id });
       return result[0]?.id || null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof baseSysConfigTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof baseSysConfigTable>, 'id'>>,
 ) {
   return withPostgresTransaction(
     async () => {
@@ -253,7 +214,7 @@ export async function onUpdate(
         .returning({ id: baseSysConfigTable.id });
       return result[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -267,7 +228,7 @@ export async function onDelete(id: number) {
         .returning({ id: baseSysConfigTable.id });
       return result[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -275,24 +236,20 @@ export async function resetPrimaryFlags(namespace: string, excludeId?: number) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
-      const updateQuery = db
-        .update(baseSysConfigTable)
-        .set({ isPrimary: false });
-      const conditions: SQL<unknown>[] = [
-        eq(baseSysConfigTable.namespace, namespace),
-      ];
+      const updateQuery = db.update(baseSysConfigTable).set({ isPrimary: false });
+      const conditions: SQL<unknown>[] = [eq(baseSysConfigTable.namespace, namespace)];
       if (excludeId !== undefined) {
         conditions.push(not(eq(baseSysConfigTable.id, excludeId)));
       }
       await updateQuery.where(and(...conditions));
     },
-    { write: true }
+    { write: true },
   );
 }
 
 export async function insert(
-  data: Omit<BaseSysConfigInsertPOLike, "creatorId" | "createTimeUtc">,
-  userObj: UserObj
+  data: Omit<BaseSysConfigInsertPOLike, 'creatorId' | 'createTimeUtc'>,
+  userObj: UserObj,
 ): Promise<number> {
   return withPostgresTransaction(
     async () => {
@@ -303,20 +260,17 @@ export async function insert(
         createTimeUtc: Date.now(),
       };
 
-      const result = await db
-        .insert(baseSysConfigTable)
-        .values(insertData)
-        .returning();
+      const result = await db.insert(baseSysConfigTable).values(insertData).returning();
       return result[0].id;
     },
-    { write: true }
+    { write: true },
   );
 }
 
 export async function updateById(
   id: number,
-  data: Partial<Omit<BaseSysConfigInsertPOLike, "creatorId" | "createTimeUtc">>,
-  userObj: UserObj
+  data: Partial<Omit<BaseSysConfigInsertPOLike, 'creatorId' | 'createTimeUtc'>>,
+  userObj: UserObj,
 ): Promise<number> {
   return withPostgresTransaction(
     async () => {
@@ -327,14 +281,11 @@ export async function updateById(
         updateTimeUtc: Date.now(),
       };
 
-      await db
-        .update(baseSysConfigTable)
-        .set(updateData)
-        .where(eq(baseSysConfigTable.id, id));
+      await db.update(baseSysConfigTable).set(updateData).where(eq(baseSysConfigTable.id, id));
 
       return id;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -342,11 +293,9 @@ export async function deleteByIds(ids: number[]): Promise<number> {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
-      const result = await db
-        .delete(baseSysConfigTable)
-        .where(inArray(baseSysConfigTable.id, ids));
+      const result = await db.delete(baseSysConfigTable).where(inArray(baseSysConfigTable.id, ids));
       return result.rowCount ?? 0;
     },
-    { write: true }
+    { write: true },
   );
 }

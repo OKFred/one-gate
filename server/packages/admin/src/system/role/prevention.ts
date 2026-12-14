@@ -1,16 +1,16 @@
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
-import { SUPER_ADMIN_ROLE_ID } from "@hodor/core/db/init";
-import { utils as roleUtils } from "./service";
-import { DataScope } from "@hodor/core/types/dataScope";
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
+import { SUPER_ADMIN_ROLE_ID } from '@hodor/core/db/init';
+import { utils as roleUtils } from './service';
+import { DataScope } from '@hodor/core/types/dataScope';
 
 /**
  * 角色模块错误码映射
  * 必须同步在 src/db/initTranslation.ts 中补全翻译
  */
 export const ErrorCodes = {
-  SUPER_ADMIN_DELETE: "errorHandler.system.role.superAdminDeleteProhibited",
-  SUPER_ADMIN_UPDATE: "errorHandler.system.role.superAdminUpdateProhibited",
-  ROLE_NOT_EXIST: "errorHandler.roleNotExist",
+  SUPER_ADMIN_DELETE: 'errorHandler.system.role.superAdminDeleteProhibited',
+  SUPER_ADMIN_UPDATE: 'errorHandler.system.role.superAdminUpdateProhibited',
+  ROLE_NOT_EXIST: 'errorHandler.roleNotExist',
 } as const;
 
 /**
@@ -27,7 +27,7 @@ export const preventSuperAdminDelete = (id: number) => {
  */
 export const preventSuperAdminUpdate = (
   id: number,
-  params: { isEnabled?: boolean; dataScope?: string }
+  params: { isEnabled?: boolean; dataScope?: string },
 ) => {
   if (id === SUPER_ADMIN_ROLE_ID) {
     if (params.isEnabled === false) {

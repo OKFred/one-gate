@@ -1,15 +1,12 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import db from "@hodor/core/db/index";
-import { mailTemplateTable, type MailTemplatePOLike } from "./model";
-import { eq, and, or, like, asc, desc, count, type SQL } from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import db from '@hodor/core/db/index';
+import { mailTemplateTable, type MailTemplatePOLike } from './model';
+import { eq, and, or, like, asc, desc, count, type SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
-function buildWhereCondition(condition?: {
-  keyword?: string;
-  isEnabled?: boolean;
-}) {
+function buildWhereCondition(condition?: { keyword?: string; isEnabled?: boolean }) {
   const { keyword, isEnabled } = condition || {};
   const conditions: SQL<unknown>[] = [];
   if (hasValue(keyword)) {
@@ -17,8 +14,8 @@ function buildWhereCondition(condition?: {
       or(
         like(mailTemplateTable.name, `%${keyword}%`),
         like(mailTemplateTable.title, `%${keyword}%`),
-        like(mailTemplateTable.category, `%${keyword}%`)
-      ) as SQL<unknown>
+        like(mailTemplateTable.category, `%${keyword}%`),
+      ) as SQL<unknown>,
     );
   }
   if (isEnabled !== undefined) {
@@ -39,7 +36,7 @@ export async function findPageAll(params: {
 }) {
   if (isPostgresBackend()) return postgresRepository.findPageAll(params);
 
-  const { orderBy = "id", descend = true } = params;
+  const { orderBy = 'id', descend = true } = params;
   const orderField = mailTemplateTable[orderBy] || mailTemplateTable.id;
   const maxLimit = 10000;
   const rows = await db
@@ -72,13 +69,13 @@ export async function findPage(params: {
 }) {
   if (isPostgresBackend()) return postgresRepository.findPage(params);
 
-  const { pageNo, pageSize, orderBy = "id", descend = true } = params;
+  const { pageNo, pageSize, orderBy = 'id', descend = true } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField = mailTemplateTable[orderBy] || mailTemplateTable.id;
   const where = buildWhereCondition(params);
 
   const countResult = await db
-    .select({ total: count(mailTemplateTable.id).as("total") })
+    .select({ total: count(mailTemplateTable.id).as('total') })
     .from(mailTemplateTable)
     .where(where);
   const total = countResult[0]?.total || 0;
@@ -120,9 +117,7 @@ export async function findByName(name: string) {
   return rows[0] || null;
 }
 
-export async function onInsert(
-  data: InferInsertModel<typeof mailTemplateTable>
-) {
+export async function onInsert(data: InferInsertModel<typeof mailTemplateTable>) {
   if (isPostgresBackend()) return postgresRepository.onInsert(data);
 
   const result = await db
@@ -134,7 +129,7 @@ export async function onInsert(
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof mailTemplateTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof mailTemplateTable>, 'id'>>,
 ) {
   if (isPostgresBackend()) return postgresRepository.onUpdate(id, data);
 

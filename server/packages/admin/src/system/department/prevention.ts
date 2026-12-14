@@ -1,18 +1,18 @@
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import { utils as departmentUtils } from "./service";
-import { utils as userUtils } from "../user/service";
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import { utils as departmentUtils } from './service';
+import { utils as userUtils } from '../user/service';
 
 /**
  * 部门模块错误码映射
  * 必须同步在 src/db/initTranslation.ts 中补全翻译
  */
 export const ErrorCodes = {
-  SELF_PARENT: "errorHandler.department.selfParent",
-  DESCENDANT_PARENT: "errorHandler.department.descendantParent",
-  HAS_ENABLED_USER: "errorHandler.departmentHasEnabledUser",
-  HAS_CHILDREN: "errorHandler.hasChildren",
-  PERMISSION_DENIED: "errorHandler.permissionDenied",
+  SELF_PARENT: 'errorHandler.department.selfParent',
+  DESCENDANT_PARENT: 'errorHandler.department.descendantParent',
+  HAS_ENABLED_USER: 'errorHandler.departmentHasEnabledUser',
+  HAS_CHILDREN: 'errorHandler.hasChildren',
+  PERMISSION_DENIED: 'errorHandler.permissionDenied',
 } as const;
 
 /**
@@ -27,10 +27,7 @@ export const preventMissingParent = async (parentId: number | null) => {
 /**
  * 禁止将自身设为父部门
  */
-export const preventSelfParent = (
-  id: number,
-  parentId: number | null | undefined
-) => {
+export const preventSelfParent = (id: number, parentId: number | null | undefined) => {
   if (parentId === id) {
     throw new BusinessError(ErrorCodes.SELF_PARENT);
   }
@@ -39,10 +36,7 @@ export const preventSelfParent = (
 /**
  * 禁止将子孙部门设为父部门（防止产生环路）
  */
-export const preventCircularParent = async (
-  id: number,
-  parentId: number | null | undefined
-) => {
+export const preventCircularParent = async (id: number, parentId: number | null | undefined) => {
   if (!parentId) return;
   const descendants = await departmentUtils.getDescendantDepartments(id);
   if (descendants?.some((d) => d.id === parentId)) {
@@ -76,7 +70,7 @@ export const preventHasChildren = async (id: number) => {
 export const preventDisable = async (
   id: number,
   currentIsEnabled: boolean | null,
-  newIsEnabled: boolean | null | undefined
+  newIsEnabled: boolean | null | undefined,
 ) => {
   if (currentIsEnabled === true && newIsEnabled === false) {
     await preventHasEnabledUsers(id);

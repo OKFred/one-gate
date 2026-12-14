@@ -1,17 +1,14 @@
-import { AsyncLocalStorage } from "node:async_hooks";
-import { and, eq, gt, lte, sql } from "drizzle-orm";
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { and, eq, gt, lte, sql } from 'drizzle-orm';
 import {
   getPostgresDb,
   withPostgresTransaction,
   withPostgresWriteCheck,
-} from "../postgresql/runtime";
-import {
-  postgresNowMilliseconds,
-  postgresSafeInteger,
-} from "../postgresql/sql";
-import { backgroundLeaseTable as leases } from "./schema.pg";
+} from '../postgresql/runtime';
+import { postgresNowMilliseconds, postgresSafeInteger } from '../postgresql/sql';
+import { backgroundLeaseTable as leases } from './schema.pg';
 
-export type BackgroundRuntime = "worker" | "node";
+export type BackgroundRuntime = 'worker' | 'node';
 export interface BackgroundLease {
   readonly leaseKey: string;
   readonly owner: string;
@@ -24,14 +21,14 @@ const active = new AsyncLocalStorage<BackgroundLease>();
 
 export class BackgroundLeaseLostError extends Error {
   constructor() {
-    super("Background executor lease is no longer valid");
+    super('Background executor lease is no longer valid');
   }
 }
 
 export async function backgroundDatabaseTime(): Promise<number> {
   return withPostgresTransaction(async (db) => {
     const { rows } = await db.execute<{ now: unknown }>(
-      sql`SELECT ${postgresNowMilliseconds()} AS now`
+      sql`SELECT ${postgresNowMilliseconds()} AS now`,
     );
     return postgresSafeInteger(rows[0]?.now);
   });
@@ -39,13 +36,13 @@ export async function backgroundDatabaseTime(): Promise<number> {
 
 export async function claimBackgroundLease(
   runtime: BackgroundRuntime,
-  leaseKey: "maintenance" | "mqtt" = "maintenance"
+  leaseKey: 'maintenance' | 'mqtt' = 'maintenance',
 ): Promise<BackgroundLease | null> {
   const owner = crypto.randomUUID();
   return withPostgresTransaction(
     async (db) => {
       const { rows } = await db.execute<{ now: unknown }>(
-        sql`SELECT ${postgresNowMilliseconds()} AS now`
+        sql`SELECT ${postgresNowMilliseconds()} AS now`,
       );
       const now = postgresSafeInteger(rows[0]?.now);
       const [row] = await db
@@ -78,7 +75,7 @@ export async function claimBackgroundLease(
         });
       return row ?? null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -86,13 +83,11 @@ function identity(lease: BackgroundLease) {
   return and(
     eq(leases.leaseKey, lease.leaseKey),
     eq(leases.owner, lease.owner),
-    eq(leases.generation, lease.generation)
+    eq(leases.generation, lease.generation),
   );
 }
 
-export async function renewBackgroundLease(
-  lease: BackgroundLease
-): Promise<boolean> {
+export async function renewBackgroundLease(lease: BackgroundLease): Promise<boolean> {
   return withPostgresTransaction(
     async (db) => {
       const now = postgresNowMilliseconds();
@@ -102,52 +97,37 @@ export async function renewBackgroundLease(
           expiresAtUtc: sql`LEAST(${now} + ${BACKGROUND_LEASE_MS}, ${leases.deadlineAtUtc})`,
           updateTimeUtc: now,
         })
-        .where(
-          and(
-            identity(lease),
-            gt(leases.expiresAtUtc, now),
-            gt(leases.deadlineAtUtc, now)
-          )
-        )
+        .where(and(identity(lease), gt(leases.expiresAtUtc, now), gt(leases.deadlineAtUtc, now)))
         .returning({ leaseKey: leases.leaseKey });
       return rows.length === 1;
     },
-    { write: true }
+    { write: true },
   );
 }
 
-export async function releaseBackgroundLease(
-  lease: BackgroundLease
-): Promise<void> {
+export async function releaseBackgroundLease(lease: BackgroundLease): Promise<void> {
   await withPostgresTransaction(
     async (db) => {
       const now = postgresNowMilliseconds();
-      await db
-        .update(leases)
-        .set({ expiresAtUtc: now, updateTimeUtc: now })
-        .where(identity(lease));
+      await db.update(leases).set({ expiresAtUtc: now, updateTimeUtc: now }).where(identity(lease));
     },
-    { write: true }
+    { write: true },
   );
 }
 
 /** Runs inside the guarded write transaction, so reclaim cannot overtake the side effect. */
-export async function assertBackgroundLease(
-  lease: BackgroundLease
-): Promise<void> {
+export async function assertBackgroundLease(lease: BackgroundLease): Promise<void> {
   const rows = await getPostgresDb()
     .select({ leaseKey: leases.leaseKey })
     .from(leases)
-    .where(
-      and(identity(lease), gt(leases.expiresAtUtc, postgresNowMilliseconds()))
-    )
-    .for("update");
+    .where(and(identity(lease), gt(leases.expiresAtUtc, postgresNowMilliseconds())))
+    .for('update');
   if (rows.length !== 1) throw new BackgroundLeaseLostError();
 }
 
 export function requireBackgroundLease(): BackgroundLease {
   const lease = active.getStore();
-  if (!lease) throw new Error("A background executor lease is required");
+  if (!lease) throw new Error('A background executor lease is required');
   return lease;
 }
 
@@ -158,9 +138,9 @@ export async function checkBackgroundLease(): Promise<void> {
 
 export function withBackgroundLease<T>(
   lease: BackgroundLease,
-  operation: () => Promise<T>
+  operation: () => Promise<T>,
 ): Promise<T> {
   return active.run(lease, () =>
-    withPostgresWriteCheck(() => assertBackgroundLease(lease), operation)
+    withPostgresWriteCheck(() => assertBackgroundLease(lease), operation),
   );
 }

@@ -1,11 +1,7 @@
 import { useCallback, useRef, type MutableRefObject } from 'react';
 import { classifyApiFailure } from '@/api/config';
 import { showSnackbar } from '@/components/Notification';
-import {
-  captureAuthSession,
-  isCurrentAuthSession,
-  type AuthSessionSnapshot,
-} from '@/utils/auth';
+import { captureAuthSession, isCurrentAuthSession, type AuthSessionSnapshot } from '@/utils/auth';
 import { captureUndoRequestTime, publishResourceChange, showDeleteUndo } from '@/utils/delete-undo';
 import type { QueryState, SchemaCrudConfig } from '../types';
 
@@ -176,9 +172,7 @@ export function useCrudDelete<
           canOpenRecycleBin: softDelete.canOpenRecycleBin,
           verifyCurrent: verifyCurrent
             ? () =>
-                isCurrentAuthSession(session)
-                  ? verifyCurrent(selection.row)
-                  : Promise.resolve(null)
+                isCurrentAuthSession(session) ? verifyCurrent(selection.row) : Promise.resolve(null)
             : undefined,
           deletionFailure: result.ok ? undefined : result.failure,
           retryableErrorCodes: softDelete.retryableErrorCodes,

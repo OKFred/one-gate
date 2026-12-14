@@ -27,7 +27,15 @@
       "labelKey": "filter.keyword",
       "placeholderKey": "filter.keywordLabel"
     },
-    "sortableFields": ["id", "username", "langCode", "regionId", "departmentId", "isEnabled", "createTimeUtc"],
+    "sortableFields": [
+      "id",
+      "username",
+      "langCode",
+      "regionId",
+      "departmentId",
+      "isEnabled",
+      "createTimeUtc"
+    ],
     "showSortControls": false,
     "defaultSort": {
       "orderBy": "id",
@@ -38,7 +46,14 @@
     {
       "name": "id",
       "preset": "id",
-      "in": { "list": true, "detail": true, "add": false, "update": true, "get": true, "listAll": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": true,
+        "get": true,
+        "listAll": true
+      },
       "ui": {
         "labelKey": "columns.id",
         "table": { "show": true, "renderer": "text" },
@@ -112,7 +127,12 @@
         "description": "部门对象",
         "properties": {
           "value": { "type": "number", "description": "部门ID", "examples": [1], "minimum": 1 },
-          "label": { "type": "string", "description": "部门名称", "examples": ["研发部"], "maxLength": 100 }
+          "label": {
+            "type": "string",
+            "description": "部门名称",
+            "examples": ["研发部"],
+            "maxLength": 100
+          }
         },
         "required": ["value", "label"],
         "additionalProperties": false
@@ -151,7 +171,12 @@
           "type": "object",
           "properties": {
             "value": { "type": "number", "description": "角色ID", "examples": [1], "minimum": 1 },
-            "label": { "type": "string", "description": "角色名称", "examples": ["管理员"], "maxLength": 100 }
+            "label": {
+              "type": "string",
+              "description": "角色名称",
+              "examples": ["管理员"],
+              "maxLength": 100
+            }
           },
           "required": ["value", "label"],
           "additionalProperties": false
@@ -209,7 +234,12 @@
         "description": "国家地区对象",
         "properties": {
           "value": { "type": "number", "description": "国家地区ID", "examples": [1], "minimum": 1 },
-          "label": { "type": "string", "description": "国家地区二位编码", "examples": ["CN"], "maxLength": 100 }
+          "label": {
+            "type": "string",
+            "description": "国家地区二位编码",
+            "examples": ["CN"],
+            "maxLength": 100
+          }
         },
         "required": ["value", "label"],
         "additionalProperties": false
@@ -226,7 +256,14 @@
     {
       "name": "isEnabled",
       "preset": "isEnabled",
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": true,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "columns.status",
         "table": {

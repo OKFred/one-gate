@@ -1,21 +1,19 @@
-import { describe, it, expect, beforeAll, afterEach } from "vitest";
-import db from "@hodor/core/db/index";
-import { setupTestDb, clearTestData } from "@hodor/core/db/testHelper";
-import languageService, { utils as languageUtils } from "../language/service";
-import regionService, { utils as regionUtils } from "../region/service";
-import translationService, {
-  utils as translationUtils,
-} from "../translation/service";
-import { kv } from "@hodor/core/middleware/cache";
-import type { UserObj } from "@hodor/core/types/app";
+import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+import db from '@hodor/core/db/index';
+import { setupTestDb, clearTestData } from '@hodor/core/db/testHelper';
+import languageService, { utils as languageUtils } from '../language/service';
+import regionService, { utils as regionUtils } from '../region/service';
+import translationService, { utils as translationUtils } from '../translation/service';
+import { kv } from '@hodor/core/middleware/cache';
+import type { UserObj } from '@hodor/core/types/app';
 
 // 静态导入 SQL 文件
-import languageSql from "@hodor/core/db/sql/i18n_language.sql?raw";
-import regionSql from "@hodor/core/db/sql/i18n_region.sql?raw";
-import translationSql from "@hodor/core/db/sql/i18n_translation.sql?raw";
+import languageSql from '@hodor/core/db/sql/i18n_language.sql?raw';
+import regionSql from '@hodor/core/db/sql/i18n_region.sql?raw';
+import translationSql from '@hodor/core/db/sql/i18n_translation.sql?raw';
 
-describe("i18n 全链路集成测试", () => {
-  const testTables = ["i18n_language", "i18n_region", "i18n_translation"];
+describe('i18n 全链路集成测试', () => {
+  const testTables = ['i18n_language', 'i18n_region', 'i18n_translation'];
   const userObj = { userId: 1 } as unknown as UserObj;
 
   beforeAll(async () => {
@@ -28,43 +26,43 @@ describe("i18n 全链路集成测试", () => {
     await kv.clear();
   });
 
-  describe("Language 模块集成测试", () => {
-    it("全流程增删改查测试", async () => {
+  describe('Language 模块集成测试', () => {
+    it('全流程增删改查测试', async () => {
       // 1. Add
       const langId = await languageService.add.service(
         {
-          langCode: "zh-CN",
-          nativeName: "简体中文",
+          langCode: 'zh-CN',
+          nativeName: '简体中文',
           isEnabled: true,
           sortOrder: 1,
-          remark: "Chinese",
+          remark: 'Chinese',
         },
-        userObj
+        userObj,
       );
       expect(langId).toBeGreaterThan(0);
 
       // 2. Get
       const lang = await languageService.get.service({ id: langId! });
-      expect(lang.langCode).toBe("zh-CN");
-      expect(lang.nativeName).toBe("简体中文");
+      expect(lang.langCode).toBe('zh-CN');
+      expect(lang.nativeName).toBe('简体中文');
       expect(lang.isEnabled).toBe(true);
 
       // 3. Update
       const updatedId = await languageService.update.service(
         {
           id: langId!,
-          nativeName: "中文简体",
+          nativeName: '中文简体',
           isEnabled: false,
           sortOrder: 2,
         },
-        userObj
+        userObj,
       );
       expect(updatedId).toBe(langId);
 
       const langAfterUpdate = await languageService.get.service({
         id: langId!,
       });
-      expect(langAfterUpdate.nativeName).toBe("中文简体");
+      expect(langAfterUpdate.nativeName).toBe('中文简体');
       expect(langAfterUpdate.isEnabled).toBe(false);
       expect(langAfterUpdate.sortOrder).toBe(2);
 
@@ -72,29 +70,27 @@ describe("i18n 全链路集成测试", () => {
       const deletedId = await languageService.delete.service({ id: langId! });
       expect(deletedId).toBe(langId);
 
-      await expect(
-        languageService.get.service({ id: langId! })
-      ).rejects.toThrow();
+      await expect(languageService.get.service({ id: langId! })).rejects.toThrow();
     });
 
-    it("列表查询测试 (list & listAll)", async () => {
+    it('列表查询测试 (list & listAll)', async () => {
       await languageService.add.service(
         {
-          langCode: "zh-CN",
-          nativeName: "简体中文",
+          langCode: 'zh-CN',
+          nativeName: '简体中文',
           isEnabled: true,
           sortOrder: 1,
         },
-        userObj
+        userObj,
       );
       await languageService.add.service(
         {
-          langCode: "en-US",
-          nativeName: "English",
+          langCode: 'en-US',
+          nativeName: 'English',
           isEnabled: false,
           sortOrder: 2,
         },
-        userObj
+        userObj,
       );
 
       // listAll (不分页)
@@ -102,7 +98,7 @@ describe("i18n 全链路集成测试", () => {
         isEnabled: true,
       });
       expect(allList.length).toBe(1);
-      expect(allList[0].langCode).toBe("zh-CN");
+      expect(allList[0].langCode).toBe('zh-CN');
 
       // list (分页)
       const pageResult = await languageService.list.service({
@@ -113,64 +109,62 @@ describe("i18n 全链路集成测试", () => {
       expect(pageResult.list.length).toBe(2);
     });
 
-    it("验证工具函数测试", async () => {
+    it('验证工具函数测试', async () => {
       await languageService.add.service(
         {
-          langCode: "zh-CN",
-          nativeName: "简体中文",
+          langCode: 'zh-CN',
+          nativeName: '简体中文',
           isEnabled: true,
           sortOrder: 1,
         },
-        userObj
+        userObj,
       );
 
       // verifyLangCode
-      await expect(
-        languageUtils.verifyLangCode("zh-CN")
-      ).resolves.not.toThrow();
-      await expect(languageUtils.verifyLangCode("en-US")).rejects.toThrow();
+      await expect(languageUtils.verifyLangCode('zh-CN')).resolves.not.toThrow();
+      await expect(languageUtils.verifyLangCode('en-US')).rejects.toThrow();
 
       // verifyLangCodeUnique
-      const isUnique1 = await languageUtils.verifyLangCodeUnique("en-US");
+      const isUnique1 = await languageUtils.verifyLangCodeUnique('en-US');
       expect(isUnique1).toBe(true);
 
-      const isUnique2 = await languageUtils.verifyLangCodeUnique("zh-CN");
+      const isUnique2 = await languageUtils.verifyLangCodeUnique('zh-CN');
       expect(isUnique2).toBe(false);
     });
   });
 
-  describe("Region 模块集成测试", () => {
-    it("全流程增删改查测试", async () => {
+  describe('Region 模块集成测试', () => {
+    it('全流程增删改查测试', async () => {
       // 1. Add
       const regionId = await regionService.add.service(
         {
-          labels: { "zh-CN": "中国", "en-US": "China" },
-          alpha2Code: "CN",
-          alpha3Code: "CHN",
+          labels: { 'zh-CN': '中国', 'en-US': 'China' },
+          alpha2Code: 'CN',
+          alpha3Code: 'CHN',
           numeric: 156,
           iso3166Independent: true,
-          businessLanguages: ["zh-CN"],
+          businessLanguages: ['zh-CN'],
           isEnabled: true,
-          remark: "Mainland",
+          remark: 'Mainland',
         },
-        userObj
+        userObj,
       );
       expect(regionId).toBeGreaterThan(0);
 
       // 2. Get
       const region = await regionService.get.service({ id: regionId! });
-      expect(region.alpha2Code).toBe("CN");
-      expect(region.alpha3Code).toBe("CHN");
-      expect(region.labels).toEqual({ "zh-CN": "中国", "en-US": "China" });
+      expect(region.alpha2Code).toBe('CN');
+      expect(region.alpha3Code).toBe('CHN');
+      expect(region.labels).toEqual({ 'zh-CN': '中国', 'en-US': 'China' });
 
       // 3. Update
       const updatedId = await regionService.update.service(
         {
           id: regionId!,
-          labels: { "zh-CN": "中国大陆", "en-US": "Mainland China" },
+          labels: { 'zh-CN': '中国大陆', 'en-US': 'Mainland China' },
           isEnabled: false,
         },
-        userObj
+        userObj,
       );
       expect(updatedId).toBe(regionId);
 
@@ -178,8 +172,8 @@ describe("i18n 全链路集成测试", () => {
         id: regionId!,
       });
       expect(regionAfterUpdate.labels).toEqual({
-        "zh-CN": "中国大陆",
-        "en-US": "Mainland China",
+        'zh-CN': '中国大陆',
+        'en-US': 'Mainland China',
       });
       expect(regionAfterUpdate.isEnabled).toBe(false);
 
@@ -187,29 +181,27 @@ describe("i18n 全链路集成测试", () => {
       const deletedId = await regionService.delete.service({ id: regionId! });
       expect(deletedId).toBe(regionId);
 
-      await expect(
-        regionService.get.service({ id: regionId! })
-      ).rejects.toThrow();
+      await expect(regionService.get.service({ id: regionId! })).rejects.toThrow();
     });
 
-    it("列表查询测试 (list & listAll)", async () => {
+    it('列表查询测试 (list & listAll)', async () => {
       await regionService.add.service(
         {
-          labels: { "zh-CN": "中国" },
-          alpha2Code: "CN",
-          alpha3Code: "CHN",
+          labels: { 'zh-CN': '中国' },
+          alpha2Code: 'CN',
+          alpha3Code: 'CHN',
           numeric: 156,
           iso3166Independent: true,
           isEnabled: true,
-          remark: "",
+          remark: '',
           businessLanguages: [],
         },
-        userObj
+        userObj,
       );
 
       const allList = await regionService.listAll.service({ isEnabled: true });
       expect(allList.length).toBe(1);
-      expect(allList[0].alpha2Code).toBe("CN");
+      expect(allList[0].alpha2Code).toBe('CN');
 
       const pageResult = await regionService.list.service({
         pageNo: 1,
@@ -218,19 +210,19 @@ describe("i18n 全链路集成测试", () => {
       expect(pageResult.total).toBe(1);
     });
 
-    it("验证工具函数测试", async () => {
+    it('验证工具函数测试', async () => {
       const regionId = await regionService.add.service(
         {
-          labels: { "zh-CN": "中国" },
-          alpha2Code: "CN",
-          alpha3Code: "CHN",
+          labels: { 'zh-CN': '中国' },
+          alpha2Code: 'CN',
+          alpha3Code: 'CHN',
           numeric: 156,
           iso3166Independent: true,
           isEnabled: true,
-          remark: "",
+          remark: '',
           businessLanguages: [],
         },
-        userObj
+        userObj,
       );
 
       // verifyRegion
@@ -239,92 +231,92 @@ describe("i18n 全链路集成测试", () => {
 
       // verifyRegionCodeUnique
       const uniqueRes1 = await regionUtils.verifyRegionCodeUnique({
-        alpha2Code: "US",
+        alpha2Code: 'US',
       });
       expect(uniqueRes1).toBe(true);
 
       const uniqueRes2 = await regionUtils.verifyRegionCodeUnique({
-        alpha2Code: "CN",
+        alpha2Code: 'CN',
       });
       expect(uniqueRes2).toBe(false);
     });
   });
 
-  describe("Translation 模块集成测试", () => {
-    it("全流程增删改查及 KV 同步测试", async () => {
-      const tValue = "保存";
+  describe('Translation 模块集成测试', () => {
+    it('全流程增删改查及 KV 同步测试', async () => {
+      const tValue = '保存';
       const valueHash = await translationUtils.calculateSHA256(tValue);
 
       // 1. Add (application: backend 应该会触发 KV 同步)
       const transId = await translationService.add.service(
         {
-          application: "backend",
-          business: "core",
-          langCode: "zh-CN",
-          tKey: "common.save",
+          application: 'backend',
+          business: 'core',
+          langCode: 'zh-CN',
+          tKey: 'common.save',
           tValue,
           valueHash,
           isEnabled: true,
-          remark: "Save button",
+          remark: 'Save button',
         },
-        userObj
+        userObj,
       );
       expect(transId).toBeGreaterThan(0);
 
       // 验证 KV 写入
-      const cacheVal1 = await kv.get("i18n.translation:zh-CN.common.save");
-      expect(cacheVal1).toBe("保存");
+      const cacheVal1 = await kv.get('i18n.translation:zh-CN.common.save');
+      expect(cacheVal1).toBe('保存');
 
       // 2. Get
       const trans = await translationService.get.service({ id: transId! });
-      expect(trans.tKey).toBe("common.save");
-      expect(trans.tValue).toBe("保存");
+      expect(trans.tKey).toBe('common.save');
+      expect(trans.tValue).toBe('保存');
 
       // 3. Update
-      const newTValue = "保存修改";
+      const newTValue = '保存修改';
       const newValueHash = await translationUtils.calculateSHA256(newTValue);
       await translationService.update.service(
         {
           id: transId!,
-          application: "backend",
-          business: "core",
-          langCode: "zh-CN",
-          tKey: "common.save",
+          application: 'backend',
+          business: 'core',
+          langCode: 'zh-CN',
+          tKey: 'common.save',
           tValue: newTValue,
           valueHash: newValueHash,
           isEnabled: true,
         },
-        userObj
+        userObj,
       );
 
       // 验证 KV 更新
-      const cacheVal2 = await kv.get("i18n.translation:zh-CN.common.save");
-      expect(cacheVal2).toBe("保存修改");
+      const cacheVal2 = await kv.get('i18n.translation:zh-CN.common.save');
+      expect(cacheVal2).toBe('保存修改');
 
       // 4. Delete
       await translationService.delete.service({ id: transId! });
 
       // 验证 KV 删除
-      const cacheVal3 = await kv.get("i18n.translation:zh-CN.common.save");
+      const cacheVal3 = await kv.get('i18n.translation:zh-CN.common.save');
       expect(cacheVal3).toBeNull();
     });
 
-    it("查重与工具函数测试", async () => {
-      const tValue = "取消";
+    it('查重与工具函数测试', async () => {
+      const tValue = '取消';
       const valueHash = await translationUtils.calculateSHA256(tValue);
 
       const transId = await translationService.add.service(
         {
-          application: "frontend",
-          business: "core",
-          langCode: "zh-CN",
-          tKey: "common.cancel",
+          application: 'frontend',
+          business: 'core',
+          langCode: 'zh-CN',
+          tKey: 'common.cancel',
           tValue,
           valueHash,
           isEnabled: true,
-          remark: "",
+          remark: '',
         },
-        userObj
+        userObj,
       );
 
       // checkDuplicate
@@ -337,18 +329,18 @@ describe("i18n 全链路集成测试", () => {
 
       // getTranslationsByIds
       const labels = await translationUtils.getTranslationsByIds([transId!]);
-      expect(labels).toEqual([{ value: transId, label: "common.cancel" }]);
+      expect(labels).toEqual([{ value: transId, label: 'common.cancel' }]);
 
       // verifyTKeyUnique
       const isUnique1 = await translationUtils.verifyTKeyUnique({
-        tKey: "common.cancel",
-        langCode: "zh-CN",
+        tKey: 'common.cancel',
+        langCode: 'zh-CN',
       });
       expect(isUnique1).toBe(false);
 
       const isUnique2 = await translationUtils.verifyTKeyUnique({
-        tKey: "common.ok",
-        langCode: "zh-CN",
+        tKey: 'common.ok',
+        langCode: 'zh-CN',
       });
       expect(isUnique2).toBe(true);
     });

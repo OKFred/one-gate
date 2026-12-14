@@ -1,30 +1,28 @@
-import type { JSONSchema } from "json-schema-to-ts";
-import { sqliteTable, integer, text, index } from "drizzle-orm/sqlite-core";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
+import type { JSONSchema } from 'json-schema-to-ts';
+import { sqliteTable, integer, text, index } from 'drizzle-orm/sqlite-core';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 
 /**
  * 通话会话日志表
  * 记录每次 App-to-App 实时通话会话的生命周期
  */
 export const voiceSessionLogTable = sqliteTable(
-  "admin_voice_session_log",
+  'admin_voice_session_log',
   {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    meetingId: text("meeting_id").notNull(),
-    meetingTitle: text("meeting_title"),
-    status: text("status").notNull(),
-    taskId: text("task_id").notNull(),
-    creatorId: integer("creator_id").notNull(),
-    createTimeUtc: integer("create_time_utc")
-      .notNull()
-      .default(getCurrentTimestampUtcSql()),
-    updateTimeUtc: integer("update_time_utc"),
-    endTimeUtc: integer("end_time_utc"),
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    meetingId: text('meeting_id').notNull(),
+    meetingTitle: text('meeting_title'),
+    status: text('status').notNull(),
+    taskId: text('task_id').notNull(),
+    creatorId: integer('creator_id').notNull(),
+    createTimeUtc: integer('create_time_utc').notNull().default(getCurrentTimestampUtcSql()),
+    updateTimeUtc: integer('update_time_utc'),
+    endTimeUtc: integer('end_time_utc'),
   },
   (table) => [
-    index("idx_voice_meeting_id").on(table.meetingId),
-    index("idx_voice_creator_status").on(table.creatorId, table.status),
-  ]
+    index('idx_voice_meeting_id').on(table.meetingId),
+    index('idx_voice_creator_status').on(table.creatorId, table.status),
+  ],
 );
 
 // ─── Config Types & Schemas ──────────────────────────────────────────────────
@@ -42,11 +40,11 @@ export interface VoiceConfigOptions {
 }
 
 export const VoiceConfigOptionsSchema = {
-  type: "object",
+  type: 'object',
   properties: {
-    cfAccountId: { type: "string" },
-    rtkAppId: { type: "string" },
-    rtkApiToken: { type: "string" },
+    cfAccountId: { type: 'string' },
+    rtkAppId: { type: 'string' },
+    rtkApiToken: { type: 'string' },
   },
   additionalProperties: false,
 } as const satisfies JSONSchema;
@@ -58,9 +56,9 @@ export const VoiceConfigOptionsSchema = {
  */
 export const VoiceMeetingCreateVO = {
   title: {
-    type: "string",
+    type: 'string',
     nullable: true,
-    description: "会话标题（可选）",
+    description: '会话标题（可选）',
   },
 } as const satisfies Record<string, JSONSchema>;
 
@@ -69,13 +67,13 @@ export const VoiceMeetingCreateVO = {
  */
 export const VoiceJoinVO = {
   meetingId: {
-    type: "string",
-    description: "会话 ID（由创建会话接口返回）",
+    type: 'string',
+    description: '会话 ID（由创建会话接口返回）',
   },
   displayName: {
-    type: "string",
+    type: 'string',
     nullable: true,
-    description: "显示名称（可选，默认取当前登录用户名）",
+    description: '显示名称（可选，默认取当前登录用户名）',
   },
 } as const satisfies Record<string, JSONSchema>;
 
@@ -84,8 +82,8 @@ export const VoiceJoinVO = {
  */
 export const VoiceEndVO = {
   meetingId: {
-    type: "string",
-    description: "会话 ID",
+    type: 'string',
+    description: '会话 ID',
   },
 } as const satisfies Record<string, JSONSchema>;
 
@@ -93,13 +91,13 @@ export const VoiceEndVO = {
  * 通话日志列表查询请求属性定义
  */
 export const VoiceSessionListVO = {
-  page: { type: "number", description: "页码，从 1 开始" },
-  pageSize: { type: "number", description: "每页条数" },
+  page: { type: 'number', description: '页码，从 1 开始' },
+  pageSize: { type: 'number', description: '每页条数' },
   status: {
-    type: "string",
+    type: 'string',
     nullable: true,
-    enum: ["active", "ended"],
-    description: "会话状态过滤",
+    enum: ['active', 'ended'],
+    description: '会话状态过滤',
   },
 } as const satisfies Record<string, JSONSchema>;
 
@@ -109,7 +107,7 @@ export const VoiceSessionListVO = {
  * 创建通话会话 API 请求 Schema
  */
 export const VoiceMeetingCreateReqSchema = {
-  type: "object",
+  type: 'object',
   properties: VoiceMeetingCreateVO,
   additionalProperties: false,
 } as const satisfies JSONSchema;
@@ -118,13 +116,13 @@ export const VoiceMeetingCreateReqSchema = {
  * 创建通话会话 API 响应 Schema
  */
 export const VoiceMeetingCreateResSchema = {
-  type: "object",
+  type: 'object',
   properties: {
-    meetingId: { type: "string", description: "RealtimeKit 会话 ID" },
-    taskId: { type: "string", description: "内部异步任务 ID" },
-    status: { type: "string", description: "任务状态" },
+    meetingId: { type: 'string', description: 'RealtimeKit 会话 ID' },
+    taskId: { type: 'string', description: '内部异步任务 ID' },
+    status: { type: 'string', description: '任务状态' },
   },
-  required: ["meetingId", "taskId", "status"],
+  required: ['meetingId', 'taskId', 'status'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
@@ -132,9 +130,9 @@ export const VoiceMeetingCreateResSchema = {
  * 加入通话会话 API 请求 Schema
  */
 export const VoiceJoinReqSchema = {
-  type: "object",
+  type: 'object',
   properties: VoiceJoinVO,
-  required: ["meetingId"],
+  required: ['meetingId'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
@@ -142,15 +140,15 @@ export const VoiceJoinReqSchema = {
  * 加入通话会话 API 响应 Schema
  */
 export const VoiceJoinResSchema = {
-  type: "object",
+  type: 'object',
   properties: {
     authToken: {
-      type: "string",
-      description: "RealtimeKit 参与者 authToken，用于前端 SDK 初始化",
+      type: 'string',
+      description: 'RealtimeKit 参与者 authToken，用于前端 SDK 初始化',
     },
-    meetingId: { type: "string", description: "会话 ID" },
+    meetingId: { type: 'string', description: '会话 ID' },
   },
-  required: ["authToken", "meetingId"],
+  required: ['authToken', 'meetingId'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
@@ -158,9 +156,9 @@ export const VoiceJoinResSchema = {
  * 结束通话会话 API 请求 Schema
  */
 export const VoiceEndReqSchema = {
-  type: "object",
+  type: 'object',
   properties: VoiceEndVO,
-  required: ["meetingId"],
+  required: ['meetingId'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
@@ -168,7 +166,7 @@ export const VoiceEndReqSchema = {
  * 结束通话会话 API 响应 Schema
  */
 export const VoiceEndResSchema = {
-  type: "object",
+  type: 'object',
   properties: {},
   additionalProperties: false,
 } as const satisfies JSONSchema;
@@ -177,9 +175,9 @@ export const VoiceEndResSchema = {
  * 通话日志列表查询 API 请求 Schema
  */
 export const VoiceSessionListReqSchema = {
-  type: "object",
+  type: 'object',
   properties: VoiceSessionListVO,
-  required: ["page", "pageSize"],
+  required: ['page', 'pageSize'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
@@ -187,17 +185,17 @@ export const VoiceSessionListReqSchema = {
  * 通话日志列表查询 API 响应 Schema
  */
 export const VoiceSessionListResSchema = {
-  type: "object",
+  type: 'object',
   properties: {
     list: {
-      type: "array",
-      items: { type: "object", additionalProperties: true },
-      description: "会话日志列表",
+      type: 'array',
+      items: { type: 'object', additionalProperties: true },
+      description: '会话日志列表',
     },
-    total: { type: "number", description: "总条数" },
-    page: { type: "number", description: "当前页码" },
-    pageSize: { type: "number", description: "每页条数" },
+    total: { type: 'number', description: '总条数' },
+    page: { type: 'number', description: '当前页码' },
+    pageSize: { type: 'number', description: '每页条数' },
   },
-  required: ["list", "total", "page", "pageSize"],
+  required: ['list', 'total', 'page', 'pageSize'],
   additionalProperties: false,
 } as const satisfies JSONSchema;

@@ -1,21 +1,11 @@
-import { getEnv } from "@hodor/core/utils/env";
-import { tokenUtils } from "@hodor/core/utils/token";
-import { SsoCenter } from "../application/sso-center.js";
-import { SsoConfigurationCenter } from "../application/sso-configuration-center.js";
-import { createDatabaseSsoConfigurationResolver } from "./configuration.js";
-import {
-  webCryptoSsoCipher,
-  webCryptoSsoHash,
-  webCryptoSsoRandom,
-} from "./crypto.js";
-import {
-  createSsoOidcProvider,
-  type SsoOidcOutboundLogEvent,
-} from "./oidc-provider.js";
-import {
-  drizzleSsoConfigurationRepository,
-  drizzleSsoRepository,
-} from "./repository.js";
+import { getEnv } from '@hodor/core/utils/env';
+import { tokenUtils } from '@hodor/core/utils/token';
+import { SsoCenter } from '../application/sso-center.js';
+import { SsoConfigurationCenter } from '../application/sso-configuration-center.js';
+import { createDatabaseSsoConfigurationResolver } from './configuration.js';
+import { webCryptoSsoCipher, webCryptoSsoHash, webCryptoSsoRandom } from './crypto.js';
+import { createSsoOidcProvider, type SsoOidcOutboundLogEvent } from './oidc-provider.js';
+import { drizzleSsoConfigurationRepository, drizzleSsoRepository } from './repository.js';
 
 function logOidcOutbound(event: SsoOidcOutboundLogEvent): void {
   console.log(JSON.stringify(event));
@@ -25,7 +15,7 @@ let center: SsoCenter | null = null;
 let configurationCenter: SsoConfigurationCenter | null = null;
 
 function allowInsecureLocalhost(): boolean {
-  return getEnv("NODE_ENV") !== "production";
+  return getEnv('NODE_ENV') !== 'production';
 }
 
 const oidcProvider = createSsoOidcProvider({ log: logOidcOutbound });

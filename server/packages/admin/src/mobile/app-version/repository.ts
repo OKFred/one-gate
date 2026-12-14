@@ -1,20 +1,17 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import { eq, like, and, desc, sql } from "drizzle-orm";
-import db from "@hodor/core/db";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import { eq, like, and, desc, sql } from 'drizzle-orm';
+import db from '@hodor/core/db';
 import {
   mobileAppVersionTable,
   type MobileAppVersionAddVOLike,
   type MobileAppVersionUpdateVOLike,
   type MobileAppVersionPOLike,
-} from "./model";
+} from './model';
 
 export class MobileAppVersionRepository {
-  async add(
-    data: MobileAppVersionAddVOLike & { creatorId: number }
-  ): Promise<number> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresMobileAppVersionRepository.add(data);
+  async add(data: MobileAppVersionAddVOLike & { creatorId: number }): Promise<number> {
+    if (isPostgresBackend()) return postgresRepository.postgresMobileAppVersionRepository.add(data);
 
     const [result] = await db
       .insert(mobileAppVersionTable)
@@ -23,9 +20,7 @@ export class MobileAppVersionRepository {
     return result.id;
   }
 
-  async update(
-    data: MobileAppVersionUpdateVOLike & { updaterId: number }
-  ): Promise<void> {
+  async update(data: MobileAppVersionUpdateVOLike & { updaterId: number }): Promise<void> {
     if (isPostgresBackend())
       return postgresRepository.postgresMobileAppVersionRepository.update(data);
 
@@ -42,9 +37,7 @@ export class MobileAppVersionRepository {
     if (isPostgresBackend())
       return postgresRepository.postgresMobileAppVersionRepository.delete(id);
 
-    await db
-      .delete(mobileAppVersionTable)
-      .where(eq(mobileAppVersionTable.id, id));
+    await db.delete(mobileAppVersionTable).where(eq(mobileAppVersionTable.id, id));
   }
 
   async getById(id: number): Promise<MobileAppVersionPOLike | undefined> {
@@ -60,12 +53,12 @@ export class MobileAppVersionRepository {
 
   async getByAppIdAndVersionCode(
     appId: number,
-    versionCode: number
+    versionCode: number,
   ): Promise<MobileAppVersionPOLike | undefined> {
     if (isPostgresBackend())
       return postgresRepository.postgresMobileAppVersionRepository.getByAppIdAndVersionCode(
         appId,
-        versionCode
+        versionCode,
       );
 
     const [result] = await db
@@ -74,8 +67,8 @@ export class MobileAppVersionRepository {
       .where(
         and(
           eq(mobileAppVersionTable.appId, appId),
-          eq(mobileAppVersionTable.versionCode, versionCode)
-        )
+          eq(mobileAppVersionTable.versionCode, versionCode),
+        ),
       );
     return result;
   }
@@ -92,8 +85,7 @@ export class MobileAppVersionRepository {
     if (isPostgresBackend())
       return postgresRepository.postgresMobileAppVersionRepository.list(params);
 
-    const { pageNo, pageSize, appId, keyword, isEnabled, orderBy, descend } =
-      params;
+    const { pageNo, pageSize, appId, keyword, isEnabled, orderBy, descend } = params;
     const conditions = [];
 
     if (keyword) {
@@ -101,10 +93,8 @@ export class MobileAppVersionRepository {
     }
     const whereCondition = and(
       conditions.length > 0 ? sql`(${conditions[0]})` : undefined,
-      isEnabled !== undefined
-        ? eq(mobileAppVersionTable.isEnabled, isEnabled)
-        : undefined,
-      appId !== undefined ? eq(mobileAppVersionTable.appId, appId) : undefined
+      isEnabled !== undefined ? eq(mobileAppVersionTable.isEnabled, isEnabled) : undefined,
+      appId !== undefined ? eq(mobileAppVersionTable.appId, appId) : undefined,
     );
 
     const [{ count }] = await db
@@ -112,17 +102,11 @@ export class MobileAppVersionRepository {
       .from(mobileAppVersionTable)
       .where(whereCondition);
 
-    let query = db
-      .select()
-      .from(mobileAppVersionTable)
-      .where(whereCondition)
-      .$dynamic();
+    let query = db.select().from(mobileAppVersionTable).where(whereCondition).$dynamic();
 
     if (orderBy) {
       query = query.orderBy(
-        descend
-          ? desc(mobileAppVersionTable[orderBy])
-          : mobileAppVersionTable[orderBy]
+        descend ? desc(mobileAppVersionTable[orderBy]) : mobileAppVersionTable[orderBy],
       );
     } else {
       query = query.orderBy(desc(mobileAppVersionTable.versionCode));

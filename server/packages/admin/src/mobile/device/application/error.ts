@@ -2,6 +2,6 @@
 export class DeviceApplicationError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "DeviceApplicationError";
+    this.name = 'DeviceApplicationError';
   }
 }

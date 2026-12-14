@@ -1,10 +1,10 @@
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
 
 /**
  * AI 配置模块错误码映射
  */
 export const ErrorCodes = {
-  VERIFY_FAILED: "errorHandler.ai.config.verifyFailed",
+  VERIFY_FAILED: 'errorHandler.ai.config.verifyFailed',
 } as const;
 
 /**

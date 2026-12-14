@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql } from 'drizzle-orm';
 
 /**
  * 获取当前UTC时间的SQL表达式（毫秒级时间戳）

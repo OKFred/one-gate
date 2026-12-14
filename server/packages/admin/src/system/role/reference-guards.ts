@@ -1,14 +1,14 @@
-import { sql, type SQL } from "drizzle-orm";
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+import { sql, type SQL } from 'drizzle-orm';
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
 import {
   postgresActiveRoleIds,
   postgresRoleHasNoUserReferences,
   postgresActiveSavedRoleDepartments,
-} from "./reference-guards.pg";
+} from './reference-guards.pg';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
+} from '@hodor/core/middleware/errorHandler/businessError';
 
 /** Validate requested roles in the final INSERT/UPDATE, including disabled roles. */
 export function activeRoleIds(ids: number[]): SQL {

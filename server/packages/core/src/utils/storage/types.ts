@@ -43,18 +43,12 @@ export interface StorageProvider {
    * 生成预签名上传链接 (PUT)
    * 用于客户端直传
    */
-  getPresignedPutUrl(
-    key: string,
-    options?: PresignedUrlOptions
-  ): Promise<string>;
+  getPresignedPutUrl(key: string, options?: PresignedUrlOptions): Promise<string>;
 
   /**
    * 生成预签名访问链接 (GET)
    */
-  getPresignedGetUrl(
-    key: string,
-    options?: PresignedUrlOptions
-  ): Promise<string>;
+  getPresignedGetUrl(key: string, options?: PresignedUrlOptions): Promise<string>;
 
   /**
    * 获取对象内容
@@ -64,11 +58,7 @@ export interface StorageProvider {
   /**
    * 上传对象 (服务器端)
    */
-  put(
-    key: string,
-    body: StoragePutBody,
-    options?: StoragePutOptions
-  ): Promise<void>;
+  put(key: string, body: StoragePutBody, options?: StoragePutOptions): Promise<void>;
 
   /**
    * 删除对象

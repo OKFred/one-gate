@@ -1,5 +1,5 @@
-import { getEnv } from "@hodor/core/utils/env";
-import { withPostgresTransaction } from "@hodor/core/db/postgresql/runtime";
+import { getEnv } from '@hodor/core/utils/env';
+import { withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 import {
   BackgroundLeaseLostError,
   BACKGROUND_LEASE_MS,
@@ -9,13 +9,13 @@ import {
   renewBackgroundLease,
   withBackgroundLease,
   type BackgroundLease,
-} from "@hodor/core/db/hybrid/lease";
+} from '@hodor/core/db/hybrid/lease';
 import {
   startMqttEventListener,
   stopMqttEventListener,
   type MqttOperationRunner,
-} from "@hodor/admin/mqtt/listener";
-import { desiredBackgroundRuntime } from "./background-ownership";
+} from '@hodor/admin/mqtt/listener';
+import { desiredBackgroundRuntime } from './background-ownership';
 
 interface ScopedDatabase {
   run<T>(operation: () => Promise<T>): Promise<T>;
@@ -25,15 +25,12 @@ export interface MqttOwnershipController {
 }
 
 function selected(): boolean {
-  return (
-    getEnv("ONE_GATE_MAINTENANCE") !== "1" &&
-    desiredBackgroundRuntime() === "node"
-  );
+  return getEnv('ONE_GATE_MAINTENANCE') !== '1' && desiredBackgroundRuntime() === 'node';
 }
 
 /** Each callback opens its own PG scope; reconnecting only reclaims the broker's persistent session. */
 export async function startOwnedMqttListener(
-  database: ScopedDatabase
+  database: ScopedDatabase,
 ): Promise<MqttOwnershipController> {
   if (!selected()) return { stop: async () => {} };
   let stopped = false;
@@ -61,14 +58,11 @@ export async function startOwnedMqttListener(
     }
     if (lease) await retire();
     if (stopped || !selected()) return;
-    const claimed = await database.run(() =>
-      claimBackgroundLease("node", "mqtt")
-    );
+    const claimed = await database.run(() => claimBackgroundLease('node', 'mqtt'));
     if (!claimed) return;
     lease = claimed;
     const runOperation: MqttOperationRunner = async (operation) => {
-      if (stopped || !selected() || lease !== claimed || lost)
-        throw new BackgroundLeaseLostError();
+      if (stopped || !selected() || lease !== claimed || lost) throw new BackgroundLeaseLostError();
       const operationTask = database.run(() =>
         withBackgroundLease(claimed, () =>
           withPostgresTransaction(
@@ -78,9 +72,9 @@ export async function startOwnedMqttListener(
               await checkBackgroundLease();
               return result;
             },
-            { write: true }
-          )
-        )
+            { write: true },
+          ),
+        ),
       );
       pending.add(operationTask);
       try {
@@ -93,8 +87,7 @@ export async function startOwnedMqttListener(
         if (lost) await stopMqttEventListener();
       }
     };
-    if (!(await startMqttEventListener({ runOperation })) || stopped)
-      await retire();
+    if (!(await startMqttEventListener({ runOperation })) || stopped) await retire();
   }
 
   function tick(): Promise<void> {
@@ -106,9 +99,7 @@ export async function startOwnedMqttListener(
         } catch {
           /* The next claim remains database fenced. */
         }
-        console.error(
-          JSON.stringify({ event: "mqtt.ownership.failed", level: "error" })
-        );
+        console.error(JSON.stringify({ event: 'mqtt.ownership.failed', level: 'error' }));
       })
       .finally(() => {
         ticking = undefined;

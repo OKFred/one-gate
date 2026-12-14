@@ -1,8 +1,8 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import { and, desc, eq, isNull, like, lt, ne, or, sql } from "drizzle-orm";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import { and, desc, eq, isNull, like, lt, ne, or, sql } from 'drizzle-orm';
 
-import db from "@hodor/core/db";
+import db from '@hodor/core/db';
 import type {
   DeviceAdminUpdateRecord,
   DeviceCreateRecord,
@@ -14,13 +14,12 @@ import type {
   DeviceRecord,
   DeviceRepositoryPort,
   DeviceSnapshotUpdate,
-} from "../application/ports.js";
-import { mobileDeviceEventTable, mobileDeviceTable } from "../model.js";
+} from '../application/ports.js';
+import { mobileDeviceEventTable, mobileDeviceTable } from '../model.js';
 
 export class DrizzleDeviceRepository implements DeviceRepositoryPort {
   async add(data: DeviceCreateRecord): Promise<number> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleDeviceRepository.add(data);
+    if (isPostgresBackend()) return postgresRepository.postgresDrizzleDeviceRepository.add(data);
 
     const [result] = await db
       .insert(mobileDeviceTable)
@@ -30,8 +29,7 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
   }
 
   async update(data: DeviceAdminUpdateRecord): Promise<void> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleDeviceRepository.update(data);
+    if (isPostgresBackend()) return postgresRepository.postgresDrizzleDeviceRepository.update(data);
 
     const { id, ...update } = data;
     await db
@@ -43,15 +41,9 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
       .where(eq(mobileDeviceTable.id, id));
   }
 
-  async updateSnapshot(
-    clientId: string,
-    data: DeviceSnapshotUpdate
-  ): Promise<void> {
+  async updateSnapshot(clientId: string, data: DeviceSnapshotUpdate): Promise<void> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleDeviceRepository.updateSnapshot(
-        clientId,
-        data
-      );
+      return postgresRepository.postgresDrizzleDeviceRepository.updateSnapshot(clientId, data);
 
     await db
       .update(mobileDeviceTable)
@@ -60,8 +52,7 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
   }
 
   async delete(id: number): Promise<void> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleDeviceRepository.delete(id);
+    if (isPostgresBackend()) return postgresRepository.postgresDrizzleDeviceRepository.delete(id);
 
     const row = await this.getById(id);
     if (!row) return;
@@ -72,21 +63,15 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
   }
 
   async getById(id: number): Promise<DeviceRecord | undefined> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleDeviceRepository.getById(id);
+    if (isPostgresBackend()) return postgresRepository.postgresDrizzleDeviceRepository.getById(id);
 
-    const [result] = await db
-      .select()
-      .from(mobileDeviceTable)
-      .where(eq(mobileDeviceTable.id, id));
+    const [result] = await db.select().from(mobileDeviceTable).where(eq(mobileDeviceTable.id, id));
     return result;
   }
 
   async getByClientId(clientId: string): Promise<DeviceRecord | undefined> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleDeviceRepository.getByClientId(
-        clientId
-      );
+      return postgresRepository.postgresDrizzleDeviceRepository.getByClientId(clientId);
 
     const [result] = await db
       .select()
@@ -96,57 +81,50 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
   }
 
   async list(params: DeviceListParams): Promise<DevicePage> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleDeviceRepository.list(params);
+    if (isPostgresBackend()) return postgresRepository.postgresDrizzleDeviceRepository.list(params);
 
     const onlineCondition = and(
-      eq(mobileDeviceTable.reportedStatus, "ONLINE"),
-      sql`${mobileDeviceTable.lastHeartbeatTimeUtc} >= ${params.onlineCutoff}`
+      eq(mobileDeviceTable.reportedStatus, 'ONLINE'),
+      sql`${mobileDeviceTable.lastHeartbeatTimeUtc} >= ${params.onlineCutoff}`,
     );
     const offlineCondition = or(
       isNull(mobileDeviceTable.reportedStatus),
-      ne(mobileDeviceTable.reportedStatus, "ONLINE"),
+      ne(mobileDeviceTable.reportedStatus, 'ONLINE'),
       isNull(mobileDeviceTable.lastHeartbeatTimeUtc),
-      lt(mobileDeviceTable.lastHeartbeatTimeUtc, params.onlineCutoff)
+      lt(mobileDeviceTable.lastHeartbeatTimeUtc, params.onlineCutoff),
     );
     const whereCondition = and(
       params.keyword
         ? or(
             like(mobileDeviceTable.clientId, `%${params.keyword}%`),
             like(mobileDeviceTable.deviceName, `%${params.keyword}%`),
-            like(mobileDeviceTable.model, `%${params.keyword}%`)
+            like(mobileDeviceTable.model, `%${params.keyword}%`),
           )
         : undefined,
       params.isEnabled === undefined
         ? undefined
         : eq(mobileDeviceTable.isEnabled, params.isEnabled),
-      params.onlineStatus === "ONLINE"
+      params.onlineStatus === 'ONLINE'
         ? onlineCondition
-        : params.onlineStatus === "OFFLINE"
+        : params.onlineStatus === 'OFFLINE'
           ? offlineCondition
-          : undefined
+          : undefined,
     );
     const [{ count }] = await db
       .select({ count: sql<number>`count(*)` })
       .from(mobileDeviceTable)
       .where(whereCondition);
-    let query = db
-      .select()
-      .from(mobileDeviceTable)
-      .where(whereCondition)
-      .$dynamic();
+    let query = db.select().from(mobileDeviceTable).where(whereCondition).$dynamic();
     if (params.orderBy) {
       query = query.orderBy(
         params.descend
           ? desc(mobileDeviceTable[params.orderBy])
-          : mobileDeviceTable[params.orderBy]
+          : mobileDeviceTable[params.orderBy],
       );
     } else {
       query = query.orderBy(desc(mobileDeviceTable.createTimeUtc));
     }
-    const list = await query
-      .limit(params.pageSize)
-      .offset((params.pageNo - 1) * params.pageSize);
+    const list = await query.limit(params.pageSize).offset((params.pageNo - 1) * params.pageSize);
     return {
       list,
       total: count,
@@ -157,22 +135,15 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
     };
   }
 
-  async insertEvent(
-    data: Omit<DeviceEventRecord, "id" | "createTimeUtc">
-  ): Promise<boolean> {
+  async insertEvent(data: Omit<DeviceEventRecord, 'id' | 'createTimeUtc'>): Promise<boolean> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleDeviceRepository.insertEvent(
-        data
-      );
+      return postgresRepository.postgresDrizzleDeviceRepository.insertEvent(data);
 
     const rows = await db
       .insert(mobileDeviceEventTable)
       .values(data)
       .onConflictDoNothing({
-        target: [
-          mobileDeviceEventTable.clientId,
-          mobileDeviceEventTable.eventId,
-        ],
+        target: [mobileDeviceEventTable.clientId, mobileDeviceEventTable.eventId],
       })
       .returning({ id: mobileDeviceEventTable.id });
     return rows.length > 0;
@@ -180,21 +151,17 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
 
   async listEvents(params: DeviceEventListParams): Promise<DeviceEventPage> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleDeviceRepository.listEvents(
-        params
-      );
+      return postgresRepository.postgresDrizzleDeviceRepository.listEvents(params);
 
     const whereCondition = and(
       eq(mobileDeviceEventTable.clientId, params.clientId),
-      params.eventType
-        ? eq(mobileDeviceEventTable.eventType, params.eventType)
-        : undefined,
+      params.eventType ? eq(mobileDeviceEventTable.eventType, params.eventType) : undefined,
       params.startTimeUtc !== undefined
         ? sql`${mobileDeviceEventTable.eventTimeUtc} >= ${params.startTimeUtc}`
         : undefined,
       params.endTimeUtc !== undefined
         ? sql`${mobileDeviceEventTable.eventTimeUtc} <= ${params.endTimeUtc}`
-        : undefined
+        : undefined,
     );
     const [{ count }] = await db
       .select({ count: sql<number>`count(*)` })
@@ -219,9 +186,7 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
 
   async getEventById(id: number): Promise<DeviceEventRecord | undefined> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleDeviceRepository.getEventById(
-        id
-      );
+      return postgresRepository.postgresDrizzleDeviceRepository.getEventById(id);
 
     const [row] = await db
       .select()
@@ -232,23 +197,20 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
 
   async markTimedOutOffline(cutoff: number, now: number): Promise<number> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleDeviceRepository.markTimedOutOffline(
-        cutoff,
-        now
-      );
+      return postgresRepository.postgresDrizzleDeviceRepository.markTimedOutOffline(cutoff, now);
 
     const rows = await db
       .update(mobileDeviceTable)
       .set({
-        reportedStatus: "OFFLINE",
+        reportedStatus: 'OFFLINE',
         lastOfflineTimeUtc: now,
         updateTimeUtc: now,
       })
       .where(
         and(
-          eq(mobileDeviceTable.reportedStatus, "ONLINE"),
-          lt(mobileDeviceTable.lastHeartbeatTimeUtc, cutoff)
-        )
+          eq(mobileDeviceTable.reportedStatus, 'ONLINE'),
+          lt(mobileDeviceTable.lastHeartbeatTimeUtc, cutoff),
+        ),
       )
       .returning({ id: mobileDeviceTable.id });
     return rows.length;
@@ -256,9 +218,7 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
 
   async deleteEventsBefore(cutoff: number): Promise<number> {
     if (isPostgresBackend())
-      return postgresRepository.postgresDrizzleDeviceRepository.deleteEventsBefore(
-        cutoff
-      );
+      return postgresRepository.postgresDrizzleDeviceRepository.deleteEventsBefore(cutoff);
 
     const rows = await db
       .delete(mobileDeviceEventTable)

@@ -1,39 +1,26 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepositoryImplementation from "./repository.pg";
-import {
-  eq,
-  and,
-  desc,
-  inArray,
-  like,
-  or,
-  ne,
-  not,
-  type SQL,
-} from "drizzle-orm";
-import type { UserObj } from "@hodor/core/types/app";
-import db from "@hodor/core/db/index";
-import type { InferInsertModel } from "drizzle-orm";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepositoryImplementation from './repository.pg';
+import { eq, and, desc, inArray, like, or, ne, not, type SQL } from 'drizzle-orm';
+import type { UserObj } from '@hodor/core/types/app';
+import db from '@hodor/core/db/index';
+import type { InferInsertModel } from 'drizzle-orm';
 
 import {
   baseSysConfigTable,
   type BaseSysConfigInsertPOLike,
   type BaseSysConfigPOLike,
-} from "./model";
+} from './model';
 
 // 杈呭姪宸ュ叿锛氭牴鎹?key 浠庣粨鏋滀腑鎵惧埌瀵瑰簲鐨?config
 export function pickConfig(
   configs: BaseSysConfigPOLike[],
-  key: string
+  key: string,
 ): BaseSysConfigPOLike | undefined {
   return configs.find((c) => c.configKey === key);
 }
 
-export async function findByNamespace(
-  namespace: string
-): Promise<BaseSysConfigPOLike[]> {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findByNamespace(namespace);
+export async function findByNamespace(namespace: string): Promise<BaseSysConfigPOLike[]> {
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findByNamespace(namespace);
 
   const conditions = [eq(baseSysConfigTable.namespace, namespace)];
   return db
@@ -44,13 +31,10 @@ export async function findByNamespace(
 
 export async function findByNamespaceAndKey(
   namespace: string,
-  key: string
+  key: string,
 ): Promise<BaseSysConfigPOLike | undefined> {
   if (isPostgresBackend())
-    return postgresRepositoryImplementation.findByNamespaceAndKey(
-      namespace,
-      key
-    );
+    return postgresRepositoryImplementation.findByNamespaceAndKey(namespace, key);
 
   const conditions = [
     eq(baseSysConfigTable.namespace, namespace),
@@ -65,7 +49,7 @@ export async function findByNamespaceAndKey(
 }
 
 export async function findPrimaryByNamespace(
-  namespace: string
+  namespace: string,
 ): Promise<BaseSysConfigPOLike | undefined> {
   if (isPostgresBackend())
     return postgresRepositoryImplementation.findPrimaryByNamespace(namespace);
@@ -83,8 +67,7 @@ export async function findPrimaryByNamespace(
 }
 
 export async function findNamespaces(): Promise<{ namespace: string }[]> {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findNamespaces();
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findNamespaces();
 
   return db
     .selectDistinct({ namespace: baseSysConfigTable.namespace })
@@ -106,24 +89,21 @@ export async function findPage(params: {
   pageSize: number;
   list: BaseSysConfigPOLike[];
 }> {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findPage(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findPage(params);
 
-  const { pageNo, pageSize, namespace, keyword, isEnabled, orderBy, descend } =
-    params;
+  const { pageNo, pageSize, namespace, keyword, isEnabled, orderBy, descend } = params;
 
   const conditions: SQL<unknown>[] = [];
 
   if (namespace) conditions.push(eq(baseSysConfigTable.namespace, namespace));
-  if (isEnabled !== undefined)
-    conditions.push(eq(baseSysConfigTable.isEnabled, isEnabled));
+  if (isEnabled !== undefined) conditions.push(eq(baseSysConfigTable.isEnabled, isEnabled));
 
   if (keyword) {
     conditions.push(
       or(
         like(baseSysConfigTable.namespace, `%${keyword}%`),
-        like(baseSysConfigTable.configKey, `%${keyword}%`)
-      )!
+        like(baseSysConfigTable.configKey, `%${keyword}%`),
+      )!,
     );
   }
 
@@ -156,9 +136,7 @@ export async function findPage(params: {
   };
 }
 
-export async function findById(
-  id: number
-): Promise<BaseSysConfigPOLike | undefined> {
+export async function findById(id: number): Promise<BaseSysConfigPOLike | undefined> {
   if (isPostgresBackend()) return postgresRepositoryImplementation.findById(id);
 
   const result = await db
@@ -169,17 +147,9 @@ export async function findById(
   return result[0];
 }
 
-export async function findIdByCondition(
-  namespace: string,
-  configKey: string,
-  excludeId?: number
-) {
+export async function findIdByCondition(namespace: string, configKey: string, excludeId?: number) {
   if (isPostgresBackend())
-    return postgresRepositoryImplementation.findIdByCondition(
-      namespace,
-      configKey,
-      excludeId
-    );
+    return postgresRepositoryImplementation.findIdByCondition(namespace, configKey, excludeId);
 
   const records = await db
     .select({ id: baseSysConfigTable.id })
@@ -188,20 +158,15 @@ export async function findIdByCondition(
       and(
         eq(baseSysConfigTable.namespace, namespace),
         eq(baseSysConfigTable.configKey, configKey),
-        excludeId !== undefined
-          ? ne(baseSysConfigTable.id, excludeId)
-          : undefined
-      )
+        excludeId !== undefined ? ne(baseSysConfigTable.id, excludeId) : undefined,
+      ),
     )
     .limit(1);
   return records[0]?.id || null;
 }
 
-export async function onInsert(
-  data: InferInsertModel<typeof baseSysConfigTable>
-) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.onInsert(data);
+export async function onInsert(data: InferInsertModel<typeof baseSysConfigTable>) {
+  if (isPostgresBackend()) return postgresRepositoryImplementation.onInsert(data);
 
   const result = await db
     .insert(baseSysConfigTable)
@@ -212,10 +177,9 @@ export async function onInsert(
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof baseSysConfigTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof baseSysConfigTable>, 'id'>>,
 ) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.onUpdate(id, data);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.onUpdate(id, data);
 
   const result = await db
     .update(baseSysConfigTable)
@@ -237,15 +201,10 @@ export async function onDelete(id: number) {
 
 export async function resetPrimaryFlags(namespace: string, excludeId?: number) {
   if (isPostgresBackend())
-    return postgresRepositoryImplementation.resetPrimaryFlags(
-      namespace,
-      excludeId
-    );
+    return postgresRepositoryImplementation.resetPrimaryFlags(namespace, excludeId);
 
   const updateQuery = db.update(baseSysConfigTable).set({ isPrimary: false });
-  const conditions: SQL<unknown>[] = [
-    eq(baseSysConfigTable.namespace, namespace),
-  ];
+  const conditions: SQL<unknown>[] = [eq(baseSysConfigTable.namespace, namespace)];
   if (excludeId !== undefined) {
     conditions.push(not(eq(baseSysConfigTable.id, excludeId)));
   }
@@ -253,11 +212,10 @@ export async function resetPrimaryFlags(namespace: string, excludeId?: number) {
 }
 
 export async function insert(
-  data: Omit<BaseSysConfigInsertPOLike, "creatorId" | "createTimeUtc">,
-  userObj: UserObj
+  data: Omit<BaseSysConfigInsertPOLike, 'creatorId' | 'createTimeUtc'>,
+  userObj: UserObj,
 ): Promise<number> {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.insert(data, userObj);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.insert(data, userObj);
 
   const insertData = {
     ...data,
@@ -265,20 +223,16 @@ export async function insert(
     createTimeUtc: Date.now(),
   };
 
-  const result = await db
-    .insert(baseSysConfigTable)
-    .values(insertData)
-    .returning();
+  const result = await db.insert(baseSysConfigTable).values(insertData).returning();
   return result[0].id;
 }
 
 export async function updateById(
   id: number,
-  data: Partial<Omit<BaseSysConfigInsertPOLike, "creatorId" | "createTimeUtc">>,
-  userObj: UserObj
+  data: Partial<Omit<BaseSysConfigInsertPOLike, 'creatorId' | 'createTimeUtc'>>,
+  userObj: UserObj,
 ): Promise<number> {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.updateById(id, data, userObj);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.updateById(id, data, userObj);
 
   const updateData = {
     ...data,
@@ -286,20 +240,14 @@ export async function updateById(
     updateTimeUtc: Date.now(),
   };
 
-  await db
-    .update(baseSysConfigTable)
-    .set(updateData)
-    .where(eq(baseSysConfigTable.id, id));
+  await db.update(baseSysConfigTable).set(updateData).where(eq(baseSysConfigTable.id, id));
 
   return id;
 }
 
 export async function deleteByIds(ids: number[]): Promise<number> {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.deleteByIds(ids);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.deleteByIds(ids);
 
-  const result = await db
-    .delete(baseSysConfigTable)
-    .where(inArray(baseSysConfigTable.id, ids));
+  const result = await db.delete(baseSysConfigTable).where(inArray(baseSysConfigTable.id, ids));
   return result.rowsAffected;
 }

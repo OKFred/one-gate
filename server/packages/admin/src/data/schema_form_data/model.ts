@@ -1,7 +1,7 @@
-import { sqliteTable, integer, text } from "drizzle-orm/sqlite-core";
-import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
-import type { JSONSchema } from "json-schema-to-ts";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
+import { sqliteTable, integer, text } from 'drizzle-orm/sqlite-core';
+import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
+import type { JSONSchema } from 'json-schema-to-ts';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
   IndexPO,
   IndexVO,
@@ -12,23 +12,23 @@ import {
   type IndexKeyLike,
   type AuditAddOmitKeyLike,
   type AuditUpdateOmitKeyLike,
-} from "@hodor/core/db/common/schema";
-import { type RequiredKeys } from "@hodor/core/types/app";
+} from '@hodor/core/db/common/schema';
+import { type RequiredKeys } from '@hodor/core/types/app';
 
 //----------------- PO ----------------//
 const SchemaFormDataBasePO = {
   formCode: {
-    type: "string",
-    description: "关联的表单 Code",
+    type: 'string',
+    description: '关联的表单 Code',
     maxLength: 100,
   },
   businessId: {
-    type: "number",
-    description: "关联的业务记录 ID",
+    type: 'number',
+    description: '关联的业务记录 ID',
   },
   dataContent: {
-    type: "string",
-    description: "用户提交的 JSON 数据内容（序列化字符串）",
+    type: 'string',
+    description: '用户提交的 JSON 数据内容（序列化字符串）',
   },
 } as const satisfies Partial<Record<keyof SchemaFormDataPOLike, JSONSchema>>;
 
@@ -37,23 +37,20 @@ const _SchemaFormDataPO = {
   ...SchemaFormDataBasePO,
   ...AuditPO,
   creatorName: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "创建人姓名",
+    description: '创建人姓名',
   },
   updaterName: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "修改人姓名",
+    description: '修改人姓名',
   },
 } as const satisfies Record<keyof SchemaFormDataPOLike, JSONSchema>;
 
 export type SchemaFormDataPOLike = InferSelectModel<typeof schemaFormDataTable>;
 type SchemaFormDataSelectPOLike = InferInsertModel<typeof schemaFormDataTable>;
-type SchemaFormDataAddPOLike = Omit<
-  SchemaFormDataPOLike,
-  IndexKeyLike | AuditAddOmitKeyLike
->;
+type SchemaFormDataAddPOLike = Omit<SchemaFormDataPOLike, IndexKeyLike | AuditAddOmitKeyLike>;
 type SchemaFormDataUpdatePOLike = Partial<
   Omit<SchemaFormDataSelectPOLike, IndexKeyLike | AuditUpdateOmitKeyLike>
 > &
@@ -67,29 +64,23 @@ export const SchemaFormDataVO = {
   ...SchemaFormDataBaseVO,
   ...AuditVO,
   creatorName: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "创建人姓名",
+    description: '创建人姓名',
   },
   updaterName: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "修改人姓名",
+    description: '修改人姓名',
   },
 } as const satisfies Partial<Record<keyof SchemaFormDataVOLike, JSONSchema>>;
 
 export const SchemaFormDataListVO = SchemaFormDataVO;
 
 export type SchemaFormDataVOLike = SchemaFormDataPOLike;
-export type SchemaFormDataAddVOLike = Omit<
-  SchemaFormDataAddPOLike,
-  "creatorId"
->;
+export type SchemaFormDataAddVOLike = Omit<SchemaFormDataAddPOLike, 'creatorId'>;
 export type SchemaFormDataUpdateVOLike = SchemaFormDataUpdatePOLike;
-export type SchemaFormDataDeleteVOLike = Pick<
-  SchemaFormDataVOLike,
-  IndexKeyLike
->;
+export type SchemaFormDataDeleteVOLike = Pick<SchemaFormDataVOLike, IndexKeyLike>;
 export const SchemaFormDataGetVO = {
   id: IndexVO.id,
   formCode: SchemaFormDataBaseVO.formCode,
@@ -98,7 +89,7 @@ export const SchemaFormDataGetVO = {
 
 export type SchemaFormDataGetVOLike = Pick<
   SchemaFormDataVOLike,
-  IndexKeyLike | "formCode" | "businessId"
+  IndexKeyLike | 'formCode' | 'businessId'
 >;
 
 export const SchemaFormDataSubmitVO = {
@@ -108,17 +99,17 @@ export const SchemaFormDataSubmitVO = {
   },
   businessId: SchemaFormDataBaseVO.businessId,
   data: {
-    type: "object",
-    description: "表单数据 (JSON 对象)",
+    type: 'object',
+    description: '表单数据 (JSON 对象)',
     additionalProperties: true,
   },
 } as const satisfies Record<string, JSONSchema>;
 
 //----------------- Required Keys ----------------//
 export const SchemaFormDataAddKeys = [
-  "formCode",
-  "businessId",
-  "dataContent",
+  'formCode',
+  'businessId',
+  'dataContent',
 ] as const satisfies RequiredKeys<SchemaFormDataAddVOLike>[];
 
 export const SchemaFormDataDeleteKeys = [
@@ -133,8 +124,8 @@ const SchemaFormDataBaseKeys = [
   ...IndexKey,
   ...SchemaFormDataAddKeys,
   ...AuditKeys,
-  "creatorName",
-  "updaterName",
+  'creatorName',
+  'updaterName',
 ] as const satisfies RequiredKeys<SchemaFormDataPOLike>[];
 
 export const SchemaFormDataListKeys = SchemaFormDataBaseKeys;
@@ -142,25 +133,23 @@ export const SchemaFormDataDetailKeys = SchemaFormDataBaseKeys;
 
 // 可排序字段
 export const SchemaFormDataSortableKeys = [
-  "id",
-  "formCode",
-  "businessId",
-  "createTimeUtc",
+  'id',
+  'formCode',
+  'businessId',
+  'createTimeUtc',
 ] as const satisfies RequiredKeys<SchemaFormDataPOLike>[];
 
-export const schemaFormDataTable = sqliteTable("system_schema_form_data", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  formCode: text("form_code").notNull(),
-  businessId: integer("business_id").notNull(),
-  dataContent: text("data_content").notNull(),
-  creatorId: integer("creator_id").notNull(),
-  creatorName: text("creator_name"),
-  updaterId: integer("updater_id"),
-  updaterName: text("updater_name"),
-  createTimeUtc: integer("create_time_utc")
-    .notNull()
-    .default(getCurrentTimestampUtcSql()),
-  updateTimeUtc: integer("update_time_utc"),
+export const schemaFormDataTable = sqliteTable('system_schema_form_data', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  formCode: text('form_code').notNull(),
+  businessId: integer('business_id').notNull(),
+  dataContent: text('data_content').notNull(),
+  creatorId: integer('creator_id').notNull(),
+  creatorName: text('creator_name'),
+  updaterId: integer('updater_id'),
+  updaterName: text('updater_name'),
+  createTimeUtc: integer('create_time_utc').notNull().default(getCurrentTimestampUtcSql()),
+  updateTimeUtc: integer('update_time_utc'),
 });
 
 export default schemaFormDataTable;

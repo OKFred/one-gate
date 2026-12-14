@@ -1,24 +1,24 @@
-export const SSO_INTENTS = ["login", "bind"] as const;
+export const SSO_INTENTS = ['login', 'bind'] as const;
 export type SsoIntent = (typeof SSO_INTENTS)[number];
 
-export const SSO_CONNECTION_STATUSES = ["draft", "ready", "disabled"] as const;
+export const SSO_CONNECTION_STATUSES = ['draft', 'ready', 'disabled'] as const;
 export type SsoConnectionStatus = (typeof SSO_CONNECTION_STATUSES)[number];
 
 export const SsoErrorCode = {
-  INVALID_REQUEST: "INVALID_REQUEST",
-  INVALID_ISSUER: "INVALID_ISSUER",
-  INVALID_REDIRECT_URI: "INVALID_REDIRECT_URI",
-  INVALID_PKCE: "INVALID_PKCE",
-  INVALID_STATE: "INVALID_STATE",
-  PRINCIPAL_MISMATCH: "PRINCIPAL_MISMATCH",
-  ACCOUNT_NOT_BOUND: "ACCOUNT_NOT_BOUND",
-  ACCOUNT_DISABLED: "ACCOUNT_DISABLED",
-  BINDING_CONFLICT: "BINDING_CONFLICT",
-  BINDING_NOT_FOUND: "BINDING_NOT_FOUND",
-  SENSITIVE_DATA_FAILURE: "SENSITIVE_DATA_FAILURE",
-  CONFIGURATION_INVALID: "CONFIGURATION_INVALID",
-  CONFIGURATION_NOT_READY: "CONFIGURATION_NOT_READY",
-  CONFIGURATION_CONFLICT: "CONFIGURATION_CONFLICT",
+  INVALID_REQUEST: 'INVALID_REQUEST',
+  INVALID_ISSUER: 'INVALID_ISSUER',
+  INVALID_REDIRECT_URI: 'INVALID_REDIRECT_URI',
+  INVALID_PKCE: 'INVALID_PKCE',
+  INVALID_STATE: 'INVALID_STATE',
+  PRINCIPAL_MISMATCH: 'PRINCIPAL_MISMATCH',
+  ACCOUNT_NOT_BOUND: 'ACCOUNT_NOT_BOUND',
+  ACCOUNT_DISABLED: 'ACCOUNT_DISABLED',
+  BINDING_CONFLICT: 'BINDING_CONFLICT',
+  BINDING_NOT_FOUND: 'BINDING_NOT_FOUND',
+  SENSITIVE_DATA_FAILURE: 'SENSITIVE_DATA_FAILURE',
+  CONFIGURATION_INVALID: 'CONFIGURATION_INVALID',
+  CONFIGURATION_NOT_READY: 'CONFIGURATION_NOT_READY',
+  CONFIGURATION_CONFLICT: 'CONFIGURATION_CONFLICT',
 } as const;
 
 export type SsoErrorCode = (typeof SsoErrorCode)[keyof typeof SsoErrorCode];
@@ -26,7 +26,7 @@ export type SsoErrorCode = (typeof SsoErrorCode)[keyof typeof SsoErrorCode];
 export class SsoError extends Error {
   constructor(
     readonly code: SsoErrorCode,
-    message: string
+    message: string,
   ) {
     super(message);
     Object.setPrototypeOf(this, SsoError.prototype);
@@ -46,7 +46,7 @@ export type SsoClientConfiguration = SsoIssuerPolicy & {
 };
 
 export type SsoConnection = {
-  id: "default";
+  id: 'default';
   issuer: string;
   clientId: string;
   audience: string;
@@ -62,13 +62,13 @@ export type SsoConnection = {
 
 export type SsoConnectionValues = Pick<
   SsoConnection,
-  "issuer" | "clientId" | "audience" | "allowedTenantId" | "redirectUris"
+  'issuer' | 'clientId' | 'audience' | 'allowedTenantId' | 'redirectUris'
 >;
 
 export type S256PkceInput = {
   codeVerifier: string;
   codeChallenge: string;
-  codeChallengeMethod: "S256";
+  codeChallengeMethod: 'S256';
 };
 
 export type VerifiedSsoPrincipal = {
@@ -123,69 +123,54 @@ export type SsoTransaction = {
 const PKCE_VERIFIER_PATTERN = /^[A-Za-z0-9\-._~]{43,128}$/;
 
 export function parseSsoIntent(value: string): SsoIntent {
-  if (value === "login" || value === "bind") return value;
-  throw new SsoError(SsoErrorCode.INVALID_REQUEST, "不支持的 SSO 操作");
+  if (value === 'login' || value === 'bind') return value;
+  throw new SsoError(SsoErrorCode.INVALID_REQUEST, '不支持的 SSO 操作');
 }
 
-export function normalizeSsoIssuer(
-  value: string,
-  policy: SsoIssuerPolicy
-): string {
+export function normalizeSsoIssuer(value: string, policy: SsoIssuerPolicy): string {
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    throw new SsoError(SsoErrorCode.INVALID_ISSUER, "SSO issuer 无效");
+    throw new SsoError(SsoErrorCode.INVALID_ISSUER, 'SSO issuer 无效');
   }
 
   const isLocalhost = isLoopbackHostname(url.hostname);
-  const secure = url.protocol === "https:";
+  const secure = url.protocol === 'https:';
   const allowedLocalDevelopment =
-    url.protocol === "http:" && isLocalhost && policy.allowInsecureLocalhost;
+    url.protocol === 'http:' && isLocalhost && policy.allowInsecureLocalhost;
   if (!secure && !allowedLocalDevelopment) {
-    throw new SsoError(
-      SsoErrorCode.INVALID_ISSUER,
-      "SSO issuer 必须使用 HTTPS"
-    );
+    throw new SsoError(SsoErrorCode.INVALID_ISSUER, 'SSO issuer 必须使用 HTTPS');
   }
   if (
     url.username ||
     url.password ||
     url.search ||
     url.hash ||
-    (url.protocol !== "https:" && url.protocol !== "http:")
+    (url.protocol !== 'https:' && url.protocol !== 'http:')
   ) {
-    throw new SsoError(SsoErrorCode.INVALID_ISSUER, "SSO issuer 格式无效");
+    throw new SsoError(SsoErrorCode.INVALID_ISSUER, 'SSO issuer 格式无效');
   }
 
-  const normalizedPath = url.pathname.replace(/\/+$/, "");
+  const normalizedPath = url.pathname.replace(/\/+$/, '');
   return `${url.origin}${normalizedPath}`;
 }
 
 export function normalizeSsoConnectionValues(
   values: SsoConnectionValues,
-  policy: SsoIssuerPolicy
+  policy: SsoIssuerPolicy,
 ): SsoConnectionValues {
-  const clientId = requireConfigurationValue(values.clientId, "clientId");
-  const audience = requireConfigurationValue(values.audience, "audience");
-  const allowedTenantId = requireConfigurationValue(
-    values.allowedTenantId,
-    "allowedTenantId"
-  );
+  const clientId = requireConfigurationValue(values.clientId, 'clientId');
+  const audience = requireConfigurationValue(values.audience, 'audience');
+  const allowedTenantId = requireConfigurationValue(values.allowedTenantId, 'allowedTenantId');
   if (values.redirectUris.length === 0 || values.redirectUris.length > 10) {
-    throw new SsoError(
-      SsoErrorCode.CONFIGURATION_INVALID,
-      "SSO 回调地址数量无效"
-    );
+    throw new SsoError(SsoErrorCode.CONFIGURATION_INVALID, 'SSO 回调地址数量无效');
   }
   const redirectUris = values.redirectUris.map((value) =>
-    normalizeConfiguredRedirectUri(value, policy)
+    normalizeConfiguredRedirectUri(value, policy),
   );
   if (new Set(redirectUris).size !== redirectUris.length) {
-    throw new SsoError(
-      SsoErrorCode.CONFIGURATION_INVALID,
-      "SSO 回调地址不能重复"
-    );
+    throw new SsoError(SsoErrorCode.CONFIGURATION_INVALID, 'SSO 回调地址不能重复');
   }
   return {
     issuer: normalizeSsoIssuer(values.issuer, policy),
@@ -198,20 +183,17 @@ export function normalizeSsoConnectionValues(
 
 export function toSsoClientConfiguration(
   connection: SsoConnection,
-  policy: SsoIssuerPolicy
+  policy: SsoIssuerPolicy,
 ): SsoClientConfiguration {
-  if (connection.status !== "ready") {
-    throw new SsoError(
-      SsoErrorCode.CONFIGURATION_NOT_READY,
-      "SSO 连接尚未就绪"
-    );
+  if (connection.status !== 'ready') {
+    throw new SsoError(SsoErrorCode.CONFIGURATION_NOT_READY, 'SSO 连接尚未就绪');
   }
   return createSsoClientConfiguration(connection, policy);
 }
 
 export function createSsoClientConfiguration(
   values: SsoConnectionValues,
-  policy: SsoIssuerPolicy
+  policy: SsoIssuerPolicy,
 ): SsoClientConfiguration {
   const normalized = normalizeSsoConnectionValues(values, policy);
   return {
@@ -226,46 +208,37 @@ export function createSsoClientConfiguration(
 
 export function validateSsoRedirectUri(
   value: string,
-  configuration: SsoClientConfiguration
+  configuration: SsoClientConfiguration,
 ): string {
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    throw new SsoError(SsoErrorCode.INVALID_REDIRECT_URI, "SSO 回调地址无效");
+    throw new SsoError(SsoErrorCode.INVALID_REDIRECT_URI, 'SSO 回调地址无效');
   }
   const isLocalDevelopment =
-    url.protocol === "http:" &&
+    url.protocol === 'http:' &&
     isLoopbackHostname(url.hostname) &&
     configuration.allowInsecureLocalhost;
-  if (url.protocol !== "https:" && !isLocalDevelopment) {
-    throw new SsoError(
-      SsoErrorCode.INVALID_REDIRECT_URI,
-      "SSO 回调地址必须使用 HTTPS"
-    );
+  if (url.protocol !== 'https:' && !isLocalDevelopment) {
+    throw new SsoError(SsoErrorCode.INVALID_REDIRECT_URI, 'SSO 回调地址必须使用 HTTPS');
   }
   const normalized = url.toString();
   if (!configuration.redirectUris.includes(normalized)) {
-    throw new SsoError(
-      SsoErrorCode.INVALID_REDIRECT_URI,
-      "SSO 回调地址不在允许列表中"
-    );
+    throw new SsoError(SsoErrorCode.INVALID_REDIRECT_URI, 'SSO 回调地址不在允许列表中');
   }
   return normalized;
 }
 
-export function createS256PkceInput(
-  codeVerifier: string,
-  codeChallenge: string
-): S256PkceInput {
+export function createS256PkceInput(codeVerifier: string, codeChallenge: string): S256PkceInput {
   if (
     !PKCE_VERIFIER_PATTERN.test(codeVerifier) ||
     !isBase64Url(codeChallenge) ||
     codeChallenge.length !== 43
   ) {
-    throw new SsoError(SsoErrorCode.INVALID_PKCE, "S256 PKCE 输入无效");
+    throw new SsoError(SsoErrorCode.INVALID_PKCE, 'S256 PKCE 输入无效');
   }
-  return { codeVerifier, codeChallenge, codeChallengeMethod: "S256" };
+  return { codeVerifier, codeChallenge, codeChallengeMethod: 'S256' };
 }
 
 export function ssoTransactionAad(transactionId: string): string {
@@ -276,8 +249,8 @@ export function assertPrincipalMatches(
   principal: VerifiedSsoPrincipal,
   expected: Pick<
     SsoClientConfiguration,
-    "issuer" | "clientId" | "tenantId" | "allowInsecureLocalhost"
-  >
+    'issuer' | 'clientId' | 'tenantId' | 'allowInsecureLocalhost'
+  >,
 ): void {
   const issuer = normalizeSsoIssuer(principal.issuer, expected);
   const expectedIssuer = normalizeSsoIssuer(expected.issuer, expected);
@@ -289,17 +262,14 @@ export function assertPrincipalMatches(
     !principal.userId.trim() ||
     !principal.membershipId.trim()
   ) {
-    throw new SsoError(
-      SsoErrorCode.PRINCIPAL_MISMATCH,
-      "SSO 主体与客户端配置不匹配"
-    );
+    throw new SsoError(SsoErrorCode.PRINCIPAL_MISMATCH, 'SSO 主体与客户端配置不匹配');
   }
 }
 
 export function assertPrincipalMatchesBinding(
   principal: VerifiedSsoPrincipal,
   binding: SsoBinding,
-  policy: SsoIssuerPolicy
+  policy: SsoIssuerPolicy,
 ): void {
   const principalIssuer = normalizeSsoIssuer(principal.issuer, policy);
   if (
@@ -310,43 +280,30 @@ export function assertPrincipalMatchesBinding(
     principal.membershipId !== binding.membershipId ||
     principal.clientId !== binding.clientId
   ) {
-    throw new SsoError(
-      SsoErrorCode.PRINCIPAL_MISMATCH,
-      "SSO 主体与本地绑定不匹配"
-    );
+    throw new SsoError(SsoErrorCode.PRINCIPAL_MISMATCH, 'SSO 主体与本地绑定不匹配');
   }
 }
 
 function isLoopbackHostname(hostname: string): boolean {
-  return (
-    hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]"
-  );
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
 }
 
-function normalizeConfiguredRedirectUri(
-  value: string,
-  policy: SsoIssuerPolicy
-): string {
+function normalizeConfiguredRedirectUri(value: string, policy: SsoIssuerPolicy): string {
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    throw new SsoError(SsoErrorCode.CONFIGURATION_INVALID, "SSO 回调地址无效");
+    throw new SsoError(SsoErrorCode.CONFIGURATION_INVALID, 'SSO 回调地址无效');
   }
   const allowedLocalDevelopment =
-    url.protocol === "http:" &&
-    isLoopbackHostname(url.hostname) &&
-    policy.allowInsecureLocalhost;
+    url.protocol === 'http:' && isLoopbackHostname(url.hostname) && policy.allowInsecureLocalhost;
   if (
-    (url.protocol !== "https:" && !allowedLocalDevelopment) ||
+    (url.protocol !== 'https:' && !allowedLocalDevelopment) ||
     url.username ||
     url.password ||
     url.hash
   ) {
-    throw new SsoError(
-      SsoErrorCode.CONFIGURATION_INVALID,
-      "SSO 回调地址格式不安全"
-    );
+    throw new SsoError(SsoErrorCode.CONFIGURATION_INVALID, 'SSO 回调地址格式不安全');
   }
   return url.toString();
 }
@@ -354,10 +311,7 @@ function normalizeConfiguredRedirectUri(
 function requireConfigurationValue(value: string, field: string): string {
   const normalized = value.trim();
   if (!normalized || normalized.length > 512) {
-    throw new SsoError(
-      SsoErrorCode.CONFIGURATION_INVALID,
-      `SSO ${field} 配置无效`
-    );
+    throw new SsoError(SsoErrorCode.CONFIGURATION_INVALID, `SSO ${field} 配置无效`);
   }
   return normalized;
 }

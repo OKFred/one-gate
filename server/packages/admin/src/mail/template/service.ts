@@ -1,25 +1,20 @@
-import type { FromSchema } from "json-schema-to-ts";
-import type { UserObj } from "@hodor/core/types/app";
-import { adminMailTemplateBackendSchemas } from "@hodor/contracts/resources";
-import {
-  buildPagedListResult,
-  createCrudApis,
-} from "@hodor/core/middleware/encapsulation/crud";
-import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import * as mailTemplateRepository from "./repository";
+import type { FromSchema } from 'json-schema-to-ts';
+import type { UserObj } from '@hodor/core/types/app';
+import { adminMailTemplateBackendSchemas } from '@hodor/contracts/resources';
+import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import * as mailTemplateRepository from './repository';
 
 const S = adminMailTemplateBackendSchemas;
 
 async function onListAll(
-  params: FromSchema<typeof S.listAllReq>
+  params: FromSchema<typeof S.listAllReq>,
 ): Promise<FromSchema<typeof S.listAllRes>> {
   return await mailTemplateRepository.findPageAll(params);
 }
 
-async function onList(
-  params: FromSchema<typeof S.listReq>
-): Promise<FromSchema<typeof S.listRes>> {
+async function onList(params: FromSchema<typeof S.listReq>): Promise<FromSchema<typeof S.listRes>> {
   const { pageNo = 1, pageSize = 10 } = params;
   const maxPageSize = 1000;
   const finalPageSize = pageSize > maxPageSize ? maxPageSize : pageSize;
@@ -33,10 +28,7 @@ async function onList(
   return buildPagedListResult(list, total, pageNo, finalPageSize);
 }
 
-async function onAdd(
-  obj: FromSchema<typeof S.addReq>,
-  userObj: UserObj
-): Promise<number | null> {
+async function onAdd(obj: FromSchema<typeof S.addReq>, userObj: UserObj): Promise<number | null> {
   const { userId: creatorId } = userObj;
   const addData = {
     ...obj,
@@ -46,10 +38,7 @@ async function onAdd(
   return insertedId || null;
 }
 
-async function onUpdate(
-  params: FromSchema<typeof S.updateReq>,
-  userObj: UserObj
-): Promise<number> {
+async function onUpdate(params: FromSchema<typeof S.updateReq>, userObj: UserObj): Promise<number> {
   const { userId: updaterId } = userObj;
   const { id, ...rest } = params;
 
@@ -64,19 +53,14 @@ async function onUpdate(
   return row.id;
 }
 
-async function onDelete(
-  obj: FromSchema<typeof S.deleteReq>,
-  _userObj: UserObj
-): Promise<number> {
+async function onDelete(obj: FromSchema<typeof S.deleteReq>, _userObj: UserObj): Promise<number> {
   const { id } = obj;
   const row = await mailTemplateRepository.onDelete(id);
   preventEmpty(row);
   return row.id;
 }
 
-async function onGet(
-  obj: FromSchema<typeof S.getReq>
-): Promise<FromSchema<typeof S.getRes>> {
+async function onGet(obj: FromSchema<typeof S.getReq>): Promise<FromSchema<typeof S.getRes>> {
   const { id } = obj;
   const row = await mailTemplateRepository.findById(id);
   preventEmpty(row);
@@ -84,14 +68,14 @@ async function onGet(
 }
 
 export default createCrudApis(S, {
-  listAll: { summary: "获取所有邮件模板（不分页）", handler: onListAll },
-  list: { summary: "获取邮件模板列表", handler: onList },
-  add: { summary: "添加邮件模板", handler: onAdd },
-  update: { summary: "更新邮件模板", handler: onUpdate },
+  listAll: { summary: '获取所有邮件模板（不分页）', handler: onListAll },
+  list: { summary: '获取邮件模板列表', handler: onList },
+  add: { summary: '添加邮件模板', handler: onAdd },
+  update: { summary: '更新邮件模板', handler: onUpdate },
   delete: {
     adapter: bodyUserAdapter,
-    summary: "删除邮件模板",
+    summary: '删除邮件模板',
     handler: onDelete,
   },
-  get: { summary: "获取邮件模板", handler: onGet },
+  get: { summary: '获取邮件模板', handler: onGet },
 });

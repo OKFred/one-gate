@@ -1,13 +1,10 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { complianceArchiveTable } from "./schema.pg";
-import { type ComplianceArchivePOLike } from "./model";
-import { eq, and, like, count, desc, asc, type SQL } from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { complianceArchiveTable } from './schema.pg';
+import { type ComplianceArchivePOLike } from './model';
+import { eq, and, like, count, desc, asc, type SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
 function buildWhereCondition(condition?: {
   keyword?: string;
@@ -16,34 +13,23 @@ function buildWhereCondition(condition?: {
   deleteType?: string;
   restorable?: boolean;
 }) {
-  const { keyword, sourceTable, deleteReason, deleteType, restorable } =
-    condition || {};
+  const { keyword, sourceTable, deleteReason, deleteType, restorable } = condition || {};
   const conditions: SQL<unknown>[] = [];
 
   if (hasValue(keyword)) {
-    conditions.push(
-      like(complianceArchiveTable.sourcePrimaryKey, `%${keyword}%`)
-    );
+    conditions.push(like(complianceArchiveTable.sourcePrimaryKey, `%${keyword}%`));
   }
   if (hasValue(sourceTable)) {
-    conditions.push(
-      eq(complianceArchiveTable.sourceTable, sourceTable as string)
-    );
+    conditions.push(eq(complianceArchiveTable.sourceTable, sourceTable as string));
   }
   if (hasValue(deleteReason)) {
-    conditions.push(
-      eq(complianceArchiveTable.deleteReason, deleteReason as string)
-    );
+    conditions.push(eq(complianceArchiveTable.deleteReason, deleteReason as string));
   }
   if (hasValue(deleteType)) {
-    conditions.push(
-      eq(complianceArchiveTable.deleteType, deleteType as string)
-    );
+    conditions.push(eq(complianceArchiveTable.deleteType, deleteType as string));
   }
   if (hasValue(restorable)) {
-    conditions.push(
-      eq(complianceArchiveTable.restorable, restorable as boolean)
-    );
+    conditions.push(eq(complianceArchiveTable.restorable, restorable as boolean));
   }
 
   return conditions.length > 0
@@ -67,14 +53,13 @@ export async function findPage(params: {
   return withPostgresTransaction(async () => {
     const db = getPostgresDb();
 
-    const { pageNo, pageSize, orderBy = "id", descend = true } = params;
+    const { pageNo, pageSize, orderBy = 'id', descend = true } = params;
     const offset = (pageNo - 1) * pageSize;
-    const orderField =
-      complianceArchiveTable[orderBy] || complianceArchiveTable.id;
+    const orderField = complianceArchiveTable[orderBy] || complianceArchiveTable.id;
     const where = buildWhereCondition(params);
 
     const countResult = await db
-      .select({ total: count(complianceArchiveTable.id).as("total") })
+      .select({ total: count(complianceArchiveTable.id).as('total') })
       .from(complianceArchiveTable)
       .where(where);
     const total = countResult[0]?.total || 0;
@@ -95,9 +80,7 @@ export async function findPage(params: {
   }, {});
 }
 
-export async function onInsert(
-  data: InferInsertModel<typeof complianceArchiveTable>
-) {
+export async function onInsert(data: InferInsertModel<typeof complianceArchiveTable>) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -108,6 +91,6 @@ export async function onInsert(
         .returning({ id: complianceArchiveTable.id });
       return result[0]?.id || null;
     },
-    { write: true }
+    { write: true },
   );
 }

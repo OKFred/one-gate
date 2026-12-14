@@ -67,13 +67,21 @@
     },
     {
       "name": "host",
-      "schema": { "type": "string", "description": "邮箱服务器地址", "examples": ["smtp.ethereal.email"] },
+      "schema": {
+        "type": "string",
+        "description": "邮箱服务器地址",
+        "examples": ["smtp.ethereal.email"]
+      },
       "requiredOn": ["add", "list", "detail"],
       "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true },
       "ui": {
         "labelKey": "account.table.host",
         "table": { "show": true, "renderer": "text" },
-        "card": { "role": "content", "labelKey": "account.table.host", "template": "${host}:${port}" },
+        "card": {
+          "role": "content",
+          "labelKey": "account.table.host",
+          "template": "${host}:${port}"
+        },
         "form": { "show": true, "widget": "text", "span": 6, "defaultValue": "" }
       }
     },
@@ -98,7 +106,14 @@
         "labelKey": "account.table.password",
         "table": false,
         "card": false,
-        "form": { "show": true, "widget": "password", "toggleVisibility": true, "valueTransform": "base64", "span": 6, "defaultValue": "" }
+        "form": {
+          "show": true,
+          "widget": "password",
+          "toggleVisibility": true,
+          "valueTransform": "base64",
+          "span": 6,
+          "defaultValue": ""
+        }
       }
     },
     {
@@ -117,8 +132,18 @@
           "renderer": "enumChip",
           "variant": "filled",
           "options": [
-            { "value": "sys", "labelKey": "mail.scope.sys", "color": "primary", "variant": "filled" },
-            { "value": "biz", "labelKey": "mail.scope.biz", "color": "secondary", "variant": "filled" },
+            {
+              "value": "sys",
+              "labelKey": "mail.scope.sys",
+              "color": "primary",
+              "variant": "filled"
+            },
+            {
+              "value": "biz",
+              "labelKey": "mail.scope.biz",
+              "color": "secondary",
+              "variant": "filled"
+            },
             { "value": "user", "labelKey": "mail.scope.user", "color": "info", "variant": "filled" }
           ]
         },
@@ -140,7 +165,14 @@
     {
       "name": "isEnabled",
       "preset": "isEnabled",
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": true,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "table": false,
         "card": false,
@@ -150,13 +182,21 @@
     },
     {
       "name": "tenantId",
-      "schema": { "type": ["number", "null"], "nullable": true, "description": "租户ID（企业级专用）" },
+      "schema": {
+        "type": ["number", "null"],
+        "nullable": true,
+        "description": "租户ID（企业级专用）"
+      },
       "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true },
       "ui": { "table": false, "card": false, "filter": false, "form": false }
     },
     {
       "name": "userId",
-      "schema": { "type": ["number", "null"], "nullable": true, "description": "用户ID（个人级专用）" },
+      "schema": {
+        "type": ["number", "null"],
+        "nullable": true,
+        "description": "用户ID（个人级专用）"
+      },
       "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true },
       "ui": { "table": false, "card": false, "filter": false, "form": false }
     },

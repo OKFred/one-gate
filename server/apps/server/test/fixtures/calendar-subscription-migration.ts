@@ -1,4 +1,4 @@
-import calendarSql from "@hodor/core/db/sql/personal/personal_calendar_event.sql?raw";
+import calendarSql from '@hodor/core/db/sql/personal/personal_calendar_event.sql?raw';
 
 export const retainedCalendarEventSql = `
 INSERT INTO personal_calendar_event(id,owner_user_id,request_key,title,description,url,start_time_utc,end_time_utc,time_zone,reminder_time_utc,reminder_acknowledged_time_utc,status,version,create_time_utc,update_time_utc)

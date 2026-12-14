@@ -1,21 +1,18 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import { eq, and, desc, sql } from "drizzle-orm";
-import db from "@hodor/core/db";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import { eq, and, desc, sql } from 'drizzle-orm';
+import db from '@hodor/core/db';
 import {
   mobileDeviceAppTable,
   type MobileDeviceAppAddVOLike,
   type MobileDeviceAppUpdateVOLike,
   type MobileDeviceAppPOLike,
-} from "./model";
-import { mobileAppTable } from "../app/model";
+} from './model';
+import { mobileAppTable } from '../app/model';
 
 export class MobileDeviceAppRepository {
-  async add(
-    data: MobileDeviceAppAddVOLike & { creatorId: number }
-  ): Promise<number> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresMobileDeviceAppRepository.add(data);
+  async add(data: MobileDeviceAppAddVOLike & { creatorId: number }): Promise<number> {
+    if (isPostgresBackend()) return postgresRepository.postgresMobileDeviceAppRepository.add(data);
 
     const [result] = await db
       .insert(mobileDeviceAppTable)
@@ -24,9 +21,7 @@ export class MobileDeviceAppRepository {
     return result.id;
   }
 
-  async update(
-    data: MobileDeviceAppUpdateVOLike & { updaterId: number }
-  ): Promise<void> {
+  async update(data: MobileDeviceAppUpdateVOLike & { updaterId: number }): Promise<void> {
     if (isPostgresBackend())
       return postgresRepository.postgresMobileDeviceAppRepository.update(data);
 
@@ -40,15 +35,12 @@ export class MobileDeviceAppRepository {
   }
 
   async upsert(
-    data: MobileDeviceAppAddVOLike & { creatorId: number; updaterId: number }
+    data: MobileDeviceAppAddVOLike & { creatorId: number; updaterId: number },
   ): Promise<void> {
     if (isPostgresBackend())
       return postgresRepository.postgresMobileDeviceAppRepository.upsert(data);
 
-    const existing = await this.getByClientIdAndAppId(
-      data.clientId,
-      data.appId
-    );
+    const existing = await this.getByClientIdAndAppId(data.clientId, data.appId);
     if (existing) {
       await this.update({
         id: existing.id,
@@ -64,12 +56,9 @@ export class MobileDeviceAppRepository {
   }
 
   async delete(id: number): Promise<void> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresMobileDeviceAppRepository.delete(id);
+    if (isPostgresBackend()) return postgresRepository.postgresMobileDeviceAppRepository.delete(id);
 
-    await db
-      .delete(mobileDeviceAppTable)
-      .where(eq(mobileDeviceAppTable.id, id));
+    await db.delete(mobileDeviceAppTable).where(eq(mobileDeviceAppTable.id, id));
   }
 
   async getById(id: number): Promise<MobileDeviceAppPOLike | undefined> {
@@ -85,22 +74,19 @@ export class MobileDeviceAppRepository {
 
   async getByClientIdAndAppId(
     clientId: string,
-    appId: number
+    appId: number,
   ): Promise<MobileDeviceAppPOLike | undefined> {
     if (isPostgresBackend())
       return postgresRepository.postgresMobileDeviceAppRepository.getByClientIdAndAppId(
         clientId,
-        appId
+        appId,
       );
 
     const [result] = await db
       .select()
       .from(mobileDeviceAppTable)
       .where(
-        and(
-          eq(mobileDeviceAppTable.clientId, clientId),
-          eq(mobileDeviceAppTable.appId, appId)
-        )
+        and(eq(mobileDeviceAppTable.clientId, clientId), eq(mobileDeviceAppTable.appId, appId)),
       );
     return result;
   }
@@ -110,28 +96,18 @@ export class MobileDeviceAppRepository {
     pageSize: number;
     clientId?: string;
     appId?: number;
-    installStatus?: "INSTALLED" | "INSTALLING" | "FAILED" | "UNINSTALLED";
+    installStatus?: 'INSTALLED' | 'INSTALLING' | 'FAILED' | 'UNINSTALLED';
     orderBy?: keyof MobileDeviceAppPOLike;
     descend?: boolean;
   }) {
     if (isPostgresBackend())
       return postgresRepository.postgresMobileDeviceAppRepository.list(params);
 
-    const {
-      pageNo,
-      pageSize,
-      clientId,
-      appId,
-      installStatus,
-      orderBy,
-      descend,
-    } = params;
+    const { pageNo, pageSize, clientId, appId, installStatus, orderBy, descend } = params;
     const whereCondition = and(
       clientId ? eq(mobileDeviceAppTable.clientId, clientId) : undefined,
       appId ? eq(mobileDeviceAppTable.appId, appId) : undefined,
-      installStatus
-        ? eq(mobileDeviceAppTable.installStatus, installStatus)
-        : undefined
+      installStatus ? eq(mobileDeviceAppTable.installStatus, installStatus) : undefined,
     );
 
     const [{ count }] = await db
@@ -145,18 +121,13 @@ export class MobileDeviceAppRepository {
         mobileApp: mobileAppTable,
       })
       .from(mobileDeviceAppTable)
-      .leftJoin(
-        mobileAppTable,
-        eq(mobileDeviceAppTable.appId, mobileAppTable.id)
-      )
+      .leftJoin(mobileAppTable, eq(mobileDeviceAppTable.appId, mobileAppTable.id))
       .where(whereCondition)
       .$dynamic();
 
     if (orderBy) {
       query = query.orderBy(
-        descend
-          ? desc(mobileDeviceAppTable[orderBy])
-          : mobileDeviceAppTable[orderBy]
+        descend ? desc(mobileDeviceAppTable[orderBy]) : mobileDeviceAppTable[orderBy],
       );
     } else {
       query = query.orderBy(desc(mobileDeviceAppTable.createTimeUtc));
@@ -165,9 +136,9 @@ export class MobileDeviceAppRepository {
     const list = await query.limit(pageSize).offset((pageNo - 1) * pageSize);
     const mappedList = list.map((row) => ({
       ...row.mobileDeviceApp,
-      appName: row.mobileApp?.name ?? "",
+      appName: row.mobileApp?.name ?? '',
       appIconUrl: row.mobileApp?.iconUrl ?? null,
-      appPackageName: row.mobileApp?.packageName ?? "",
+      appPackageName: row.mobileApp?.packageName ?? '',
     }));
 
     return {

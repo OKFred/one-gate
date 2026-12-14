@@ -1,7 +1,4 @@
-import {
-  BusinessError,
-  BusinessErrorCode,
-} from "../errorHandler/businessError";
+import { BusinessError, BusinessErrorCode } from '../errorHandler/businessError';
 
 /**
  * 校验资源是否存在，调用后 TypeScript 自动将值收窄为非空类型。
@@ -10,13 +7,9 @@ import {
  */
 export function preventEmpty<T>(
   value: T | null | undefined,
-  errorCode: BusinessErrorCode = BusinessErrorCode.NOT_EXIST_OR_DISABLED
+  errorCode: BusinessErrorCode = BusinessErrorCode.NOT_EXIST_OR_DISABLED,
 ): asserts value is NonNullable<T> {
-  if (
-    value === null ||
-    value === undefined ||
-    (Array.isArray(value) && value.length === 0)
-  ) {
+  if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) {
     throw new BusinessError(errorCode);
   }
 }

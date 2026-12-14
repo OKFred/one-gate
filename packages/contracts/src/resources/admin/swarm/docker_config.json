@@ -57,7 +57,13 @@
         "labelKey": "swarm.docker_config.apiVersion",
         "table": false,
         "card": false,
-        "form": { "show": true, "widget": "text", "span": 6, "placeholder": "v1.45", "defaultValue": "" }
+        "form": {
+          "show": true,
+          "widget": "text",
+          "span": 6,
+          "placeholder": "v1.45",
+          "defaultValue": ""
+        }
       }
     },
     {
@@ -218,7 +224,14 @@
       "name": "isEnabled",
       "preset": "isEnabled",
       "requiredOn": ["add", "list", "detail", "get"],
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": true,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "filter": false,
         "form": { "show": true, "widget": "switch", "span": 6, "defaultValue": true }

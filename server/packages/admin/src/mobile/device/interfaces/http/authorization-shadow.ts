@@ -1,7 +1,7 @@
 import {
   observeAuthorizationShadowDecision,
   type ObserveAuthorizationShadowDecisionInput,
-} from "../../../../system/authorization/facade.js";
+} from '../../../../system/authorization/facade.js';
 
 export interface DeviceDetailAuthorizationShadowInput {
   readonly deviceId: number;
@@ -15,14 +15,12 @@ export interface DeviceDetailAuthorizationShadowInput {
 }
 
 export interface DeviceDetailAuthorizationShadowOptions {
-  readonly observe?: (
-    input: ObserveAuthorizationShadowDecisionInput
-  ) => Promise<unknown>;
+  readonly observe?: (input: ObserveAuthorizationShadowDecisionInput) => Promise<unknown>;
   readonly waitUntil?: (promise: Promise<unknown>) => void;
 }
 
 export function createDeviceDetailAuthorizationShadowDecision(
-  input: DeviceDetailAuthorizationShadowInput
+  input: DeviceDetailAuthorizationShadowInput,
 ): ObserveAuthorizationShadowDecisionInput {
   return {
     requestId: input.requestId,
@@ -33,13 +31,13 @@ export function createDeviceDetailAuthorizationShadowDecision(
       isSuperAdmin: input.actor.isSuperAdmin,
     },
     decision: {
-      action: "read",
+      action: 'read',
       resource: {
-        type: "MobileDevice",
+        type: 'MobileDevice',
         id: String(input.deviceId),
         attributes: {
           classification: 1,
-          status: input.isEnabled ? "active" : "blocked",
+          status: input.isEnabled ? 'active' : 'blocked',
         },
       },
       context: {},
@@ -53,7 +51,7 @@ export function createDeviceDetailAuthorizationShadowDecision(
  */
 export function scheduleDeviceDetailAuthorizationShadow(
   input: DeviceDetailAuthorizationShadowInput,
-  options: DeviceDetailAuthorizationShadowOptions = {}
+  options: DeviceDetailAuthorizationShadowOptions = {},
 ): Promise<void> {
   const observe = options.observe ?? observeAuthorizationShadowDecision;
   const task = Promise.resolve()

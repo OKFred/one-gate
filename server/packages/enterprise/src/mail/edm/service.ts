@@ -1,38 +1,38 @@
-import type { UserObj } from "@hodor/core/types/app";
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { registry } from "@hodor/admin/common/registry.js";
+import type { UserObj } from '@hodor/core/types/app';
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { registry } from '@hodor/admin/common/registry.js';
 
-import { EdmSendBatchReqVO, EdmSendBatchResVO } from "./model.js";
+import { EdmSendBatchReqVO, EdmSendBatchResVO } from './model.js';
 
 const sendBatchReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...EdmSendBatchReqVO,
   },
-  required: ["templateId"] as const,
+  required: ['templateId'] as const,
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 const sendBatchRes = {
-  type: "object",
+  type: 'object',
   properties: {
     ...EdmSendBatchResVO,
   },
-  required: ["totalSent", "successCount", "failCount"] as const,
+  required: ['totalSent', 'successCount', 'failCount'] as const,
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 async function onSendBatch(
   params: FromSchema<typeof sendBatchReq>,
-  _userObj: UserObj
+  _userObj: UserObj,
 ): Promise<FromSchema<typeof sendBatchRes>> {
   const { templateId, subject, tenantId, recipientIds } = params;
 
   // 1. 查询该租户下 scope=biz 且同意接收营销 EDM 的收件人列表
   const { list } = await registry.mail.recipient.list({
-    scope: "biz",
+    scope: 'biz',
     tenantId,
     marketingEdm: true,
     pageNo: 1,
@@ -45,9 +45,7 @@ async function onSendBatch(
     name?: string | null;
   }[];
   if (recipientIds && recipientIds.length > 0) {
-    targetRecipients = targetRecipients.filter((r) =>
-      recipientIds.includes(r.id)
-    );
+    targetRecipients = targetRecipients.filter((r) => recipientIds.includes(r.id));
   }
 
   let successCount = 0;
@@ -59,9 +57,9 @@ async function onSendBatch(
       const ok = await registry.mail.send({
         templateId,
         subject,
-        scope: "biz",
+        scope: 'biz',
         tenantId,
-        receiverArr: [{ name: item.name || "", address: item.email }],
+        receiverArr: [{ name: item.name || '', address: item.email }],
         templateParams: {
           name: item.name || item.email,
         },
@@ -87,13 +85,13 @@ const sendBatchApi = {
   req: sendBatchReq,
   res: sendBatchRes,
   pathInfo: {
-    path: "/sendBatch",
-    method: "post",
-    summary: "企业级 EDM 营销邮件批量下发",
+    path: '/sendBatch',
+    method: 'post',
+    summary: '企业级 EDM 营销邮件批量下发',
   } as const,
   adapter: bodyUserAdapter,
   service: onSendBatch,
-  permission: { action: "create" },
+  permission: { action: 'create' },
 } satisfies API;
 
 const service = {

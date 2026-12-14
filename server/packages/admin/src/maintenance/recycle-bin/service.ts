@@ -1,11 +1,11 @@
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import { can } from "@hodor/core/middleware/auth/permission";
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import { can } from '@hodor/core/middleware/auth/permission';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
-import type { UserObj } from "@hodor/core/types/app";
+} from '@hodor/core/middleware/errorHandler/businessError';
+import type { UserObj } from '@hodor/core/types/app';
 import {
   recycleBinRegistry,
   RecycleBinUndoError,
@@ -13,7 +13,7 @@ import {
   type RecycleBinAction,
   type RecycleBinResourceAdapter,
   type RecycleBinRecordId,
-} from "@hodor/core/db/recycle-bin";
+} from '@hodor/core/db/recycle-bin';
 import {
   RecycleBinResourcesReq,
   RecycleBinResourcesRes,
@@ -26,18 +26,18 @@ import {
   type RecycleBinListInput,
   type RecycleBinListOutput,
   type RecycleBinMutationInput,
-} from "./model";
+} from './model';
 
-const business = "admin.maintenance.recycle_bin";
+const business = 'admin.maintenance.recycle_bin';
 
 async function allows(
   adapter: RecycleBinResourceAdapter,
   action: RecycleBinAction,
-  user: UserObj
+  user: UserObj,
 ): Promise<boolean> {
   if (!(await can(user, action, business))) return false;
   if (!(await adapter.can(action, user))) return false;
-  if (action === "purge") {
+  if (action === 'purge') {
     await user.ensureLoaded();
     return user.isSuperAdmin;
   }
@@ -47,7 +47,7 @@ async function allows(
 async function requirePermission(
   adapter: RecycleBinResourceAdapter,
   action: RecycleBinAction,
-  user: UserObj
+  user: UserObj,
 ): Promise<void> {
   if (!(await allows(adapter, action, user))) {
     throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
@@ -64,37 +64,31 @@ export function createRecycleBinHandlers(registry: RecycleBinRegistry) {
 
   async function onResources(
     _params: RecycleBinResourcesInput,
-    user: UserObj
+    user: UserObj,
   ): Promise<RecycleBinResourcesOutput> {
-    if (!(await can(user, "read", business))) {
+    if (!(await can(user, 'read', business))) {
       throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
     }
-    const list: RecycleBinResourcesOutput["list"] = [];
+    const list: RecycleBinResourcesOutput['list'] = [];
     for (const adapter of registry.list()) {
-      if (!(await adapter.can("read", user))) continue;
+      if (!(await adapter.can('read', user))) continue;
       list.push({
         resourceType: adapter.resourceType,
         labelKey: adapter.labelKey,
-        canRestore: await allows(adapter, "restore", user),
-        canPurge: await allows(adapter, "purge", user),
+        canRestore: await allows(adapter, 'restore', user),
+        canPurge: await allows(adapter, 'purge', user),
       });
     }
     return { list };
   }
 
-  async function onList(
-    params: RecycleBinListInput,
-    user: UserObj
-  ): Promise<RecycleBinListOutput> {
+  async function onList(params: RecycleBinListInput, user: UserObj): Promise<RecycleBinListOutput> {
     const adapter = requireResource(params.resourceType);
-    await requirePermission(adapter, "read", user);
+    await requirePermission(adapter, 'read', user);
     const { keyword, pageNo = 1, pageSize = 10 } = params;
-    const { list, total } = await adapter.list(
-      { keyword, pageNo, pageSize },
-      user
-    );
-    const canRestore = await allows(adapter, "restore", user);
-    const canPurge = await allows(adapter, "purge", user);
+    const { list, total } = await adapter.list({ keyword, pageNo, pageSize }, user);
+    const canRestore = await allows(adapter, 'restore', user);
+    const canPurge = await allows(adapter, 'purge', user);
     const serverTimeUtc = Date.now();
     return {
       serverTimeUtc,
@@ -119,31 +113,31 @@ export function createRecycleBinHandlers(registry: RecycleBinRegistry) {
 
   async function onRestore(
     params: RecycleBinMutationInput,
-    user: UserObj
+    user: UserObj,
   ): Promise<RecycleBinRecordId> {
     const adapter = requireResource(params.resourceType);
-    await requirePermission(adapter, "restore", user);
+    await requirePermission(adapter, 'restore', user);
     return adapter.restore(
       { id: params.id, expectedDeletedTimeUtc: params.expectedDeletedTimeUtc },
-      user
+      user,
     );
   }
 
   async function onPurge(
     params: RecycleBinMutationInput,
-    user: UserObj
+    user: UserObj,
   ): Promise<RecycleBinRecordId> {
     const adapter = requireResource(params.resourceType);
-    await requirePermission(adapter, "purge", user);
+    await requirePermission(adapter, 'purge', user);
     return adapter.purge(
       { id: params.id, expectedDeletedTimeUtc: params.expectedDeletedTimeUtc },
-      user
+      user,
     );
   }
 
   async function onUndo(
     params: RecycleBinMutationInput,
-    user: UserObj
+    user: UserObj,
   ): Promise<RecycleBinRecordId> {
     if (!user || !Number.isSafeInteger(user.userId) || user.userId <= 0) {
       throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
@@ -152,7 +146,7 @@ export function createRecycleBinHandlers(registry: RecycleBinRegistry) {
     if (!adapter.undo) throw new BusinessError(RecycleBinUndoError.UNSUPPORTED);
     return adapter.undo(
       { id: params.id, expectedDeletedTimeUtc: params.expectedDeletedTimeUtc },
-      user
+      user,
     );
   }
 
@@ -167,9 +161,9 @@ export default {
     req: RecycleBinMutationReq,
     res: RecycleBinMutationRes,
     pathInfo: {
-      path: "/undo",
-      method: "post",
-      summary: "撤销本人刚刚删除的记录",
+      path: '/undo',
+      method: 'post',
+      summary: '撤销本人刚刚删除的记录',
     },
     adapter: bodyUserAdapter,
     service: onUndo,
@@ -180,40 +174,40 @@ export default {
     req: RecycleBinResourcesReq,
     res: RecycleBinResourcesRes,
     pathInfo: {
-      path: "/resources",
-      method: "post",
-      summary: "查询可用回收站资源",
+      path: '/resources',
+      method: 'post',
+      summary: '查询可用回收站资源',
     },
     adapter: bodyUserAdapter,
     service: onResources,
-    permission: { action: "read" },
+    permission: { action: 'read' },
   },
   list: {
     req: RecycleBinListReq,
     res: RecycleBinListRes,
-    pathInfo: { path: "/list", method: "post", summary: "查询回收站" },
+    pathInfo: { path: '/list', method: 'post', summary: '查询回收站' },
     adapter: bodyUserAdapter,
     service: onList,
-    permission: { action: "read" },
+    permission: { action: 'read' },
   },
   restore: {
     req: RecycleBinMutationReq,
     res: RecycleBinMutationRes,
-    pathInfo: { path: "/restore", method: "post", summary: "恢复回收站记录" },
+    pathInfo: { path: '/restore', method: 'post', summary: '恢复回收站记录' },
     adapter: bodyUserAdapter,
     service: onRestore,
-    permission: { action: "restore" },
+    permission: { action: 'restore' },
   },
   purge: {
     req: RecycleBinMutationReq,
     res: RecycleBinMutationRes,
     pathInfo: {
-      path: "/purge",
-      method: "post",
-      summary: "提前彻底删除回收站记录",
+      path: '/purge',
+      method: 'post',
+      summary: '提前彻底删除回收站记录',
     },
     adapter: bodyUserAdapter,
     service: onPurge,
-    permission: { action: "purge" },
+    permission: { action: 'purge' },
   },
 } satisfies Record<string, API>;

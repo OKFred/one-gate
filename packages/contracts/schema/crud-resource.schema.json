@@ -40,10 +40,18 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "read": { "oneOf": [{ "const": false }, { "type": "array", "items": { "type": "string" } }] },
-            "add": { "oneOf": [{ "const": false }, { "type": "array", "items": { "type": "string" } }] },
-            "edit": { "oneOf": [{ "const": false }, { "type": "array", "items": { "type": "string" } }] },
-            "delete": { "oneOf": [{ "const": false }, { "type": "array", "items": { "type": "string" } }] }
+            "read": {
+              "oneOf": [{ "const": false }, { "type": "array", "items": { "type": "string" } }]
+            },
+            "add": {
+              "oneOf": [{ "const": false }, { "type": "array", "items": { "type": "string" } }]
+            },
+            "edit": {
+              "oneOf": [{ "const": false }, { "type": "array", "items": { "type": "string" } }]
+            },
+            "delete": {
+              "oneOf": [{ "const": false }, { "type": "array", "items": { "type": "string" } }]
+            }
           }
         }
       ]
@@ -226,7 +234,10 @@
           "type": { "type": "string", "enum": ["api", "detail"] },
           "icon": { "type": "string" },
           "labelKey": { "type": "string" },
-          "color": { "type": "string", "enum": ["primary", "secondary", "error", "success", "warning", "info", "inherit"] },
+          "color": {
+            "type": "string",
+            "enum": ["primary", "secondary", "error", "success", "warning", "info", "inherit"]
+          },
           "permissionCodes": { "type": "array", "items": { "type": "string" } },
           "url": { "type": "string" },
           "payloadMap": {
@@ -274,15 +285,51 @@
                   "properties": {
                     "field": { "type": "string" },
                     "labelKey": { "type": "string" },
-                    "renderer": { "type": "string", "enum": ["text", "datetime", "booleanChip", "enumChip", "jsonPre", "alert", "codePre"] },
-                    "severity": { "type": "string", "enum": ["error", "warning", "info", "success"] },
+                    "renderer": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "datetime",
+                        "booleanChip",
+                        "enumChip",
+                        "jsonPre",
+                        "alert",
+                        "codePre"
+                      ]
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": ["error", "warning", "info", "success"]
+                    },
                     "format": { "type": "string" },
                     "fallback": { "type": "string" },
                     "fallbackKey": { "type": "string" },
                     "trueLabelKey": { "type": "string" },
                     "falseLabelKey": { "type": "string" },
-                    "trueColor": { "type": "string", "enum": ["primary", "secondary", "error", "success", "warning", "info", "default"] },
-                    "falseColor": { "type": "string", "enum": ["primary", "secondary", "error", "success", "warning", "info", "default"] },
+                    "trueColor": {
+                      "type": "string",
+                      "enum": [
+                        "primary",
+                        "secondary",
+                        "error",
+                        "success",
+                        "warning",
+                        "info",
+                        "default"
+                      ]
+                    },
+                    "falseColor": {
+                      "type": "string",
+                      "enum": [
+                        "primary",
+                        "secondary",
+                        "error",
+                        "success",
+                        "warning",
+                        "info",
+                        "default"
+                      ]
+                    },
                     "options": { "type": "object" },
                     "visibleWhen": { "$ref": "#/$defs/conditionSpec" }
                   }
@@ -458,7 +505,10 @@
         "defaultValue": { "type": ["string", "number", "boolean", "null"] },
         "options": { "type": "array", "items": { "$ref": "#/$defs/optionItem" } },
         "includeAllOption": { "type": "boolean" },
-        "transform": { "type": "string", "enum": ["trim", "emptyToUndefined", "number", "boolean"] },
+        "transform": {
+          "type": "string",
+          "enum": ["trim", "emptyToUndefined", "number", "boolean"]
+        },
         "isKeyword": { "type": "boolean" }
       }
     },
@@ -568,13 +618,31 @@
           "oneOf": [
             {
               "type": "string",
-              "enum": ["emptyToNull", "emptyToUndefined", "trim", "uppercase", "jsonStringArray", "base64", "epochMs", "number"]
+              "enum": [
+                "emptyToNull",
+                "emptyToUndefined",
+                "trim",
+                "uppercase",
+                "jsonStringArray",
+                "base64",
+                "epochMs",
+                "number"
+              ]
             },
             {
               "type": "array",
               "items": {
                 "type": "string",
-                "enum": ["emptyToNull", "emptyToUndefined", "trim", "uppercase", "jsonStringArray", "base64", "epochMs", "number"]
+                "enum": [
+                  "emptyToNull",
+                  "emptyToUndefined",
+                  "trim",
+                  "uppercase",
+                  "jsonStringArray",
+                  "base64",
+                  "epochMs",
+                  "number"
+                ]
               }
             }
           ]
@@ -597,7 +665,10 @@
       "properties": {
         "show": { "type": "boolean" },
         "labelKey": { "type": "string" },
-        "renderer": { "type": "string", "enum": ["text", "datetime", "booleanChip", "enumChip", "jsonPre", "alert", "codePre"] }
+        "renderer": {
+          "type": "string",
+          "enum": ["text", "datetime", "booleanChip", "enumChip", "jsonPre", "alert", "codePre"]
+        }
       }
     }
   }

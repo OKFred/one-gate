@@ -1,29 +1,24 @@
-import * as regionRepository from "./repository";
-import type { FromSchema } from "json-schema-to-ts";
-import type { UserObj } from "@hodor/core/types/app";
-import { adminI18nRegionBackendSchemas } from "@hodor/contracts/resources";
-import {
-  buildPagedListResult,
-  createCrudApis,
-} from "@hodor/core/middleware/encapsulation/crud";
+import * as regionRepository from './repository';
+import type { FromSchema } from 'json-schema-to-ts';
+import type { UserObj } from '@hodor/core/types/app';
+import { adminI18nRegionBackendSchemas } from '@hodor/contracts/resources';
+import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError/index";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
+} from '@hodor/core/middleware/errorHandler/businessError/index';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
 
 const S = adminI18nRegionBackendSchemas;
 
 async function onListAll(
-  params: FromSchema<typeof S.listAllReq>
+  params: FromSchema<typeof S.listAllReq>,
 ): Promise<FromSchema<typeof S.listAllRes>> {
   return await regionRepository.findPageAll(params);
 }
 
-async function onList(
-  params: FromSchema<typeof S.listReq>
-): Promise<FromSchema<typeof S.listRes>> {
-  const { orderBy = "id", descend = true, pageNo = 1, pageSize = 10 } = params;
+async function onList(params: FromSchema<typeof S.listReq>): Promise<FromSchema<typeof S.listRes>> {
+  const { orderBy = 'id', descend = true, pageNo = 1, pageSize = 10 } = params;
   const maxPageSize = 1000;
   const finalPageSize = pageSize > maxPageSize ? maxPageSize : pageSize;
 
@@ -41,7 +36,7 @@ async function onList(
 
 async function onAdd(
   params: FromSchema<typeof S.addReq>,
-  userObj: Pick<UserObj, "userId">
+  userObj: Pick<UserObj, 'userId'>,
 ): Promise<number> {
   const { userId: creatorId } = userObj;
 
@@ -59,10 +54,7 @@ async function onAdd(
   return await regionRepository.onInsert(addData);
 }
 
-async function onUpdate(
-  params: FromSchema<typeof S.updateReq>,
-  userObj: UserObj
-): Promise<number> {
+async function onUpdate(params: FromSchema<typeof S.updateReq>, userObj: UserObj): Promise<number> {
   const { userId: updaterId } = userObj;
   const { id, ...rest } = params;
   await onGet({ id }); // 若记录不存在则由 preventEmpty 抛出
@@ -78,18 +70,14 @@ async function onUpdate(
   return row.id;
 }
 
-async function onDelete(
-  params: FromSchema<typeof S.deleteReq>
-): Promise<number> {
+async function onDelete(params: FromSchema<typeof S.deleteReq>): Promise<number> {
   const { id } = params;
   const row = await regionRepository.onDelete(id);
   preventEmpty(row);
   return row.id;
 }
 
-async function onGet(
-  params: FromSchema<typeof S.getReq>
-): Promise<FromSchema<typeof S.getRes>> {
+async function onGet(params: FromSchema<typeof S.getReq>): Promise<FromSchema<typeof S.getRes>> {
   const { id } = params;
   const row = await regionRepository.findById(id);
   preventEmpty(row);
@@ -110,7 +98,7 @@ async function verifyRegionCodeUnique(
     alpha3Code?: string | null;
     numeric?: number | null;
   },
-  excludeId?: number
+  excludeId?: number,
 ) {
   const record = await regionRepository.findByCodes({
     alpha2Code: obj.alpha2Code,
@@ -127,10 +115,10 @@ export const utils = {
 };
 
 export default createCrudApis(S, {
-  listAll: { summary: "获取所有国家地区（不分页）", handler: onListAll },
-  list: { summary: "获取国家地区列表", handler: onList },
-  add: { summary: "添加国家地区", handler: onAdd },
-  update: { summary: "更新国家地区", handler: onUpdate },
-  delete: { summary: "删除国家地区", handler: onDelete },
-  get: { summary: "获取国家地区详情", handler: onGet },
+  listAll: { summary: '获取所有国家地区（不分页）', handler: onListAll },
+  list: { summary: '获取国家地区列表', handler: onList },
+  add: { summary: '添加国家地区', handler: onAdd },
+  update: { summary: '更新国家地区', handler: onUpdate },
+  delete: { summary: '删除国家地区', handler: onDelete },
+  get: { summary: '获取国家地区详情', handler: onGet },
 });

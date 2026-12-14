@@ -3,7 +3,7 @@ import type {
   AuthorizationConnectionValues,
   AuthorizationDecisionInput,
   AuthorizationDecisionResult,
-} from "../domain/authorization.js";
+} from '../domain/authorization.js';
 
 export interface AuthorizationConnectionRepositoryPort {
   findConnection(): Promise<AuthorizationConnection | null>;
@@ -61,8 +61,8 @@ export interface AuthorizationShadowObservation {
   readonly requestId: string;
   readonly rbacAllowed: boolean;
   readonly abacAllowed: boolean | null;
-  readonly comparison: "match" | "mismatch" | "unavailable";
-  readonly outcome: "evaluated" | "unavailable";
+  readonly comparison: 'match' | 'mismatch' | 'unavailable';
+  readonly outcome: 'evaluated' | 'unavailable';
   readonly decisionId: string | null;
   readonly policyRevision: number | null;
   readonly durationMs: number;

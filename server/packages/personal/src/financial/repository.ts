@@ -1,15 +1,15 @@
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
+} from '@hodor/core/middleware/errorHandler/businessError';
 function ownerId(value: number): number {
   if (!Number.isSafeInteger(value) || value <= 0)
     throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
   return value;
 }
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg.js";
-import db from "@hodor/core/db";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg.js';
+import db from '@hodor/core/db';
 import {
   incomeRecordsTable,
   expenseRecordsTable,
@@ -17,19 +17,9 @@ import {
   type IncomeRecordPOLike,
   type ExpenseRecordPOLike,
   type FinancialDataSourcePOLike,
-} from "./model.js";
-import {
-  eq,
-  like,
-  or,
-  and,
-  count,
-  desc,
-  asc,
-  sum,
-  type SQL,
-} from "drizzle-orm";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
+} from './model.js';
+import { eq, like, or, and, count, desc, asc, sum, type SQL } from 'drizzle-orm';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 export const financialRepository = {
   // Income
   async findIncomePage(params: {
@@ -41,29 +31,22 @@ export const financialRepository = {
     pageNo?: number;
     pageSize?: number;
   }) {
-    if (isPostgresBackend())
-      return postgresRepository.financialRepository.findIncomePage(params);
+    if (isPostgresBackend()) return postgresRepository.financialRepository.findIncomePage(params);
     const {
       keyword,
       sourceCategory,
       creatorId,
-      orderBy = "incomeDateUtc",
+      orderBy = 'incomeDateUtc',
       descend = true,
       pageNo = 1,
       pageSize = 10,
     } = params;
-    const conditions: SQL[] = [
-      eq(incomeRecordsTable.creatorId, ownerId(creatorId)),
-    ];
-    if (sourceCategory)
-      conditions.push(eq(incomeRecordsTable.sourceCategory, sourceCategory));
+    const conditions: SQL[] = [eq(incomeRecordsTable.creatorId, ownerId(creatorId))];
+    if (sourceCategory) conditions.push(eq(incomeRecordsTable.sourceCategory, sourceCategory));
     if (keyword) {
       const pattern = `%${keyword}%`;
       conditions.push(
-        or(
-          like(incomeRecordsTable.payer, pattern),
-          like(incomeRecordsTable.remark, pattern)
-        )!
+        or(like(incomeRecordsTable.payer, pattern), like(incomeRecordsTable.remark, pattern))!,
       );
     }
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -73,14 +56,10 @@ export const financialRepository = {
       .where(whereClause);
     const total = totalRow?.total || 0;
     const getIncomeOrder = () => {
-      if (orderBy === "id")
-        return descend
-          ? desc(incomeRecordsTable.id)
-          : asc(incomeRecordsTable.id);
-      if (orderBy === "amount")
-        return descend
-          ? desc(incomeRecordsTable.amount)
-          : asc(incomeRecordsTable.amount);
+      if (orderBy === 'id')
+        return descend ? desc(incomeRecordsTable.id) : asc(incomeRecordsTable.id);
+      if (orderBy === 'amount')
+        return descend ? desc(incomeRecordsTable.amount) : asc(incomeRecordsTable.amount);
       return descend
         ? desc(incomeRecordsTable.incomeDateUtc)
         : asc(incomeRecordsTable.incomeDateUtc);
@@ -94,11 +73,8 @@ export const financialRepository = {
       .limit(pageSize);
     return { total, list };
   },
-  async insertIncome(
-    data: Omit<IncomeRecordPOLike, "id" | "createTimeUtc" | "updateTimeUtc">
-  ) {
-    if (isPostgresBackend())
-      return postgresRepository.financialRepository.insertIncome(data);
+  async insertIncome(data: Omit<IncomeRecordPOLike, 'id' | 'createTimeUtc' | 'updateTimeUtc'>) {
+    if (isPostgresBackend()) return postgresRepository.financialRepository.insertIncome(data);
     ownerId(data.creatorId);
     const [res] = await db
       .insert(incomeRecordsTable)
@@ -112,24 +88,17 @@ export const financialRepository = {
     data: Partial<
       Omit<
         IncomeRecordPOLike,
-        "id" | "createTimeUtc" | "updateTimeUtc" | "creatorId" | "creatorName"
+        'id' | 'createTimeUtc' | 'updateTimeUtc' | 'creatorId' | 'creatorName'
       >
-    >
+    >,
   ) {
     if (isPostgresBackend())
-      return postgresRepository.financialRepository.updateIncome(
-        creatorId,
-        id,
-        data
-      );
+      return postgresRepository.financialRepository.updateIncome(creatorId, id, data);
     const rows = await db
       .update(incomeRecordsTable)
       .set({ ...data, updateTimeUtc: getCurrentTimestampUtcSql() })
       .where(
-        and(
-          eq(incomeRecordsTable.creatorId, ownerId(creatorId)),
-          eq(incomeRecordsTable.id, id)
-        )
+        and(eq(incomeRecordsTable.creatorId, ownerId(creatorId)), eq(incomeRecordsTable.id, id)),
       )
       .returning({ id: incomeRecordsTable.id });
     return rows.length > 0;
@@ -140,10 +109,7 @@ export const financialRepository = {
     const rows = await db
       .delete(incomeRecordsTable)
       .where(
-        and(
-          eq(incomeRecordsTable.creatorId, ownerId(creatorId)),
-          eq(incomeRecordsTable.id, id)
-        )
+        and(eq(incomeRecordsTable.creatorId, ownerId(creatorId)), eq(incomeRecordsTable.id, id)),
       )
       .returning({ id: incomeRecordsTable.id });
     return rows.length > 0;
@@ -158,29 +124,22 @@ export const financialRepository = {
     pageNo?: number;
     pageSize?: number;
   }) {
-    if (isPostgresBackend())
-      return postgresRepository.financialRepository.findExpensePage(params);
+    if (isPostgresBackend()) return postgresRepository.financialRepository.findExpensePage(params);
     const {
       keyword,
       expenseCategory,
       creatorId,
-      orderBy = "expenseDateUtc",
+      orderBy = 'expenseDateUtc',
       descend = true,
       pageNo = 1,
       pageSize = 10,
     } = params;
-    const conditions: SQL[] = [
-      eq(expenseRecordsTable.creatorId, ownerId(creatorId)),
-    ];
-    if (expenseCategory)
-      conditions.push(eq(expenseRecordsTable.expenseCategory, expenseCategory));
+    const conditions: SQL[] = [eq(expenseRecordsTable.creatorId, ownerId(creatorId))];
+    if (expenseCategory) conditions.push(eq(expenseRecordsTable.expenseCategory, expenseCategory));
     if (keyword) {
       const pattern = `%${keyword}%`;
       conditions.push(
-        or(
-          like(expenseRecordsTable.payee, pattern),
-          like(expenseRecordsTable.remark, pattern)
-        )!
+        or(like(expenseRecordsTable.payee, pattern), like(expenseRecordsTable.remark, pattern))!,
       );
     }
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -190,14 +149,10 @@ export const financialRepository = {
       .where(whereClause);
     const total = totalRow?.total || 0;
     const getExpenseOrder = () => {
-      if (orderBy === "id")
-        return descend
-          ? desc(expenseRecordsTable.id)
-          : asc(expenseRecordsTable.id);
-      if (orderBy === "amount")
-        return descend
-          ? desc(expenseRecordsTable.amount)
-          : asc(expenseRecordsTable.amount);
+      if (orderBy === 'id')
+        return descend ? desc(expenseRecordsTable.id) : asc(expenseRecordsTable.id);
+      if (orderBy === 'amount')
+        return descend ? desc(expenseRecordsTable.amount) : asc(expenseRecordsTable.amount);
       return descend
         ? desc(expenseRecordsTable.expenseDateUtc)
         : asc(expenseRecordsTable.expenseDateUtc);
@@ -211,11 +166,8 @@ export const financialRepository = {
       .limit(pageSize);
     return { total, list };
   },
-  async insertExpense(
-    data: Omit<ExpenseRecordPOLike, "id" | "createTimeUtc" | "updateTimeUtc">
-  ) {
-    if (isPostgresBackend())
-      return postgresRepository.financialRepository.insertExpense(data);
+  async insertExpense(data: Omit<ExpenseRecordPOLike, 'id' | 'createTimeUtc' | 'updateTimeUtc'>) {
+    if (isPostgresBackend()) return postgresRepository.financialRepository.insertExpense(data);
     ownerId(data.creatorId);
     const [res] = await db
       .insert(expenseRecordsTable)
@@ -229,41 +181,28 @@ export const financialRepository = {
     data: Partial<
       Omit<
         ExpenseRecordPOLike,
-        "id" | "createTimeUtc" | "updateTimeUtc" | "creatorId" | "creatorName"
+        'id' | 'createTimeUtc' | 'updateTimeUtc' | 'creatorId' | 'creatorName'
       >
-    >
+    >,
   ) {
     if (isPostgresBackend())
-      return postgresRepository.financialRepository.updateExpense(
-        creatorId,
-        id,
-        data
-      );
+      return postgresRepository.financialRepository.updateExpense(creatorId, id, data);
     const rows = await db
       .update(expenseRecordsTable)
       .set({ ...data, updateTimeUtc: getCurrentTimestampUtcSql() })
       .where(
-        and(
-          eq(expenseRecordsTable.creatorId, ownerId(creatorId)),
-          eq(expenseRecordsTable.id, id)
-        )
+        and(eq(expenseRecordsTable.creatorId, ownerId(creatorId)), eq(expenseRecordsTable.id, id)),
       )
       .returning({ id: expenseRecordsTable.id });
     return rows.length > 0;
   },
   async deleteExpense(creatorId: number, id: number) {
     if (isPostgresBackend())
-      return postgresRepository.financialRepository.deleteExpense(
-        creatorId,
-        id
-      );
+      return postgresRepository.financialRepository.deleteExpense(creatorId, id);
     const rows = await db
       .delete(expenseRecordsTable)
       .where(
-        and(
-          eq(expenseRecordsTable.creatorId, ownerId(creatorId)),
-          eq(expenseRecordsTable.id, id)
-        )
+        and(eq(expenseRecordsTable.creatorId, ownerId(creatorId)), eq(expenseRecordsTable.id, id)),
       )
       .returning({ id: expenseRecordsTable.id });
     return rows.length > 0;
@@ -271,9 +210,7 @@ export const financialRepository = {
   // Dashboard Aggregation
   async getDashboardStats(creatorId: number) {
     if (isPostgresBackend())
-      return postgresRepository.financialRepository.getDashboardStats(
-        creatorId
-      );
+      return postgresRepository.financialRepository.getDashboardStats(creatorId);
     const [incomeRes] = await db
       .select({ totalIncome: sum(incomeRecordsTable.amount) })
       .from(incomeRecordsTable)
@@ -285,8 +222,7 @@ export const financialRepository = {
     const totalIncome = Number(incomeRes?.totalIncome || 0);
     const totalExpense = Number(expenseRes?.totalExpense || 0);
     const netBalance = totalIncome - totalExpense;
-    const savingsRate =
-      totalIncome > 0 ? ((totalIncome - totalExpense) / totalIncome) * 100 : 0;
+    const savingsRate = totalIncome > 0 ? ((totalIncome - totalExpense) / totalIncome) * 100 : 0;
     const incomeCategoryRows = await db
       .select({
         category: incomeRecordsTable.sourceCategory,
@@ -319,18 +255,11 @@ export const financialRepository = {
     };
   },
   // Data Sources
-  async findDataSourcePage(params: {
-    creatorId: number;
-    pageNo?: number;
-    pageSize?: number;
-  }) {
+  async findDataSourcePage(params: { creatorId: number; pageNo?: number; pageSize?: number }) {
     if (isPostgresBackend())
       return postgresRepository.financialRepository.findDataSourcePage(params);
     const { creatorId, pageNo = 1, pageSize = 10 } = params;
-    const whereClause = eq(
-      financialDataSourcesTable.creatorId,
-      ownerId(creatorId)
-    );
+    const whereClause = eq(financialDataSourcesTable.creatorId, ownerId(creatorId));
     const [totalRow] = await db
       .select({ total: count() })
       .from(financialDataSourcesTable)
@@ -346,13 +275,9 @@ export const financialRepository = {
     return { total, list };
   },
   async insertDataSource(
-    data: Omit<
-      FinancialDataSourcePOLike,
-      "id" | "createTimeUtc" | "updateTimeUtc"
-    >
+    data: Omit<FinancialDataSourcePOLike, 'id' | 'createTimeUtc' | 'updateTimeUtc'>,
   ) {
-    if (isPostgresBackend())
-      return postgresRepository.financialRepository.insertDataSource(data);
+    if (isPostgresBackend()) return postgresRepository.financialRepository.insertDataSource(data);
     ownerId(data.creatorId);
     const [res] = await db
       .insert(financialDataSourcesTable)
@@ -366,59 +291,49 @@ export const financialRepository = {
     data: Partial<
       Omit<
         FinancialDataSourcePOLike,
-        "id" | "createTimeUtc" | "updateTimeUtc" | "creatorId" | "creatorName"
+        'id' | 'createTimeUtc' | 'updateTimeUtc' | 'creatorId' | 'creatorName'
       >
-    >
+    >,
   ) {
     if (isPostgresBackend())
-      return postgresRepository.financialRepository.updateDataSource(
-        creatorId,
-        id,
-        data
-      );
+      return postgresRepository.financialRepository.updateDataSource(creatorId, id, data);
     const rows = await db
       .update(financialDataSourcesTable)
       .set({ ...data, updateTimeUtc: getCurrentTimestampUtcSql() })
       .where(
         and(
           eq(financialDataSourcesTable.creatorId, ownerId(creatorId)),
-          eq(financialDataSourcesTable.id, id)
-        )
+          eq(financialDataSourcesTable.id, id),
+        ),
       )
       .returning({ id: financialDataSourcesTable.id });
     return rows.length > 0;
   },
   async deleteDataSource(creatorId: number, id: number) {
     if (isPostgresBackend())
-      return postgresRepository.financialRepository.deleteDataSource(
-        creatorId,
-        id
-      );
+      return postgresRepository.financialRepository.deleteDataSource(creatorId, id);
     const rows = await db
       .delete(financialDataSourcesTable)
       .where(
         and(
           eq(financialDataSourcesTable.creatorId, ownerId(creatorId)),
-          eq(financialDataSourcesTable.id, id)
-        )
+          eq(financialDataSourcesTable.id, id),
+        ),
       )
       .returning({ id: financialDataSourcesTable.id });
     return rows.length > 0;
   },
   async findDataSourceById(creatorId: number, id: number) {
     if (isPostgresBackend())
-      return postgresRepository.financialRepository.findDataSourceById(
-        creatorId,
-        id
-      );
+      return postgresRepository.financialRepository.findDataSourceById(creatorId, id);
     const [row] = await db
       .select()
       .from(financialDataSourcesTable)
       .where(
         and(
           eq(financialDataSourcesTable.creatorId, ownerId(creatorId)),
-          eq(financialDataSourcesTable.id, id)
-        )
+          eq(financialDataSourcesTable.id, id),
+        ),
       );
     return row || null;
   },

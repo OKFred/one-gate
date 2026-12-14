@@ -26,11 +26,7 @@ import {
 import 'leaflet/dist/leaflet.css';
 
 type WorkspacePhase =
-  | TilePhase
-  | 'config-loading'
-  | 'not-configured'
-  | 'config-error'
-  | 'init-error';
+  TilePhase | 'config-loading' | 'not-configured' | 'config-error' | 'init-error';
 
 const FAILURE_KEYS = {
   'not-configured': 'map.notConfigured',

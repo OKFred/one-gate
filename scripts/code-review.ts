@@ -1,6 +1,6 @@
-import fs from "node:fs";
-import path from "node:path";
-import { execSync } from "node:child_process";
+import fs from 'node:fs';
+import path from 'node:path';
+import { execSync } from 'node:child_process';
 
 // 获取根目录路径
 const rootDir = process.cwd();
@@ -9,19 +9,19 @@ const rootDir = process.cwd();
  * 辅助函数：从根目录 .env 加载环境变量
  */
 function loadEnv() {
-  const envPath = path.join(rootDir, ".env");
+  const envPath = path.join(rootDir, '.env');
   if (fs.existsSync(envPath)) {
-    const envContent = fs.readFileSync(envPath, "utf-8");
-    for (const line of envContent.split("\n")) {
+    const envContent = fs.readFileSync(envPath, 'utf-8');
+    for (const line of envContent.split('\n')) {
       const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith("#")) continue;
-      const eqIdx = trimmed.indexOf("=");
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eqIdx = trimmed.indexOf('=');
       if (eqIdx > 0) {
         const key = trimmed.slice(0, eqIdx).trim();
         const value = trimmed
           .slice(eqIdx + 1)
           .trim()
-          .replace(/^["']|["']$/g, "");
+          .replace(/^["']|["']$/g, '');
         if (!process.env[key]) {
           process.env[key] = value;
         }
@@ -35,17 +35,16 @@ loadEnv();
 // 环境变量与配置参数
 const baseURL = process.env.AI_BASE_URL;
 const apiKey = process.env.AI_KEY;
-const model = process.env.AI_MODEL || "qwen3.5:27b";
-const maxChunkBytes = parseInt(process.env.AI_MAX_DIFF_BYTES || "150000", 10); // 单份 Diff 最大字符数
-const timeoutMs = parseInt(process.env.AI_TIMEOUT_MS || "180000", 10);
-const outputDirRel =
-  process.env.AI_REVIEW_OUTPUT_DIR || path.join("docs", "code-reviews");
+const model = process.env.AI_MODEL || 'qwen3.5:27b';
+const maxChunkBytes = parseInt(process.env.AI_MAX_DIFF_BYTES || '150000', 10); // 单份 Diff 最大字符数
+const timeoutMs = parseInt(process.env.AI_TIMEOUT_MS || '180000', 10);
+const outputDirRel = process.env.AI_REVIEW_OUTPUT_DIR || path.join('docs', 'code-reviews');
 const reportDir = path.resolve(rootDir, outputDirRel);
-const tasksJsonPath = path.join(reportDir, "tasks.json");
-const readmePath = path.join(reportDir, "README.md");
+const tasksJsonPath = path.join(reportDir, 'tasks.json');
+const readmePath = path.join(reportDir, 'README.md');
 
 if (!baseURL || !apiKey) {
-  console.log("⏭️  AI Review Skipped: AI_BASE_URL or AI_KEY not configured.");
+  console.log('⏭️  AI Review Skipped: AI_BASE_URL or AI_KEY not configured.');
   process.exit(0);
 }
 
@@ -59,7 +58,7 @@ interface TaskItem {
   id: string;
   commitHash: string;
   commitSubject: string;
-  status: "RUNNING" | "COMPLETED" | "FAILED";
+  status: 'RUNNING' | 'COMPLETED' | 'FAILED';
   model: string;
   startTime: string;
   endTime?: string;
@@ -81,7 +80,7 @@ interface TasksData {
 function loadTasksData(): TasksData {
   if (fs.existsSync(tasksJsonPath)) {
     try {
-      return JSON.parse(fs.readFileSync(tasksJsonPath, "utf-8"));
+      return JSON.parse(fs.readFileSync(tasksJsonPath, 'utf-8'));
     } catch {
       /* ignore */
     }
@@ -90,7 +89,7 @@ function loadTasksData(): TasksData {
 }
 
 function saveTasksData(data: TasksData) {
-  fs.writeFileSync(tasksJsonPath, JSON.stringify(data, null, 2), "utf-8");
+  fs.writeFileSync(tasksJsonPath, JSON.stringify(data, null, 2), 'utf-8');
   updateReadmeDashboard(data);
 }
 
@@ -116,9 +115,8 @@ function updateReadmeDashboard(data: TasksData) {
     md += `| 提交 Hash | 提交说明 | 状态 | 拆分份数 | API总耗时 | 审查报告 |\n`;
     md += `| :--- | :--- | :--- | :--- | :--- | :--- |\n`;
     for (const t of data.history.slice(0, 20)) {
-      const statusIcon =
-        t.status === "COMPLETED" ? "✅ COMPLETED" : "❌ FAILED";
-      let reportLinks = "-";
+      const statusIcon = t.status === 'COMPLETED' ? '✅ COMPLETED' : '❌ FAILED';
+      let reportLinks = '-';
       const rList =
         t.reports && t.reports.length > 0
           ? t.reports
@@ -129,50 +127,47 @@ function updateReadmeDashboard(data: TasksData) {
         reportLinks = rList
           .map(
             (rPath, idx) =>
-              `[${idx + 1}/${rList.length}](file:///${path.resolve(rootDir, rPath).replace(/\\/g, "/")})`,
+              `[${idx + 1}/${rList.length}](file:///${path.resolve(rootDir, rPath).replace(/\\/g, '/')})`,
           )
-          .join(" | ");
+          .join(' | ');
       }
-      md += `| \`${t.commitHash}\` | ${t.commitSubject} | ${statusIcon} | ${t.chunksCount || 1} 份 | ${t.apiDurationSec ?? "-"}s | ${reportLinks} |\n`;
+      md += `| \`${t.commitHash}\` | ${t.commitSubject} | ${statusIcon} | ${t.chunksCount || 1} 份 | ${t.apiDurationSec ?? '-'}s | ${reportLinks} |\n`;
     }
   }
 
-  fs.writeFileSync(readmePath, md, "utf-8");
+  fs.writeFileSync(readmePath, md, 'utf-8');
 }
 
 const startTime = Date.now();
 
 // 1. 获取当前 commit Hash 和 提交信息
-let commitHash = "HEAD";
-let commitSubject = "";
-let commitMessage = "";
+let commitHash = 'HEAD';
+let commitSubject = '';
+let commitMessage = '';
 try {
-  commitHash = execSync("git rev-parse --short HEAD", {
-    encoding: "utf-8",
+  commitHash = execSync('git rev-parse --short HEAD', {
+    encoding: 'utf-8',
     cwd: rootDir,
   }).trim();
   commitSubject = execSync('git log -1 --format="%s"', {
-    encoding: "utf-8",
+    encoding: 'utf-8',
     cwd: rootDir,
   }).trim();
   commitMessage = execSync('git log -1 --format="%B"', {
-    encoding: "utf-8",
+    encoding: 'utf-8',
     cwd: rootDir,
   }).trim();
 } catch (e: any) {
-  console.error("⚠️ Failed to fetch git commit info:", e.message);
+  console.error('⚠️ Failed to fetch git commit info:', e.message);
   process.exit(0);
 }
 
 // 检查 Commit Message 或命令行参数中是否包含 --noCR 标记
-const hasNoCRInMsg =
-  /--noCR/i.test(commitMessage) || /--noCR/i.test(commitSubject);
+const hasNoCRInMsg = /--noCR/i.test(commitMessage) || /--noCR/i.test(commitSubject);
 const hasNoCRInArgs = process.argv.some((arg) => /^--noCR$/i.test(arg));
 
 if (hasNoCRInMsg || hasNoCRInArgs) {
-  console.log(
-    "⏭️  AI Review Skipped: Commit message or argument contains '--noCR'.",
-  );
+  console.log("⏭️  AI Review Skipped: Commit message or argument contains '--noCR'.");
   process.exit(0);
 }
 
@@ -185,7 +180,7 @@ const currentTask: TaskItem = {
   id: taskId,
   commitHash,
   commitSubject,
-  status: "RUNNING",
+  status: 'RUNNING',
   model,
   startTime: nowIso,
   reports: [],
@@ -197,25 +192,25 @@ saveTasksData(tasksData);
 
 // 2. 获取本次提交的 diff
 const excludes = [
-  ":(exclude)pnpm-lock.yaml",
-  ":(exclude)package-lock.json",
-  ":(exclude)platform/public/version.json",
-  ":(exclude)server/wrangler.jsonc",
-  ":(exclude)server/.env",
-  ":(exclude)server/.dev.vars",
-].join(" ");
+  ':(exclude)pnpm-lock.yaml',
+  ':(exclude)package-lock.json',
+  ':(exclude)platform/public/version.json',
+  ':(exclude)server/wrangler.jsonc',
+  ':(exclude)server/.env',
+  ':(exclude)server/.dev.vars',
+].join(' ');
 
 const gitDiffCmd = `git show ${commitHash} -- . ${excludes}`;
-let rawDiff = "";
+let rawDiff = '';
 try {
   rawDiff = execSync(gitDiffCmd, {
-    encoding: "utf-8",
+    encoding: 'utf-8',
     cwd: rootDir,
     maxBuffer: 30 * 1024 * 1024,
   });
 } catch (e: any) {
-  console.error("⚠️ Failed to fetch git diff:", e.message);
-  currentTask.status = "FAILED";
+  console.error('⚠️ Failed to fetch git diff:', e.message);
+  currentTask.status = 'FAILED';
   currentTask.error = e.message;
   tasksData.activeTasks = tasksData.activeTasks.filter((t) => t.id !== taskId);
   tasksData.history.unshift(currentTask);
@@ -224,29 +219,26 @@ try {
 }
 
 if (!rawDiff || rawDiff.trim().length === 0) {
-  console.log("ℹ️ No reviewable code changes found in this commit. Skipped.");
+  console.log('ℹ️ No reviewable code changes found in this commit. Skipped.');
   tasksData.activeTasks = tasksData.activeTasks.filter((t) => t.id !== taskId);
   saveTasksData(tasksData);
   process.exit(0);
 }
 
-currentTask.diffLines = rawDiff.split("\n").length;
+currentTask.diffLines = rawDiff.split('\n').length;
 currentTask.diffChars = rawDiff.length;
 
 // 3. 智能按文件分块 (Diff Chunks)
 function splitDiffIntoChunks(diff: string, maxBytes: number): string[] {
-  const fileDiffs = diff.split("\ndiff --git ");
+  const fileDiffs = diff.split('\ndiff --git ');
   const chunks: string[] = [];
-  let currentChunk = "";
+  let currentChunk = '';
 
   for (let i = 0; i < fileDiffs.length; i++) {
     let fileDiff = fileDiffs[i];
-    if (i > 0) fileDiff = "diff --git " + fileDiff;
+    if (i > 0) fileDiff = 'diff --git ' + fileDiff;
 
-    if (
-      (currentChunk + fileDiff).length > maxBytes &&
-      currentChunk.length > 0
-    ) {
+    if ((currentChunk + fileDiff).length > maxBytes && currentChunk.length > 0) {
       chunks.push(currentChunk);
       currentChunk = fileDiff;
     } else {
@@ -266,26 +258,22 @@ const totalChunks = diffChunks.length;
 currentTask.chunksCount = totalChunks;
 
 // 4. 动态装载 .agents 规约
-const agentsDir = path.join(rootDir, ".agents");
+const agentsDir = path.join(rootDir, '.agents');
 function readAgentFile(filename: string): string {
   const filePath = path.join(agentsDir, filename);
   if (fs.existsSync(filePath)) {
-    return (
-      `\n\n### 规约文档: ${filename}\n` + fs.readFileSync(filePath, "utf-8")
-    );
+    return `\n\n### 规约文档: ${filename}\n` + fs.readFileSync(filePath, 'utf-8');
   }
-  return "";
+  return '';
 }
 
 let baseRules =
-  readAgentFile("AGENTS.md") +
-  readAgentFile("global.md") +
-  readAgentFile("workflow.md");
+  readAgentFile('AGENTS.md') + readAgentFile('global.md') + readAgentFile('workflow.md');
 
 // 5. 生成极简日期与递增序号文件名 (YYYYMMDD_HHMM_编号.md)
 function getNextReportFilename(): string {
   const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
+  const pad = (n: number) => String(n).padStart(2, '0');
   const yyyymmdd = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
   const hhmm = `${pad(now.getHours())}${pad(now.getMinutes())}`;
 
@@ -294,11 +282,7 @@ function getNextReportFilename(): string {
   let maxSeq = 0;
 
   for (const file of files) {
-    if (
-      file.startsWith(prefix) &&
-      file.endsWith(".md") &&
-      file !== "README.md"
-    ) {
+    if (file.startsWith(prefix) && file.endsWith('.md') && file !== 'README.md') {
       const match = file.match(/_(\d{3})\.md$/);
       if (match) {
         const seq = parseInt(match[1], 10);
@@ -307,15 +291,13 @@ function getNextReportFilename(): string {
     }
   }
 
-  const nextSeq = String(maxSeq + 1).padStart(3, "0");
+  const nextSeq = String(maxSeq + 1).padStart(3, '0');
   return `${yyyymmdd}_${hhmm}_${nextSeq}.md`;
 }
 
 // 6. 依次处理并生成份数报告
 async function main() {
-  console.log(
-    `🤖 Starting AI Code Review for commit [${commitHash}] (${commitSubject})...`,
-  );
+  console.log(`🤖 Starting AI Code Review for commit [${commitHash}] (${commitSubject})...`);
   console.log(`📦 Diff split into ${totalChunks} chunk(s).`);
 
   let totalApiDuration = 0;
@@ -326,10 +308,8 @@ async function main() {
 
     // 针对本 Chunk 内容匹配专有规约
     let chunkRules = baseRules;
-    if (chunkDiff.includes("server/"))
-      chunkRules += readAgentFile("backend.md");
-    if (chunkDiff.includes("platform/"))
-      chunkRules += readAgentFile("frontend.md");
+    if (chunkDiff.includes('server/')) chunkRules += readAgentFile('backend.md');
+    if (chunkDiff.includes('platform/')) chunkRules += readAgentFile('frontend.md');
 
     const systemPrompt = `你是一位严谨资深的全栈架构师与代码审查专家。
 你的任务是根据项目设定的【团队开发规范】，对最新的 Git 代码提交做深入、全面且有针对性的审查。
@@ -358,30 +338,28 @@ ${chunkDiff}
     const totalPromptChars = systemPrompt.length + userPrompt.length;
     const estimatedTokens = Math.round(totalPromptChars / 3);
 
-    console.log(
-      `\n⏳ Processing part [${chunkIndexDisplay}] (~${estimatedTokens} tokens)...`,
-    );
+    console.log(`\n⏳ Processing part [${chunkIndexDisplay}] (~${estimatedTokens} tokens)...`);
 
-    const endpoint = `${baseURL.replace(/\/+$/, "")}/chat/completions`;
+    const endpoint = `${baseURL.replace(/\/+$/, '')}/chat/completions`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     const apiStartTime = Date.now();
-    let reviewMarkdown = "";
+    let reviewMarkdown = '';
     let apiDuration = 0;
 
     try {
       const response = await fetch(endpoint, {
-        method: "POST",
+        method: 'POST',
         headers: {
-          "Content-Type": "application/json",
+          'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
           model: model,
           messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt },
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
           ],
           temperature: 0.2,
         }),
@@ -398,23 +376,18 @@ ${chunkDiff}
       }
 
       const data = (await response.json()) as any;
-      reviewMarkdown =
-        data.choices?.[0]?.message?.content || "AI 未生成任何回复内容。";
+      reviewMarkdown = data.choices?.[0]?.message?.content || 'AI 未生成任何回复内容。';
     } catch (error: any) {
       clearTimeout(timer);
       apiDuration = Date.now() - apiStartTime;
       totalApiDuration += apiDuration;
 
-      currentTask.status = "FAILED";
+      currentTask.status = 'FAILED';
       currentTask.endTime = new Date().toLocaleString();
       currentTask.error =
-        error.name === "AbortError"
-          ? `Part ${chunkIndexDisplay} Timed out`
-          : error.message;
+        error.name === 'AbortError' ? `Part ${chunkIndexDisplay} Timed out` : error.message;
 
-      tasksData.activeTasks = tasksData.activeTasks.filter(
-        (t) => t.id !== taskId,
-      );
+      tasksData.activeTasks = tasksData.activeTasks.filter((t) => t.id !== taskId);
       tasksData.history.unshift(currentTask);
       saveTasksData(tasksData);
 
@@ -431,7 +404,7 @@ ${chunkDiff}
 > - **提交 Hash**: \`${commitHash}\` (${commitSubject})
 > - **分份进度**: **${chunkIndexDisplay}** (第 ${chunkIdx + 1} 份 / 共 ${totalChunks} 份)
 > - **审核模型**: \`${model}\`
-> - **本份 Diff 字符**: ${chunkDiff.length} 字符 (修改行数 ~${chunkDiff.split("\n").length} 行)
+> - **本份 Diff 字符**: ${chunkDiff.length} 字符 (修改行数 ~${chunkDiff.split('\n').length} 行)
 > - **Prompt 输入长度**: ${totalPromptChars} 字符 (约 ~${estimatedTokens} tokens)
 > - **AI 响应长度**: ${reviewMarkdown.length} 字符
 > - **本份 API 耗时**: ${(apiDuration / 1000).toFixed(2)}s
@@ -447,19 +420,17 @@ ${statsSection}
 ${reviewMarkdown}
 `;
 
-    fs.writeFileSync(reportPath, fullReportContent, "utf-8");
+    fs.writeFileSync(reportPath, fullReportContent, 'utf-8');
 
     const relPath = path.relative(rootDir, reportPath);
     currentTask.reports!.push(relPath);
     saveTasksData(tasksData);
 
-    console.log(
-      `✅ Part [${chunkIndexDisplay}] Review Completed! Report saved to: ${relPath}`,
-    );
+    console.log(`✅ Part [${chunkIndexDisplay}] Review Completed! Report saved to: ${relPath}`);
   }
 
   const totalDuration = Date.now() - startTime;
-  currentTask.status = "COMPLETED";
+  currentTask.status = 'COMPLETED';
   currentTask.endTime = new Date().toLocaleString();
   currentTask.durationSec = parseFloat((totalDuration / 1000).toFixed(1));
   currentTask.apiDurationSec = parseFloat((totalApiDuration / 1000).toFixed(1));

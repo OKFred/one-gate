@@ -28,7 +28,15 @@
       "labelKey": "mobile.asyncTask.taskId",
       "placeholderKey": "common.searchPlaceholder"
     },
-    "sortableFields": ["id", "taskId", "clientId", "status", "priority", "expiresAtUtc", "createTimeUtc"],
+    "sortableFields": [
+      "id",
+      "taskId",
+      "clientId",
+      "status",
+      "priority",
+      "expiresAtUtc",
+      "createTimeUtc"
+    ],
     "showSortControls": true,
     "defaultSort": {
       "orderBy": "id",
@@ -48,7 +56,14 @@
     {
       "name": "id",
       "preset": "id",
-      "in": { "list": true, "detail": true, "add": false, "update": false, "get": false, "listAll": false },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": false,
+        "get": false,
+        "listAll": false
+      },
       "ui": {
         "labelKey": "columns.id",
         "table": { "show": true, "renderer": "text" },
@@ -248,77 +263,123 @@
     },
     {
       "name": "script",
-      "schema": { "type": "string", "description": "兼容字段；v2 任务仅保存 scriptId，不保存脚本源码" },
+      "schema": {
+        "type": "string",
+        "description": "兼容字段；v2 任务仅保存 scriptId，不保存脚本源码"
+      },
       "requiredOn": ["list", "detail"],
       "in": { "list": true, "detail": true },
       "ui": { "table": false, "card": false }
     },
     {
       "name": "protocolVersion",
-      "schema": { "type": ["integer", "null"], "nullable": true, "description": "设备任务协议版本" },
+      "schema": {
+        "type": ["integer", "null"],
+        "nullable": true,
+        "description": "设备任务协议版本"
+      },
       "requiredOn": ["list", "detail"],
       "in": { "list": true, "detail": true },
       "ui": { "table": false, "card": false }
     },
     {
       "name": "scriptId",
-      "schema": { "type": ["string", "null"], "nullable": true, "description": "手机端可信脚本标识", "maxLength": 100 },
+      "schema": {
+        "type": ["string", "null"],
+        "nullable": true,
+        "description": "手机端可信脚本标识",
+        "maxLength": 100
+      },
       "requiredOn": ["list", "detail"],
       "in": { "list": true, "detail": true },
       "ui": { "table": false, "card": false }
     },
     {
       "name": "scriptVersion",
-      "schema": { "type": ["integer", "null"], "nullable": true, "description": "手机端可信脚本版本" },
+      "schema": {
+        "type": ["integer", "null"],
+        "nullable": true,
+        "description": "手机端可信脚本版本"
+      },
       "requiredOn": ["list", "detail"],
       "in": { "list": true, "detail": true },
       "ui": { "table": false, "card": false }
     },
     {
       "name": "paramsJson",
-      "schema": { "type": ["string", "null"], "nullable": true, "description": "结构化任务参数 JSON" },
+      "schema": {
+        "type": ["string", "null"],
+        "nullable": true,
+        "description": "结构化任务参数 JSON"
+      },
       "requiredOn": ["list", "detail"],
       "in": { "list": true, "detail": true },
       "ui": { "table": false, "card": false }
     },
     {
       "name": "timeoutMs",
-      "schema": { "type": ["integer", "null"], "nullable": true, "description": "设备执行超时时间（毫秒）" },
+      "schema": {
+        "type": ["integer", "null"],
+        "nullable": true,
+        "description": "设备执行超时时间（毫秒）"
+      },
       "requiredOn": ["list", "detail"],
       "in": { "list": true, "detail": true },
       "ui": { "table": false, "card": false }
     },
     {
       "name": "traceId",
-      "schema": { "type": ["string", "null"], "nullable": true, "description": "任务链路追踪标识", "maxLength": 100 },
+      "schema": {
+        "type": ["string", "null"],
+        "nullable": true,
+        "description": "任务链路追踪标识",
+        "maxLength": 100
+      },
       "requiredOn": ["list", "detail"],
       "in": { "list": true, "detail": true },
       "ui": { "table": false, "card": false }
     },
     {
       "name": "resultCode",
-      "schema": { "type": ["string", "null"], "nullable": true, "description": "统一结果码", "maxLength": 100 },
+      "schema": {
+        "type": ["string", "null"],
+        "nullable": true,
+        "description": "统一结果码",
+        "maxLength": 100
+      },
       "requiredOn": ["list", "detail"],
       "in": { "list": true, "detail": true },
       "ui": { "table": false, "card": false }
     },
     {
       "name": "resultDataJson",
-      "schema": { "type": ["string", "null"], "nullable": true, "description": "结构化执行结果 JSON" },
+      "schema": {
+        "type": ["string", "null"],
+        "nullable": true,
+        "description": "结构化执行结果 JSON"
+      },
       "requiredOn": ["list", "detail"],
       "in": { "list": true, "detail": true },
       "ui": { "table": false, "card": false }
     },
     {
       "name": "startedAtUtc",
-      "schema": { "type": ["integer", "null"], "nullable": true, "description": "设备开始执行时间" },
+      "schema": {
+        "type": ["integer", "null"],
+        "nullable": true,
+        "description": "设备开始执行时间"
+      },
       "requiredOn": ["list", "detail"],
       "in": { "list": true, "detail": true },
       "ui": { "table": false, "card": false }
     },
     {
       "name": "finishedAtUtc",
-      "schema": { "type": ["integer", "null"], "nullable": true, "description": "设备完成执行时间" },
+      "schema": {
+        "type": ["integer", "null"],
+        "nullable": true,
+        "description": "设备完成执行时间"
+      },
       "requiredOn": ["list", "detail"],
       "in": { "list": true, "detail": true },
       "ui": { "table": false, "card": false }

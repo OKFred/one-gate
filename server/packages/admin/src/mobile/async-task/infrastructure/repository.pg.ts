@@ -1,21 +1,18 @@
-import { postgresSafeInteger } from "@hodor/core/db/postgresql/sql";
-import { postgresNowMilliseconds } from "@hodor/core/db/postgresql/sql";
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import { and, desc, eq, inArray, like, lt, sql } from "drizzle-orm";
+import { postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
+import { postgresNowMilliseconds } from '@hodor/core/db/postgresql/sql';
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { and, desc, eq, inArray, like, lt, sql } from 'drizzle-orm';
 
-import { mobileAsyncTaskTable } from "../schema.pg.js";
-import type { DeviceTaskCompletion } from "../domain/task.js";
-import { IPHONE_PREVIEW_SCRIPT } from "../domain/iphone-task.js";
+import { mobileAsyncTaskTable } from '../schema.pg.js';
+import type { DeviceTaskCompletion } from '../domain/task.js';
+import { IPHONE_PREVIEW_SCRIPT } from '../domain/iphone-task.js';
 import type {
   DeviceTaskCreateRecord,
   DeviceTaskListParams,
   DeviceTaskPage,
   DeviceTaskRecord,
   DeviceTaskRepository,
-} from "../application/ports.js";
+} from '../application/ports.js';
 
 /** 基于 Drizzle 的设备任务持久化适配器。 */
 export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
@@ -35,7 +32,7 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
         ).returning({ id: mobileAsyncTaskTable.id });
         return result?.id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -43,7 +40,7 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
   async completeByTaskId(
     taskId: string,
     clientId: string,
-    data: DeviceTaskCompletion
+    data: DeviceTaskCompletion,
   ): Promise<boolean> {
     return withPostgresTransaction(
       async () => {
@@ -59,13 +56,13 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
             and(
               eq(mobileAsyncTaskTable.taskId, taskId),
               eq(mobileAsyncTaskTable.clientId, clientId),
-              inArray(mobileAsyncTaskTable.status, ["PENDING", "RUNNING"])
-            )
+              inArray(mobileAsyncTaskTable.status, ['PENDING', 'RUNNING']),
+            ),
           )
           .returning({ taskId: mobileAsyncTaskTable.taskId });
         return rows.length > 0;
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -106,7 +103,7 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
         conditions.length > 0 ? sql`(${conditions[0]})` : undefined,
         status ? eq(mobileAsyncTaskTable.status, status) : undefined,
         priority ? eq(mobileAsyncTaskTable.priority, priority) : undefined,
-        clientId ? eq(mobileAsyncTaskTable.clientId, clientId) : undefined
+        clientId ? eq(mobileAsyncTaskTable.clientId, clientId) : undefined,
       );
 
       const [{ count }] = await db
@@ -114,23 +111,15 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
         .from(mobileAsyncTaskTable)
         .where(whereCondition);
 
-      let query = db
-        .select()
-        .from(mobileAsyncTaskTable)
-        .where(whereCondition)
-        .$dynamic();
+      let query = db.select().from(mobileAsyncTaskTable).where(whereCondition).$dynamic();
 
       if (orderBy) {
-        if (orderBy === "priority") {
+        if (orderBy === 'priority') {
           const priorityRank = sql<number>`CASE ${mobileAsyncTaskTable.priority} WHEN 'HIGH' THEN 3 WHEN 'NORMAL' THEN 2 ELSE 1 END`;
-          query = query.orderBy(
-            shouldDescend ? desc(priorityRank) : priorityRank
-          );
+          query = query.orderBy(shouldDescend ? desc(priorityRank) : priorityRank);
         } else {
           query = query.orderBy(
-            shouldDescend
-              ? desc(mobileAsyncTaskTable[orderBy])
-              : mobileAsyncTaskTable[orderBy]
+            shouldDescend ? desc(mobileAsyncTaskTable[orderBy]) : mobileAsyncTaskTable[orderBy],
           );
         }
       } else {
@@ -153,10 +142,10 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
   async updateLegacyResult(
     taskId: string,
     data: {
-      status: "SUCCESS" | "FAILURE";
+      status: 'SUCCESS' | 'FAILURE';
       resultMessage: string | null;
       updaterId: number;
-    }
+    },
   ): Promise<void> {
     return withPostgresTransaction(
       async () => {
@@ -170,15 +159,12 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
           })
           .where(eq(mobileAsyncTaskTable.taskId, taskId));
       },
-      { write: true }
+      { write: true },
     );
   }
 
   /** 将服务端等待过期的待执行/执行中任务置为超时。 */
-  async timeoutPendingTasks(
-    deadlineCutoff: number,
-    finishedAtUtc: number
-  ): Promise<number> {
+  async timeoutPendingTasks(deadlineCutoff: number, finishedAtUtc: number): Promise<number> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
@@ -186,25 +172,24 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
         const result = await db
           .update(mobileAsyncTaskTable)
           .set({
-            status: "TIMEOUT",
-            resultCode: "SERVER_TIMEOUT",
-            resultMessage: "服务端等待设备结果超时",
+            status: 'TIMEOUT',
+            resultCode: 'SERVER_TIMEOUT',
+            resultMessage: '服务端等待设备结果超时',
             finishedAtUtc,
             updaterId: 0,
             updateTimeUtc: finishedAtUtc,
           })
           .where(
             and(
-              inArray(mobileAsyncTaskTable.status, ["PENDING", "RUNNING"]),
-              lt(mobileAsyncTaskTable.expiresAtUtc, deadlineCutoff)
-            )
+              inArray(mobileAsyncTaskTable.status, ['PENDING', 'RUNNING']),
+              lt(mobileAsyncTaskTable.expiresAtUtc, deadlineCutoff),
+            ),
           );
         return result.rowCount ?? 0;
       },
-      { write: true }
+      { write: true },
     );
   }
 }
 
-export const postgresDrizzleDeviceTaskRepository =
-  new DrizzleDeviceTaskRepository();
+export const postgresDrizzleDeviceTaskRepository = new DrizzleDeviceTaskRepository();

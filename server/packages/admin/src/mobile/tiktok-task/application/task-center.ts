@@ -2,14 +2,14 @@ import {
   normalizeTikTokTaskRequest,
   TikTokContractViolation,
   type TikTokAction,
-} from "../domain/contract.js";
-import { TikTokTaskApplicationError } from "./error.js";
+} from '../domain/contract.js';
+import { TikTokTaskApplicationError } from './error.js';
 import type {
   TikTokDeviceTaskDispatcher,
   TikTokPublicationIdGenerator,
   TikTokTaskActor,
   TikTokTaskPriority,
-} from "./ports.js";
+} from './ports.js';
 
 /** TikTok v2 任务下发参数。 */
 export interface DispatchTikTokTaskParams {
@@ -24,7 +24,7 @@ export interface DispatchTikTokTaskParams {
 /** TikTok v2 任务受理结果。 */
 export interface DispatchTikTokTaskResult {
   taskId: string;
-  status: "PENDING";
+  status: 'PENDING';
   traceId: string;
   expiresAtUtc: number;
   contractVersion: 2;
@@ -45,12 +45,12 @@ export class TikTokTaskCenter {
   /** 归一化 TikTok v2 请求并下发可信手机脚本。 */
   async dispatch(
     input: DispatchTikTokTaskParams,
-    actor: TikTokTaskActor
+    actor: TikTokTaskActor,
   ): Promise<DispatchTikTokTaskResult> {
     let normalized;
     try {
       normalized = normalizeTikTokTaskRequest(input.request, () =>
-        this.dependencies.publicationIds.next()
+        this.dependencies.publicationIds.next(),
       );
     } catch (error) {
       if (error instanceof TikTokContractViolation) {
@@ -62,7 +62,7 @@ export class TikTokTaskCenter {
     const task = await this.dependencies.tasks.dispatch(
       {
         clientId: input.clientId,
-        scriptId: "tiktok.post",
+        scriptId: 'tiktok.post',
         params: normalized.params,
         timeoutMs: normalized.timeoutSeconds * 1000,
         remark: input.remark,
@@ -70,7 +70,7 @@ export class TikTokTaskCenter {
         priority: input.priority,
         preemptRunning: input.preemptRunning,
       },
-      actor
+      actor,
     );
 
     return {

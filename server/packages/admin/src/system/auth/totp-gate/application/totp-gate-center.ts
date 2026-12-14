@@ -1,4 +1,4 @@
-import { LOGIN_SESSION_TTL_MS } from "@hodor/core/utils/token";
+import { LOGIN_SESSION_TTL_MS } from '@hodor/core/utils/token';
 
 import {
   TOTP_GATE_ATTEMPT_WINDOW_MS,
@@ -9,15 +9,15 @@ import {
   constantTimeEqual,
   normalizeTotpCode,
   type TotpGateSessionClaims,
-} from "../domain/totp-gate.js";
-import { TotpGateApplicationError } from "./error.js";
+} from '../domain/totp-gate.js';
+import { TotpGateApplicationError } from './error.js';
 import type {
   TotpAttemptCoordinator,
   TotpGateAuditLogger,
   TotpGateClock,
   TotpGateCryptography,
   TotpGateSecretProvider,
-} from "./ports.js";
+} from './ports.js';
 
 export interface TotpGatePrimarySession {
   readonly userId: number;
@@ -64,7 +64,7 @@ export class TotpGateCenter {
       this.dependencies.audit.write({
         requestId: input.requestId,
         userId: input.primary.userId,
-        outcome: "missing_session",
+        outcome: 'missing_session',
       });
       return { verified: false, expiresAtUtc: null };
     }
@@ -82,25 +82,22 @@ export class TotpGateCenter {
         claims.expiresAtMs > nowMs &&
         claims.expiresAtMs <= input.primary.expiresAtMs &&
         constantTimeEqual(claims.tokenDigest, tokenDigest) &&
-        constantTimeEqual(claims.secretFingerprint, fingerprint)
+        constantTimeEqual(claims.secretFingerprint, fingerprint),
       );
       this.dependencies.audit.write({
         requestId: input.requestId,
         userId: input.primary.userId,
-        outcome: verified ? "verified_session" : "invalid_session",
+        outcome: verified ? 'verified_session' : 'invalid_session',
       });
       return {
         verified,
-        expiresAtUtc:
-          verified && claims
-            ? new Date(claims.expiresAtMs).toISOString()
-            : null,
+        expiresAtUtc: verified && claims ? new Date(claims.expiresAtMs).toISOString() : null,
       };
     } catch {
       this.dependencies.audit.write({
         requestId: input.requestId,
         userId: input.primary.userId,
-        outcome: "unavailable",
+        outcome: 'unavailable',
       });
       throw new TotpGateApplicationError(TOTP_GATE_ERROR_CODES.UNAVAILABLE);
     }
@@ -119,19 +116,15 @@ export class TotpGateCenter {
     }
 
     try {
-      const [fingerprint, candidates, clientDigest, tokenDigest] =
-        await Promise.all([
-          this.dependencies.cryptography.fingerprint(secret),
-          this.dependencies.cryptography.createCandidates(secret, nowMs),
-          this.dependencies.cryptography.digestClient(
-            secret,
-            `${input.primary.userId}:${input.clientIdentity}`
-          ),
-          this.dependencies.cryptography.digestToken(
-            secret,
-            input.primary.token
-          ),
-        ]);
+      const [fingerprint, candidates, clientDigest, tokenDigest] = await Promise.all([
+        this.dependencies.cryptography.fingerprint(secret),
+        this.dependencies.cryptography.createCandidates(secret, nowMs),
+        this.dependencies.cryptography.digestClient(
+          secret,
+          `${input.primary.userId}:${input.clientIdentity}`,
+        ),
+        this.dependencies.cryptography.digestToken(secret, input.primary.token),
+      ]);
       const attempt = await this.dependencies.coordinator.verifyAttempt({
         gateId: fingerprint,
         clientKey: clientDigest,
@@ -148,20 +141,14 @@ export class TotpGateCenter {
         outcome: attempt.outcome,
       });
 
-      if (
-        attempt.outcome === "client_rate_limited" ||
-        attempt.outcome === "global_rate_limited"
-      ) {
+      if (attempt.outcome === 'client_rate_limited' || attempt.outcome === 'global_rate_limited') {
         throw new TotpGateApplicationError(TOTP_GATE_ERROR_CODES.RATE_LIMITED);
       }
-      if (attempt.outcome !== "accepted") {
+      if (attempt.outcome !== 'accepted') {
         throw new TotpGateApplicationError(TOTP_GATE_ERROR_CODES.CODE_INVALID);
       }
 
-      const expiresAtMs = Math.min(
-        nowMs + LOGIN_SESSION_TTL_MS,
-        input.primary.expiresAtMs
-      );
+      const expiresAtMs = Math.min(nowMs + LOGIN_SESSION_TTL_MS, input.primary.expiresAtMs);
       const claims: TotpGateSessionClaims = {
         version: TOTP_GATE_SESSION_VERSION,
         userId: input.primary.userId,
@@ -173,10 +160,7 @@ export class TotpGateCenter {
       return {
         verified: true,
         expiresAtUtc: new Date(expiresAtMs).toISOString(),
-        cookieValue: await this.dependencies.cryptography.signSession(
-          secret,
-          claims
-        ),
+        cookieValue: await this.dependencies.cryptography.signSession(secret, claims),
         maxAgeSeconds: Math.max(1, Math.floor((expiresAtMs - nowMs) / 1000)),
       };
     } catch (error) {
@@ -184,7 +168,7 @@ export class TotpGateCenter {
       this.dependencies.audit.write({
         requestId: input.requestId,
         userId: input.primary.userId,
-        outcome: "unavailable",
+        outcome: 'unavailable',
       });
       throw new TotpGateApplicationError(TOTP_GATE_ERROR_CODES.UNAVAILABLE);
     }

@@ -1,13 +1,10 @@
-import db from "@hodor/core/db/index";
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import { registry } from "@hodor/admin/common/registry";
-import { and, asc, eq, sql } from "drizzle-orm";
-import { calendarEventTable, type CalendarEventRecord } from "../model";
-import {
-  calendarSubscriptionTable as table,
-  type CalendarSubscriptionRecord,
-} from "./model";
-import { postgresSubscriptionRepository } from "./repository.pg";
+import db from '@hodor/core/db/index';
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import { registry } from '@hodor/admin/common/registry';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import { calendarEventTable, type CalendarEventRecord } from '../model';
+import { calendarSubscriptionTable as table, type CalendarSubscriptionRecord } from './model';
+import { postgresSubscriptionRepository } from './repository.pg';
 
 export interface SubscriptionFeed {
   authorized: boolean;
@@ -19,36 +16,25 @@ export interface SubscriptionRepository {
     owner: number,
     expectedVersion: number | null,
     tokenHash: string | null,
-    now: number
+    now: number,
   ): Promise<CalendarSubscriptionRecord | null>;
   credential(tokenHash: string): Promise<CalendarSubscriptionRecord | null>;
   feed(
     tokenHash: string,
     credential: CalendarSubscriptionRecord,
-    limit: number
+    limit: number,
   ): Promise<SubscriptionFeed>;
 }
-const ownerActive = (owner: number) =>
-  registry.system.access.userActiveSql(owner);
+const ownerActive = (owner: number) => registry.system.access.userActiveSql(owner);
 export const sqliteSubscriptionRepository: SubscriptionRepository = {
   async find(owner) {
-    return (
-      (
-        await db
-          .select()
-          .from(table)
-          .where(eq(table.ownerUserId, owner))
-          .limit(1)
-      )[0] ?? null
-    );
+    return (await db.select().from(table).where(eq(table.ownerUserId, owner)).limit(1))[0] ?? null;
   },
   async change(owner, expectedVersion, tokenHash, now) {
     if (expectedVersion === null) {
       const rows = await db
         .insert(table)
-        .select(
-          sql`SELECT ${owner}, ${tokenHash}, 1, ${now}, ${now} WHERE ${ownerActive(owner)}`
-        )
+        .select(sql`SELECT ${owner}, ${tokenHash}, 1, ${now}, ${now} WHERE ${ownerActive(owner)}`)
         .onConflictDoNothing({ target: table.ownerUserId })
         .returning();
       return rows[0] ?? null;
@@ -66,8 +52,8 @@ export const sqliteSubscriptionRepository: SubscriptionRepository = {
             and(
               eq(table.ownerUserId, owner),
               eq(table.version, expectedVersion),
-              ownerActive(owner)
-            )
+              ownerActive(owner),
+            ),
           )
           .returning()
       )[0] ?? null
@@ -82,8 +68,8 @@ export const sqliteSubscriptionRepository: SubscriptionRepository = {
           .where(
             and(
               eq(table.tokenHash, tokenHash),
-              registry.system.access.userActiveSql(sql`${table.ownerUserId}`)
-            )
+              registry.system.access.userActiveSql(sql`${table.ownerUserId}`),
+            ),
           )
           .limit(1)
       )[0] ?? null
@@ -97,16 +83,16 @@ export const sqliteSubscriptionRepository: SubscriptionRepository = {
         calendarEventTable,
         and(
           eq(calendarEventTable.ownerUserId, table.ownerUserId),
-          eq(calendarEventTable.status, "active")
-        )
+          eq(calendarEventTable.status, 'active'),
+        ),
       )
       .where(
         and(
           eq(table.tokenHash, tokenHash),
           eq(table.ownerUserId, credential.ownerUserId),
           eq(table.version, credential.version),
-          ownerActive(credential.ownerUserId)
-        )
+          ownerActive(credential.ownerUserId),
+        ),
       )
       .orderBy(asc(calendarEventTable.startTimeUtc), asc(calendarEventTable.id))
       .limit(limit);
@@ -117,7 +103,5 @@ export const sqliteSubscriptionRepository: SubscriptionRepository = {
   },
 };
 export function getSubscriptionRepository(): SubscriptionRepository {
-  return isPostgresBackend()
-    ? postgresSubscriptionRepository
-    : sqliteSubscriptionRepository;
+  return isPostgresBackend() ? postgresSubscriptionRepository : sqliteSubscriptionRepository;
 }

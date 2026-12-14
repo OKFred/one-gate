@@ -1,7 +1,7 @@
-import { type IDomainConfigProvider } from "../base/sys_config/model.js";
-import { type JSONSchema } from "json-schema-to-ts";
-import * as baseSysConfigRepository from "../base/sys_config/repository.js";
-import { VoiceConfigOptionsSchema, type VoiceConfigOptions } from "./model.js";
+import { type IDomainConfigProvider } from '../base/sys_config/model.js';
+import { type JSONSchema } from 'json-schema-to-ts';
+import * as baseSysConfigRepository from '../base/sys_config/repository.js';
+import { VoiceConfigOptionsSchema, type VoiceConfigOptions } from './model.js';
 
 /**
  * 实时音视频 (RealtimeKit) 配置提供者类
@@ -13,7 +13,7 @@ export class VoiceConfigProvider implements IDomainConfigProvider {
    * @returns 命名空间标识 'voice'
    */
   getNamespace(): string {
-    return "voice";
+    return 'voice';
   }
 
   /**
@@ -32,9 +32,9 @@ export class VoiceConfigProvider implements IDomainConfigProvider {
    */
   getDefaultValues(): Record<string, unknown> {
     return {
-      cfAccountId: "",
-      rtkAppId: "",
-      rtkApiToken: "",
+      cfAccountId: '',
+      rtkAppId: '',
+      rtkApiToken: '',
     };
   }
 
@@ -44,7 +44,7 @@ export class VoiceConfigProvider implements IDomainConfigProvider {
    * @returns 当前生效的 VoiceConfigOptions 配置对象或 undefined
    */
   async getActiveConfig(): Promise<VoiceConfigOptions | undefined> {
-    const configList = await baseSysConfigRepository.findByNamespace("voice");
+    const configList = await baseSysConfigRepository.findByNamespace('voice');
     const activeCfg =
       configList.find((cfg) => cfg.isEnabled && cfg.isPrimary) ||
       configList.find((cfg) => cfg.isEnabled);

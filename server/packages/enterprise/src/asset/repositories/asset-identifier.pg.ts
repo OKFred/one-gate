@@ -1,20 +1,10 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import {
-  postgresNowMilliseconds,
-  postgresSafeInteger,
-} from "@hodor/core/db/postgresql/sql";
-import type { TenantContext } from "../../tenant/context";
-import { assetIdentifierTable } from "../schema.pg";
-import type {
-  ChildListInput,
-  IdentifierAddInput,
-  IdentifierUpdateInput,
-} from "../model";
-import { human, pages, pagination } from "./shared";
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { postgresNowMilliseconds, postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
+import type { TenantContext } from '../../tenant/context';
+import { assetIdentifierTable } from '../schema.pg';
+import type { ChildListInput, IdentifierAddInput, IdentifierUpdateInput } from '../model';
+import { human, pages, pagination } from './shared';
 import {
   assetCas,
   expectedVersion,
@@ -25,7 +15,7 @@ import {
   version,
   write,
   writeGuard,
-} from "./pg-shared";
+} from './pg-shared';
 
 export function identifiers(ctx: TenantContext, input: ChildListInput) {
   return withPostgresTransaction(async () => {
@@ -34,7 +24,7 @@ export function identifiers(ctx: TenantContext, input: ChildListInput) {
     const where = and(
       eq(assetIdentifierTable.tenantId, ctx.tenantId),
       eq(assetIdentifierTable.assetId, input.assetId),
-      readGuard(ctx)
+      readGuard(ctx),
     );
     const [total] = await db
       .select({ total: sql`count(*)`.mapWith(postgresSafeInteger) })
@@ -45,9 +35,7 @@ export function identifiers(ctx: TenantContext, input: ChildListInput) {
       .from(assetIdentifierTable)
       .where(where)
       .orderBy(
-        input.descend === false
-          ? asc(assetIdentifierTable.id)
-          : desc(assetIdentifierTable.id)
+        input.descend === false ? asc(assetIdentifierTable.id) : desc(assetIdentifierTable.id),
       )
       .limit(pageSize)
       .offset((pageNo - 1) * pageSize);
@@ -58,7 +46,7 @@ export function identifiers(ctx: TenantContext, input: ChildListInput) {
 export function addIdentifier(
   ctx: TenantContext,
   input: IdentifierAddInput,
-  normalizedValue: string
+  normalizedValue: string,
 ): Promise<number> {
   return write(async () => {
     await assetCas(ctx, input.assetId, input.expectedAssetUpdateTimeUtc);
@@ -73,7 +61,7 @@ export function addIdentifier(
 export function updateIdentifier(
   ctx: TenantContext,
   input: IdentifierUpdateInput,
-  normalizedValue: string
+  normalizedValue: string,
 ): Promise<number> {
   return write(async () => {
     await assetCas(ctx, input.assetId, input.expectedAssetUpdateTimeUtc);
@@ -96,15 +84,12 @@ export function updateIdentifier(
             eq(assetIdentifierTable.tenantId, ctx.tenantId),
             eq(assetIdentifierTable.assetId, input.assetId),
             eq(assetIdentifierTable.id, input.id),
-            expectedVersion(
-              assetIdentifierTable.updateTimeUtc,
-              input.expectedUpdateTimeUtc
-            ),
+            expectedVersion(assetIdentifierTable.updateTimeUtc, input.expectedUpdateTimeUtc),
             ownerActive(ctx, input.assetId),
-            writeGuard(ctx)
-          )
+            writeGuard(ctx),
+          ),
         )
-        .returning({ id: assetIdentifierTable.id })
+        .returning({ id: assetIdentifierTable.id }),
     );
   });
 }

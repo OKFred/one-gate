@@ -31,7 +31,8 @@ export function useDynamicSubSchemas<TRecord extends Record<string, unknown>>({
       .filter((f) => f.ui.widget === 'dynamicSubForm' && f.ui.dynamicSubForm)
       .map((f) => {
         const cfg = f.ui.dynamicSubForm!;
-        const ns = cfg.fixedNamespace || String(formRecord[cfg.namespaceField || 'namespace'] || '');
+        const ns =
+          cfg.fixedNamespace || String(formRecord[cfg.namespaceField || 'namespace'] || '');
         return {
           fieldName: f.name,
           schemaUrl: cfg.schemaUrl,

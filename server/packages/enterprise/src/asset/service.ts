@@ -1,12 +1,12 @@
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
-import type { UserObj } from "@hodor/core/types/app";
-import type { JSONSchema } from "json-schema-to-ts";
-import { getTenantContext, getMappingContext } from "../tenant/context";
+} from '@hodor/core/middleware/errorHandler/businessError';
+import type { UserObj } from '@hodor/core/types/app';
+import type { JSONSchema } from 'json-schema-to-ts';
+import { getTenantContext, getMappingContext } from '../tenant/context';
 import {
   AssetListReq,
   AssetListRes,
@@ -42,28 +42,23 @@ import {
   type CloseRelationInput,
   type MappingResolveInput,
   type MappingListInput,
-} from "./model";
-import { assetRepository } from "./repository";
-import { AssetError } from "./errors";
+} from './model';
+import { assetRepository } from './repository';
+import { AssetError } from './errors';
 
-function api<
-  const Req extends JSONSchema,
-  const Res extends JSONSchema,
-  Input,
-  Result,
->(
+function api<const Req extends JSONSchema, const Res extends JSONSchema, Input, Result>(
   path: string,
   req: Req,
   res: Res,
-  action: "read" | "add" | "edit",
-  service: (params: Input, user: UserObj) => Promise<Result>
+  action: 'read' | 'add' | 'edit',
+  service: (params: Input, user: UserObj) => Promise<Result>,
 ) {
   return {
     req,
     res,
     pathInfo: {
       path,
-      method: "post",
+      method: 'post',
       summary: `Enterprise asset ${path.slice(1)}`,
     } as const,
     adapter: bodyUserAdapter,
@@ -88,41 +83,36 @@ function requireInterval(input: {
     input.validToUtc <= input.validFromUtc
   )
     throw new BusinessError(AssetError.INVALID_INTERVAL);
-  if (
-    input.replacesId !== undefined &&
-    !Object.hasOwn(input, "expectedUpdateTimeUtc")
-  )
+  if (input.replacesId !== undefined && !Object.hasOwn(input, 'expectedUpdateTimeUtc'))
     throw new BusinessError(AssetError.STATE_CONFLICT);
 }
 
 export function normalizeIdentifier(input: IdentifierAddInput): string {
   requireText(input.value, input.source);
   const raw = input.value.trim();
-  const placeholder = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const placeholder = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (
     !placeholder ||
     /^(?:0+|f+|na|none|null|unknown|notavailable|defaultstring|tobefilledbyoem|systemserialnumber|serialnumber)$/i.test(
-      placeholder
+      placeholder,
     )
   )
     throw new BusinessError(AssetError.INVALID_IDENTIFIER);
   if (input.isVerified && input.namespace.trim().length === 0)
     throw new BusinessError(AssetError.INVALID_IDENTIFIER);
-  if (input.identifierType === "wwn") {
+  if (input.identifierType === 'wwn') {
     const normalized = raw
-      .replace(/^0x/i, "")
-      .replace(/[:\s-]/g, "")
+      .replace(/^0x/i, '')
+      .replace(/[:\s-]/g, '')
       .toLowerCase();
     if (!/^[0-9a-f]{16}$/.test(normalized) || /^(?:0+|f+)$/.test(normalized))
       throw new BusinessError(AssetError.INVALID_IDENTIFIER);
     return normalized;
   }
-  if (input.identifierType === "gpu_uuid") {
-    const normalized = raw.replace(/^gpu-/i, "").toLowerCase();
+  if (input.identifierType === 'gpu_uuid') {
+    const normalized = raw.replace(/^gpu-/i, '').toLowerCase();
     if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
-        normalized
-      ) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(normalized) ||
       /^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(normalized)
     )
       throw new BusinessError(AssetError.INVALID_IDENTIFIER);
@@ -133,311 +123,199 @@ export function normalizeIdentifier(input: IdentifierAddInput): string {
 }
 
 const list = api(
-  "/list",
+  '/list',
   AssetListReq,
   AssetListRes,
-  "read",
+  'read',
   async (params: AssetListInput, user) =>
     assetRepository.findPage(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "read",
-        "enterprise.asset:read"
-      ),
-      params
-    )
+      await getTenantContext(params.tenantId, user, 'read', 'enterprise.asset:read'),
+      params,
+    ),
 );
-const get = api(
-  "/get",
-  AssetGetReq,
-  AssetGetRes,
-  "read",
-  async (params: AssetGetInput, user) => {
-    const item = await assetRepository.findById(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "read",
-        "enterprise.asset:read"
-      ),
-      params.id
-    );
-    if (!item) throw new BusinessError(AssetError.NOT_VISIBLE);
-    return item;
-  }
-);
-const add = api(
-  "/add",
-  AssetAddReq,
-  MutationRes,
-  "add",
-  async (params: AssetAddInput, user) => {
-    requireText(params.name);
-    return assetRepository.add(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "edit",
-        "enterprise.asset:add"
-      ),
-      params
-    );
-  }
-);
+const get = api('/get', AssetGetReq, AssetGetRes, 'read', async (params: AssetGetInput, user) => {
+  const item = await assetRepository.findById(
+    await getTenantContext(params.tenantId, user, 'read', 'enterprise.asset:read'),
+    params.id,
+  );
+  if (!item) throw new BusinessError(AssetError.NOT_VISIBLE);
+  return item;
+});
+const add = api('/add', AssetAddReq, MutationRes, 'add', async (params: AssetAddInput, user) => {
+  requireText(params.name);
+  return assetRepository.add(
+    await getTenantContext(params.tenantId, user, 'edit', 'enterprise.asset:add'),
+    params,
+  );
+});
 const update = api(
-  "/update",
+  '/update',
   AssetUpdateReq,
   MutationRes,
-  "edit",
+  'edit',
   async (params: AssetUpdateInput, user) => {
     requireText(params.name);
     return assetRepository.update(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "edit",
-        "enterprise.asset:edit"
-      ),
-      params
+      await getTenantContext(params.tenantId, user, 'edit', 'enterprise.asset:edit'),
+      params,
     );
-  }
+  },
 );
 const retire = api(
-  "/retire",
+  '/retire',
   AssetStateReq,
   MutationRes,
-  "edit",
+  'edit',
   async (params: AssetStateInput, user) => {
     requireText(params.reason);
     return assetRepository.retire(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "edit",
-        "enterprise.asset:edit"
-      ),
-      params
+      await getTenantContext(params.tenantId, user, 'edit', 'enterprise.asset:edit'),
+      params,
     );
-  }
+  },
 );
 const activate = api(
-  "/activate",
+  '/activate',
   AssetStateReq,
   MutationRes,
-  "edit",
+  'edit',
   async (params: AssetStateInput, user) => {
     requireText(params.reason);
     return assetRepository.activate(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "edit",
-        "enterprise.asset:edit"
-      ),
-      params
+      await getTenantContext(params.tenantId, user, 'edit', 'enterprise.asset:edit'),
+      params,
     );
-  }
+  },
 );
 const identifierList = api(
-  "/identifierList",
+  '/identifierList',
   ChildListReq,
   IdentifierListRes,
-  "read",
+  'read',
   async (params: ChildListInput, user) =>
     assetRepository.identifiers(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "read",
-        "enterprise.asset:read"
-      ),
-      params
-    )
+      await getTenantContext(params.tenantId, user, 'read', 'enterprise.asset:read'),
+      params,
+    ),
 );
 const identifierAdd = api(
-  "/identifierAdd",
+  '/identifierAdd',
   IdentifierAddReq,
   MutationRes,
-  "edit",
+  'edit',
   async (params: IdentifierAddInput, user) =>
     assetRepository.addIdentifier(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "edit",
-        "enterprise.asset:edit"
-      ),
+      await getTenantContext(params.tenantId, user, 'edit', 'enterprise.asset:edit'),
       params,
-      normalizeIdentifier(params)
-    )
+      normalizeIdentifier(params),
+    ),
 );
 const identifierUpdate = api(
-  "/identifierUpdate",
+  '/identifierUpdate',
   IdentifierUpdateReq,
   MutationRes,
-  "edit",
+  'edit',
   async (params: IdentifierUpdateInput, user) =>
     assetRepository.updateIdentifier(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "edit",
-        "enterprise.asset:edit"
-      ),
+      await getTenantContext(params.tenantId, user, 'edit', 'enterprise.asset:edit'),
       params,
-      normalizeIdentifier(params)
-    )
+      normalizeIdentifier(params),
+    ),
 );
 const assignmentList = api(
-  "/assignmentList",
+  '/assignmentList',
   ChildListReq,
   AssignmentListRes,
-  "read",
+  'read',
   async (params: ChildListInput, user) =>
     assetRepository.assignments(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "read",
-        "enterprise.asset:read"
-      ),
-      params
-    )
+      await getTenantContext(params.tenantId, user, 'read', 'enterprise.asset:read'),
+      params,
+    ),
 );
-const assign = api(
-  "/assign",
-  AssignReq,
-  MutationRes,
-  "edit",
-  async (params: AssignInput, user) => {
-    requireText(params.reason);
-    requireInterval(params);
-    return assetRepository.assign(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "edit",
-        "enterprise.asset:edit"
-      ),
-      params
-    );
-  }
-);
+const assign = api('/assign', AssignReq, MutationRes, 'edit', async (params: AssignInput, user) => {
+  requireText(params.reason);
+  requireInterval(params);
+  return assetRepository.assign(
+    await getTenantContext(params.tenantId, user, 'edit', 'enterprise.asset:edit'),
+    params,
+  );
+});
 const closeAssignment = api(
-  "/closeAssignment",
+  '/closeAssignment',
   CloseRelationReq,
   MutationRes,
-  "edit",
+  'edit',
   async (params: CloseRelationInput, user) => {
     requireText(params.reason);
     return assetRepository.closeAssignment(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "edit",
-        "enterprise.asset:edit"
-      ),
-      params
+      await getTenantContext(params.tenantId, user, 'edit', 'enterprise.asset:edit'),
+      params,
     );
-  }
+  },
 );
 const bindingList = api(
-  "/bindingList",
+  '/bindingList',
   ChildListReq,
   BindingListRes,
-  "read",
+  'read',
   async (params: ChildListInput, user) =>
     assetRepository.bindings(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "read",
-        "enterprise.asset:read"
-      ),
-      params
-    )
+      await getTenantContext(params.tenantId, user, 'read', 'enterprise.asset:read'),
+      params,
+    ),
 );
-const bind = api(
-  "/bind",
-  BindReq,
-  MutationRes,
-  "edit",
-  async (params: BindInput, user) => {
-    requireText(
-      params.sourceSystem,
-      params.collectorId,
-      params.deviceId,
-      params.metric,
-      params.reason
-    );
-    requireInterval(params);
-    return assetRepository.bind(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "edit",
-        "enterprise.asset:edit"
-      ),
-      params
-    );
-  }
-);
+const bind = api('/bind', BindReq, MutationRes, 'edit', async (params: BindInput, user) => {
+  requireText(
+    params.sourceSystem,
+    params.collectorId,
+    params.deviceId,
+    params.metric,
+    params.reason,
+  );
+  requireInterval(params);
+  return assetRepository.bind(
+    await getTenantContext(params.tenantId, user, 'edit', 'enterprise.asset:edit'),
+    params,
+  );
+});
 const closeBinding = api(
-  "/closeBinding",
+  '/closeBinding',
   CloseRelationReq,
   MutationRes,
-  "edit",
+  'edit',
   async (params: CloseRelationInput, user) => {
     requireText(params.reason);
     return assetRepository.closeBinding(
-      await getTenantContext(
-        params.tenantId,
-        user,
-        "edit",
-        "enterprise.asset:edit"
-      ),
-      params
+      await getTenantContext(params.tenantId, user, 'edit', 'enterprise.asset:edit'),
+      params,
     );
-  }
+  },
 );
 export const mappingService = {
   resolve: api(
-    "/resolve",
+    '/resolve',
     MappingResolveReq,
     MappingResolveRes,
-    "read",
+    'read',
     async (params: MappingResolveInput, user) => {
-      requireText(
-        params.sourceSystem,
-        params.collectorId,
-        params.deviceId,
-        params.metric
-      );
+      requireText(params.sourceSystem, params.collectorId, params.deviceId, params.metric);
       return assetRepository.resolve(
-        await getMappingContext(
-          params.tenantId,
-          user,
-          "enterprise.asset.mapping:read"
-        ),
-        params
+        await getMappingContext(params.tenantId, user, 'enterprise.asset.mapping:read'),
+        params,
       );
-    }
+    },
   ),
   list: api(
-    "/list",
+    '/list',
     MappingListReq,
     MappingListRes,
-    "read",
+    'read',
     async (params: MappingListInput, user) =>
       assetRepository.mappingPage(
-        await getMappingContext(
-          params.tenantId,
-          user,
-          "enterprise.asset.mapping:read"
-        ),
-        params
-      )
+        await getMappingContext(params.tenantId, user, 'enterprise.asset.mapping:read'),
+        params,
+      ),
   ),
 } satisfies Record<string, API>;
 export default {

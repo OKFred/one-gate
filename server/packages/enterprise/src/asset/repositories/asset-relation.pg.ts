@@ -1,24 +1,10 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import {
-  postgresNowMilliseconds,
-  postgresSafeInteger,
-} from "@hodor/core/db/postgresql/sql";
-import type { TenantContext } from "../../tenant/context";
-import {
-  assetAssignmentTable,
-  assetMeasurementBindingTable,
-} from "../schema.pg";
-import type {
-  AssignInput,
-  BindInput,
-  ChildListInput,
-  CloseRelationInput,
-} from "../model";
-import { human, pages, pagination } from "./shared";
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { postgresNowMilliseconds, postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
+import type { TenantContext } from '../../tenant/context';
+import { assetAssignmentTable, assetMeasurementBindingTable } from '../schema.pg';
+import type { AssignInput, BindInput, ChildListInput, CloseRelationInput } from '../model';
+import { human, pages, pagination } from './shared';
 import {
   assetCas,
   expectedVersion,
@@ -31,7 +17,7 @@ import {
   version,
   write,
   writeGuard,
-} from "./pg-shared";
+} from './pg-shared';
 
 export function assignments(ctx: TenantContext, input: ChildListInput) {
   return withPostgresTransaction(async () => {
@@ -40,7 +26,7 @@ export function assignments(ctx: TenantContext, input: ChildListInput) {
     const where = and(
       eq(assetAssignmentTable.tenantId, ctx.tenantId),
       eq(assetAssignmentTable.assetId, input.assetId),
-      readGuard(ctx)
+      readGuard(ctx),
     );
     const [total] = await db
       .select({ total: sql`count(*)`.mapWith(postgresSafeInteger) })
@@ -54,7 +40,7 @@ export function assignments(ctx: TenantContext, input: ChildListInput) {
         input.descend === false
           ? asc(assetAssignmentTable.validFromUtc)
           : desc(assetAssignmentTable.validFromUtc),
-        asc(assetAssignmentTable.id)
+        asc(assetAssignmentTable.id),
       )
       .limit(pageSize)
       .offset((pageNo - 1) * pageSize);
@@ -62,10 +48,7 @@ export function assignments(ctx: TenantContext, input: ChildListInput) {
   });
 }
 
-export function assign(
-  ctx: TenantContext,
-  input: AssignInput
-): Promise<number> {
+export function assign(ctx: TenantContext, input: AssignInput): Promise<number> {
   return write(async () => {
     await assetCas(ctx, input.assetId, input.expectedAssetUpdateTimeUtc);
     const end = input.validToUtc ?? null;
@@ -108,22 +91,19 @@ export function assign(
               sql`${assetAssignmentTable.validToUtc} IS NULL`,
               expectedVersion(
                 assetAssignmentTable.updateTimeUtc,
-                input.expectedUpdateTimeUtc ?? null
+                input.expectedUpdateTimeUtc ?? null,
               ),
-              writeGuard(ctx)
-            )
+              writeGuard(ctx),
+            ),
           )
-          .returning({ id: assetAssignmentTable.id })
+          .returning({ id: assetAssignmentTable.id }),
       );
     }
     return id;
   });
 }
 
-export function closeAssignment(
-  ctx: TenantContext,
-  input: CloseRelationInput
-): Promise<number> {
+export function closeAssignment(ctx: TenantContext, input: CloseRelationInput): Promise<number> {
   return write(async () => {
     await assetCas(ctx, input.assetId, input.expectedAssetUpdateTimeUtc);
     return oneId(
@@ -141,15 +121,12 @@ export function closeAssignment(
             eq(assetAssignmentTable.assetId, input.assetId),
             eq(assetAssignmentTable.id, input.id),
             sql`${assetAssignmentTable.validToUtc} IS NULL`,
-            expectedVersion(
-              assetAssignmentTable.updateTimeUtc,
-              input.expectedUpdateTimeUtc
-            ),
+            expectedVersion(assetAssignmentTable.updateTimeUtc, input.expectedUpdateTimeUtc),
             sql`${input.validToUtc} > ${assetAssignmentTable.validFromUtc} AND ${input.validToUtc}::bigint <= ${postgresNowMilliseconds()}`,
-            writeGuard(ctx)
-          )
+            writeGuard(ctx),
+          ),
         )
-        .returning({ id: assetAssignmentTable.id })
+        .returning({ id: assetAssignmentTable.id }),
     );
   });
 }
@@ -161,7 +138,7 @@ export function bindings(ctx: TenantContext, input: ChildListInput) {
     const where = and(
       eq(assetMeasurementBindingTable.tenantId, ctx.tenantId),
       eq(assetMeasurementBindingTable.assetId, input.assetId),
-      readGuard(ctx)
+      readGuard(ctx),
     );
     const [total] = await db
       .select({ total: sql`count(*)`.mapWith(postgresSafeInteger) })
@@ -175,7 +152,7 @@ export function bindings(ctx: TenantContext, input: ChildListInput) {
         input.descend === false
           ? asc(assetMeasurementBindingTable.validFromUtc)
           : desc(assetMeasurementBindingTable.validFromUtc),
-        asc(assetMeasurementBindingTable.id)
+        asc(assetMeasurementBindingTable.id),
       )
       .limit(pageSize)
       .offset((pageNo - 1) * pageSize);
@@ -189,7 +166,7 @@ export function bind(ctx: TenantContext, input: BindInput): Promise<number> {
     const end = input.validToUtc ?? null;
     const oldId = input.replacesId ?? null;
     const key = (
-      alias: string
+      alias: string,
     ) => sql`${sql.identifier(alias)}.source_system = ${input.sourceSystem.trim()}
         AND ${sql.identifier(alias)}.collector_id = ${input.collectorId.trim()} AND ${sql.identifier(alias)}.device_id = ${input.deviceId.trim()}
         AND ${sql.identifier(alias)}.metric = ${input.metric.trim()} AND ${sql.identifier(alias)}.channel = ${input.channel.trim()}`;
@@ -205,7 +182,7 @@ export function bind(ctx: TenantContext, input: BindInput): Promise<number> {
         SELECT ${ctx.tenantId}, ${input.assetId}, ${input.sourceSystem.trim()}, ${input.collectorId.trim()}, ${input.deviceId.trim()}, ${input.metric.trim()}, ${input.channel.trim()},
           ${input.validFromUtc}, ${end}, ${input.reason.trim()}, NULL, ${human(ctx)}, NULL, ${postgresNowMilliseconds()}, NULL
         WHERE ${writeGuard(ctx)} AND ${ownerActive(ctx, input.assetId)} AND ${intervalValid(input.validFromUtc, end)} AND ${replacement}
-          AND NOT EXISTS (SELECT 1 FROM enterprise_asset_measurement_binding AS history WHERE history.tenant_id = ${ctx.tenantId} AND ${key("history")}
+          AND NOT EXISTS (SELECT 1 FROM enterprise_asset_measurement_binding AS history WHERE history.tenant_id = ${ctx.tenantId} AND ${key('history')}
             AND (${oldId}::bigint IS NULL OR history.id != ${oldId}::bigint) AND ${overlaps(input.validFromUtc, end, sql`history.valid_from_utc`, sql`history.valid_to_utc`)}) RETURNING id`);
     if (oldId !== null) {
       oneId(
@@ -225,22 +202,19 @@ export function bind(ctx: TenantContext, input: BindInput): Promise<number> {
               sql`${assetMeasurementBindingTable.validToUtc} IS NULL`,
               expectedVersion(
                 assetMeasurementBindingTable.updateTimeUtc,
-                input.expectedUpdateTimeUtc ?? null
+                input.expectedUpdateTimeUtc ?? null,
               ),
-              writeGuard(ctx)
-            )
+              writeGuard(ctx),
+            ),
           )
-          .returning({ id: assetMeasurementBindingTable.id })
+          .returning({ id: assetMeasurementBindingTable.id }),
       );
     }
     return id;
   });
 }
 
-export function closeBinding(
-  ctx: TenantContext,
-  input: CloseRelationInput
-): Promise<number> {
+export function closeBinding(ctx: TenantContext, input: CloseRelationInput): Promise<number> {
   return write(async () => {
     await assetCas(ctx, input.assetId, input.expectedAssetUpdateTimeUtc);
     return oneId(
@@ -260,13 +234,13 @@ export function closeBinding(
             sql`${assetMeasurementBindingTable.validToUtc} IS NULL`,
             expectedVersion(
               assetMeasurementBindingTable.updateTimeUtc,
-              input.expectedUpdateTimeUtc
+              input.expectedUpdateTimeUtc,
             ),
             sql`${input.validToUtc} > ${assetMeasurementBindingTable.validFromUtc} AND ${input.validToUtc}::bigint <= ${postgresNowMilliseconds()}`,
-            writeGuard(ctx)
-          )
+            writeGuard(ctx),
+          ),
         )
-        .returning({ id: assetMeasurementBindingTable.id })
+        .returning({ id: assetMeasurementBindingTable.id }),
     );
   });
 }

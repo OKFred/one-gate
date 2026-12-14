@@ -4,23 +4,19 @@ import type {
   AuthorizationDecisionInput,
   AuthorizationDecisionResult,
   HodorAuthorizationActor,
-} from "../domain/authorization.js";
+} from '../domain/authorization.js';
 import {
   attachHodorActor,
   createAuthorizationConnectionValues,
   HodorAuthorizationError,
   HodorAuthorizationErrorCode,
   validateAuthorizationClientSecret,
-} from "../domain/authorization.js";
-import type {
-  AuthorizationCenterDependencies,
-  AuthorizationShadowObservation,
-} from "./ports.js";
+} from '../domain/authorization.js';
+import type { AuthorizationCenterDependencies, AuthorizationShadowObservation } from './ports.js';
 
-const CLIENT_SECRET_AAD =
-  "system_authorization_connection:default:client_secret:v1";
+const CLIENT_SECRET_AAD = 'system_authorization_connection:default:client_secret:v1';
 const CLOUDFLARE_ACCESS_CLIENT_SECRET_AAD =
-  "system_authorization_connection:default:cloudflare_access_client_secret:v1";
+  'system_authorization_connection:default:cloudflare_access_client_secret:v1';
 
 export interface SaveAuthorizationConnectionInput {
   readonly values: AuthorizationConnectionValues;
@@ -37,9 +33,7 @@ export class AuthorizationCenter {
     return this.dependencies.repository.findConnection();
   }
 
-  async saveDraft(
-    input: SaveAuthorizationConnectionInput
-  ): Promise<AuthorizationConnection> {
+  async saveDraft(input: SaveAuthorizationConnectionInput): Promise<AuthorizationConnection> {
     const values = createAuthorizationConnectionValues(input.values, {
       allowInsecureLocalhost: this.dependencies.allowInsecureLocalhost,
     });
@@ -56,21 +50,18 @@ export class AuthorizationCenter {
     if (input.clientSecret !== undefined) {
       const secret = validateAuthorizationClientSecret(input.clientSecret);
       try {
-        encryptedClientSecret = await this.dependencies.cipher.encrypt(
-          secret,
-          CLIENT_SECRET_AAD
-        );
+        encryptedClientSecret = await this.dependencies.cipher.encrypt(secret, CLIENT_SECRET_AAD);
       } catch {
         throw new HodorAuthorizationError(
           HodorAuthorizationErrorCode.CREDENTIAL_FAILURE,
-          "Authorization Client Secret 加密失败"
+          'Authorization Client Secret 加密失败',
         );
       }
     }
     if (encryptedClientSecret === undefined) {
       throw new HodorAuthorizationError(
         HodorAuthorizationErrorCode.CONFIGURATION_INVALID,
-        "首次保存必须提供 Client Secret"
+        '首次保存必须提供 Client Secret',
       );
     }
 
@@ -79,19 +70,16 @@ export class AuthorizationCenter {
     if (values.cloudflareAccessClientId === null) {
       encryptedCloudflareAccessClientSecret = null;
     } else if (input.cloudflareAccessClientSecret !== undefined) {
-      const accessSecret = validateAuthorizationClientSecret(
-        input.cloudflareAccessClientSecret
-      );
+      const accessSecret = validateAuthorizationClientSecret(input.cloudflareAccessClientSecret);
       try {
-        encryptedCloudflareAccessClientSecret =
-          await this.dependencies.cipher.encrypt(
-            accessSecret,
-            CLOUDFLARE_ACCESS_CLIENT_SECRET_AAD
-          );
+        encryptedCloudflareAccessClientSecret = await this.dependencies.cipher.encrypt(
+          accessSecret,
+          CLOUDFLARE_ACCESS_CLIENT_SECRET_AAD,
+        );
       } catch {
         throw new HodorAuthorizationError(
           HodorAuthorizationErrorCode.CREDENTIAL_FAILURE,
-          "Cloudflare Access Client Secret 加密失败"
+          'Cloudflare Access Client Secret 加密失败',
         );
       }
     } else if (
@@ -100,7 +88,7 @@ export class AuthorizationCenter {
     ) {
       throw new HodorAuthorizationError(
         HodorAuthorizationErrorCode.CONFIGURATION_INVALID,
-        "首次启用或更换 Cloudflare Access Client ID 时必须提供 Secret"
+        '首次启用或更换 Cloudflare Access Client ID 时必须提供 Secret',
       );
     }
 
@@ -120,13 +108,9 @@ export class AuthorizationCenter {
     readonly updatedByUserId: number;
     readonly requestId: string;
   }): Promise<AuthorizationConnection> {
-    const connection = await this.requireConnection(
-      input.expectedVersion,
-      "draft"
-    );
+    const connection = await this.requireConnection(input.expectedVersion, 'draft');
     const clientSecret = await this.decryptClientSecret(connection);
-    const cloudflareAccess =
-      await this.decryptCloudflareAccessCredentials(connection);
+    const cloudflareAccess = await this.decryptCloudflareAccessCredentials(connection);
     await this.dependencies.gateway.testConnection({
       connection,
       clientSecret,
@@ -162,8 +146,7 @@ export class AuthorizationCenter {
   }): Promise<AuthorizationDecisionResult> {
     const connection = await this.requireReadyConnection();
     const clientSecret = await this.decryptClientSecret(connection);
-    const cloudflareAccess =
-      await this.decryptCloudflareAccessCredentials(connection);
+    const cloudflareAccess = await this.decryptCloudflareAccessCredentials(connection);
     return this.dependencies.gateway.checkDecision({
       connection,
       clientSecret,
@@ -192,9 +175,8 @@ export class AuthorizationCenter {
         requestId: input.requestId,
         rbacAllowed: input.rbacAllowed,
         abacAllowed: result.data.allowed,
-        comparison:
-          input.rbacAllowed === result.data.allowed ? "match" : "mismatch",
-        outcome: "evaluated",
+        comparison: input.rbacAllowed === result.data.allowed ? 'match' : 'mismatch',
+        outcome: 'evaluated',
         decisionId: result.data.decisionId,
         policyRevision: result.data.policyRevision,
         durationMs: Math.max(0, this.dependencies.clock.now() - startedAt),
@@ -204,8 +186,8 @@ export class AuthorizationCenter {
         requestId: input.requestId,
         rbacAllowed: input.rbacAllowed,
         abacAllowed: null,
-        comparison: "unavailable",
-        outcome: "unavailable",
+        comparison: 'unavailable',
+        outcome: 'unavailable',
         decisionId: null,
         policyRevision: null,
         durationMs: Math.max(0, this.dependencies.clock.now() - startedAt),
@@ -217,7 +199,7 @@ export class AuthorizationCenter {
 
   private async requireConnection(
     expectedVersion: number,
-    expectedStatus?: AuthorizationConnection["status"]
+    expectedStatus?: AuthorizationConnection['status'],
   ): Promise<AuthorizationConnection> {
     const connection = await this.dependencies.repository.findConnection();
     if (
@@ -232,36 +214,29 @@ export class AuthorizationCenter {
 
   private async requireReadyConnection(): Promise<AuthorizationConnection> {
     const connection = await this.dependencies.repository.findConnection();
-    if (connection === null || connection.status !== "ready") {
+    if (connection === null || connection.status !== 'ready') {
       throw new HodorAuthorizationError(
         HodorAuthorizationErrorCode.CONFIGURATION_NOT_READY,
-        "Authorization 配置尚未就绪"
+        'Authorization 配置尚未就绪',
       );
     }
     return connection;
   }
 
-  private async decryptClientSecret(
-    connection: AuthorizationConnection
-  ): Promise<string> {
+  private async decryptClientSecret(connection: AuthorizationConnection): Promise<string> {
     try {
       return validateAuthorizationClientSecret(
-        await this.dependencies.cipher.decrypt(
-          connection.encryptedClientSecret,
-          CLIENT_SECRET_AAD
-        )
+        await this.dependencies.cipher.decrypt(connection.encryptedClientSecret, CLIENT_SECRET_AAD),
       );
     } catch {
       throw new HodorAuthorizationError(
         HodorAuthorizationErrorCode.CREDENTIAL_FAILURE,
-        "Authorization Client Secret 解密失败"
+        'Authorization Client Secret 解密失败',
       );
     }
   }
 
-  private async decryptCloudflareAccessCredentials(
-    connection: AuthorizationConnection
-  ): Promise<{
+  private async decryptCloudflareAccessCredentials(connection: AuthorizationConnection): Promise<{
     readonly clientId: string;
     readonly clientSecret: string;
   } | null> {
@@ -269,7 +244,7 @@ export class AuthorizationCenter {
     if (connection.encryptedCloudflareAccessClientSecret === null) {
       throw new HodorAuthorizationError(
         HodorAuthorizationErrorCode.CREDENTIAL_FAILURE,
-        "Cloudflare Access Client Secret 缺失"
+        'Cloudflare Access Client Secret 缺失',
       );
     }
     try {
@@ -278,14 +253,14 @@ export class AuthorizationCenter {
         clientSecret: validateAuthorizationClientSecret(
           await this.dependencies.cipher.decrypt(
             connection.encryptedCloudflareAccessClientSecret,
-            CLOUDFLARE_ACCESS_CLIENT_SECRET_AAD
-          )
+            CLOUDFLARE_ACCESS_CLIENT_SECRET_AAD,
+          ),
         ),
       };
     } catch {
       throw new HodorAuthorizationError(
         HodorAuthorizationErrorCode.CREDENTIAL_FAILURE,
-        "Cloudflare Access Client Secret 解密失败"
+        'Cloudflare Access Client Secret 解密失败',
       );
     }
   }
@@ -293,12 +268,12 @@ export class AuthorizationCenter {
   private configurationConflict(): never {
     throw new HodorAuthorizationError(
       HodorAuthorizationErrorCode.CONFIGURATION_CONFLICT,
-      "Authorization 配置版本或状态已变化"
+      'Authorization 配置版本或状态已变化',
     );
   }
 
   private async recordShadowObservation(
-    observation: AuthorizationShadowObservation
+    observation: AuthorizationShadowObservation,
   ): Promise<void> {
     try {
       await this.dependencies.shadowLog.record(observation);

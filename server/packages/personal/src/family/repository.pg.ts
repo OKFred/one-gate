@@ -1,20 +1,17 @@
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
+} from '@hodor/core/middleware/errorHandler/businessError';
 function ownerId(value: number): number {
   if (!Number.isSafeInteger(value) || value <= 0)
     throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
   return value;
 }
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import { familyMembersTable } from "./schema.pg.js";
-import { type FamilyMemberPOLike } from "./model.js";
-import { eq, like, or, and, count, desc, asc, type SQL } from "drizzle-orm";
-import { pgTimestampUtcSql as getCurrentTimestampUtcSql } from "@hodor/core/db/postgresql/columns";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { familyMembersTable } from './schema.pg.js';
+import { type FamilyMemberPOLike } from './model.js';
+import { eq, like, or, and, count, desc, asc, type SQL } from 'drizzle-orm';
+import { pgTimestampUtcSql as getCurrentTimestampUtcSql } from '@hodor/core/db/postgresql/columns';
 export const familyRepository = {
   async findPage(params: {
     keyword?: string;
@@ -26,29 +23,19 @@ export const familyRepository = {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
-        const {
-          keyword,
-          relationType,
-          creatorId,
-          pageNo = 1,
-          pageSize = 10,
-        } = params;
-        const conditions: SQL[] = [
-          eq(familyMembersTable.creatorId, ownerId(creatorId)),
-        ];
-        if (relationType)
-          conditions.push(eq(familyMembersTable.relationType, relationType));
+        const { keyword, relationType, creatorId, pageNo = 1, pageSize = 10 } = params;
+        const conditions: SQL[] = [eq(familyMembersTable.creatorId, ownerId(creatorId))];
+        if (relationType) conditions.push(eq(familyMembersTable.relationType, relationType));
         if (keyword) {
           const pattern = `%${keyword}%`;
           conditions.push(
             or(
               like(familyMembersTable.realName, pattern),
-              like(familyMembersTable.phone, pattern)
-            )!
+              like(familyMembersTable.phone, pattern),
+            )!,
           );
         }
-        const whereClause =
-          conditions.length > 0 ? and(...conditions) : undefined;
+        const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
         const [totalRow] = await db
           .select({ total: count() })
           .from(familyMembersTable)
@@ -63,12 +50,10 @@ export const familyRepository = {
           .limit(pageSize);
         return { total, list };
       },
-      { write: false }
+      { write: false },
     );
   },
-  async insert(
-    data: Omit<FamilyMemberPOLike, "id" | "createTimeUtc" | "updateTimeUtc">
-  ) {
+  async insert(data: Omit<FamilyMemberPOLike, 'id' | 'createTimeUtc' | 'updateTimeUtc'>) {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
@@ -79,7 +64,7 @@ export const familyRepository = {
           .returning({ id: familyMembersTable.id });
         return res;
       },
-      { write: true }
+      { write: true },
     );
   },
   async update(
@@ -88,9 +73,9 @@ export const familyRepository = {
     data: Partial<
       Omit<
         FamilyMemberPOLike,
-        "id" | "createTimeUtc" | "updateTimeUtc" | "creatorId" | "creatorName"
+        'id' | 'createTimeUtc' | 'updateTimeUtc' | 'creatorId' | 'creatorName'
       >
-    >
+    >,
   ) {
     return withPostgresTransaction(
       async () => {
@@ -101,13 +86,13 @@ export const familyRepository = {
           .where(
             and(
               eq(familyMembersTable.creatorId, ownerId(creatorId)),
-              eq(familyMembersTable.id, id)
-            )
+              eq(familyMembersTable.id, id),
+            ),
           )
           .returning({ id: familyMembersTable.id });
         return rows.length > 0;
       },
-      { write: true }
+      { write: true },
     );
   },
   async delete(creatorId: number, id: number) {
@@ -119,13 +104,13 @@ export const familyRepository = {
           .where(
             and(
               eq(familyMembersTable.creatorId, ownerId(creatorId)),
-              eq(familyMembersTable.id, id)
-            )
+              eq(familyMembersTable.id, id),
+            ),
           )
           .returning({ id: familyMembersTable.id });
         return rows.length > 0;
       },
-      { write: true }
+      { write: true },
     );
   },
 };

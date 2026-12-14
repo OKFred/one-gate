@@ -1,7 +1,4 @@
-import type {
-  DeviceEventType,
-  DeviceReportedStatus,
-} from "../domain/device.js";
+import type { DeviceEventType, DeviceReportedStatus } from '../domain/device.js';
 
 export interface DeviceActor {
   id: number;
@@ -59,7 +56,7 @@ export interface DeviceEventRecord {
 
 export type DeviceCreateRecord = Omit<
   DeviceRecord,
-  "id" | "updaterId" | "createTimeUtc" | "updateTimeUtc"
+  'id' | 'updaterId' | 'createTimeUtc' | 'updateTimeUtc'
 >;
 
 export interface DeviceAdminUpdateRecord {
@@ -72,17 +69,17 @@ export interface DeviceAdminUpdateRecord {
 }
 
 export type DeviceSnapshotUpdate = Partial<
-  Omit<DeviceRecord, "id" | "clientId" | "creatorId" | "createTimeUtc">
+  Omit<DeviceRecord, 'id' | 'clientId' | 'creatorId' | 'createTimeUtc'>
 >;
 
 export type DeviceSortKey =
-  | "id"
-  | "clientId"
-  | "deviceName"
-  | "isEnabled"
-  | "lastHeartbeatTimeUtc"
-  | "batteryLevel"
-  | "createTimeUtc";
+  | 'id'
+  | 'clientId'
+  | 'deviceName'
+  | 'isEnabled'
+  | 'lastHeartbeatTimeUtc'
+  | 'batteryLevel'
+  | 'createTimeUtc';
 
 export interface DeviceListParams {
   pageNo: number;
@@ -130,9 +127,7 @@ export interface DeviceRepositoryPort {
   getById(id: number): Promise<DeviceRecord | undefined>;
   getByClientId(clientId: string): Promise<DeviceRecord | undefined>;
   list(params: DeviceListParams): Promise<DevicePage>;
-  insertEvent(
-    data: Omit<DeviceEventRecord, "id" | "createTimeUtc">
-  ): Promise<boolean>;
+  insertEvent(data: Omit<DeviceEventRecord, 'id' | 'createTimeUtc'>): Promise<boolean>;
   listEvents(params: DeviceEventListParams): Promise<DeviceEventPage>;
   getEventById(id: number): Promise<DeviceEventRecord | undefined>;
   markTimedOutOffline(cutoff: number, now: number): Promise<number>;

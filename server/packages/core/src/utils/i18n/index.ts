@@ -1,6 +1,6 @@
-import type { Context } from "@hodor/core/types/app";
-import { getTranslation } from "./shared";
-import { getEnv } from "../env";
+import type { Context } from '@hodor/core/types/app';
+import { getTranslation } from './shared';
+import { getEnv } from '../env';
 
 /**
  * 从上下文中获取翻译函数（异步）
@@ -14,12 +14,10 @@ import { getEnv } from "../env";
  */
 export const getTranslator = async (c: Context) => {
   const rawLangCode =
-    c.get("userObj")?.langCode ||
-    c.req.header("locale") ||
-    c.req.header("Accept-Language");
+    c.get('userObj')?.langCode || c.req.header('locale') || c.req.header('Accept-Language');
 
   // 解析 Accept-Language 格式 (例如 "zh-CN,zh;q=0.9" -> "zh-CN")
-  const langCode = rawLangCode?.split(",")[0]?.trim();
+  const langCode = rawLangCode?.split(',')[0]?.trim();
 
   return await createTranslator(langCode);
 };
@@ -30,18 +28,9 @@ export const getTranslator = async (c: Context) => {
  * @returns 异步翻译函数 (key: string, params?: Record<string, unknown>) => Promise<string>
  */
 const createTranslator = async (
-  langCode?: string
-): Promise<
-  (key: string, params?: Record<string, unknown>) => Promise<string>
-> => {
-  return async (
-    key: string,
-    params?: Record<string, unknown>
-  ): Promise<string> => {
-    return await getTranslation(
-      (langCode || getEnv("LOCALE")) as string,
-      key,
-      params
-    );
+  langCode?: string,
+): Promise<(key: string, params?: Record<string, unknown>) => Promise<string>> => {
+  return async (key: string, params?: Record<string, unknown>): Promise<string> => {
+    return await getTranslation((langCode || getEnv('LOCALE')) as string, key, params);
   };
 };

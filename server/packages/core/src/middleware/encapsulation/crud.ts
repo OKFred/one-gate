@@ -1,6 +1,6 @@
-import type { JSONSchema } from "json-schema-to-ts";
-import type { API, AdapterFn } from "./index";
-import { bodyAdapter, bodyUserAdapter } from "./adapter";
+import type { JSONSchema } from 'json-schema-to-ts';
+import type { API, AdapterFn } from './index';
+import { bodyAdapter, bodyUserAdapter } from './adapter';
 
 export interface CompiledBackendSchemaSet {
   readonly listReq: JSONSchema;
@@ -39,7 +39,7 @@ export type TypedCrudApi<
   readonly res: TRes;
   readonly pathInfo: {
     readonly path: string;
-    readonly method: "post";
+    readonly method: 'post';
     readonly summary: string;
   };
   readonly adapter: AdapterFn;
@@ -47,8 +47,7 @@ export type TypedCrudApi<
   readonly permission: { readonly action: string } | false;
 };
 
-type CrudOpKey =
-  "list" | "listAll" | "get" | "add" | "update" | "delete" | "deleteWithUndo";
+type CrudOpKey = 'list' | 'listAll' | 'get' | 'add' | 'update' | 'delete' | 'deleteWithUndo';
 
 export interface CrudApisOptions {
   readonly list?: CrudOpConfig;
@@ -69,37 +68,34 @@ type ExtractHandler<T> = T extends {
     ? T
     : CrudServiceFn;
 
-type OpReqSchema<
-  TSchemas extends CompiledBackendSchemaSet,
-  K extends CrudOpKey,
-> = K extends "list"
-  ? TSchemas["listReq"]
-  : K extends "listAll"
-    ? NonNullable<TSchemas["listAllReq"]>
-    : K extends "get"
-      ? TSchemas["getReq"]
-      : K extends "add"
-        ? NonNullable<TSchemas["addReq"]>
-        : K extends "update"
-          ? NonNullable<TSchemas["updateReq"]>
-          : K extends "delete"
-            ? NonNullable<TSchemas["deleteReq"]>
-            : K extends "deleteWithUndo"
-              ? NonNullable<TSchemas["deleteWithUndoReq"]>
+type OpReqSchema<TSchemas extends CompiledBackendSchemaSet, K extends CrudOpKey> = K extends 'list'
+  ? TSchemas['listReq']
+  : K extends 'listAll'
+    ? NonNullable<TSchemas['listAllReq']>
+    : K extends 'get'
+      ? TSchemas['getReq']
+      : K extends 'add'
+        ? NonNullable<TSchemas['addReq']>
+        : K extends 'update'
+          ? NonNullable<TSchemas['updateReq']>
+          : K extends 'delete'
+            ? NonNullable<TSchemas['deleteReq']>
+            : K extends 'deleteWithUndo'
+              ? NonNullable<TSchemas['deleteWithUndoReq']>
               : JSONSchema;
 
 type DefaultOpResSchema<
   TSchemas extends CompiledBackendSchemaSet,
   K extends CrudOpKey,
-> = K extends "list"
-  ? TSchemas["listRes"]
-  : K extends "listAll"
-    ? NonNullable<TSchemas["listAllRes"]>
-    : K extends "get"
-      ? TSchemas["getRes"]
-      : K extends "deleteWithUndo"
-        ? NonNullable<TSchemas["deleteWithUndoRes"]>
-        : TSchemas["idRes"];
+> = K extends 'list'
+  ? TSchemas['listRes']
+  : K extends 'listAll'
+    ? NonNullable<TSchemas['listAllRes']>
+    : K extends 'get'
+      ? TSchemas['getRes']
+      : K extends 'deleteWithUndo'
+        ? NonNullable<TSchemas['deleteWithUndoRes']>
+        : TSchemas['idRes'];
 
 type ExtractResSchema<
   TSchemas extends CompiledBackendSchemaSet,
@@ -109,16 +105,9 @@ type ExtractResSchema<
   ? R
   : DefaultOpResSchema<TSchemas, K>;
 
-type CrudApisBase<
-  TSchemas extends CompiledBackendSchemaSet,
-  TOptions extends CrudApisOptions,
-> = {
+type CrudApisBase<TSchemas extends CompiledBackendSchemaSet, TOptions extends CrudApisOptions> = {
   [
-    K in keyof TOptions & CrudOpKey as NonNullable<
-      TOptions[K]
-    > extends CrudOpConfig
-      ? K
-      : never
+    K in keyof TOptions & CrudOpKey as NonNullable<TOptions[K]> extends CrudOpConfig ? K : never
   ]-?: TypedCrudApi<
     ExtractHandler<NonNullable<TOptions[K]>>,
     OpReqSchema<TSchemas, K>,
@@ -130,8 +119,8 @@ export type CreateCrudApisResult<
   TSchemas extends CompiledBackendSchemaSet,
   TOptions extends CrudApisOptions,
 > =
-  TOptions["extra"] extends Record<string, API>
-    ? CrudApisBase<TSchemas, TOptions> & TOptions["extra"]
+  TOptions['extra'] extends Record<string, API>
+    ? CrudApisBase<TSchemas, TOptions> & TOptions['extra']
     : CrudApisBase<TSchemas, TOptions>;
 
 function buildApiEntry(
@@ -143,21 +132,20 @@ function buildApiEntry(
     summary: string;
     adapter: AdapterFn;
     permission: { action: string } | false;
-  }
+  },
 ): API {
-  const cfg = typeof op === "function" ? { handler: op } : op;
+  const cfg = typeof op === 'function' ? { handler: op } : op;
   return {
     req: defaults.req,
     res: cfg.resSchema ?? defaults.res,
     pathInfo: {
       path: cfg.path ?? defaults.path,
-      method: "post",
+      method: 'post',
       summary: cfg.summary ?? defaults.summary,
     },
     adapter: cfg.adapter ?? defaults.adapter,
     service: cfg.handler,
-    permission:
-      cfg.permission !== undefined ? cfg.permission : defaults.permission,
+    permission: cfg.permission !== undefined ? cfg.permission : defaults.permission,
   };
 }
 
@@ -167,20 +155,17 @@ function buildApiEntry(
 export function createCrudApis<
   const TSchemas extends CompiledBackendSchemaSet,
   const TOptions extends CrudApisOptions,
->(
-  schemas: TSchemas,
-  options: TOptions
-): CreateCrudApisResult<TSchemas, TOptions> {
+>(schemas: TSchemas, options: TOptions): CreateCrudApisResult<TSchemas, TOptions> {
   const apis: Record<string, API> = {};
 
   if (options.listAll && schemas.listAllReq && schemas.listAllRes) {
     apis.listAll = buildApiEntry(options.listAll, {
       req: schemas.listAllReq,
       res: schemas.listAllRes,
-      path: "/listAll",
-      summary: "获取全部列表（不分页）",
+      path: '/listAll',
+      summary: '获取全部列表（不分页）',
       adapter: bodyAdapter,
-      permission: { action: "read" },
+      permission: { action: 'read' },
     });
   }
 
@@ -188,10 +173,10 @@ export function createCrudApis<
     apis.list = buildApiEntry(options.list, {
       req: schemas.listReq,
       res: schemas.listRes,
-      path: "/list",
-      summary: "分页获取列表",
+      path: '/list',
+      summary: '分页获取列表',
       adapter: bodyAdapter,
-      permission: { action: "read" },
+      permission: { action: 'read' },
     });
   }
 
@@ -199,10 +184,10 @@ export function createCrudApis<
     apis.add = buildApiEntry(options.add, {
       req: schemas.addReq,
       res: schemas.idRes,
-      path: "/add",
-      summary: "新增记录",
+      path: '/add',
+      summary: '新增记录',
       adapter: bodyUserAdapter,
-      permission: { action: "add" },
+      permission: { action: 'add' },
     });
   }
 
@@ -210,10 +195,10 @@ export function createCrudApis<
     apis.update = buildApiEntry(options.update, {
       req: schemas.updateReq,
       res: schemas.idRes,
-      path: "/update",
-      summary: "更新记录",
+      path: '/update',
+      summary: '更新记录',
       adapter: bodyUserAdapter,
-      permission: { action: "edit" },
+      permission: { action: 'edit' },
     });
   }
 
@@ -221,25 +206,21 @@ export function createCrudApis<
     apis.delete = buildApiEntry(options.delete, {
       req: schemas.deleteReq,
       res: schemas.idRes,
-      path: "/delete",
-      summary: "删除记录",
+      path: '/delete',
+      summary: '删除记录',
       adapter: bodyAdapter,
-      permission: { action: "delete" },
+      permission: { action: 'delete' },
     });
   }
 
-  if (
-    options.deleteWithUndo &&
-    schemas.deleteWithUndoReq &&
-    schemas.deleteWithUndoRes
-  ) {
+  if (options.deleteWithUndo && schemas.deleteWithUndoReq && schemas.deleteWithUndoRes) {
     apis.deleteWithUndo = buildApiEntry(options.deleteWithUndo, {
       req: schemas.deleteWithUndoReq,
       res: schemas.deleteWithUndoRes,
-      path: "/deleteWithUndo",
-      summary: "删除记录并返回短时撤销收据",
+      path: '/deleteWithUndo',
+      summary: '删除记录并返回短时撤销收据',
       adapter: bodyUserAdapter,
-      permission: { action: "delete" },
+      permission: { action: 'delete' },
     });
   }
 
@@ -247,10 +228,10 @@ export function createCrudApis<
     apis.get = buildApiEntry(options.get, {
       req: schemas.getReq,
       res: schemas.getRes,
-      path: "/get",
-      summary: "获取详情",
+      path: '/get',
+      summary: '获取详情',
       adapter: bodyAdapter,
-      permission: { action: "read" },
+      permission: { action: 'read' },
     });
   }
 
@@ -264,12 +245,7 @@ export function createCrudApis<
 }
 
 /** 分页参数归一化与分页响应包装辅助函数 */
-export function buildPagedListResult<T>(
-  list: T[],
-  total: number,
-  pageNo = 1,
-  pageSize = 10
-) {
+export function buildPagedListResult<T>(list: T[], total: number, pageNo = 1, pageSize = 10) {
   const safePageSize = pageSize > 1000 ? 1000 : pageSize;
   const totalPage = safePageSize <= 0 ? 0 : Math.ceil(total / safePageSize);
   return {

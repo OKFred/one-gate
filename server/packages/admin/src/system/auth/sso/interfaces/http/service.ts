@@ -1,22 +1,12 @@
-import type { API } from "@hodor/core/middleware/encapsulation";
-import {
-  bodyUserContextAdapter,
-  rawAdapter,
-} from "@hodor/core/middleware/encapsulation/adapter";
-import type { Context, UserObj } from "@hodor/core/types/app";
-import type { FromSchema } from "json-schema-to-ts";
-import { HTTPException } from "hono/http-exception";
-import { registry } from "../../../../../common/registry.js";
-import {
-  SsoError,
-  SsoErrorCode,
-  type SsoConnection,
-} from "../../domain/sso.js";
-import {
-  getSsoCenter,
-  getSsoConfigurationCenter,
-} from "../../infrastructure/container.js";
-import { SsoOidcProviderError } from "../../infrastructure/oidc-provider.js";
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { bodyUserContextAdapter, rawAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { Context, UserObj } from '@hodor/core/types/app';
+import type { FromSchema } from 'json-schema-to-ts';
+import { HTTPException } from 'hono/http-exception';
+import { registry } from '../../../../../common/registry.js';
+import { SsoError, SsoErrorCode, type SsoConnection } from '../../domain/sso.js';
+import { getSsoCenter, getSsoConfigurationCenter } from '../../infrastructure/container.js';
+import { SsoOidcProviderError } from '../../infrastructure/oidc-provider.js';
 import {
   SsoBindingSummaryRes,
   SsoCallbackReq,
@@ -28,48 +18,42 @@ import {
   SsoMessageRes,
   SsoUrlReq,
   SsoUrlRes,
-} from "./model.js";
+} from './model.js';
 
-type CurrentUser = Pick<UserObj, "userId">;
-type ConfigurationAdmin = Pick<
-  UserObj,
-  "userId" | "isSuperAdmin" | "ensureLoaded"
->;
+type CurrentUser = Pick<UserObj, 'userId'>;
+type ConfigurationAdmin = Pick<UserObj, 'userId' | 'isSuperAdmin' | 'ensureLoaded'>;
 
 function requestIdFrom(context: Context): string {
-  return context.get("requestId");
+  return context.get('requestId');
 }
 
 function bodyFrom<T>(context: Context): T {
-  return context.get("bodyObj") as T;
+  return context.get('bodyObj') as T;
 }
 
 function clientInfoFrom(context: Context): { ip: string; userAgent: string } {
   return {
-    ip:
-      context.req.header("x-forwarded-for") ??
-      context.req.header("x-real-ip") ??
-      "unknown",
-    userAgent: context.req.header("user-agent") ?? "unknown",
+    ip: context.req.header('x-forwarded-for') ?? context.req.header('x-real-ip') ?? 'unknown',
+    userAgent: context.req.header('user-agent') ?? 'unknown',
   };
 }
 
 export function mapSsoHttpError(error: unknown): never {
   if (error instanceof SsoOidcProviderError) {
     return throwSsoHttpError(
-      error.code === "INVALID_CONFIGURATION" ? 503 : 502,
-      error.code === "INVALID_CONFIGURATION"
-        ? "SSO 登录暂不可用，请联系管理员"
-        : "SSO 服务暂时不可用，请稍后重试",
-      `SSO_${error.code}`
+      error.code === 'INVALID_CONFIGURATION' ? 503 : 502,
+      error.code === 'INVALID_CONFIGURATION'
+        ? 'SSO 登录暂不可用，请联系管理员'
+        : 'SSO 服务暂时不可用，请稍后重试',
+      `SSO_${error.code}`,
     );
   }
   if (!(error instanceof SsoError)) throw error;
   if (error.code === SsoErrorCode.ACCOUNT_NOT_BOUND) {
-    return throwSsoHttpError(403, "账号未绑定，请联系管理员", error.code);
+    return throwSsoHttpError(403, '账号未绑定，请联系管理员', error.code);
   }
   if (error.code === SsoErrorCode.SENSITIVE_DATA_FAILURE) {
-    return throwSsoHttpError(503, "SSO 登录暂不可用，请联系管理员", error.code);
+    return throwSsoHttpError(503, 'SSO 登录暂不可用，请联系管理员', error.code);
   }
 
   const invalidCodes = [
@@ -96,32 +80,24 @@ export function mapSsoHttpError(error: unknown): never {
     return throwSsoHttpError(409, error.message, error.code);
   }
   if (error.code === SsoErrorCode.CONFIGURATION_NOT_READY) {
-    return throwSsoHttpError(
-      503,
-      "SSO 登录暂不可用，请联系管理员",
-      "SSO_CONFIGURATION_ERROR"
-    );
+    return throwSsoHttpError(503, 'SSO 登录暂不可用，请联系管理员', 'SSO_CONFIGURATION_ERROR');
   }
   if (error.code === SsoErrorCode.BINDING_NOT_FOUND) {
     return throwSsoHttpError(404, error.message, error.code);
   }
-  return throwSsoHttpError(500, "errorHandler.unknownError", error.code);
+  return throwSsoHttpError(500, 'errorHandler.unknownError', error.code);
 }
 
 async function requireConfigurationAdmin(userObj: ConfigurationAdmin) {
   await userObj.ensureLoaded();
   if (!userObj.isSuperAdmin) {
-    return throwSsoHttpError(
-      403,
-      "仅超级管理员可以管理 SSO 配置",
-      "SSO_CONFIGURATION_FORBIDDEN"
-    );
+    return throwSsoHttpError(403, '仅超级管理员可以管理 SSO 配置', 'SSO_CONFIGURATION_FORBIDDEN');
   }
   return userObj;
 }
 
 function toConnectionSummary(
-  connection: SsoConnection | null
+  connection: SsoConnection | null,
 ): FromSchema<typeof SsoConnectionSummaryRes> {
   return connection
     ? {
@@ -153,7 +129,7 @@ function toConnectionSummary(
 export async function onSsoConfigurationGet(
   _params: FromSchema<typeof SsoEmptyReq>,
   userObj: ConfigurationAdmin,
-  _context: Context
+  _context: Context,
 ): Promise<FromSchema<typeof SsoConnectionSummaryRes>> {
   try {
     await requireConfigurationAdmin(userObj);
@@ -166,7 +142,7 @@ export async function onSsoConfigurationGet(
 export async function onSsoConfigurationSave(
   params: FromSchema<typeof SsoConnectionSaveReq>,
   userObj: ConfigurationAdmin,
-  _context: Context
+  _context: Context,
 ): Promise<FromSchema<typeof SsoConnectionSummaryRes>> {
   try {
     const admin = await requireConfigurationAdmin(userObj);
@@ -190,7 +166,7 @@ export async function onSsoConfigurationSave(
 export async function onSsoConfigurationTest(
   params: FromSchema<typeof SsoConnectionVersionReq>,
   userObj: ConfigurationAdmin,
-  context: Context
+  context: Context,
 ): Promise<FromSchema<typeof SsoConnectionSummaryRes>> {
   try {
     const admin = await requireConfigurationAdmin(userObj);
@@ -208,7 +184,7 @@ export async function onSsoConfigurationTest(
 export async function onSsoConfigurationDisable(
   params: FromSchema<typeof SsoConnectionVersionReq>,
   userObj: ConfigurationAdmin,
-  _context: Context
+  _context: Context,
 ): Promise<FromSchema<typeof SsoConnectionSummaryRes>> {
   try {
     const admin = await requireConfigurationAdmin(userObj);
@@ -225,7 +201,7 @@ export async function onSsoConfigurationDisable(
 function throwSsoHttpError(
   status: 400 | 403 | 404 | 409 | 500 | 502 | 503,
   message: string,
-  code: string
+  code: string,
 ): never {
   throw new HTTPException(status, {
     message,
@@ -233,10 +209,7 @@ function throwSsoHttpError(
   });
 }
 
-export async function onSsoLoginUrl(
-  params: FromSchema<typeof SsoUrlReq>,
-  context: Context
-) {
+export async function onSsoLoginUrl(params: FromSchema<typeof SsoUrlReq>, context: Context) {
   try {
     return await getSsoCenter().createLoginUrl({
       redirectUri: params.redirectUri,
@@ -249,7 +222,7 @@ export async function onSsoLoginUrl(
 
 export async function onSsoLoginCallback(
   params: FromSchema<typeof SsoCallbackReq>,
-  context: Context
+  context: Context,
 ) {
   try {
     const result = await getSsoCenter().loginCallback({
@@ -261,7 +234,7 @@ export async function onSsoLoginCallback(
       result.userObj.id,
       clientInfo.ip,
       clientInfo.userAgent,
-      result.userObj.username
+      result.userObj.username,
     );
     return result;
   } catch (error) {
@@ -272,7 +245,7 @@ export async function onSsoLoginCallback(
 export async function onSsoAccountUrl(
   params: FromSchema<typeof SsoUrlReq>,
   userObj: CurrentUser,
-  context: Context
+  context: Context,
 ) {
   try {
     return await getSsoCenter().createBindUrl({
@@ -288,7 +261,7 @@ export async function onSsoAccountUrl(
 export async function onSsoAccountCallback(
   params: FromSchema<typeof SsoCallbackReq>,
   userObj: CurrentUser,
-  context: Context
+  context: Context,
 ): Promise<FromSchema<typeof SsoMessageRes>> {
   try {
     const result = await getSsoCenter().bindCallback({
@@ -305,7 +278,7 @@ export async function onSsoAccountCallback(
 export async function onSsoBindingUnbind(
   _params: FromSchema<typeof SsoEmptyReq>,
   userObj: CurrentUser,
-  _context: Context
+  _context: Context,
 ) {
   try {
     return await getSsoCenter().unbind({ userId: userObj.userId });
@@ -317,7 +290,7 @@ export async function onSsoBindingUnbind(
 export async function onSsoBindingSummary(
   _params: FromSchema<typeof SsoEmptyReq>,
   userObj: CurrentUser,
-  _context: Context
+  _context: Context,
 ): Promise<FromSchema<typeof SsoBindingSummaryRes>> {
   try {
     const binding = await getSsoCenter().getBindingSummary(userObj.userId);
@@ -353,9 +326,9 @@ const loginUrlApi = {
   req: SsoUrlReq,
   res: SsoUrlRes,
   pathInfo: {
-    path: "/sso/login/url",
-    method: "post",
-    summary: "获取 SSO 登录地址",
+    path: '/sso/login/url',
+    method: 'post',
+    summary: '获取 SSO 登录地址',
   } as const,
   adapter: rawAdapter,
   service: (context: Context) => onSsoLoginUrl(bodyFrom(context), context),
@@ -366,9 +339,9 @@ const loginCallbackApi = {
   req: SsoCallbackReq,
   res: SsoLoginRes,
   pathInfo: {
-    path: "/sso/login/callback",
-    method: "post",
-    summary: "SSO 登录回调",
+    path: '/sso/login/callback',
+    method: 'post',
+    summary: 'SSO 登录回调',
   } as const,
   adapter: rawAdapter,
   service: (context: Context) => onSsoLoginCallback(bodyFrom(context), context),
@@ -379,9 +352,9 @@ const accountUrlApi = {
   req: SsoUrlReq,
   res: SsoUrlRes,
   pathInfo: {
-    path: "/sso/account/url",
-    method: "post",
-    summary: "获取 SSO 绑定地址",
+    path: '/sso/account/url',
+    method: 'post',
+    summary: '获取 SSO 绑定地址',
   } as const,
   adapter: bodyUserContextAdapter,
   service: onSsoAccountUrl,
@@ -392,9 +365,9 @@ const accountCallbackApi = {
   req: SsoCallbackReq,
   res: SsoMessageRes,
   pathInfo: {
-    path: "/sso/account/callback",
-    method: "post",
-    summary: "SSO 账号绑定回调",
+    path: '/sso/account/callback',
+    method: 'post',
+    summary: 'SSO 账号绑定回调',
   } as const,
   adapter: bodyUserContextAdapter,
   service: onSsoAccountCallback,
@@ -405,9 +378,9 @@ const bindingUnbindApi = {
   req: SsoEmptyReq,
   res: SsoMessageRes,
   pathInfo: {
-    path: "/sso/binding/unbind",
-    method: "post",
-    summary: "解绑 SSO 账号",
+    path: '/sso/binding/unbind',
+    method: 'post',
+    summary: '解绑 SSO 账号',
   } as const,
   adapter: bodyUserContextAdapter,
   service: onSsoBindingUnbind,
@@ -418,9 +391,9 @@ const bindingSummaryApi = {
   req: SsoEmptyReq,
   res: SsoBindingSummaryRes,
   pathInfo: {
-    path: "/sso/binding/summary",
-    method: "post",
-    summary: "读取 SSO 绑定摘要",
+    path: '/sso/binding/summary',
+    method: 'post',
+    summary: '读取 SSO 绑定摘要',
   } as const,
   adapter: bodyUserContextAdapter,
   service: onSsoBindingSummary,
@@ -431,9 +404,9 @@ const configurationGetApi = {
   req: SsoEmptyReq,
   res: SsoConnectionSummaryRes,
   pathInfo: {
-    path: "/sso/config/get",
-    method: "post",
-    summary: "读取 SSO 连接配置",
+    path: '/sso/config/get',
+    method: 'post',
+    summary: '读取 SSO 连接配置',
   } as const,
   adapter: bodyUserContextAdapter,
   service: onSsoConfigurationGet,
@@ -444,9 +417,9 @@ const configurationSaveApi = {
   req: SsoConnectionSaveReq,
   res: SsoConnectionSummaryRes,
   pathInfo: {
-    path: "/sso/config/save",
-    method: "post",
-    summary: "保存 SSO 连接草稿",
+    path: '/sso/config/save',
+    method: 'post',
+    summary: '保存 SSO 连接草稿',
   } as const,
   adapter: bodyUserContextAdapter,
   service: onSsoConfigurationSave,
@@ -457,9 +430,9 @@ const configurationTestApi = {
   req: SsoConnectionVersionReq,
   res: SsoConnectionSummaryRes,
   pathInfo: {
-    path: "/sso/config/test",
-    method: "post",
-    summary: "测试并启用 SSO 连接",
+    path: '/sso/config/test',
+    method: 'post',
+    summary: '测试并启用 SSO 连接',
   } as const,
   adapter: bodyUserContextAdapter,
   service: onSsoConfigurationTest,
@@ -470,9 +443,9 @@ const configurationDisableApi = {
   req: SsoConnectionVersionReq,
   res: SsoConnectionSummaryRes,
   pathInfo: {
-    path: "/sso/config/disable",
-    method: "post",
-    summary: "停用 SSO 连接",
+    path: '/sso/config/disable',
+    method: 'post',
+    summary: '停用 SSO 连接',
   } as const,
   adapter: bodyUserContextAdapter,
   service: onSsoConfigurationDisable,

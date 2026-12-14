@@ -1,14 +1,14 @@
-import crypto from "crypto";
-import { getEnv } from "./env";
+import crypto from 'crypto';
+import { getEnv } from './env';
 
 export const LOGIN_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 // 动态获取 JWT_SECRET，避免在 Cloudflare Workers 启动加载时 env 还未注入的问题
 function getJwtSecret(): string {
-  const secret = getEnv("JWT_SECRET");
+  const secret = getEnv('JWT_SECRET');
   if (!secret) {
-    console.error("❌.MISSING ENV: JWT_SECRET");
-    return "";
+    console.error('❌.MISSING ENV: JWT_SECRET');
+    return '';
   }
   return secret;
 }
@@ -21,7 +21,7 @@ export interface TokenPayload {
 
 export const tokenUtils = {
   // 生成token
-  generateToken(payload: Omit<TokenPayload, "exp">): string {
+  generateToken(payload: Omit<TokenPayload, 'exp'>): string {
     const exp = Date.now() + LOGIN_SESSION_TTL_MS;
     const tokenPayload: TokenPayload = {
       ...payload,
@@ -30,26 +30,23 @@ export const tokenUtils = {
 
     // 简单的token实现，生产环境建议使用JWT
     const tokenData = JSON.stringify(tokenPayload);
-    const signature = crypto
-      .createHmac("sha256", getJwtSecret())
-      .update(tokenData)
-      .digest("hex");
+    const signature = crypto.createHmac('sha256', getJwtSecret()).update(tokenData).digest('hex');
 
-    const token = Buffer.from(tokenData).toString("base64") + "." + signature;
+    const token = Buffer.from(tokenData).toString('base64') + '.' + signature;
     return token;
   },
 
   // 验证token
   verifyToken(token: string): TokenPayload | null {
     try {
-      const [encodedData, signature] = token.split(".");
+      const [encodedData, signature] = token.split('.');
       if (!encodedData || !signature) return null;
 
-      const tokenData = Buffer.from(encodedData, "base64").toString();
+      const tokenData = Buffer.from(encodedData, 'base64').toString();
       const expectedSignature = crypto
-        .createHmac("sha256", getJwtSecret())
+        .createHmac('sha256', getJwtSecret())
         .update(tokenData)
-        .digest("hex");
+        .digest('hex');
 
       if (signature !== expectedSignature) return null;
 

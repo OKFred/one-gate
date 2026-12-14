@@ -1,11 +1,8 @@
-import { getEnv } from "../utils/env";
-import {
-  drizzle as drizzleLibsql,
-  type LibSQLDatabase,
-} from "drizzle-orm/libsql";
-import { createClient } from "@libsql/client";
-import { drizzle as drizzleD1, type DrizzleD1Database } from "drizzle-orm/d1";
-import { isPostgresBackend } from "./postgresql/runtime";
+import { getEnv } from '../utils/env';
+import { drizzle as drizzleLibsql, type LibSQLDatabase } from 'drizzle-orm/libsql';
+import { createClient } from '@libsql/client';
+import { drizzle as drizzleD1, type DrizzleD1Database } from 'drizzle-orm/d1';
+import { isPostgresBackend } from './postgresql/runtime';
 
 /**
  * 定义统一的数据库类型
@@ -37,8 +34,7 @@ export function setD1Binding(d1Binding: D1Binding) {
  * Get the database instance, initializing it if necessary.
  */
 export function getDb(): AppDatabase {
-  if (isPostgresBackend())
-    throw new Error("SQLite access is unavailable in PostgreSQL mode");
+  if (isPostgresBackend()) throw new Error('SQLite access is unavailable in PostgreSQL mode');
   if (_db) return _db;
 
   // Check if we have a stored D1 binding
@@ -49,19 +45,19 @@ export function getDb(): AppDatabase {
 
   // Fallback to LibSQL (Local development / Node.js)
   try {
-    const fileName = getEnv("DB_FILE_NAME");
-    const url = fileName || ":memory:";
+    const fileName = getEnv('DB_FILE_NAME');
+    const url = fileName || ':memory:';
     const client = createClient({ url });
     _db = drizzleLibsql(client) as unknown as AppDatabase;
     return _db;
   } catch (e) {
     // If in Worker, we might expect this to fail if called before middleware
-    if (typeof process === "undefined" || !process.env) {
+    if (typeof process === 'undefined' || !process.env) {
       console.warn(
-        "getDb() called before D1 binding was set in Worker environment. Check middleware initialization."
+        'getDb() called before D1 binding was set in Worker environment. Check middleware initialization.',
       );
     }
-    console.error("Failed to initialize LibSQL database:", e);
+    console.error('Failed to initialize LibSQL database:', e);
     throw e;
   }
 }
@@ -74,7 +70,7 @@ export const db = new Proxy({} as AppDatabase, {
   get(_, prop) {
     const target = getDb();
     const value: unknown = Reflect.get(target, prop, target);
-    return typeof value === "function"
+    return typeof value === 'function'
       ? (value as (...args: unknown[]) => unknown).bind(target)
       : value;
   },

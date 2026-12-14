@@ -1,17 +1,17 @@
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import type { UserObj, RequiredKeys } from "@hodor/core/types/app";
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import type { UserObj, RequiredKeys } from '@hodor/core/types/app';
 import {
   listReqBase,
   listResponseWrapper,
   orderByWrapper,
-} from "@hodor/core/middleware/encapsulation/common.schema";
-import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
+} from '@hodor/core/middleware/encapsulation/common.schema';
+import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
-import { healthRepository } from "./repository.js";
+} from '@hodor/core/middleware/errorHandler/businessError';
+import { healthRepository } from './repository.js';
 import {
   IndexVO,
   MedicalRecordListVO,
@@ -24,12 +24,12 @@ import {
   type MedicalRecordPOLike,
   type MedicalRecordAddVOLike,
   type MedicalRecordUpdateVOLike,
-} from "./model.js";
+} from './model.js';
 
 function ownerId(actor: UserObj | undefined): number {
   if (!actor) throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
   if (
-    actor.principal?.kind !== "user" ||
+    actor.principal?.kind !== 'user' ||
     !Number.isSafeInteger(actor.principal.userId) ||
     actor.principal.userId <= 0
   )
@@ -38,13 +38,11 @@ function ownerId(actor: UserObj | undefined): number {
 }
 
 const listReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...listReqBase,
-    category: MedicalRecordListVO["category"],
-    orderBy: orderByWrapper<(keyof MedicalRecordPOLike)[]>(
-      MedicalRecordSortableKeys
-    ),
+    category: MedicalRecordListVO['category'],
+    orderBy: orderByWrapper<(keyof MedicalRecordPOLike)[]>(MedicalRecordSortableKeys),
   },
   required: [],
   additionalProperties: false,
@@ -55,16 +53,16 @@ const listRes = {
     {
       ...MedicalRecordListVO,
     },
-    [...MedicalRecordListKeys]
+    [...MedicalRecordListKeys],
   ),
 } as const satisfies JSONSchema;
 
 async function onList(
   params: FromSchema<typeof listReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof listRes>> {
   const {
-    orderBy = "visitDateUtc",
+    orderBy = 'visitDateUtc',
     descend = true,
     pageNo = 1,
     pageSize = 10,
@@ -98,38 +96,36 @@ const listApi = {
   req: listReq,
   res: listRes,
   pathInfo: {
-    path: "/medical_record/list",
-    method: "post",
-    summary: "获取当前用户的医疗记录列表",
+    path: '/medical_record/list',
+    method: 'post',
+    summary: '获取当前用户的医疗记录列表',
   } as const,
   adapter: bodyUserAdapter,
   service: onList,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 const addReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...MedicalRecordAddVO,
   } satisfies Partial<Record<keyof MedicalRecordAddVOLike, JSONSchema>>,
-  required: [
-    ...MedicalRecordAddKeys,
-  ] as const satisfies RequiredKeys<MedicalRecordAddVOLike>[],
+  required: [...MedicalRecordAddKeys] as const satisfies RequiredKeys<MedicalRecordAddVOLike>[],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 const addRes = {
-  type: "object",
+  type: 'object',
   properties: {
-    id: IndexVO["id"],
+    id: IndexVO['id'],
   },
-  required: ["id"],
+  required: ['id'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 async function onAdd(
   params: FromSchema<typeof addReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof addRes>> {
   const userId = ownerId(userObj);
   const userName = userObj.username;
@@ -158,17 +154,17 @@ const addApi = {
   req: addReq,
   res: addRes,
   pathInfo: {
-    path: "/medical_record/add",
-    method: "post",
-    summary: "新增医疗记录",
+    path: '/medical_record/add',
+    method: 'post',
+    summary: '新增医疗记录',
   } as const,
   adapter: bodyUserAdapter,
   service: onAdd,
-  permission: { action: "add" },
+  permission: { action: 'add' },
 } satisfies API;
 
 const updateReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...MedicalRecordUpdateVO,
   } satisfies Partial<Record<keyof MedicalRecordUpdateVOLike, JSONSchema>>,
@@ -179,17 +175,17 @@ const updateReq = {
 } as const satisfies JSONSchema;
 
 const updateRes = {
-  type: "object",
+  type: 'object',
   properties: {
-    success: { type: "boolean" },
+    success: { type: 'boolean' },
   },
-  required: ["success"],
+  required: ['success'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 async function onUpdate(
   params: FromSchema<typeof updateReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof updateRes>> {
   const userId = ownerId(userObj);
   const userName = userObj.username;
@@ -208,8 +204,7 @@ async function onUpdate(
     updaterId: userId,
     updaterName: userName,
   });
-  if (updated === null)
-    throw new BusinessError(BusinessErrorCode.NOT_EXIST_OR_DISABLED);
+  if (updated === null) throw new BusinessError(BusinessErrorCode.NOT_EXIST_OR_DISABLED);
 
   return { success: true };
 }
@@ -218,40 +213,39 @@ const updateApi = {
   req: updateReq,
   res: updateRes,
   pathInfo: {
-    path: "/medical_record/update",
-    method: "post",
-    summary: "更新医疗记录",
+    path: '/medical_record/update',
+    method: 'post',
+    summary: '更新医疗记录',
   } as const,
   adapter: bodyUserAdapter,
   service: onUpdate,
-  permission: { action: "edit" },
+  permission: { action: 'edit' },
 } satisfies API;
 
 const deleteReq = {
-  type: "object",
+  type: 'object',
   properties: {
-    id: IndexVO["id"],
+    id: IndexVO['id'],
   },
-  required: ["id"] as const,
+  required: ['id'] as const,
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 const deleteRes = {
-  type: "object",
+  type: 'object',
   properties: {
-    success: { type: "boolean" },
+    success: { type: 'boolean' },
   },
-  required: ["success"],
+  required: ['success'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 async function onDelete(
   params: FromSchema<typeof deleteReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof deleteRes>> {
   const deleted = await healthRepository.delete(ownerId(userObj), params.id);
-  if (deleted === null)
-    throw new BusinessError(BusinessErrorCode.NOT_EXIST_OR_DISABLED);
+  if (deleted === null) throw new BusinessError(BusinessErrorCode.NOT_EXIST_OR_DISABLED);
   return { success: true };
 }
 
@@ -259,13 +253,13 @@ const deleteApi = {
   req: deleteReq,
   res: deleteRes,
   pathInfo: {
-    path: "/medical_record/delete",
-    method: "post",
-    summary: "删除医疗记录",
+    path: '/medical_record/delete',
+    method: 'post',
+    summary: '删除医疗记录',
   } as const,
   adapter: bodyUserAdapter,
   service: onDelete,
-  permission: { action: "delete" },
+  permission: { action: 'delete' },
 } satisfies API;
 
 const service = {

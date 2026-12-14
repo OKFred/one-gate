@@ -1,28 +1,16 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepositoryImplementation from "./repository.pg";
-import db from "@hodor/core/db/index";
-import { apiTokenTable, type ApiTokenPOLike } from "./model";
-import {
-  asc,
-  count,
-  desc,
-  eq,
-  like,
-  and,
-  type SQL,
-  type InferInsertModel,
-} from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepositoryImplementation from './repository.pg';
+import db from '@hodor/core/db/index';
+import { apiTokenTable, type ApiTokenPOLike } from './model';
+import { asc, count, desc, eq, like, and, type SQL, type InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
 /**
  * 构建 API 令牌列表查询条件
  * @param condition 查询条件
  * @returns Drizzle SQL 条件
  */
-export const buildWhereCondition = (condition?: {
-  keyword?: string;
-  status?: string;
-}) => {
+export const buildWhereCondition = (condition?: { keyword?: string; status?: string }) => {
   const { keyword, status } = condition || {};
   const conditions: SQL<unknown>[] = [];
   if (hasValue(keyword)) {
@@ -52,19 +40,12 @@ export class ApiTokenRepository {
     pageNo: number;
     pageSize: number;
   }) {
-    const {
-      keyword,
-      status,
-      orderBy = "id",
-      descend = true,
-      pageNo,
-      pageSize,
-    } = params;
+    const { keyword, status, orderBy = 'id', descend = true, pageNo, pageSize } = params;
     const offset = (pageNo - 1) * pageSize;
     const orderField = apiTokenTable[orderBy] || apiTokenTable.id;
 
     const countResult = await db
-      .select({ total: count(apiTokenTable.id).as("total") })
+      .select({ total: count(apiTokenTable.id).as('total') })
       .from(apiTokenTable)
       .where(buildWhereCondition({ keyword, status }));
     const total = countResult[0]?.total || 0;
@@ -148,10 +129,7 @@ export class ApiTokenRepository {
    * @returns 新记录 ID
    */
   async onInsert(
-    data: Omit<
-      InferInsertModel<typeof apiTokenTable>,
-      "id" | "createTimeUtc" | "updateTimeUtc"
-    >
+    data: Omit<InferInsertModel<typeof apiTokenTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>,
   ): Promise<number> {
     const res = await db
       .insert(apiTokenTable)
@@ -174,9 +152,9 @@ export class ApiTokenRepository {
     data: Partial<
       Omit<
         InferInsertModel<typeof apiTokenTable>,
-        "id" | "createTimeUtc" | "updateTimeUtc" | "tokenHash" | "tokenPrefix"
+        'id' | 'createTimeUtc' | 'updateTimeUtc' | 'tokenHash' | 'tokenPrefix'
       >
-    >
+    >,
   ): Promise<number> {
     const res = await db
       .update(apiTokenTable)
@@ -217,49 +195,45 @@ export class ApiTokenRepository {
 const sqliteRepositoryImplementation = new ApiTokenRepository();
 export const apiTokenRepository = {
   findPage: (
-    ...args: Parameters<ApiTokenRepository["findPage"]>
-  ): ReturnType<ApiTokenRepository["findPage"]> =>
+    ...args: Parameters<ApiTokenRepository['findPage']>
+  ): ReturnType<ApiTokenRepository['findPage']> =>
     isPostgresBackend()
       ? postgresRepositoryImplementation.apiTokenRepository.findPage(...args)
       : sqliteRepositoryImplementation.findPage(...args),
   findById: (
-    ...args: Parameters<ApiTokenRepository["findById"]>
-  ): ReturnType<ApiTokenRepository["findById"]> =>
+    ...args: Parameters<ApiTokenRepository['findById']>
+  ): ReturnType<ApiTokenRepository['findById']> =>
     isPostgresBackend()
       ? postgresRepositoryImplementation.apiTokenRepository.findById(...args)
       : sqliteRepositoryImplementation.findById(...args),
   findByTokenHash: (
-    ...args: Parameters<ApiTokenRepository["findByTokenHash"]>
-  ): ReturnType<ApiTokenRepository["findByTokenHash"]> =>
+    ...args: Parameters<ApiTokenRepository['findByTokenHash']>
+  ): ReturnType<ApiTokenRepository['findByTokenHash']> =>
     isPostgresBackend()
-      ? postgresRepositoryImplementation.apiTokenRepository.findByTokenHash(
-          ...args
-        )
+      ? postgresRepositoryImplementation.apiTokenRepository.findByTokenHash(...args)
       : sqliteRepositoryImplementation.findByTokenHash(...args),
   onInsert: (
-    ...args: Parameters<ApiTokenRepository["onInsert"]>
-  ): ReturnType<ApiTokenRepository["onInsert"]> =>
+    ...args: Parameters<ApiTokenRepository['onInsert']>
+  ): ReturnType<ApiTokenRepository['onInsert']> =>
     isPostgresBackend()
       ? postgresRepositoryImplementation.apiTokenRepository.onInsert(...args)
       : sqliteRepositoryImplementation.onInsert(...args),
   onUpdate: (
-    ...args: Parameters<ApiTokenRepository["onUpdate"]>
-  ): ReturnType<ApiTokenRepository["onUpdate"]> =>
+    ...args: Parameters<ApiTokenRepository['onUpdate']>
+  ): ReturnType<ApiTokenRepository['onUpdate']> =>
     isPostgresBackend()
       ? postgresRepositoryImplementation.apiTokenRepository.onUpdate(...args)
       : sqliteRepositoryImplementation.onUpdate(...args),
   onDelete: (
-    ...args: Parameters<ApiTokenRepository["onDelete"]>
-  ): ReturnType<ApiTokenRepository["onDelete"]> =>
+    ...args: Parameters<ApiTokenRepository['onDelete']>
+  ): ReturnType<ApiTokenRepository['onDelete']> =>
     isPostgresBackend()
       ? postgresRepositoryImplementation.apiTokenRepository.onDelete(...args)
       : sqliteRepositoryImplementation.onDelete(...args),
   updateLastUsedTime: (
-    ...args: Parameters<ApiTokenRepository["updateLastUsedTime"]>
-  ): ReturnType<ApiTokenRepository["updateLastUsedTime"]> =>
+    ...args: Parameters<ApiTokenRepository['updateLastUsedTime']>
+  ): ReturnType<ApiTokenRepository['updateLastUsedTime']> =>
     isPostgresBackend()
-      ? postgresRepositoryImplementation.apiTokenRepository.updateLastUsedTime(
-          ...args
-        )
+      ? postgresRepositoryImplementation.apiTokenRepository.updateLastUsedTime(...args)
       : sqliteRepositoryImplementation.updateLastUsedTime(...args),
 };

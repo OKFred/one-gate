@@ -1,33 +1,15 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { mailAccountTable } from "./schema.pg";
-import { type MailAccountPOLike } from "./model";
-import {
-  eq,
-  and,
-  or,
-  like,
-  asc,
-  desc,
-  count,
-  inArray,
-  type SQL,
-} from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { mailAccountTable } from './schema.pg';
+import { type MailAccountPOLike } from './model';
+import { eq, and, or, like, asc, desc, count, inArray, type SQL } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
-function buildWhereCondition(condition?: {
-  keyword?: string;
-  isEnabled?: boolean;
-}) {
+function buildWhereCondition(condition?: { keyword?: string; isEnabled?: boolean }) {
   const { keyword, isEnabled } = condition || {};
   const conditions: SQL<unknown>[] = [];
   if (hasValue(keyword)) {
-    conditions.push(
-      or(like(mailAccountTable.mailAddress, `%${keyword}%`)) as SQL<unknown>
-    );
+    conditions.push(or(like(mailAccountTable.mailAddress, `%${keyword}%`)) as SQL<unknown>);
   }
   if (isEnabled !== undefined) {
     conditions.push(eq(mailAccountTable.isEnabled, isEnabled));
@@ -48,7 +30,7 @@ export async function findPageAll(params: {
   return withPostgresTransaction(async () => {
     const db = getPostgresDb();
 
-    const { orderBy = "id", descend = true } = params;
+    const { orderBy = 'id', descend = true } = params;
     const orderField = mailAccountTable[orderBy] || mailAccountTable.id;
     const maxLimit = 10000;
     const rows = await db
@@ -82,13 +64,13 @@ export async function findPage(params: {
   return withPostgresTransaction(async () => {
     const db = getPostgresDb();
 
-    const { pageNo, pageSize, orderBy = "id", descend = true } = params;
+    const { pageNo, pageSize, orderBy = 'id', descend = true } = params;
     const offset = (pageNo - 1) * pageSize;
     const orderField = mailAccountTable[orderBy] || mailAccountTable.id;
     const where = buildWhereCondition(params);
 
     const countResult = await db
-      .select({ total: count(mailAccountTable.id).as("total") })
+      .select({ total: count(mailAccountTable.id).as('total') })
       .from(mailAccountTable)
       .where(where);
     const total = countResult[0]?.total || 0;
@@ -138,11 +120,9 @@ export async function getMailAccountsByIds(ids: number[]) {
   }, {});
 }
 
-import type { InferInsertModel } from "drizzle-orm";
+import type { InferInsertModel } from 'drizzle-orm';
 
-export async function onInsert(
-  data: InferInsertModel<typeof mailAccountTable>
-) {
+export async function onInsert(data: InferInsertModel<typeof mailAccountTable>) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -153,13 +133,13 @@ export async function onInsert(
         .returning({ id: mailAccountTable.id });
       return result[0]?.id;
     },
-    { write: true }
+    { write: true },
   );
 }
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof mailAccountTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof mailAccountTable>, 'id'>>,
 ) {
   return withPostgresTransaction(
     async () => {
@@ -172,7 +152,7 @@ export async function onUpdate(
         .returning({ id: mailAccountTable.id });
       return result[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -187,6 +167,6 @@ export async function onDelete(id: number) {
         .returning({ id: mailAccountTable.id });
       return result[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }

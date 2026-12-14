@@ -1,11 +1,11 @@
-import { HTTPException } from "hono/http-exception";
-import { type ContentfulStatusCode } from "hono/utils/http-status";
-import { StatusCodes } from "http-status-codes";
+import { HTTPException } from 'hono/http-exception';
+import { type ContentfulStatusCode } from 'hono/utils/http-status';
+import { StatusCodes } from 'http-status-codes';
 import {
   BusinessErrorCode as GlobalBusinessErrorCodeMap,
   ERROR_PRESENTATION_MAP,
-} from "./errorMapping";
-import type { BusinessErrorCode as GlobalBusinessErrorCode } from "./errorMapping";
+} from './errorMapping';
+import type { BusinessErrorCode as GlobalBusinessErrorCode } from './errorMapping';
 
 // 导出原始错误码常量以保持兼容性
 export const BusinessErrorCode = GlobalBusinessErrorCodeMap;
@@ -33,9 +33,7 @@ export class BusinessError extends Error {
 
 export function toHttpException(error: BusinessError) {
   // 优先从全局映射表中查找，如果找不到，则默认 code 本身即为 i18nKey
-  const presentation = ERROR_PRESENTATION_MAP[
-    error.code as GlobalBusinessErrorCode
-  ] || {
+  const presentation = ERROR_PRESENTATION_MAP[error.code as GlobalBusinessErrorCode] || {
     i18nKey: error.code as string,
     status: StatusCodes.OK,
   };
@@ -48,7 +46,7 @@ export function toHttpException(error: BusinessError) {
       details.push(...(error.meta.details as BusinessErrorDetail[]));
     } else if (Array.isArray(error.meta.fields)) {
       error.meta.fields.forEach((f: unknown) => {
-        const rec = (f && typeof f === "object" ? f : {}) as {
+        const rec = (f && typeof f === 'object' ? f : {}) as {
           field?: unknown;
           type?: unknown;
           error?: unknown;
@@ -56,36 +54,31 @@ export function toHttpException(error: BusinessError) {
           params?: Record<string, unknown>;
         };
         details.push({
-          type: String(rec.field || rec.type || "field_error"),
-          message: String(rec.error || rec.message || ""),
+          type: String(rec.field || rec.type || 'field_error'),
+          message: String(rec.error || rec.message || ''),
           params: rec.params,
         });
       });
-    } else if (typeof error.meta.message === "string") {
+    } else if (typeof error.meta.message === 'string') {
       details.push({
         type:
-          typeof error.meta.type === "string" && error.meta.type
-            ? error.meta.type
-            : "detail_error",
+          typeof error.meta.type === 'string' && error.meta.type ? error.meta.type : 'detail_error',
         message: error.meta.message,
         params:
-          error.meta.params && typeof error.meta.params === "object"
+          error.meta.params && typeof error.meta.params === 'object'
             ? (error.meta.params as Record<string, unknown>)
             : undefined,
       });
     }
   }
 
-  return new HTTPException(
-    (presentation.status || StatusCodes.OK) as ContentfulStatusCode,
-    {
-      message: presentation.i18nKey,
-      cause: {
-        error,
-        code: error.code || undefined,
-        details: details.length > 0 ? details : undefined,
-        params: error.meta || undefined,
-      },
-    }
-  );
+  return new HTTPException((presentation.status || StatusCodes.OK) as ContentfulStatusCode, {
+    message: presentation.i18nKey,
+    cause: {
+      error,
+      code: error.code || undefined,
+      details: details.length > 0 ? details : undefined,
+      params: error.meta || undefined,
+    },
+  });
 }

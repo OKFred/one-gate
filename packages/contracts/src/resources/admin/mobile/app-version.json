@@ -27,7 +27,15 @@
       "labelKey": "column.keyword",
       "placeholderKey": "common.searchPlaceholder"
     },
-    "sortableFields": ["id", "appId", "versionName", "versionCode", "isForced", "isEnabled", "createTimeUtc"],
+    "sortableFields": [
+      "id",
+      "appId",
+      "versionName",
+      "versionCode",
+      "isForced",
+      "isEnabled",
+      "createTimeUtc"
+    ],
     "showSortControls": false,
     "defaultSort": {
       "orderBy": "id",
@@ -38,7 +46,14 @@
     {
       "name": "id",
       "preset": "id",
-      "in": { "list": true, "detail": true, "add": false, "update": true, "get": true, "listAll": false },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": true,
+        "get": true,
+        "listAll": false
+      },
       "ui": {
         "labelKey": "columns.id",
         "table": { "show": true, "renderer": "text" },
@@ -124,7 +139,11 @@
       "ui": {
         "labelKey": "mobile.appVersion.releaseNotes",
         "table": false,
-        "card": { "role": "content", "labelKey": "mobile.appVersion.releaseNotes", "fallback": "-" },
+        "card": {
+          "role": "content",
+          "labelKey": "mobile.appVersion.releaseNotes",
+          "fallback": "-"
+        },
         "form": {
           "show": true,
           "widget": "textarea",

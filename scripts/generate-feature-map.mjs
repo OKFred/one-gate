@@ -15,7 +15,9 @@ function toPosix(relPath) {
 function walkFiles(dir, predicate, acc = []) {
   if (!fs.existsSync(dir)) return acc;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (['node_modules', 'dist', '.git', '.wrangler', '.vitest', 'generated'].includes(entry.name)) {
+    if (
+      ['node_modules', 'dist', '.git', '.wrangler', '.vitest', 'generated'].includes(entry.name)
+    ) {
       continue;
     }
     const full = path.join(dir, entry.name);
@@ -67,8 +69,8 @@ function parseMenuMap(zhDict) {
   while ((bm = blockRe.exec(arrMatch[1])) !== null) {
     const body = bm[1];
     const idM = body.match(/\bid:\s*(\d+)/);
-    const nameM = body.match(/\bname:\s*"([^"]+)"/);
-    const pathM = body.match(/\bpath:\s*"([^"]+)"/);
+    const nameM = body.match(/\bname:\s*["']([^"']+)["']/);
+    const pathM = body.match(/\bpath:\s*["']([^"']+)["']/);
     const pidM = body.match(/\bparentId:\s*(\d+)/);
     if (!idM || !nameM) continue;
     nodes.push({
@@ -208,46 +210,46 @@ function formatMd() {
   const physicalByRoute = new Map(physicalPages.map((p) => [p.route, p]));
   const allRoutes = new Set([...contractByRoute.keys(), ...physicalByRoute.keys()]);
 
-  const records = [...allRoutes]
-    .sort()
-    .map((route) => {
-      const c = contractByRoute.get(route);
-      const p = physicalByRoute.get(route);
-      const app = p?.app ?? c?.app ?? 'admin';
-      const menuLabel = menuByRoute.get(route) || meta.routeLabels?.[route] || '-';
+  const records = [...allRoutes].sort().map((route) => {
+    const c = contractByRoute.get(route);
+    const p = physicalByRoute.get(route);
+    const app = p?.app ?? c?.app ?? 'admin';
+    const menuLabel = menuByRoute.get(route) || meta.routeLabels?.[route] || '-';
 
-      let mode;
-      const sources = [];
-      if (c && p) {
-        mode = p.usesContractCrud
-          ? c.readonly
-            ? '契约只读 + 扩展壳'
-            : '契约扩展页 (`ContractCrudPage`)'
-          : '物理页覆盖契约';
-        sources.push(`\`${c.rel}\``, `\`${p.rel}\``);
-      } else if (c) {
-        mode = c.readonly ? '纯 JSON 契约（只读）' : '纯 JSON 契约（零 TSX）';
-        sources.push(`\`${c.rel}\``);
-      } else {
-        mode = '自定义业务页';
-        sources.push(`\`${p.rel}\``);
-      }
+    let mode;
+    const sources = [];
+    if (c && p) {
+      mode = p.usesContractCrud
+        ? c.readonly
+          ? '契约只读 + 扩展壳'
+          : '契约扩展页 (`ContractCrudPage`)'
+        : '物理页覆盖契约';
+      sources.push(`\`${c.rel}\``, `\`${p.rel}\``);
+    } else if (c) {
+      mode = c.readonly ? '纯 JSON 契约（只读）' : '纯 JSON 契约（零 TSX）';
+      sources.push(`\`${c.rel}\``);
+    } else {
+      mode = '自定义业务页';
+      sources.push(`\`${p.rel}\``);
+    }
 
-      const specs = [...(routeToSpecs.get(route) ?? [])]
-        .sort()
-        .map((s) => `\`${path.posix.basename(s)}\``);
+    const specs = [...(routeToSpecs.get(route) ?? [])]
+      .sort()
+      .map((s) => `\`${path.posix.basename(s)}\``);
 
-      return {
-        app,
-        route,
-        menuLabel,
-        mode,
-        sources: sources.join(' + '),
-        e2e: specs.length > 0 ? specs.join(', ') : '-',
-      };
-    });
+    return {
+      app,
+      route,
+      menuLabel,
+      mode,
+      sources: sources.join(' + '),
+      e2e: specs.length > 0 ? specs.join(', ') : '-',
+    };
+  });
 
-  const pureJsonCount = contracts.filter((c) => c.mountRoute && !physicalByRoute.has(c.route)).length;
+  const pureJsonCount = contracts.filter(
+    (c) => c.mountRoute && !physicalByRoute.has(c.route),
+  ).length;
   const extContractCount = physicalPages.filter((p) => p.usesContractCrud).length;
   const customPageCount = physicalPages.filter((p) => !p.usesContractCrud).length;
 
@@ -300,7 +302,8 @@ function formatMd() {
   lines.push('| 测试文件 | 运行模式 | 覆盖路由 |');
   lines.push('| --- | --- | --- |');
   for (const s of specInfos) {
-    const rText = s.routes.length > 0 ? s.routes.map((r) => `\`${r}\``).join(', ') : '纯逻辑单测 / API 层';
+    const rText =
+      s.routes.length > 0 ? s.routes.map((r) => `\`${r}\``).join(', ') : '纯逻辑单测 / API 层';
     lines.push(`| \`${s.specRel}\` | ${s.mode} | ${rText} |`);
   }
 

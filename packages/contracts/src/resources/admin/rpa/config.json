@@ -132,7 +132,12 @@
         },
         "card": { "role": "tag" },
         "filter": false,
-        "form": { "show": true, "widget": "switch", "labelKey": "admin.rpa.config.enableEnv", "defaultValue": true }
+        "form": {
+          "show": true,
+          "widget": "switch",
+          "labelKey": "admin.rpa.config.enableEnv",
+          "defaultValue": true
+        }
       }
     },
     {

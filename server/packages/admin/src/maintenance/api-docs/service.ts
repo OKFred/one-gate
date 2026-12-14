@@ -1,21 +1,18 @@
-import * as repo from "./repository";
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import type { UserObj } from "@hodor/core/types/app";
-import { adminMaintenanceApiDocsBackendSchemas } from "@hodor/contracts/resources";
-import {
-  buildPagedListResult,
-  createCrudApis,
-} from "@hodor/core/middleware/encapsulation/crud";
-import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
+import * as repo from './repository';
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import type { UserObj } from '@hodor/core/types/app';
+import { adminMaintenanceApiDocsBackendSchemas } from '@hodor/contracts/resources';
+import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
 import {
   preventInvalidFormat,
   preventUnsupportedFormat,
   preventParseFailed,
   preventParseFailedGeneral,
-} from "./prevention";
-import YAML from "yaml";
+} from './prevention';
+import YAML from 'yaml';
 
 const S = adminMaintenanceApiDocsBackendSchemas;
 
@@ -28,31 +25,27 @@ interface ExtractedApi {
   responseSchema: string;
 }
 
-type DocType = "swagger2.0" | "openapi3.0" | "openapi3.1";
+type DocType = 'swagger2.0' | 'openapi3.0' | 'openapi3.1';
 
-function dereference(
-  schema: unknown,
-  rootDoc: unknown,
-  seen = new Set<string>()
-): unknown {
-  if (typeof schema !== "object" || schema === null) return schema;
+function dereference(schema: unknown, rootDoc: unknown, seen = new Set<string>()): unknown {
+  if (typeof schema !== 'object' || schema === null) return schema;
 
   const rec = schema as Record<string, unknown>;
-  if (typeof rec.$ref === "string") {
+  if (typeof rec.$ref === 'string') {
     const refPath = rec.$ref;
     if (seen.has(refPath)) {
       return {
-        type: "object",
+        type: 'object',
         description: `Circular reference to ${refPath}`,
       };
     }
     seen.add(refPath);
 
-    if (refPath.startsWith("#/")) {
-      const parts = refPath.substring(2).split("/");
+    if (refPath.startsWith('#/')) {
+      const parts = refPath.substring(2).split('/');
       let current: unknown = rootDoc;
       for (const part of parts) {
-        if (current && typeof current === "object") {
+        if (current && typeof current === 'object') {
           current = (current as Record<string, unknown>)[part];
         } else {
           current = undefined;
@@ -63,7 +56,7 @@ function dereference(
         return dereference(current, rootDoc, seen);
       }
     }
-    return { type: "object", description: `Unresolved reference ${refPath}` };
+    return { type: 'object', description: `Unresolved reference ${refPath}` };
   }
 
   if (Array.isArray(schema)) {
@@ -99,34 +92,25 @@ export function parseApiDoc(contentStr: string): {
 
   preventInvalidFormat(parsedSuccess);
 
-  const doc = (rawDoc && typeof rawDoc === "object" ? rawDoc : {}) as Record<
-    string,
-    unknown
-  >;
-  const openapiStr = typeof doc.openapi === "string" ? doc.openapi : "";
-  const isOAS3 = openapiStr.startsWith("3.");
-  const isSwagger2 = doc.swagger === "2.0";
+  const doc = (rawDoc && typeof rawDoc === 'object' ? rawDoc : {}) as Record<string, unknown>;
+  const openapiStr = typeof doc.openapi === 'string' ? doc.openapi : '';
+  const isOAS3 = openapiStr.startsWith('3.');
+  const isSwagger2 = doc.swagger === '2.0';
 
   preventUnsupportedFormat(isOAS3, isSwagger2);
 
-  const isOAS3_1 = openapiStr.startsWith("3.1");
-  const docType: DocType = isOAS3_1
-    ? "openapi3.1"
-    : isOAS3
-      ? "openapi3.0"
-      : "swagger2.0";
+  const isOAS3_1 = openapiStr.startsWith('3.1');
+  const docType: DocType = isOAS3_1 ? 'openapi3.1' : isOAS3 ? 'openapi3.0' : 'swagger2.0';
 
-  let baseUrl = "";
+  let baseUrl = '';
   if (isOAS3) {
-    const servers = Array.isArray(doc.servers)
-      ? (doc.servers as Array<{ url?: string }>)
-      : [];
-    baseUrl = servers[0]?.url || "";
+    const servers = Array.isArray(doc.servers) ? (doc.servers as Array<{ url?: string }>) : [];
+    baseUrl = servers[0]?.url || '';
   } else if (isSwagger2) {
-    const host = typeof doc.host === "string" ? doc.host : "";
-    const basePath = typeof doc.basePath === "string" ? doc.basePath : "";
+    const host = typeof doc.host === 'string' ? doc.host : '';
+    const basePath = typeof doc.basePath === 'string' ? doc.basePath : '';
     const schemes = Array.isArray(doc.schemes) ? doc.schemes : [];
-    const scheme = typeof schemes[0] === "string" ? schemes[0] : "http";
+    const scheme = typeof schemes[0] === 'string' ? schemes[0] : 'http';
     if (host) {
       baseUrl = `${scheme}://${host}${basePath}`;
     } else if (basePath) {
@@ -135,36 +119,28 @@ export function parseApiDoc(contentStr: string): {
   }
 
   const rawInfo =
-    doc.info && typeof doc.info === "object"
-      ? (doc.info as Record<string, unknown>)
-      : {};
+    doc.info && typeof doc.info === 'object' ? (doc.info as Record<string, unknown>) : {};
   const info = {
-    title: typeof rawInfo.title === "string" ? rawInfo.title : "未命名文档",
-    version: typeof rawInfo.version === "string" ? rawInfo.version : "1.0.0",
-    description:
-      typeof rawInfo.description === "string" ? rawInfo.description : "",
+    title: typeof rawInfo.title === 'string' ? rawInfo.title : '未命名文档',
+    version: typeof rawInfo.version === 'string' ? rawInfo.version : '1.0.0',
+    description: typeof rawInfo.description === 'string' ? rawInfo.description : '',
   };
 
   const apis: ExtractedApi[] = [];
   const paths =
-    doc.paths && typeof doc.paths === "object"
-      ? (doc.paths as Record<string, unknown>)
-      : {};
+    doc.paths && typeof doc.paths === 'object' ? (doc.paths as Record<string, unknown>) : {};
 
   for (const [path, pathItem] of Object.entries(paths)) {
-    if (typeof pathItem !== "object" || pathItem === null) continue;
+    if (typeof pathItem !== 'object' || pathItem === null) continue;
 
     for (const [method, rawOperation] of Object.entries(pathItem)) {
       const upperMethod = method.toUpperCase();
-      if (!["GET", "POST", "PUT", "DELETE", "PATCH"].includes(upperMethod))
-        continue;
-      if (typeof rawOperation !== "object" || rawOperation === null) continue;
+      if (!['GET', 'POST', 'PUT', 'DELETE', 'PATCH'].includes(upperMethod)) continue;
+      if (typeof rawOperation !== 'object' || rawOperation === null) continue;
 
       const operation = rawOperation as Record<string, unknown>;
-      const summary =
-        typeof operation.summary === "string" ? operation.summary : "";
-      const description =
-        typeof operation.description === "string" ? operation.description : "";
+      const summary = typeof operation.summary === 'string' ? operation.summary : '';
+      const description = typeof operation.description === 'string' ? operation.description : '';
 
       let reqProperties: Record<string, unknown> = {};
       let reqRequired: string[] = [];
@@ -173,28 +149,22 @@ export function parseApiDoc(contentStr: string): {
         : [];
 
       for (const p of parameters) {
-        if (p.in === "body" && isSwagger2) {
+        if (p.in === 'body' && isSwagger2) {
           if (p.schema) {
-            const bodySchema = dereference(p.schema, doc) as Record<
-              string,
-              unknown
-            >;
-            if (bodySchema.type === "object" && bodySchema.properties) {
+            const bodySchema = dereference(p.schema, doc) as Record<string, unknown>;
+            if (bodySchema.type === 'object' && bodySchema.properties) {
               reqProperties = {
                 ...reqProperties,
                 ...(bodySchema.properties as Record<string, unknown>),
               };
               if (Array.isArray(bodySchema.required)) {
-                reqRequired = [
-                  ...reqRequired,
-                  ...(bodySchema.required as string[]),
-                ];
+                reqRequired = [...reqRequired, ...(bodySchema.required as string[])];
               }
             } else {
-              reqProperties["body"] = bodySchema;
+              reqProperties['body'] = bodySchema;
             }
           }
-        } else if (typeof p.name === "string") {
+        } else if (typeof p.name === 'string') {
           const propSchema = isOAS3
             ? p.schema
             : { type: p.type, format: p.format, description: p.description };
@@ -207,60 +177,42 @@ export function parseApiDoc(contentStr: string): {
         }
       }
 
-      if (
-        isOAS3 &&
-        operation.requestBody &&
-        typeof operation.requestBody === "object"
-      ) {
+      if (isOAS3 && operation.requestBody && typeof operation.requestBody === 'object') {
         const reqBody = operation.requestBody as Record<string, unknown>;
-        const bodyContent = (reqBody.content ?? {}) as Record<
-          string,
-          { schema?: unknown }
-        >;
-        const jsonBody = bodyContent["application/json"];
+        const bodyContent = (reqBody.content ?? {}) as Record<string, { schema?: unknown }>;
+        const jsonBody = bodyContent['application/json'];
         if (jsonBody?.schema) {
-          const bodySchema = dereference(jsonBody.schema, doc) as Record<
-            string,
-            unknown
-          >;
-          if (bodySchema.type === "object" && bodySchema.properties) {
+          const bodySchema = dereference(jsonBody.schema, doc) as Record<string, unknown>;
+          if (bodySchema.type === 'object' && bodySchema.properties) {
             reqProperties = {
               ...reqProperties,
               ...(bodySchema.properties as Record<string, unknown>),
             };
             if (Array.isArray(bodySchema.required)) {
-              reqRequired = [
-                ...reqRequired,
-                ...(bodySchema.required as string[]),
-              ];
+              reqRequired = [...reqRequired, ...(bodySchema.required as string[])];
             }
           } else {
-            reqProperties["body"] = bodySchema;
+            reqProperties['body'] = bodySchema;
           }
         }
       }
 
       const requestSchemaObj = {
-        type: "object",
+        type: 'object',
         properties: reqProperties,
-        required:
-          reqRequired.length > 0 ? Array.from(new Set(reqRequired)) : undefined,
+        required: reqRequired.length > 0 ? Array.from(new Set(reqRequired)) : undefined,
       };
 
       let resSchema: unknown = null;
-      const responses = (operation.responses ?? {}) as Record<
-        string,
-        Record<string, unknown>
-      >;
-      const successResponse =
-        responses["200"] || responses["201"] || responses["default"];
+      const responses = (operation.responses ?? {}) as Record<string, Record<string, unknown>>;
+      const successResponse = responses['200'] || responses['201'] || responses['default'];
       if (successResponse) {
         if (isOAS3) {
           const resContent = (successResponse.content ?? {}) as Record<
             string,
             { schema?: unknown }
           >;
-          const jsonRes = resContent["application/json"];
+          const jsonRes = resContent['application/json'];
           if (jsonRes?.schema) {
             resSchema = dereference(jsonRes.schema, doc);
           }
@@ -275,7 +227,7 @@ export function parseApiDoc(contentStr: string): {
         summary,
         description,
         requestSchema: JSON.stringify(requestSchemaObj, null, 2),
-        responseSchema: resSchema ? JSON.stringify(resSchema, null, 2) : "",
+        responseSchema: resSchema ? JSON.stringify(resSchema, null, 2) : '',
       });
     }
   }
@@ -285,9 +237,9 @@ export function parseApiDoc(contentStr: string): {
 
 async function onList(
   params: FromSchema<typeof S.listReq>,
-  _userObj?: UserObj
+  _userObj?: UserObj,
 ): Promise<FromSchema<typeof S.listRes>> {
-  const { orderBy = "id", descend = true, pageNo = 1, pageSize = 10 } = params;
+  const { orderBy = 'id', descend = true, pageNo = 1, pageSize = 10 } = params;
   const maxPageSize = 1000;
   const finalPageSize = pageSize > maxPageSize ? maxPageSize : pageSize;
 
@@ -302,10 +254,7 @@ async function onList(
   return buildPagedListResult(result.list, result.total, pageNo, finalPageSize);
 }
 
-async function onAdd(
-  params: FromSchema<typeof S.addReq>,
-  userObj: UserObj
-): Promise<number> {
+async function onAdd(params: FromSchema<typeof S.addReq>, userObj: UserObj): Promise<number> {
   const { userId: creatorId } = userObj;
   let { name, version, description, docType, content } = params;
 
@@ -332,10 +281,7 @@ async function onAdd(
   return insertedId;
 }
 
-async function onUpdate(
-  params: FromSchema<typeof S.updateReq>,
-  userObj: UserObj
-): Promise<number> {
+async function onUpdate(params: FromSchema<typeof S.updateReq>, userObj: UserObj): Promise<number> {
   const { userId: updaterId } = userObj;
   const { id } = params;
   let { name, version, description, docType, content } = params;
@@ -352,9 +298,7 @@ async function onUpdate(
       if (!description) description = parsed.info.description || null;
       docType = parsed.docType;
     } catch (err: unknown) {
-      preventParseFailedGeneral(
-        err instanceof Error ? err.message : String(err)
-      );
+      preventParseFailedGeneral(err instanceof Error ? err.message : String(err));
     }
   }
 
@@ -373,7 +317,7 @@ async function onUpdate(
 
 async function onDelete(
   params: FromSchema<typeof S.deleteReq>,
-  _userObj: UserObj
+  _userObj: UserObj,
 ): Promise<number> {
   const { id } = params;
   const row = await repo.findById(id);
@@ -386,7 +330,7 @@ async function onDelete(
 
 async function onGet(
   params: FromSchema<typeof S.getReq>,
-  _userObj?: UserObj
+  _userObj?: UserObj,
 ): Promise<FromSchema<typeof S.getRes>> {
   const { id } = params;
   const row = await repo.findById(id);
@@ -395,63 +339,56 @@ async function onGet(
 }
 
 const parseReq = {
-  type: "object",
+  type: 'object',
   properties: {
-    id: { type: "number", description: "文档ID" },
+    id: { type: 'number', description: '文档ID' },
   },
-  required: ["id"],
+  required: ['id'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 const parseRes = {
-  type: "object",
+  type: 'object',
   properties: {
     info: {
-      type: "object",
+      type: 'object',
       properties: {
-        title: { type: "string" },
-        version: { type: "string" },
-        description: { type: "string" },
+        title: { type: 'string' },
+        version: { type: 'string' },
+        description: { type: 'string' },
       },
-      required: ["title", "version", "description"],
+      required: ['title', 'version', 'description'],
       additionalProperties: false,
     },
     docType: {
-      type: "string",
-      enum: ["swagger2.0", "openapi3.0", "openapi3.1"],
+      type: 'string',
+      enum: ['swagger2.0', 'openapi3.0', 'openapi3.1'],
     },
-    baseUrl: { type: "string" },
+    baseUrl: { type: 'string' },
     apis: {
-      type: "array",
+      type: 'array',
       items: {
-        type: "object",
+        type: 'object',
         properties: {
-          path: { type: "string" },
-          method: { type: "string" },
-          summary: { type: "string" },
-          description: { type: "string" },
-          requestSchema: { type: "string" },
-          responseSchema: { type: "string" },
+          path: { type: 'string' },
+          method: { type: 'string' },
+          summary: { type: 'string' },
+          description: { type: 'string' },
+          requestSchema: { type: 'string' },
+          responseSchema: { type: 'string' },
         },
-        required: [
-          "path",
-          "method",
-          "summary",
-          "description",
-          "requestSchema",
-          "responseSchema",
-        ],
+        required: ['path', 'method', 'summary', 'description', 'requestSchema', 'responseSchema'],
         additionalProperties: false,
       },
     },
   },
-  required: ["info", "docType", "apis", "baseUrl"],
+  required: ['info', 'docType', 'apis', 'baseUrl'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 async function onParse(
   params: FromSchema<typeof parseReq>,
-  _userObj?: UserObj
+  _userObj?: UserObj,
 ): Promise<FromSchema<typeof parseRes>> {
   const { id } = params;
   const row = await repo.findById(id);
@@ -464,31 +401,31 @@ const parseApi = {
   req: parseReq,
   res: parseRes,
   pathInfo: {
-    path: "/parse",
-    method: "post",
-    summary: "解析 API 文档并获取接口列表",
+    path: '/parse',
+    method: 'post',
+    summary: '解析 API 文档并获取接口列表',
   } as const,
   adapter: bodyUserAdapter,
   service: onParse,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 export default createCrudApis(S, {
   list: {
     adapter: bodyUserAdapter,
-    summary: "获取 API 文档列表",
+    summary: '获取 API 文档列表',
     handler: onList,
   },
-  add: { summary: "上传/添加 API 文档", handler: onAdd },
-  update: { summary: "更新 API 文档", handler: onUpdate },
+  add: { summary: '上传/添加 API 文档', handler: onAdd },
+  update: { summary: '更新 API 文档', handler: onUpdate },
   delete: {
     adapter: bodyUserAdapter,
-    summary: "删除 API 文档",
+    summary: '删除 API 文档',
     handler: onDelete,
   },
   get: {
     adapter: bodyUserAdapter,
-    summary: "获取 API 文档详情",
+    summary: '获取 API 文档详情',
     handler: onGet,
   },
   extra: {

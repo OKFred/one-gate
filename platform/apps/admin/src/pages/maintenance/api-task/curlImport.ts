@@ -16,8 +16,7 @@ export type CurlImportErrorCode =
   | 'unsupportedBody';
 
 export type CurlImportResult =
-  | { ok: true; task: CurlImportTask }
-  | { ok: false; code: CurlImportErrorCode; detail?: string };
+  { ok: true; task: CurlImportTask } | { ok: false; code: CurlImportErrorCode; detail?: string };
 
 interface JsonSchemaNode {
   type?: 'array' | 'boolean' | 'integer' | 'null' | 'number' | 'object' | 'string';

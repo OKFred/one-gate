@@ -76,8 +76,7 @@ export function compileFrontendValidationSchema(
     properties[field.name] = propCopy;
 
     const isRequired =
-      field.requiredOn.includes(mode) ||
-      Boolean(field.ui.form && field.ui.form.required === true);
+      field.requiredOn.includes(mode) || Boolean(field.ui.form && field.ui.form.required === true);
     if (isRequired) {
       required.push(field.name);
     }
@@ -244,7 +243,8 @@ export function projectFilterConfig(contract: CrudResourceContract): ProjectedFi
     if (!fUi || fUi.show === false) continue;
 
     const filterType =
-      fUi.type ?? (field.schema.type === 'boolean' || Array.isArray(fUi.options) ? 'select' : 'text');
+      fUi.type ??
+      (field.schema.type === 'boolean' || Array.isArray(fUi.options) ? 'select' : 'text');
     filterSpecs.push({
       name: field.name,
       type: filterType,

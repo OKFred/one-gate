@@ -1,8 +1,8 @@
-import { sql, type SQL } from "drizzle-orm";
+import { sql, type SQL } from 'drizzle-orm';
 import {
   postgresJsonTextArray,
   postgresJsonArrayIsPositiveIds,
-} from "@hodor/core/db/postgresql/sql";
+} from '@hodor/core/db/postgresql/sql';
 
 export function postgresActiveRoleIds(ids: number[]): SQL {
   return sql`NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb) AS requested_role(value)

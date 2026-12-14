@@ -82,7 +82,11 @@
       "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": false },
       "ui": {
         "labelKey": "swarm.docker.image",
-        "table": { "show": true, "dataPath": "Spec.TaskTemplate.ContainerSpec.Image", "fallback": "-" },
+        "table": {
+          "show": true,
+          "dataPath": "Spec.TaskTemplate.ContainerSpec.Image",
+          "fallback": "-"
+        },
         "form": {
           "show": true,
           "widget": "text",

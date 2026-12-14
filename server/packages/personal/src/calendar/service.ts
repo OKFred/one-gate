@@ -1,18 +1,18 @@
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
-import type { UserObj } from "@hodor/core/types/app";
-import * as model from "./model";
-import { CalendarError, calendarError } from "./errors";
-import { getCalendarRepository } from "./repository";
+} from '@hodor/core/middleware/errorHandler/businessError';
+import type { UserObj } from '@hodor/core/types/app';
+import * as model from './model';
+import { CalendarError, calendarError } from './errors';
+import { getCalendarRepository } from './repository';
 
 function ownerId(actor: UserObj | undefined): number {
   if (!actor) throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
   if (
-    actor.principal?.kind !== "user" ||
+    actor.principal?.kind !== 'user' ||
     !Number.isSafeInteger(actor.principal.userId) ||
     actor.principal.userId <= 0
   )
@@ -25,7 +25,7 @@ function isTimestamp(value: number): boolean {
 }
 
 function editable(
-  input: model.CalendarAddRequest | model.CalendarUpdateRequest
+  input: model.CalendarAddRequest | model.CalendarUpdateRequest,
 ): model.CalendarEditable {
   const value: model.CalendarEditable = {
     title: input.title.trim(),
@@ -43,19 +43,16 @@ function editable(
     (value.url?.length ?? 0) > 2048 ||
     !isTimestamp(value.startTimeUtc) ||
     (value.endTimeUtc !== null &&
-      (!isTimestamp(value.endTimeUtc) ||
-        value.endTimeUtc < value.startTimeUtc)) ||
+      (!isTimestamp(value.endTimeUtc) || value.endTimeUtc < value.startTimeUtc)) ||
     (value.reminderTimeUtc !== null &&
-      (!isTimestamp(value.reminderTimeUtc) ||
-        value.reminderTimeUtc > value.startTimeUtc))
+      (!isTimestamp(value.reminderTimeUtc) || value.reminderTimeUtc > value.startTimeUtc))
   )
     throw calendarError(CalendarError.INVALID_INPUT);
   try {
-    if (!value.timeZone || value.timeZone.length > 100)
-      throw new Error("Invalid time zone");
-    new Intl.DateTimeFormat("en-US", { timeZone: value.timeZone });
-    if (value.url && !["http:", "https:"].includes(new URL(value.url).protocol))
-      throw new Error("Invalid URL");
+    if (!value.timeZone || value.timeZone.length > 100) throw new Error('Invalid time zone');
+    new Intl.DateTimeFormat('en-US', { timeZone: value.timeZone });
+    if (value.url && !['http:', 'https:'].includes(new URL(value.url).protocol))
+      throw new Error('Invalid URL');
   } catch {
     throw calendarError(CalendarError.INVALID_INPUT);
   }
@@ -82,14 +79,12 @@ function toEvent(row: model.CalendarEventRecord): model.CalendarEvent {
 
 async function missingOrConflict(owner: number, id: string): Promise<never> {
   const exists = await getCalendarRepository().find(owner, id);
-  throw calendarError(
-    exists ? CalendarError.STATE_CONFLICT : CalendarError.NOT_FOUND
-  );
+  throw calendarError(exists ? CalendarError.STATE_CONFLICT : CalendarError.NOT_FOUND);
 }
 
 export async function listCalendarEvents(
   params: model.CalendarListRequest,
-  actor: UserObj | undefined
+  actor: UserObj | undefined,
 ): Promise<model.CalendarListResponse> {
   const owner = ownerId(actor);
   if (
@@ -101,12 +96,7 @@ export async function listCalendarEvents(
     throw calendarError(CalendarError.INVALID_INPUT);
   const repository = getCalendarRepository();
   const [rows, upcoming] = await Promise.all([
-    repository.list(
-      owner,
-      params.fromTimeUtc,
-      params.toTimeUtc,
-      model.CALENDAR_LIST_LIMIT + 1
-    ),
+    repository.list(owner, params.fromTimeUtc, params.toTimeUtc, model.CALENDAR_LIST_LIMIT + 1),
     repository.upcoming(owner, Date.now(), model.CALENDAR_UPCOMING_LIMIT),
   ]);
   return {
@@ -118,7 +108,7 @@ export async function listCalendarEvents(
 
 export async function getCalendarEvent(
   params: model.CalendarGetRequest,
-  actor: UserObj | undefined
+  actor: UserObj | undefined,
 ): Promise<model.CalendarEvent> {
   const row = await getCalendarRepository().find(ownerId(actor), params.id);
   if (!row) throw calendarError(CalendarError.NOT_FOUND);
@@ -127,7 +117,7 @@ export async function getCalendarEvent(
 
 export async function addCalendarEvent(
   params: model.CalendarAddRequest,
-  actor: UserObj | undefined
+  actor: UserObj | undefined,
 ): Promise<model.CalendarEvent> {
   const owner = ownerId(actor);
   const data = editable(params);
@@ -139,7 +129,7 @@ export async function addCalendarEvent(
     ownerUserId: owner,
     requestKey: params.requestKey,
     reminderAcknowledgedTimeUtc: null,
-    status: "active",
+    status: 'active',
     version: 1,
     createTimeUtc: now,
     updateTimeUtc: now,
@@ -149,7 +139,7 @@ export async function addCalendarEvent(
   if (
     !existing ||
     !Object.entries(data).every(
-      ([key, value]) => existing[key as keyof model.CalendarEditable] === value
+      ([key, value]) => existing[key as keyof model.CalendarEditable] === value,
     )
   )
     throw calendarError(CalendarError.REQUEST_CONFLICT);
@@ -158,7 +148,7 @@ export async function addCalendarEvent(
 
 export async function updateCalendarEvent(
   params: model.CalendarUpdateRequest,
-  actor: UserObj | undefined
+  actor: UserObj | undefined,
 ): Promise<model.CalendarEvent> {
   const owner = ownerId(actor);
   const row = await getCalendarRepository().update(
@@ -166,7 +156,7 @@ export async function updateCalendarEvent(
     params.id,
     params.expectedVersion,
     editable(params),
-    Date.now()
+    Date.now(),
   );
   if (!row) return missingOrConflict(owner, params.id);
   return toEvent(row);
@@ -174,14 +164,14 @@ export async function updateCalendarEvent(
 
 export async function cancelCalendarEvent(
   params: model.CalendarCancelRequest,
-  actor: UserObj | undefined
+  actor: UserObj | undefined,
 ): Promise<model.CalendarCancelResponse> {
   const owner = ownerId(actor);
   const id = await getCalendarRepository().cancel(
     owner,
     params.id,
     params.expectedVersion,
-    Date.now()
+    Date.now(),
   );
   if (!id) return missingOrConflict(owner, params.id);
   return { id };
@@ -189,7 +179,7 @@ export async function cancelCalendarEvent(
 
 export async function dueCalendarEvents(
   _params: model.CalendarDueRequest,
-  actor: UserObj | undefined
+  actor: UserObj | undefined,
 ): Promise<model.CalendarDueResponse> {
   const owner = ownerId(actor);
   const now = Date.now();
@@ -208,7 +198,7 @@ export async function dueCalendarEvents(
 
 export async function acknowledgeCalendarReminder(
   params: model.CalendarAckRequest,
-  actor: UserObj | undefined
+  actor: UserObj | undefined,
 ): Promise<model.CalendarAckResponse> {
   const owner = ownerId(actor);
   const repository = getCalendarRepository();
@@ -218,14 +208,14 @@ export async function acknowledgeCalendarReminder(
     params.id,
     params.expectedVersion,
     params.expectedReminderTimeUtc,
-    now
+    now,
   );
   if (row && row.reminderAcknowledgedTimeUtc !== null)
     return { id: row.id, acknowledgedTimeUtc: row.reminderAcknowledgedTimeUtc };
   const existing = await repository.find(owner, params.id);
   if (!existing) throw calendarError(CalendarError.NOT_FOUND);
   if (
-    existing.status === "active" &&
+    existing.status === 'active' &&
     existing.version === params.expectedVersion &&
     existing.reminderTimeUtc === params.expectedReminderTimeUtc &&
     existing.reminderTimeUtc <= now &&
@@ -243,9 +233,9 @@ export default {
     req: model.CalendarListRequestSchema,
     res: model.CalendarListResponseSchema,
     pathInfo: {
-      path: "/list",
-      method: "post",
-      summary: "List private calendar events",
+      path: '/list',
+      method: 'post',
+      summary: 'List private calendar events',
     },
     adapter: bodyUserAdapter,
     service: listCalendarEvents,
@@ -255,9 +245,9 @@ export default {
     req: model.CalendarGetRequestSchema,
     res: model.CalendarEventResponseSchema,
     pathInfo: {
-      path: "/get",
-      method: "post",
-      summary: "Read a private calendar event",
+      path: '/get',
+      method: 'post',
+      summary: 'Read a private calendar event',
     },
     adapter: bodyUserAdapter,
     service: getCalendarEvent,
@@ -267,9 +257,9 @@ export default {
     req: model.CalendarAddRequestSchema,
     res: model.CalendarEventResponseSchema,
     pathInfo: {
-      path: "/add",
-      method: "post",
-      summary: "Create a private calendar event",
+      path: '/add',
+      method: 'post',
+      summary: 'Create a private calendar event',
     },
     adapter: bodyUserAdapter,
     service: addCalendarEvent,
@@ -279,9 +269,9 @@ export default {
     req: model.CalendarUpdateRequestSchema,
     res: model.CalendarEventResponseSchema,
     pathInfo: {
-      path: "/update",
-      method: "post",
-      summary: "Update a private calendar event",
+      path: '/update',
+      method: 'post',
+      summary: 'Update a private calendar event',
     },
     adapter: bodyUserAdapter,
     service: updateCalendarEvent,
@@ -291,9 +281,9 @@ export default {
     req: model.CalendarCancelRequestSchema,
     res: model.CalendarCancelResponseSchema,
     pathInfo: {
-      path: "/cancel",
-      method: "post",
-      summary: "Cancel a private calendar event",
+      path: '/cancel',
+      method: 'post',
+      summary: 'Cancel a private calendar event',
     },
     adapter: bodyUserAdapter,
     service: cancelCalendarEvent,
@@ -303,9 +293,9 @@ export default {
     req: model.CalendarDueRequestSchema,
     res: model.CalendarDueResponseSchema,
     pathInfo: {
-      path: "/due",
-      method: "post",
-      summary: "Read due private calendar reminders",
+      path: '/due',
+      method: 'post',
+      summary: 'Read due private calendar reminders',
     },
     adapter: bodyUserAdapter,
     service: dueCalendarEvents,
@@ -315,9 +305,9 @@ export default {
     req: model.CalendarAckRequestSchema,
     res: model.CalendarAckResponseSchema,
     pathInfo: {
-      path: "/ack",
-      method: "post",
-      summary: "Acknowledge a private calendar reminder",
+      path: '/ack',
+      method: 'post',
+      summary: 'Acknowledge a private calendar reminder',
     },
     adapter: bodyUserAdapter,
     service: acknowledgeCalendarReminder,

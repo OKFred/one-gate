@@ -1,15 +1,12 @@
-import { and, eq } from "drizzle-orm";
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import { assetPlacementTable as table } from "./schema.pg";
+import { and, eq } from 'drizzle-orm';
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { assetPlacementTable as table } from './schema.pg';
 import {
   placementValue,
   placementWriteQuery,
   type PlacementRepository,
   type PlacementRow,
-} from "./repository";
+} from './repository';
 
 export const postgresPlacementRepository: PlacementRepository = {
   list: (owner, tenantId) =>
@@ -24,10 +21,10 @@ export const postgresPlacementRepository: PlacementRepository = {
     withPostgresTransaction(
       async () => {
         const result = await getPostgresDb().execute<PlacementRow>(
-          placementWriteQuery(owner, input, sourceGuard, now)
+          placementWriteQuery(owner, input, sourceGuard, now),
         );
         return result.rows[0] ? placementValue(result.rows[0]) : null;
       },
-      { write: true }
+      { write: true },
     ),
 };

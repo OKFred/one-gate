@@ -1,64 +1,49 @@
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
-import { eq, sql } from "drizzle-orm";
-import { Validator } from "@cfworker/json-schema";
-import db from "@hodor/core/db/index";
-import { clearTestData, setupTestDb } from "@hodor/core/db/testHelper";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
-import { SOFT_DELETE_UNDO_WINDOW_MS } from "@hodor/core/db/soft-delete";
-import {
-  RecycleBinRegistry,
-  RecycleBinUndoError,
-} from "@hodor/core/db/recycle-bin";
-import type { UserObj } from "@hodor/core/types/app";
-import departmentSql from "@hodor/core/db/sql/admin/system_department.sql?raw";
-import userSql from "@hodor/core/db/sql/admin/system_user.sql?raw";
-import roleSql from "@hodor/core/db/sql/admin/system_role.sql?raw";
-import permissionSql from "@hodor/core/db/sql/admin/system_permission.sql?raw";
-import rolePermissionSql from "@hodor/core/db/sql/admin/system_role_permission.sql?raw";
-import { DepartmentRepository, departmentRepository } from "./repository";
-import { departmentTable } from "./model";
-import { DepartmentDeletionError } from "./errors";
-import service, { restoreDeletedDepartment } from "./service";
-import { departmentRecycleBinAdapter } from "./recycle-bin";
-import { createRecycleBinHandlers } from "../../maintenance/recycle-bin/service";
-import { rolePermissionRepository } from "../role_permission/repository";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq, sql } from 'drizzle-orm';
+import { Validator } from '@cfworker/json-schema';
+import db from '@hodor/core/db/index';
+import { clearTestData, setupTestDb } from '@hodor/core/db/testHelper';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
+import { SOFT_DELETE_UNDO_WINDOW_MS } from '@hodor/core/db/soft-delete';
+import { RecycleBinRegistry, RecycleBinUndoError } from '@hodor/core/db/recycle-bin';
+import type { UserObj } from '@hodor/core/types/app';
+import departmentSql from '@hodor/core/db/sql/admin/system_department.sql?raw';
+import userSql from '@hodor/core/db/sql/admin/system_user.sql?raw';
+import roleSql from '@hodor/core/db/sql/admin/system_role.sql?raw';
+import permissionSql from '@hodor/core/db/sql/admin/system_permission.sql?raw';
+import rolePermissionSql from '@hodor/core/db/sql/admin/system_role_permission.sql?raw';
+import { DepartmentRepository, departmentRepository } from './repository';
+import { departmentTable } from './model';
+import { DepartmentDeletionError } from './errors';
+import service, { restoreDeletedDepartment } from './service';
+import { departmentRecycleBinAdapter } from './recycle-bin';
+import { createRecycleBinHandlers } from '../../maintenance/recycle-bin/service';
+import { rolePermissionRepository } from '../role_permission/repository';
 
 const dependencies = vi.hoisted(() => ({ invalidateAuthCache: vi.fn() }));
-vi.mock("@hodor/core/middleware/auth/cache-invalidation", () => dependencies);
+vi.mock('@hodor/core/middleware/auth/cache-invalidation', () => dependencies);
 
 const start = 1_800_000_000_000;
-const deleteCode = "admin.system.department:delete";
+const deleteCode = 'admin.system.department:delete';
 
-function actor(
-  userId = 101,
-  codes = [deleteCode],
-  isSuperAdmin = false
-): UserObj {
+function actor(userId = 101, codes = [deleteCode], isSuperAdmin = false): UserObj {
   return {
     id: userId,
     userId,
-    username: "undo-fixture",
-    langCode: "en-US",
+    username: 'undo-fixture',
+    langCode: 'en-US',
     isEnabled: true,
-    token: "test-only",
+    token: 'test-only',
     isSuperAdmin,
     roleIds: [],
-    dataScope: "all",
+    dataScope: 'all',
     customDeptIds: [],
     ensureLoaded: async () => undefined,
     permissions: codes.map((code, index) => ({
       id: index + 1,
       code,
       name: code,
-      category: "action",
+      category: 'action',
       resource: null,
       business: null,
       remark: null,
@@ -71,25 +56,22 @@ function actor(
   };
 }
 
-const clockSql = () =>
-  sql`(SELECT time_utc FROM test_department_undo_clock WHERE id = 1)`;
+const clockSql = () => sql`(SELECT time_utc FROM test_department_undo_clock WHERE id = 1)`;
 const repository = new DepartmentRepository(clockSql);
 const registry = new RecycleBinRegistry();
 registry.register(departmentRecycleBinAdapter);
 const handlers = createRecycleBinHandlers(registry);
 
 async function setClock(now: number) {
-  await db.run(
-    sql`UPDATE test_department_undo_clock SET time_utc = ${now} WHERE id = 1`
-  );
+  await db.run(sql`UPDATE test_department_undo_clock SET time_utc = ${now} WHERE id = 1`);
 }
 
-async function add(name = "undo department", parentId: number | null = null) {
+async function add(name = 'undo department', parentId: number | null = null) {
   return repository.onInsert({
     name,
     parentId,
     isEnabled: false,
-    remark: "preserved",
+    remark: 'preserved',
     creatorId: 101,
     isDeleted: false,
     deletedTimeUtc: null,
@@ -97,66 +79,47 @@ async function add(name = "undo department", parentId: number | null = null) {
   });
 }
 
-async function remove(
-  id: number,
-  user = actor(),
-  expectedUpdateTimeUtc: number | null = null
-) {
+async function remove(id: number, user = actor(), expectedUpdateTimeUtc: number | null = null) {
   return service.deleteWithUndo.service({ id, expectedUpdateTimeUtc }, user);
 }
 
-async function undo(
-  id: number,
-  user = actor(),
-  expectedDeletedTimeUtc = start
-) {
-  return handlers.onUndo(
-    { resourceType: "department", id, expectedDeletedTimeUtc },
-    user
-  );
+async function undo(id: number, user = actor(), expectedDeletedTimeUtc = start) {
+  return handlers.onUndo({ resourceType: 'department', id, expectedDeletedTimeUtc }, user);
 }
 
-describe("department short undo with execution-time SQL clock", () => {
+describe('department short undo with execution-time SQL clock', () => {
   beforeAll(async () => {
-    await setupTestDb(db, [
-      departmentSql,
-      userSql,
-      roleSql,
-      permissionSql,
-      rolePermissionSql,
-    ]);
+    await setupTestDb(db, [departmentSql, userSql, roleSql, permissionSql, rolePermissionSql]);
     await db.run(
-      sql`CREATE TABLE IF NOT EXISTS test_department_undo_clock (id INTEGER PRIMARY KEY, time_utc INTEGER NOT NULL)`
+      sql`CREATE TABLE IF NOT EXISTS test_department_undo_clock (id INTEGER PRIMARY KEY, time_utc INTEGER NOT NULL)`,
     );
   });
 
   beforeEach(async () => {
     vi.clearAllMocks();
     await clearTestData(db, [
-      "system_department",
-      "system_user",
-      "system_role",
-      "system_permission",
-      "system_role_permission",
-      "test_department_undo_clock",
+      'system_department',
+      'system_user',
+      'system_role',
+      'system_permission',
+      'system_role_permission',
+      'test_department_undo_clock',
     ]);
-    await db.run(
-      sql`INSERT INTO test_department_undo_clock (id, time_utc) VALUES (1, ${start})`
+    await db.run(sql`INSERT INTO test_department_undo_clock (id, time_utc) VALUES (1, ${start})`);
+    vi.spyOn(departmentRepository, 'onDeleteWithUndo').mockImplementation(
+      repository.onDeleteWithUndo.bind(repository),
     );
-    vi.spyOn(departmentRepository, "onDeleteWithUndo").mockImplementation(
-      repository.onDeleteWithUndo.bind(repository)
+    vi.spyOn(departmentRepository, 'findUndoState').mockImplementation(
+      repository.findUndoState.bind(repository),
     );
-    vi.spyOn(departmentRepository, "findUndoState").mockImplementation(
-      repository.findUndoState.bind(repository)
-    );
-    vi.spyOn(departmentRepository, "undoDelete").mockImplementation(
-      repository.undoDelete.bind(repository)
+    vi.spyOn(departmentRepository, 'undoDelete').mockImplementation(
+      repository.undoDelete.bind(repository),
     );
   });
 
   afterEach(() => vi.restoreAllMocks());
 
-  it("requires a nullable expected update version and rejects client clocks or deletion metadata", () => {
+  it('requires a nullable expected update version and rejects client clocks or deletion metadata', () => {
     const validator = new Validator(service.deleteWithUndo.req as object);
     const input = { id: 1, expectedUpdateTimeUtc: null };
     expect(validator.validate(input).valid).toBe(true);
@@ -171,8 +134,8 @@ describe("department short undo with execution-time SQL clock", () => {
       expect(validator.validate(invalid).valid).toBe(false);
   });
 
-  it("exposes the observed nullable CAS version in listAll and requires it in its response schema", async () => {
-    const id = await add("list version");
+  it('exposes the observed nullable CAS version in listAll and requires it in its response schema', async () => {
+    const id = await add('list version');
     const [original] = await service.listAll.service({});
     expect(original).toMatchObject({ id, updateTimeUtc: null });
     const validator = new Validator(service.listAll.res as object);
@@ -186,34 +149,31 @@ describe("department short undo with execution-time SQL clock", () => {
       .where(eq(departmentTable.id, id));
     const [updated] = await service.listAll.service({});
     expect(updated.updateTimeUtc).toBe(start - 1);
-    await expect(
-      remove(id, actor(), original.updateTimeUtc)
-    ).rejects.toMatchObject({ code: DepartmentDeletionError.STATE_CONFLICT });
+    await expect(remove(id, actor(), original.updateTimeUtc)).rejects.toMatchObject({
+      code: DepartmentDeletionError.STATE_CONFLICT,
+    });
     expect((await remove(id, actor(), updated.updateTimeUtc)).id).toBe(id);
   });
 
-  it("returns an exact public SQL receipt and lets the deleter undo without restore/read/edit permissions", async () => {
+  it('returns an exact public SQL receipt and lets the deleter undo without restore/read/edit permissions', async () => {
     const id = await add();
-    vi.spyOn(Date, "now").mockReturnValue(1);
+    vi.spyOn(Date, 'now').mockReturnValue(1);
     const receipt = await remove(id);
     expect(receipt).toEqual({
-      resourceType: "department",
+      resourceType: 'department',
       id,
       expectedDeletedTimeUtc: start,
       serverTimeUtc: start,
       undoExpiresTimeUtc: start + SOFT_DELETE_UNDO_WINDOW_MS,
     });
-    expect(
-      new Validator(service.deleteWithUndo.res as object).validate(receipt)
-        .valid
-    ).toBe(true);
+    expect(new Validator(service.deleteWithUndo.res as object).validate(receipt).valid).toBe(true);
     await setClock(start + 5);
     expect(await undo(id)).toBe(id);
     const row = await repository.findById(id);
     expect(row).toMatchObject({
       id,
       isEnabled: false,
-      remark: "preserved",
+      remark: 'preserved',
       updaterId: 101,
       updateTimeUtc: start + 5,
     });
@@ -221,10 +181,10 @@ describe("department short undo with execution-time SQL clock", () => {
     expect(dependencies.invalidateAuthCache).toHaveBeenCalledTimes(2);
   });
 
-  it("uses the real database clock and returns the persisted time from the same mutation", async () => {
+  it('uses the real database clock and returns the persisted time from the same mutation', async () => {
     const real = new DepartmentRepository();
-    const id = await add("real clock");
-    vi.spyOn(Date, "now").mockReturnValue(1);
+    const id = await add('real clock');
+    vi.spyOn(Date, 'now').mockReturnValue(1);
     const [before] = await db
       .select({ now: sql<number>`${getCurrentTimestampUtcSql()}` })
       .from(departmentTable)
@@ -236,121 +196,108 @@ describe("department short undo with execution-time SQL clock", () => {
     expect(receipt.serverTimeUtc).toBeGreaterThanOrEqual(before.now);
     expect(receipt.serverTimeUtc).toBeLessThanOrEqual(state!.serverTimeUtc);
     expect(receipt.serverTimeUtc).toBeGreaterThan(1_000_000_000_000);
-    expect(await real.undoDelete(id, receipt.expectedDeletedTimeUtc, 101)).toBe(
-      id
-    );
+    expect(await real.undoDelete(id, receipt.expectedDeletedTimeUtc, 101)).toBe(id);
   });
 
-  it.each([0, 14_999])("allows age %s ms", async (age) => {
+  it.each([0, 14_999])('allows age %s ms', async (age) => {
     const id = await add();
     await remove(id);
     await setClock(start + age);
     expect(await undo(id)).toBe(id);
   });
 
-  it.each([-1, 15_000, 15_001])(
-    "refuses age %s ms in both service and final SQL",
-    async (age) => {
-      const id = await add();
-      await remove(id);
-      await setClock(start + age);
-      await expect(undo(id)).rejects.toMatchObject({
-        code: RecycleBinUndoError.EXPIRED,
-      });
-      expect(await repository.undoDelete(id, start, 101)).toBeNull();
-      expect(await repository.findDeletedById(id)).not.toBeNull();
-    }
-  );
+  it.each([-1, 15_000, 15_001])('refuses age %s ms in both service and final SQL', async (age) => {
+    const id = await add();
+    await remove(id);
+    await setClock(start + age);
+    await expect(undo(id)).rejects.toMatchObject({
+      code: RecycleBinUndoError.EXPIRED,
+    });
+    expect(await repository.undoDelete(id, start, 101)).toBeNull();
+    expect(await repository.findDeletedById(id)).not.toBeNull();
+  });
 
   it.each([false, true])(
-    "never lets another actor undo, including superadmin=%s",
+    'never lets another actor undo, including superadmin=%s',
     async (superAdmin) => {
       const id = await add();
       await remove(id);
-      await expect(
-        undo(id, actor(202, [deleteCode], superAdmin))
-      ).rejects.toMatchObject({ code: RecycleBinUndoError.FORBIDDEN });
+      await expect(undo(id, actor(202, [deleteCode], superAdmin))).rejects.toMatchObject({
+        code: RecycleBinUndoError.FORBIDDEN,
+      });
       expect(await repository.undoDelete(id, start, 202)).toBeNull();
-    }
+    },
   );
 
-  it("requires current deletion permission even for the original actor with restore authority", async () => {
+  it('requires current deletion permission even for the original actor with restore authority', async () => {
     const id = await add();
     await remove(id);
     await expect(
       undo(
         id,
-        actor(101, [
-          "admin.maintenance.recycle_bin:restore",
-          "admin.system.department:edit",
-        ])
-      )
+        actor(101, ['admin.maintenance.recycle_bin:restore', 'admin.system.department:edit']),
+      ),
     ).rejects.toMatchObject({ code: RecycleBinUndoError.FORBIDDEN });
-    await expect(
-      remove(await add("forbidden delete"), actor(101, []))
-    ).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+    await expect(remove(await add('forbidden delete'), actor(101, []))).rejects.toMatchObject({
+      code: 'PERMISSION_DENIED',
+    });
   });
 
-  it.each(["role-disabled", "permission-unbound"] as const)(
-    "denies undo after current role authority is withdrawn: %s",
+  it.each(['role-disabled', 'permission-unbound'] as const)(
+    'denies undo after current role authority is withdrawn: %s',
     async (change) => {
       await db.run(
-        sql`INSERT INTO system_role (id, name, is_enabled, permission_count, data_scope, creator_id, is_deleted) VALUES (42, 'undo-role', 1, 1, 'all', 101, 0)`
+        sql`INSERT INTO system_role (id, name, is_enabled, permission_count, data_scope, creator_id, is_deleted) VALUES (42, 'undo-role', 1, 1, 'all', 101, 0)`,
       );
       await db.run(
-        sql`INSERT INTO system_permission (id, code, name, category, is_enabled, creator_id) VALUES (42, ${deleteCode}, 'delete', 'action', 1, 101)`
+        sql`INSERT INTO system_permission (id, code, name, category, is_enabled, creator_id) VALUES (42, ${deleteCode}, 'delete', 'action', 1, 101)`,
       );
       await db.run(
-        sql`INSERT INTO system_role_permission (role_id, permission_id, creator_id) VALUES (42, 42, 101)`
+        sql`INSERT INTO system_role_permission (role_id, permission_id, creator_id) VALUES (42, 42, 101)`,
       );
       const user = actor(101, []);
       user.ensureLoaded = async () => {
-        user.permissions = (
-          await rolePermissionRepository.getPermissionsByRoleIds([42])
-        ).map((permission) => ({ ...permission, category: "action" as const }));
+        user.permissions = (await rolePermissionRepository.getPermissionsByRoleIds([42])).map(
+          (permission) => ({ ...permission, category: 'action' as const }),
+        );
       };
       const id = await add();
       await remove(id, user);
-      if (change === "role-disabled")
+      if (change === 'role-disabled')
         await db.run(sql`UPDATE system_role SET is_enabled = 0 WHERE id = 42`);
-      else
-        await db.run(
-          sql`DELETE FROM system_role_permission WHERE role_id = 42`
-        );
+      else await db.run(sql`DELETE FROM system_role_permission WHERE role_id = 42`);
       await expect(undo(id, user)).rejects.toMatchObject({
         code: RecycleBinUndoError.FORBIDDEN,
       });
       expect(await repository.findDeletedById(id)).not.toBeNull();
-    }
+    },
   );
 
-  it("refuses unknown department ID types at the adapter boundary", async () => {
+  it('refuses unknown department ID types at the adapter boundary', async () => {
     await expect(
       handlers.onUndo(
         {
-          resourceType: "department",
-          id: "101",
+          resourceType: 'department',
+          id: '101',
           expectedDeletedTimeUtc: start,
         },
-        actor()
-      )
-    ).rejects.toMatchObject({ code: "INVALID_PARAMS" });
+        actor(),
+      ),
+    ).rejects.toMatchObject({ code: 'INVALID_PARAMS' });
   });
 
-  it("preserves the original numeric delete response and 30-day restore behavior", async () => {
+  it('preserves the original numeric delete response and 30-day restore behavior', async () => {
     const id = await add();
-    vi.spyOn(Date, "now").mockReturnValue(start);
+    vi.spyOn(Date, 'now').mockReturnValue(start);
     expect(await service.delete.service({ id }, actor())).toBe(id);
     await setClock(start + 15_000);
     await expect(undo(id)).rejects.toMatchObject({
       code: RecycleBinUndoError.EXPIRED,
     });
-    expect(await restoreDeletedDepartment(id, start, 202, start + 15_000)).toBe(
-      id
-    );
+    expect(await restoreDeletedDepartment(id, start, 202, start + 15_000)).toBe(id);
   });
 
-  it("rejects stale delete versions and same-millisecond clocks without changing the row", async () => {
+  it('rejects stale delete versions and same-millisecond clocks without changing the row', async () => {
     const id = await add();
     await db
       .update(departmentTable)
@@ -367,12 +314,10 @@ describe("department short undo with execution-time SQL clock", () => {
       code: DepartmentDeletionError.CLOCK_CONFLICT,
     });
     await setClock(start + 1);
-    expect((await remove(id, actor(), start)).expectedDeletedTimeUtc).toBe(
-      start + 1
-    );
+    expect((await remove(id, actor(), start)).expectedDeletedTimeUtc).toBe(start + 1);
   });
 
-  it("blocks delayed deletion after undo and old undo after a new deletion cycle", async () => {
+  it('blocks delayed deletion after undo and old undo after a new deletion cycle', async () => {
     const id = await add();
     await remove(id);
     await setClock(start + 1);
@@ -389,7 +334,7 @@ describe("department short undo with execution-time SQL clock", () => {
     expect(await undo(id, actor(), start + 2)).toBe(id);
   });
 
-  it("does not renew duplicate deletion receipts or let repeated undo mutate the record", async () => {
+  it('does not renew duplicate deletion receipts or let repeated undo mutate the record', async () => {
     const id = await add();
     await remove(id);
     await setClock(start + 10);
@@ -404,24 +349,24 @@ describe("department short undo with execution-time SQL clock", () => {
     expect((await repository.findById(id))?.updateTimeUtc).toBe(start + 10);
   });
 
-  it("retains a name conflict until the conflicting active record changes", async () => {
-    const id = await add("same name");
+  it('retains a name conflict until the conflicting active record changes', async () => {
+    const id = await add('same name');
     await remove(id);
-    const conflictId = await add("same name");
+    const conflictId = await add('same name');
     await expect(undo(id)).rejects.toMatchObject({
       code: DepartmentDeletionError.NAME_CONFLICT,
     });
     expect(await repository.findDeletedById(id)).not.toBeNull();
     await db
       .update(departmentTable)
-      .set({ name: "renamed" })
+      .set({ name: 'renamed' })
       .where(eq(departmentTable.id, conflictId));
     expect(await undo(id)).toBe(id);
   });
 
-  it("rejects restoration when the parent is no longer active", async () => {
-    const parentId = await add("parent");
-    const id = await add("child", parentId);
+  it('rejects restoration when the parent is no longer active', async () => {
+    const parentId = await add('parent');
+    const id = await add('child', parentId);
     await remove(id);
     await remove(parentId);
     await expect(undo(id)).rejects.toMatchObject({
@@ -430,76 +375,65 @@ describe("department short undo with execution-time SQL clock", () => {
     expect(await repository.undoDelete(id, start, 101)).toBeNull();
   });
 
-  it("guards a parent deleted after the friendly precheck", async () => {
-    const parentId = await add("race parent");
-    const id = await add("race child", parentId);
+  it('guards a parent deleted after the friendly precheck', async () => {
+    const parentId = await add('race parent');
+    const id = await add('race child', parentId);
     await remove(id);
-    vi.mocked(departmentRepository.undoDelete).mockImplementationOnce(
-      async (...args) => {
-        await repository.onDeleteWithUndo(parentId, null, 101);
-        return repository.undoDelete(...args);
-      }
-    );
+    vi.mocked(departmentRepository.undoDelete).mockImplementationOnce(async (...args) => {
+      await repository.onDeleteWithUndo(parentId, null, 101);
+      return repository.undoDelete(...args);
+    });
     await expect(undo(id)).rejects.toMatchObject({
       code: DepartmentDeletionError.INVALID_PARENT,
     });
     expect(await repository.findDeletedById(id)).not.toBeNull();
   });
 
-  it.each(["permissions", "precheck", "mutation"] as const)(
-    "refuses a deadline crossed during %s without trusting Date.now",
+  it.each(['permissions', 'precheck', 'mutation'] as const)(
+    'refuses a deadline crossed during %s without trusting Date.now',
     async (stage) => {
       const id = await add();
       await remove(id);
       const user = actor();
-      vi.spyOn(Date, "now").mockReturnValue(start);
-      if (stage === "permissions")
-        user.ensureLoaded = () => setClock(start + 15_000);
-      if (stage === "precheck")
-        vi.mocked(departmentRepository.findUndoState).mockImplementationOnce(
-          async (target) => {
-            const row = await repository.findUndoState(target);
-            await setClock(start + 15_000);
-            return row;
-          }
-        );
-      if (stage === "mutation")
-        vi.mocked(departmentRepository.undoDelete).mockImplementationOnce(
-          async (...args) => {
-            await setClock(start + 15_000);
-            return repository.undoDelete(...args);
-          }
-        );
+      vi.spyOn(Date, 'now').mockReturnValue(start);
+      if (stage === 'permissions') user.ensureLoaded = () => setClock(start + 15_000);
+      if (stage === 'precheck')
+        vi.mocked(departmentRepository.findUndoState).mockImplementationOnce(async (target) => {
+          const row = await repository.findUndoState(target);
+          await setClock(start + 15_000);
+          return row;
+        });
+      if (stage === 'mutation')
+        vi.mocked(departmentRepository.undoDelete).mockImplementationOnce(async (...args) => {
+          await setClock(start + 15_000);
+          return repository.undoDelete(...args);
+        });
       await expect(undo(id, user)).rejects.toMatchObject({
         code: RecycleBinUndoError.EXPIRED,
       });
       expect(await repository.findDeletedById(id)).not.toBeNull();
-    }
+    },
   );
 
-  it.each(["restore", "purge"] as const)(
-    "does not mutate when %s wins after the precheck",
+  it.each(['restore', 'purge'] as const)(
+    'does not mutate when %s wins after the precheck',
     async (operation) => {
       const id = await add();
       await remove(id);
-      vi.mocked(departmentRepository.undoDelete).mockImplementationOnce(
-        async (...args) => {
-          if (operation === "restore")
-            await repository.restore(id, start, 202, start + 1);
-          else await repository.purge(id, start);
-          return repository.undoDelete(...args);
-        }
-      );
+      vi.mocked(departmentRepository.undoDelete).mockImplementationOnce(async (...args) => {
+        if (operation === 'restore') await repository.restore(id, start, 202, start + 1);
+        else await repository.purge(id, start);
+        return repository.undoDelete(...args);
+      });
       await expect(undo(id)).rejects.toMatchObject({
         code: DepartmentDeletionError.NOT_DELETED,
       });
-      if (operation === "restore")
-        expect((await repository.findById(id))?.updaterId).toBe(202);
+      if (operation === 'restore') expect((await repository.findById(id))?.updaterId).toBe(202);
       else expect(await repository.findById(id)).toBeNull();
-    }
+    },
   );
 
-  it("allows only one of two concurrent SQL undo attempts to change state", async () => {
+  it('allows only one of two concurrent SQL undo attempts to change state', async () => {
     const id = await add();
     await remove(id);
     const results = await Promise.all([
@@ -510,10 +444,10 @@ describe("department short undo with execution-time SQL clock", () => {
     expect(results.filter((value) => value === null)).toHaveLength(1);
   });
 
-  it("keeps reference guards on the new deletion path, including disabled roles", async () => {
+  it('keeps reference guards on the new deletion path, including disabled roles', async () => {
     const id = await add();
     await db.run(
-      sql`INSERT INTO system_role (name, is_enabled, permission_count, data_scope, custom_dept_ids, creator_id, is_deleted) VALUES ('reference-role', 0, 0, 'custom', ${JSON.stringify([id])}, 101, 0)`
+      sql`INSERT INTO system_role (name, is_enabled, permission_count, data_scope, custom_dept_ids, creator_id, is_deleted) VALUES ('reference-role', 0, 0, 'custom', ${JSON.stringify([id])}, 101, 0)`,
     );
     await expect(remove(id)).rejects.toMatchObject({
       code: DepartmentDeletionError.HAS_REFERENCES,

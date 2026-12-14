@@ -1,18 +1,17 @@
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
-import { SUPER_ADMIN_ROLE_ID } from "@hodor/core/db/init";
-import { utils as departmentUtils } from "../department/service";
-import { utils as roleUtils } from "../role/service";
-import { registry } from "../../common/registry.js";
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
+import { SUPER_ADMIN_ROLE_ID } from '@hodor/core/db/init';
+import { utils as departmentUtils } from '../department/service';
+import { utils as roleUtils } from '../role/service';
+import { registry } from '../../common/registry.js';
 
 /**
  * 用户模块错误码映射
  * 必须同步在 src/db/initTranslation.ts 中补全翻译
  */
 export const ErrorCodes = {
-  SUPER_ADMIN_DELETE: "errorHandler.system.user.superAdminDeleteProhibited",
-  SUPER_ADMIN_DISABLE: "errorHandler.system.user.superAdminDisableProhibited",
-  ASSIGN_SUPER_ADMIN_ROLE:
-    "errorHandler.system.user.assignSuperAdminRoleProhibited",
+  SUPER_ADMIN_DELETE: 'errorHandler.system.user.superAdminDeleteProhibited',
+  SUPER_ADMIN_DISABLE: 'errorHandler.system.user.superAdminDisableProhibited',
+  ASSIGN_SUPER_ADMIN_ROLE: 'errorHandler.system.user.assignSuperAdminRoleProhibited',
 } as const;
 
 /**
@@ -45,7 +44,7 @@ export const preventSuperAdminDelete = (roleIdArr: number[]) => {
  */
 export const preventSuperAdminDisable = (
   roleIdArr: number[],
-  newIsEnabled: boolean | undefined
+  newIsEnabled: boolean | undefined,
 ) => {
   if (isSuperAdmin(roleIdArr) && newIsEnabled === false) {
     throw new BusinessError(ErrorCodes.SUPER_ADMIN_DISABLE);

@@ -1,11 +1,11 @@
-import { registry } from "../../common/registry";
+import { registry } from '../../common/registry';
 
 /** Read every enabled configuration; the management list is paginated. */
 export async function listEnabledChatConfigurations() {
   const firstPage = await registry.base.sysConfig.list({
-    namespace: "ai",
+    namespace: 'ai',
     isEnabled: true,
-    orderBy: "id",
+    orderBy: 'id',
     descend: false,
     pageNo: 1,
     pageSize: 1000,
@@ -13,9 +13,9 @@ export async function listEnabledChatConfigurations() {
   const rows = [...firstPage.list];
   for (let pageNo = 2; rows.length < firstPage.total; pageNo++) {
     const page = await registry.base.sysConfig.list({
-      namespace: "ai",
+      namespace: 'ai',
       isEnabled: true,
-      orderBy: "id",
+      orderBy: 'id',
       descend: false,
       pageNo,
       pageSize: 1000,

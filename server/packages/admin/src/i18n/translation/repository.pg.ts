@@ -1,24 +1,10 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { translationTable } from "./schema.pg";
-import { type TranslationPOLike } from "./model";
-import {
-  eq,
-  and,
-  or,
-  like,
-  asc,
-  desc,
-  count,
-  ne,
-  inArray,
-  type SQL,
-} from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { translationTable } from './schema.pg';
+import { type TranslationPOLike } from './model';
+import { eq, and, or, like, asc, desc, count, ne, inArray, type SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
 function buildWhereCondition(condition?: {
   keyword?: string;
@@ -27,18 +13,17 @@ function buildWhereCondition(condition?: {
   langCode?: string;
   isEnabled?: boolean;
 }) {
-  const { keyword, application, business, langCode, isEnabled } =
-    condition || {};
+  const { keyword, application, business, langCode, isEnabled } = condition || {};
   const conditions: SQL<unknown>[] = [];
 
   if (hasValue(keyword)) {
-    const cleanKeyword = String(keyword).replace(/[()%_\\]/g, "");
+    const cleanKeyword = String(keyword).replace(/[()%_\\]/g, '');
     if (cleanKeyword) {
       conditions.push(
         or(
           like(translationTable.tKey, `%${cleanKeyword}%`),
-          like(translationTable.tValue, `%${cleanKeyword}%`)
-        ) as SQL<unknown>
+          like(translationTable.tValue, `%${cleanKeyword}%`),
+        ) as SQL<unknown>,
       );
     }
   }
@@ -73,7 +58,7 @@ export async function findPageAll(params: {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
-      const { orderBy = "id", descend = true } = params;
+      const { orderBy = 'id', descend = true } = params;
       const orderField = translationTable[orderBy] || translationTable.id;
       const maxLimit = 100_000;
       const rows = await db
@@ -92,7 +77,7 @@ export async function findPageAll(params: {
         .limit(maxLimit);
       return rows;
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -110,12 +95,12 @@ export async function findPage(params: {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
-      const { pageNo, pageSize, orderBy = "id", descend = true } = params;
+      const { pageNo, pageSize, orderBy = 'id', descend = true } = params;
       const offset = (pageNo - 1) * pageSize;
       const orderField = translationTable[orderBy] || translationTable.id;
 
       const countResult = await db
-        .select({ total: count(translationTable.id).as("total") })
+        .select({ total: count(translationTable.id).as('total') })
         .from(translationTable)
         .where(buildWhereCondition(params));
       const total = countResult[0]?.total || 0;
@@ -134,7 +119,7 @@ export async function findPage(params: {
 
       return { total, list };
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -149,7 +134,7 @@ export async function findById(id: number) {
         .limit(1);
       return rows[0] || null;
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -164,23 +149,17 @@ export async function findTranslationsByIds(ids: number[]) {
         .where(inArray(translationTable.id, ids));
       return rows;
     },
-    { write: false }
+    { write: false },
   );
 }
 
-export async function findDuplicates(params: {
-  valueHash: string;
-  excludeId?: number;
-}) {
+export async function findDuplicates(params: { valueHash: string; excludeId?: number }) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
       const { valueHash, excludeId } = params;
       const whereCondition = excludeId
-        ? and(
-            eq(translationTable.valueHash, valueHash),
-            ne(translationTable.id, excludeId)
-          )
+        ? and(eq(translationTable.valueHash, valueHash), ne(translationTable.id, excludeId))
         : eq(translationTable.valueHash, valueHash);
 
       const rows = await db
@@ -197,7 +176,7 @@ export async function findDuplicates(params: {
         .where(whereCondition);
       return rows;
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -222,24 +201,18 @@ export async function findByKeyAndLang(params: {
           and(
             eq(translationTable.tKey, tKey),
             eq(translationTable.langCode, langCode),
-            application
-              ? eq(translationTable.application, application)
-              : undefined,
-            excludeId !== undefined
-              ? ne(translationTable.id, excludeId)
-              : undefined
-          )
+            application ? eq(translationTable.application, application) : undefined,
+            excludeId !== undefined ? ne(translationTable.id, excludeId) : undefined,
+          ),
         )
         .limit(1);
       return rows[0] || null;
     },
-    { write: false }
+    { write: false },
   );
 }
 
-export async function onInsert(
-  data: InferInsertModel<typeof translationTable>
-) {
+export async function onInsert(data: InferInsertModel<typeof translationTable>) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -249,13 +222,13 @@ export async function onInsert(
         .returning({ id: translationTable.id });
       return result[0]?.id ?? null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof translationTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof translationTable>, 'id'>>,
 ) {
   return withPostgresTransaction(
     async () => {
@@ -267,7 +240,7 @@ export async function onUpdate(
         .returning({ id: translationTable.id });
       return result[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -281,6 +254,6 @@ export async function onDelete(id: number) {
         .returning({ id: translationTable.id });
       return result[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }

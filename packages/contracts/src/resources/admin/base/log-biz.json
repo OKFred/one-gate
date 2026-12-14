@@ -35,7 +35,14 @@
     {
       "name": "id",
       "preset": "id",
-      "in": { "list": true, "detail": true, "add": false, "update": false, "get": false, "listAll": false },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": false,
+        "get": false,
+        "listAll": false
+      },
       "ui": {
         "labelKey": "columns.id",
         "table": { "show": true, "renderer": "text" },
@@ -56,7 +63,11 @@
     },
     {
       "name": "status",
-      "schema": { "type": ["boolean", "null"], "nullable": true, "description": "状态 (true成功, false失败)" },
+      "schema": {
+        "type": ["boolean", "null"],
+        "nullable": true,
+        "description": "状态 (true成功, false失败)"
+      },
       "in": { "list": true, "detail": true },
       "ui": {
         "labelKey": "columns.status",

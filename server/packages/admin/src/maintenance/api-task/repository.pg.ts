@@ -1,18 +1,12 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { apiTaskTable } from "./schema.pg";
-import { type ApiTaskPOLike } from "./model";
-import { eq, and, or, like, asc, desc, count, type SQL } from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { apiTaskTable } from './schema.pg';
+import { type ApiTaskPOLike } from './model';
+import { eq, and, or, like, asc, desc, count, type SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
-function buildWhereCondition(condition?: {
-  keyword?: string;
-  isEnabled?: boolean;
-}) {
+function buildWhereCondition(condition?: { keyword?: string; isEnabled?: boolean }) {
   const { keyword, isEnabled } = condition || {};
   const conditions: SQL<unknown>[] = [];
 
@@ -20,8 +14,8 @@ function buildWhereCondition(condition?: {
     conditions.push(
       or(
         like(apiTaskTable.name, `%${keyword}%`),
-        like(apiTaskTable.taskKey, `%${keyword}%`)
-      ) as SQL<unknown>
+        like(apiTaskTable.taskKey, `%${keyword}%`),
+      ) as SQL<unknown>,
     );
   }
   if (hasValue(isEnabled)) {
@@ -46,7 +40,7 @@ export async function findPage(params: {
   return withPostgresTransaction(async () => {
     const db = getPostgresDb();
 
-    const { pageNo, pageSize, orderBy = "id", descend = true } = params;
+    const { pageNo, pageSize, orderBy = 'id', descend = true } = params;
     const offset = (pageNo - 1) * pageSize;
     const orderField = apiTaskTable[orderBy] || apiTaskTable.id;
     const where = buildWhereCondition(params);
@@ -90,11 +84,7 @@ export async function findById(id: number) {
   return withPostgresTransaction(async () => {
     const db = getPostgresDb();
 
-    const rows = await db
-      .select()
-      .from(apiTaskTable)
-      .where(eq(apiTaskTable.id, id))
-      .limit(1);
+    const rows = await db.select().from(apiTaskTable).where(eq(apiTaskTable.id, id)).limit(1);
     return rows[0] || null;
   }, {});
 }
@@ -104,19 +94,16 @@ export async function onInsert(data: InferInsertModel<typeof apiTaskTable>) {
     async () => {
       const db = getPostgresDb();
 
-      const result = await db
-        .insert(apiTaskTable)
-        .values(data)
-        .returning({ id: apiTaskTable.id });
+      const result = await db.insert(apiTaskTable).values(data).returning({ id: apiTaskTable.id });
       return result[0]?.id;
     },
-    { write: true }
+    { write: true },
   );
 }
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof apiTaskTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof apiTaskTable>, 'id'>>,
 ) {
   return withPostgresTransaction(
     async () => {
@@ -129,7 +116,7 @@ export async function onUpdate(
         .returning({ id: apiTaskTable.id });
       return result[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -144,7 +131,7 @@ export async function onDelete(id: number) {
         .returning({ id: apiTaskTable.id });
       return result[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -155,9 +142,7 @@ export async function findEnabledByKey(taskKey: string) {
     const rows = await db
       .select()
       .from(apiTaskTable)
-      .where(
-        and(eq(apiTaskTable.taskKey, taskKey), eq(apiTaskTable.isEnabled, true))
-      )
+      .where(and(eq(apiTaskTable.taskKey, taskKey), eq(apiTaskTable.isEnabled, true)))
       .limit(1);
     return rows[0] || null;
   }, {});

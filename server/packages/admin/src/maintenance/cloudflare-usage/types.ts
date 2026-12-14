@@ -5,7 +5,7 @@ import type {
   UsageMetric,
   UsageSync,
   UsageRefresh,
-} from "./model";
+} from './model';
 export const DAY_MS = 86_400_000;
 export const INTERVAL_MS = 15 * 60_000;
 export const LEASE_MS = 55_000;
@@ -25,7 +25,7 @@ export interface UsageCursor {
   snapshots: SourceSnapshot[];
   coverage: UsageCoverage[];
   metadata?: {
-    plan: "free" | "standard" | "unknown";
+    plan: 'free' | 'standard' | 'unknown';
     cycleStart: number | null;
     cycleEnd: number | null;
     anchor: number | null;
@@ -59,12 +59,7 @@ export interface StoredUsage {
 }
 export interface UsageRepository {
   read(accountId: string, since: number): Promise<StoredUsage>;
-  request(
-    accountId: string,
-    now: number,
-    jobId: string,
-    manual: boolean
-  ): Promise<UsageRefresh>;
+  request(accountId: string, now: number, jobId: string, manual: boolean): Promise<UsageRefresh>;
   claim(accountId: string, now: number, owner: string): Promise<Lease | null>;
   checkpoint(lease: Lease, cursor: UsageCursor, now: number): Promise<boolean>;
   publish(lease: Lease, cursor: UsageCursor, now: number): Promise<boolean>;
@@ -72,15 +67,15 @@ export interface UsageRepository {
     lease: Lease,
     coverage: UsageCoverage[],
     now: number,
-    retryTimeUtc: number
+    retryTimeUtc: number,
   ): Promise<boolean>;
 }
 export function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 export function numberOrNull(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 export function stringOrNull(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
+  return typeof value === 'string' ? value : null;
 }

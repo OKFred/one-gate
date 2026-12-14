@@ -47,7 +47,14 @@
         "description": "键名前缀过滤",
         "maxLength": 200
       },
-      "in": { "list": false, "detail": false, "add": false, "update": false, "listAll": false, "listFilter": true },
+      "in": {
+        "list": false,
+        "detail": false,
+        "add": false,
+        "update": false,
+        "listAll": false,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "cache.filter.keyPrefix",
         "table": false,

@@ -1,6 +1,6 @@
-import encapsulation from "@hodor/core/middleware/encapsulation";
-import service from "./service";
-import { BusinessKey } from "@hodor/core/types/business";
+import encapsulation from '@hodor/core/middleware/encapsulation';
+import service from './service';
+import { BusinessKey } from '@hodor/core/types/business';
 
 function createApp() {
   return encapsulation(
@@ -12,7 +12,7 @@ function createApp() {
       state: service.state,
       cancel: service.cancel,
     },
-    "admin.mobile.async_task" satisfies BusinessKey
+    'admin.mobile.async_task' satisfies BusinessKey,
   );
 }
 

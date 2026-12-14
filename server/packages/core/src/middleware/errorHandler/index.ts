@@ -1,51 +1,45 @@
-import { getRuntimeKey } from "hono/adapter";
-import { getEnv } from "../../utils/env";
-import type { App, Context, ResJson } from "../../types/app.ts";
-import { type ContentfulStatusCode } from "hono/utils/http-status";
-import { getTranslator } from "../../utils/i18n/index.js";
-import { HTTPException } from "hono/http-exception";
-import { StatusCodes } from "http-status-codes";
-import { BusinessError } from "./businessError/index.js";
-import { toHttpException } from "./businessError";
-import { convertSqlErrorToBusinessError } from "./sqlError";
+import { getRuntimeKey } from 'hono/adapter';
+import { getEnv } from '../../utils/env';
+import type { App, Context, ResJson } from '../../types/app.ts';
+import { type ContentfulStatusCode } from 'hono/utils/http-status';
+import { getTranslator } from '../../utils/i18n/index.js';
+import { HTTPException } from 'hono/http-exception';
+import { StatusCodes } from 'http-status-codes';
+import { BusinessError } from './businessError/index.js';
+import { toHttpException } from './businessError';
+import { convertSqlErrorToBusinessError } from './sqlError';
 import {
   classifyCloudflareLimit,
   cloudflareLimitMessage,
   CLOUDFLARE_LIMIT_PRESENTATIONS,
   isCloudflareLimitCode,
-} from "./cloudflare-limit";
+} from './cloudflare-limit';
 
 function readBusinessErrorCode(error: unknown): string | undefined {
   if (!(error instanceof HTTPException)) return undefined;
   const cause = error.cause;
-  if (!cause || typeof cause !== "object" || !("error" in cause)) {
+  if (!cause || typeof cause !== 'object' || !('error' in cause)) {
     return undefined;
   }
   const businessError = cause.error;
-  if (
-    !businessError ||
-    typeof businessError !== "object" ||
-    !("code" in businessError)
-  ) {
+  if (!businessError || typeof businessError !== 'object' || !('code' in businessError)) {
     return undefined;
   }
-  return typeof businessError.code === "string"
-    ? businessError.code
-    : undefined;
+  return typeof businessError.code === 'string' ? businessError.code : undefined;
 }
 
 export default function errorHandler(app: App) {
   // 移入函数内，避免模块加载副作用
-  if (getRuntimeKey() !== "workerd") {
-    process.on("uncaughtException", function () {
+  if (getRuntimeKey() !== 'workerd') {
+    process.on('uncaughtException', function () {
       console.error(
         JSON.stringify({
           timestamp: new Date().toISOString(),
-          level: "error",
-          service: "hodor-server",
-          event: "process.uncaught_exception",
-          code: "UNCAUGHT_EXCEPTION",
-        })
+          level: 'error',
+          service: 'hodor-server',
+          event: 'process.uncaught_exception',
+          code: 'UNCAUGHT_EXCEPTION',
+        }),
       );
     });
   }
@@ -53,12 +47,12 @@ export default function errorHandler(app: App) {
   console.log(
     JSON.stringify({
       timestamp: new Date().toISOString(),
-      level: "info",
-      service: "hodor-server",
-      event: "service.started",
+      level: 'info',
+      service: 'hodor-server',
+      event: 'service.started',
       runtime: getRuntimeKey(),
-      environment: getEnv("NODE_ENV") ?? "unknown",
-    })
+      environment: getEnv('NODE_ENV') ?? 'unknown',
+    }),
   );
 
   app.notFound(async (c: Context) => {
@@ -66,21 +60,21 @@ export default function errorHandler(app: App) {
     return c.json<ResJson<Record<string, never>>>(
       {
         ok: false,
-        message: await t("errorHandler.notFound"),
+        message: await t('errorHandler.notFound'),
         data: {},
       },
-      { status: StatusCodes.NOT_FOUND as ContentfulStatusCode }
+      { status: StatusCodes.NOT_FOUND as ContentfulStatusCode },
     );
   });
 
-  app.openAPIRegistry.registerComponent("schemas", "ErrorInvalidRequest", {
-    type: "object",
+  app.openAPIRegistry.registerComponent('schemas', 'ErrorInvalidRequest', {
+    type: 'object',
     properties: {
-      ok: { type: "boolean" },
-      message: { type: "string" },
-      data: { type: "object" },
+      ok: { type: 'boolean' },
+      message: { type: 'string' },
+      data: { type: 'object' },
     },
-    required: ["ok", "message", "data"],
+    required: ['ok', 'message', 'data'],
     additionalProperties: false,
   });
 
@@ -88,9 +82,7 @@ export default function errorHandler(app: App) {
     let e = err;
     // Preserve intentional business/HTTP errors; their metadata can contain input.
     const platformCode =
-      e instanceof BusinessError || e instanceof HTTPException
-        ? null
-        : classifyCloudflareLimit(e);
+      e instanceof BusinessError || e instanceof HTTPException ? null : classifyCloudflareLimit(e);
     const sqlError = platformCode
       ? new BusinessError(platformCode)
       : convertSqlErrorToBusinessError(e);
@@ -106,49 +98,46 @@ export default function errorHandler(app: App) {
     const platformLimit = isCloudflareLimitCode(businessCode)
       ? CLOUDFLARE_LIMIT_PRESENTATIONS[businessCode]
       : undefined;
-    const requestId = c.get("requestId") || crypto.randomUUID();
+    const requestId = c.get('requestId') || crypto.randomUUID();
     const errorEvent = {
       timestamp: new Date().toISOString(),
-      level: status < 500 ? ("warn" as const) : ("error" as const),
-      service: "hodor-server",
-      event: "http.request.failed",
+      level: status < 500 ? ('warn' as const) : ('error' as const),
+      service: 'hodor-server',
+      event: 'http.request.failed',
       requestId,
       method: c.req.method,
-      route: c.req.routePath || "unmatched",
+      route: c.req.routePath || 'unmatched',
       status,
-      code:
-        businessCode ?? (status < 500 ? `HTTP_${status}` : "INTERNAL_ERROR"),
-      ...(platformLimit
-        ? { provider: "cloudflare", resource: platformLimit.resource }
-        : {}),
+      code: businessCode ?? (status < 500 ? `HTTP_${status}` : 'INTERNAL_ERROR'),
+      ...(platformLimit ? { provider: 'cloudflare', resource: platformLimit.resource } : {}),
     };
     if (c.var.logger) {
       c.var.logger[errorEvent.level](errorEvent);
     } else {
       const line = JSON.stringify(errorEvent);
-      if (errorEvent.level === "warn") {
+      if (errorEvent.level === 'warn') {
         console.warn(line);
       } else {
         console.error(line);
       }
     }
-    c.header("x-request-id", requestId);
+    c.header('x-request-id', requestId);
 
     if (isCloudflareLimitCode(businessCode)) {
       // Error translation must not access the unavailable D1/KV dependency again.
       const language =
-        c.get("userObj")?.langCode ||
-        c.req.header("locale") ||
-        c.req.header("Accept-Language") ||
-        getEnv("LOCALE");
-      c.header("Cache-Control", "private, no-store");
+        c.get('userObj')?.langCode ||
+        c.req.header('locale') ||
+        c.req.header('Accept-Language') ||
+        getEnv('LOCALE');
+      c.header('Cache-Control', 'private, no-store');
       return c.json<ResJson>(
         {
           ok: false,
           message: cloudflareLimitMessage(businessCode, language),
           data: { code: businessCode, details: [] },
         },
-        CLOUDFLARE_LIMIT_PRESENTATIONS[businessCode].status
+        CLOUDFLARE_LIMIT_PRESENTATIONS[businessCode].status,
       );
     }
 
@@ -179,16 +168,11 @@ export default function errorHandler(app: App) {
       if (!is500 && causeObj) {
         if (Array.isArray(causeObj.details)) {
           rawDetails = causeObj.details;
-        } else if (
-          causeObj.params &&
-          typeof causeObj.params.message === "string"
-        ) {
+        } else if (causeObj.params && typeof causeObj.params.message === 'string') {
           rawDetails = [
             {
               type:
-                typeof causeObj.params.type === "string"
-                  ? causeObj.params.type
-                  : "detail_error",
+                typeof causeObj.params.type === 'string' ? causeObj.params.type : 'detail_error',
               message: causeObj.params.message,
               params: causeObj.params.params,
             },
@@ -201,7 +185,7 @@ export default function errorHandler(app: App) {
         rawDetails.map(async (d) => ({
           type: d.type,
           message: await t(d.message, d.params),
-        }))
+        })),
       );
 
       return c.json<ResJson>(
@@ -209,25 +193,22 @@ export default function errorHandler(app: App) {
           ok: false,
           message: await t(e.message),
           data: {
-            code:
-              typeof causeObj?.error?.code === "string"
-                ? causeObj.error.code
-                : undefined,
+            code: typeof causeObj?.error?.code === 'string' ? causeObj.error.code : undefined,
             details,
           },
         },
-        { status: e.status as ContentfulStatusCode }
+        { status: e.status as ContentfulStatusCode },
       );
     }
     return c.json<ResJson>(
       {
         ok: false,
-        message: await t("errorHandler.unknownError"),
+        message: await t('errorHandler.unknownError'),
         data: {
           details: [],
         },
       },
-      { status: StatusCodes.INTERNAL_SERVER_ERROR as ContentfulStatusCode }
+      { status: StatusCodes.INTERNAL_SERVER_ERROR as ContentfulStatusCode },
     );
   });
 }

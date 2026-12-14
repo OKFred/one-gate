@@ -1,39 +1,30 @@
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
 
-import {
-  bodyAdapter,
-  bodyUserContextAdapter,
-} from "@hodor/core/middleware/encapsulation/adapter";
-import { listReqBase } from "@hodor/core/middleware/encapsulation/common.schema";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import type { Context, UserObj } from "@hodor/core/types/app";
-import { getStorageByConfigKey } from "../../oss/file/service.js";
-import { publishDeviceManagementCommand } from "../../mqtt/service.js";
+import { bodyAdapter, bodyUserContextAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import { listReqBase } from '@hodor/core/middleware/encapsulation/common.schema';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import type { Context, UserObj } from '@hodor/core/types/app';
+import { getStorageByConfigKey } from '../../oss/file/service.js';
+import { publishDeviceManagementCommand } from '../../mqtt/service.js';
 import {
   CLIENT_DEPLOYMENT_ACTIVATION_MODES,
   CLIENT_ENVIRONMENT_NAMES,
   type ClientDeploymentActivationMode,
   type ClientEnvironmentName,
   type DeviceDeploymentCommand,
-} from "./domain/deployment.js";
+} from './domain/deployment.js';
 import {
   ClientDeploymentVO,
   type MobileClientDeployment,
   type MobileClientRelease,
-} from "./model.js";
-import {
-  clientDeploymentRepository,
-  type EnvironmentRevisionView,
-} from "./repository.js";
-import { environmentNameSchema } from "./environment-service.js";
-import { releaseVersionSchema } from "./release-service.js";
-import {
-  MOBILE_CLIENT_RELEASE_STORAGE_CONFIG_KEY,
-  invalid,
-} from "./storage-validation.js";
+} from './model.js';
+import { clientDeploymentRepository, type EnvironmentRevisionView } from './repository.js';
+import { environmentNameSchema } from './environment-service.js';
+import { releaseVersionSchema } from './release-service.js';
+import { MOBILE_CLIENT_RELEASE_STORAGE_CONFIG_KEY, invalid } from './storage-validation.js';
 
 const deploymentIdSchema = {
-  type: "string",
+  type: 'string',
   minLength: 36,
   maxLength: 36,
 } as const satisfies JSONSchema;
@@ -75,28 +66,24 @@ function deploymentView(row: MobileClientDeployment) {
 
 /** 从设备上报中读取当前健康组合；非法或不完整字段按未知处理。 */
 export function parseReportedDeployment(
-  reportedExtraJson: string | null
+  reportedExtraJson: string | null,
 ): ClientDeploymentCombination {
   try {
-    const root = JSON.parse(reportedExtraJson || "{}") as {
+    const root = JSON.parse(reportedExtraJson || '{}') as {
       deployment?: Record<string, unknown>;
     };
     const value = root.deployment || {};
     const environment = CLIENT_ENVIRONMENT_NAMES.includes(
-      value.environment as ClientEnvironmentName
+      value.environment as ClientEnvironmentName,
     )
       ? (value.environment as ClientEnvironmentName)
       : null;
     return {
-      releaseVersion:
-        typeof value.releaseVersion === "string" ? value.releaseVersion : null,
-      releaseDigest:
-        typeof value.releaseDigest === "string" ? value.releaseDigest : null,
+      releaseVersion: typeof value.releaseVersion === 'string' ? value.releaseVersion : null,
+      releaseDigest: typeof value.releaseDigest === 'string' ? value.releaseDigest : null,
       environment,
       environmentRevision:
-        typeof value.environmentRevision === "number"
-          ? value.environmentRevision
-          : null,
+        typeof value.environmentRevision === 'number' ? value.environmentRevision : null,
     };
   } catch {
     return {
@@ -116,7 +103,7 @@ export function isSameDeploymentCombination(
     releaseDigest: string;
     environment: ClientEnvironmentName;
     environmentRevision: number;
-  }
+  },
 ): boolean {
   return (
     current.releaseVersion === target.releaseVersion &&
@@ -137,28 +124,21 @@ async function createDeployment(
     previous: ClientDeploymentCombination;
   },
   user: UserObj,
-  context: Context
+  context: Context,
 ): Promise<MobileClientDeployment> {
   const now = Date.now();
   const deploymentId = crypto.randomUUID();
   const commandExpiresAt = now + 60 * 60 * 1000;
   const storage = await getStorageByConfigKey(
     context.env,
-    MOBILE_CLIENT_RELEASE_STORAGE_CONFIG_KEY
+    MOBILE_CLIENT_RELEASE_STORAGE_CONFIG_KEY,
   );
-  if (
-    await clientDeploymentRepository.getActiveDeploymentByClientId(
-      input.clientId
-    )
-  ) {
-    invalid("目标设备已有未终结部署");
+  if (await clientDeploymentRepository.getActiveDeploymentByClientId(input.clientId)) {
+    invalid('目标设备已有未终结部署');
   }
-  const artifactUrl = await storage.getPresignedGetUrl(
-    input.release.artifactKey,
-    {
-      expiresIn: 3600,
-    }
-  );
+  const artifactUrl = await storage.getPresignedGetUrl(input.release.artifactKey, {
+    expiresIn: 3600,
+  });
   const deployment = await clientDeploymentRepository.addDeployment({
     deploymentId,
     clientId: input.clientId,
@@ -171,7 +151,7 @@ async function createDeployment(
     environmentRevision: input.environment.revision.revision,
     activationMode: input.activationMode,
     drainTimeoutMs: input.drainTimeoutMs,
-    phase: "PENDING",
+    phase: 'PENDING',
     previousReleaseVersion: input.previous.releaseVersion,
     previousReleaseDigest: input.previous.releaseDigest,
     previousEnvironment: input.previous.environment,
@@ -211,45 +191,40 @@ async function createDeployment(
       actor: { userId: user.userId, username: user.username },
       sessionId: deploymentId,
       clientId: input.clientId,
-      commandType: "CLIENT_DEPLOYMENT_APPLY",
+      commandType: 'CLIENT_DEPLOYMENT_APPLY',
     });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "MQTT publish failed";
-    await clientDeploymentRepository.failDeployment(
-      deployment.id,
-      "MQTT_PUBLISH_FAILED",
-      message
-    );
+    const message = error instanceof Error ? error.message : 'MQTT publish failed';
+    await clientDeploymentRepository.failDeployment(deployment.id, 'MQTT_PUBLISH_FAILED', message);
     throw error;
   }
   return deployment;
 }
 
 const deploymentApplyReq = {
-  type: "object",
+  type: 'object',
   properties: {
-    clientId: { type: "string", minLength: 1, maxLength: 100 },
+    clientId: { type: 'string', minLength: 1, maxLength: 100 },
     releaseVersion: releaseVersionSchema,
     environment: environmentNameSchema,
     activationMode: {
-      type: "string",
+      type: 'string',
       enum: [...CLIENT_DEPLOYMENT_ACTIVATION_MODES],
-      default: "GRACEFUL",
+      default: 'GRACEFUL',
     },
     drainTimeoutMs: {
-      type: "integer",
+      type: 'integer',
       minimum: 1000,
       maximum: 1800000,
       default: 900000,
     },
-    forceConfirmed: { type: "boolean", default: false },
+    forceConfirmed: { type: 'boolean', default: false },
   },
-  required: ["clientId", "releaseVersion", "environment"],
+  required: ['clientId', 'releaseVersion', 'environment'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const deploymentRes = {
-  type: "object",
+  type: 'object',
   properties: ClientDeploymentVO,
   required: Object.keys(ClientDeploymentVO),
   additionalProperties: false,
@@ -258,29 +233,25 @@ const deploymentApplyApi = {
   req: deploymentApplyReq,
   res: deploymentRes,
   pathInfo: {
-    path: "/apply",
-    method: "post",
-    summary: "异步部署客户端版本和环境",
+    path: '/apply',
+    method: 'post',
+    summary: '异步部署客户端版本和环境',
   },
   adapter: bodyUserContextAdapter,
   service: async (
     params: FromSchema<typeof deploymentApplyReq>,
     user: UserObj,
-    context: Context
+    context: Context,
   ) => {
     const device = await clientDeploymentRepository.getDevice(params.clientId);
-    if (!device?.isEnabled) invalid("目标设备不存在或已停用");
-    const release = await clientDeploymentRepository.getReleaseByVersion(
-      params.releaseVersion
-    );
-    if (!release || release.status !== "PUBLISHED")
-      invalid("目标版本不存在或已撤销");
+    if (!device?.isEnabled) invalid('目标设备不存在或已停用');
+    const release = await clientDeploymentRepository.getReleaseByVersion(params.releaseVersion);
+    if (!release || release.status !== 'PUBLISHED') invalid('目标版本不存在或已撤销');
     await clientDeploymentRepository.ensureEnvironments();
-    const environment =
-      await clientDeploymentRepository.getActiveEnvironmentRevision(
-        params.environment as ClientEnvironmentName
-      );
-    if (!environment?.environment.isEnabled) invalid("目标环境不存在或已停用");
+    const environment = await clientDeploymentRepository.getActiveEnvironmentRevision(
+      params.environment as ClientEnvironmentName,
+    );
+    if (!environment?.environment.isEnabled) invalid('目标环境不存在或已停用');
     const current = parseReportedDeployment(device.reportedExtraJson);
     if (
       isSameDeploymentCombination(current, {
@@ -290,12 +261,11 @@ const deploymentApplyApi = {
         environmentRevision: environment.revision.revision,
       })
     ) {
-      invalid("设备已运行目标版本和环境修订");
+      invalid('设备已运行目标版本和环境修订');
     }
-    const activationMode = (params.activationMode ||
-      "GRACEFUL") as ClientDeploymentActivationMode;
-    if (activationMode === "FORCE" && params.forceConfirmed !== true) {
-      invalid("强制切换必须二次确认");
+    const activationMode = (params.activationMode || 'GRACEFUL') as ClientDeploymentActivationMode;
+    if (activationMode === 'FORCE' && params.forceConfirmed !== true) {
+      invalid('强制切换必须二次确认');
     }
     return deploymentView(
       await createDeployment(
@@ -308,96 +278,87 @@ const deploymentApplyApi = {
           previous: current,
         },
         user,
-        context
-      )
+        context,
+      ),
     );
   },
-  permission: { action: "dispatch" },
+  permission: { action: 'dispatch' },
 } satisfies API;
 
 const deploymentGetReq = {
-  type: "object",
+  type: 'object',
   properties: { deploymentId: deploymentIdSchema },
-  required: ["deploymentId"],
+  required: ['deploymentId'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const deploymentGetApi = {
   req: deploymentGetReq,
   res: deploymentRes,
-  pathInfo: { path: "/get", method: "post", summary: "查询客户端部署状态" },
+  pathInfo: { path: '/get', method: 'post', summary: '查询客户端部署状态' },
   adapter: bodyAdapter,
   service: async (params: FromSchema<typeof deploymentGetReq>) => {
-    const deployment = await clientDeploymentRepository.getDeployment(
-      params.deploymentId
-    );
-    if (!deployment) invalid("部署记录不存在");
+    const deployment = await clientDeploymentRepository.getDeployment(params.deploymentId);
+    if (!deployment) invalid('部署记录不存在');
     return deploymentView(deployment);
   },
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 const deploymentListReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...listReqBase,
-    clientId: { type: "string", maxLength: 100 },
+    clientId: { type: 'string', maxLength: 100 },
   },
-  required: ["pageNo", "pageSize"],
+  required: ['pageNo', 'pageSize'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const deploymentListApi = {
   req: deploymentListReq,
   res: {
-    type: "object",
+    type: 'object',
     properties: {
-      total: { type: "integer" },
-      totalPage: { type: "integer" },
-      currentPage: { type: "integer" },
-      pageNo: { type: "integer" },
-      pageSize: { type: "integer" },
-      list: { type: "array", items: deploymentRes },
+      total: { type: 'integer' },
+      totalPage: { type: 'integer' },
+      currentPage: { type: 'integer' },
+      pageNo: { type: 'integer' },
+      pageSize: { type: 'integer' },
+      list: { type: 'array', items: deploymentRes },
     },
-    required: [
-      "total",
-      "totalPage",
-      "currentPage",
-      "pageNo",
-      "pageSize",
-      "list",
-    ],
+    required: ['total', 'totalPage', 'currentPage', 'pageNo', 'pageSize', 'list'],
     additionalProperties: false,
   } as const satisfies JSONSchema,
   pathInfo: {
-    path: "/list",
-    method: "post",
-    summary: "分页查询客户端部署历史",
+    path: '/list',
+    method: 'post',
+    summary: '分页查询客户端部署历史',
   },
   adapter: bodyAdapter,
   service: async (params: FromSchema<typeof deploymentListReq>) => {
     const result = await clientDeploymentRepository.listDeployments(params);
     return { ...result, list: result.list.map(deploymentView) };
   },
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 const deploymentRollbackApi = {
   req: {
-    type: "object",
+    type: 'object',
     properties: {
       deploymentId: deploymentIdSchema,
       activationMode: {
-        type: "string",
+        type: 'string',
         enum: [...CLIENT_DEPLOYMENT_ACTIVATION_MODES],
-        default: "GRACEFUL",
+        default: 'GRACEFUL',
       },
-      forceConfirmed: { type: "boolean", default: false },
+      forceConfirmed: { type: 'boolean', default: false },
     },
-    required: ["deploymentId"],
+    required: ['deploymentId'],
     additionalProperties: false,
   } as const satisfies JSONSchema,
   res: deploymentRes,
   pathInfo: {
-    path: "/rollback",
-    method: "post",
-    summary: "回滚到部署前健康组合",
+    path: '/rollback',
+    method: 'post',
+    summary: '回滚到部署前健康组合',
   },
   adapter: bodyUserContextAdapter,
   service: async (
@@ -407,40 +368,37 @@ const deploymentRollbackApi = {
       forceConfirmed?: boolean;
     },
     user: UserObj,
-    context: Context
+    context: Context,
   ) => {
-    const source = await clientDeploymentRepository.getDeployment(
-      params.deploymentId
-    );
+    const source = await clientDeploymentRepository.getDeployment(params.deploymentId);
     if (
       !source ||
       !source.previousReleaseVersion ||
       !source.previousEnvironment ||
       !source.previousEnvironmentRevision
     ) {
-      invalid("部署记录没有可回滚的健康组合");
+      invalid('部署记录没有可回滚的健康组合');
     }
     const release = await clientDeploymentRepository.getReleaseByVersion(
-      source.previousReleaseVersion
+      source.previousReleaseVersion,
     );
-    if (!release) invalid("回滚制品记录不存在");
+    if (!release) invalid('回滚制品记录不存在');
     const environmentRow = await clientDeploymentRepository.getEnvironment(
-      source.previousEnvironment
+      source.previousEnvironment,
     );
     const environment = environmentRow
       ? await clientDeploymentRepository.getEnvironmentRevision(
           environmentRow.id,
-          source.previousEnvironmentRevision
+          source.previousEnvironmentRevision,
         )
       : undefined;
-    if (!environment) invalid("回滚环境修订不存在");
-    const activationMode = (params.activationMode ||
-      "GRACEFUL") as ClientDeploymentActivationMode;
-    if (activationMode === "FORCE" && params.forceConfirmed !== true) {
-      invalid("强制回滚必须二次确认");
+    if (!environment) invalid('回滚环境修订不存在');
+    const activationMode = (params.activationMode || 'GRACEFUL') as ClientDeploymentActivationMode;
+    if (activationMode === 'FORCE' && params.forceConfirmed !== true) {
+      invalid('强制回滚必须二次确认');
     }
     const device = await clientDeploymentRepository.getDevice(source.clientId);
-    if (!device?.isEnabled) invalid("目标设备不存在或已停用");
+    if (!device?.isEnabled) invalid('目标设备不存在或已停用');
     const current = parseReportedDeployment(device.reportedExtraJson);
     if (
       isSameDeploymentCombination(current, {
@@ -450,7 +408,7 @@ const deploymentRollbackApi = {
         environmentRevision: environment.revision.revision,
       })
     ) {
-      invalid("设备已运行回滚目标版本和环境修订");
+      invalid('设备已运行回滚目标版本和环境修订');
     }
     return deploymentView(
       await createDeployment(
@@ -463,11 +421,11 @@ const deploymentRollbackApi = {
           previous: current,
         },
         user,
-        context
-      )
+        context,
+      ),
     );
   },
-  permission: { action: "dispatch" },
+  permission: { action: 'dispatch' },
 } satisfies API;
 
 export const clientDeploymentService = {

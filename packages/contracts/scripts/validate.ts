@@ -297,11 +297,15 @@ async function main(): Promise<void> {
   }
 
   if (errors.length > 0) {
-    console.error(`❌ Contract validation failed (${errors.length} issue(s)):\n  ${errors.join('\n  ')}`);
+    console.error(
+      `❌ Contract validation failed (${errors.length} issue(s)):\n  ${errors.join('\n  ')}`,
+    );
     process.exit(1);
   }
 
-  console.log(`✅ Validated ${jsonFiles.length} contract(s): schema, permissions, OpenAPI, and zh-CN/en-US i18n all OK.`);
+  console.log(
+    `✅ Validated ${jsonFiles.length} contract(s): schema, permissions, OpenAPI, and zh-CN/en-US i18n all OK.`,
+  );
 }
 
 await main();

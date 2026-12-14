@@ -53,3 +53,7 @@ Read `.agents/AGENTS.md` and the referenced global, workflow, backend and fronte
 ## 运行版本
 
 开发机、CI 与容器使用根 .nvmrc 的 Node.js LTS 和根 package.json 的精确 packageManager 版本。跟踪最新 LTS 与 pnpm 稳定版，升级通过独立 PR 验证冻结安装、原生依赖和 Docker 镜像摘要。保留 v9 锁文件及已审核的构建白名单。
+
+## 格式化
+
+打开仓库根目录，使用推荐的 Prettier 和 ESLint 扩展。首次安装运行 pnpm hooks:install 启用本仓库钩子。保存格式化当前文件，提交前仅格式化暂存内容并检查国际化。CI 只读校验。通过 pnpm cr:review 手动审查。仅在授权的终端显式设置 ONE_GATE_AUTO_REVIEW=1、AI_BASE_URL 和 AI_KEY 后，提交才会触发外部审查。

@@ -1,9 +1,6 @@
-export {
-  departmentRecycleBinAdapter,
-  purgeExpiredDepartments,
-} from "./recycle-bin";
+export { departmentRecycleBinAdapter, purgeExpiredDepartments } from './recycle-bin';
 export {
   listDeletedDepartments,
   restoreDeletedDepartment,
   purgeDeletedDepartment,
-} from "./service";
+} from './service';

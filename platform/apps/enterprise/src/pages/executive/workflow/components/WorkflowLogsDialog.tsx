@@ -244,9 +244,7 @@ export function WorkflowLogsDialog({
                         </Box>
                       ));
                     } catch {
-                      return (
-                        <Typography color="error">{t('workflow.parseLogsFailed')}</Typography>
-                      );
+                      return <Typography color="error">{t('workflow.parseLogsFailed')}</Typography>;
                     }
                   })()}
                 </Box>

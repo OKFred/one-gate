@@ -1,25 +1,19 @@
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import { adminBaseSysConfigBackendSchemas } from "@hodor/contracts/resources";
-import type { UserObj } from "@hodor/core/types/app";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { bodyAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import {
-  buildPagedListResult,
-  createCrudApis,
-} from "@hodor/core/middleware/encapsulation/crud";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import {
-  isPostgresBackend,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import { registry, type IAdminServices } from "../../common/registry";
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import { adminBaseSysConfigBackendSchemas } from '@hodor/contracts/resources';
+import type { UserObj } from '@hodor/core/types/app';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { bodyAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import { isPostgresBackend, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { registry, type IAdminServices } from '../../common/registry';
 import {
   NamespacesResKeys,
   NamespacesResVO,
   type BaseSysConfigInsertPOLike,
   type IDomainConfigProvider,
-} from "./model";
-import * as baseSysConfigRepository from "./repository";
+} from './model';
+import * as baseSysConfigRepository from './repository';
 
 const S = adminBaseSysConfigBackendSchemas;
 
@@ -47,14 +41,13 @@ export async function getMergedConfig(namespace: string) {
     throw new Error(`Provider for namespace ${namespace} not found`);
   }
   const defaultValues = provider.getDefaultValues();
-  const dbConfig =
-    await baseSysConfigRepository.findPrimaryByNamespace(namespace);
+  const dbConfig = await baseSysConfigRepository.findPrimaryByNamespace(namespace);
 
   if (dbConfig) {
     let parsedValue: Record<string, unknown> = {};
     try {
       parsedValue = (
-        typeof dbConfig.configValue === "string"
+        typeof dbConfig.configValue === 'string'
           ? JSON.parse(dbConfig.configValue)
           : dbConfig.configValue
       ) as Record<string, unknown>;
@@ -68,22 +61,19 @@ export async function getMergedConfig(namespace: string) {
 
 /** 按命名空间和配置键精确读取单条配置，不回退到主配置。 */
 export async function getConfigByKey(namespace: string, configKey: string) {
-  const row = await baseSysConfigRepository.findByNamespaceAndKey(
-    namespace,
-    configKey
-  );
+  const row = await baseSysConfigRepository.findByNamespaceAndKey(namespace, configKey);
   if (!row) return null;
   return {
     ...row,
     configValue:
-      typeof row.configValue === "string"
+      typeof row.configValue === 'string'
         ? (JSON.parse(row.configValue) as unknown)
         : row.configValue,
   };
 }
 
 async function onList(params: FromSchema<typeof S.listReq>) {
-  const { orderBy = "id", descend = true, pageNo = 1, pageSize = 10 } = params;
+  const { orderBy = 'id', descend = true, pageNo = 1, pageSize = 10 } = params;
   const finalPageSize = pageSize > 1000 ? 1000 : pageSize;
 
   const { total, list } = await baseSysConfigRepository.findPage({
@@ -96,7 +86,7 @@ async function onList(params: FromSchema<typeof S.listReq>) {
 
   const mappedList = list.map((item) => ({
     ...item,
-    configValue: (typeof item.configValue === "string"
+    configValue: (typeof item.configValue === 'string'
       ? JSON.parse(item.configValue)
       : item.configValue) as Record<string, unknown>,
   }));
@@ -106,7 +96,7 @@ async function onList(params: FromSchema<typeof S.listReq>) {
 
 async function addConfiguration(
   obj: FromSchema<typeof S.addReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<number | null> {
   const { userId: creatorId } = userObj;
 
@@ -117,9 +107,7 @@ async function addConfiguration(
   const insertedId = await baseSysConfigRepository.onInsert({
     ...obj,
     configValue:
-      typeof obj.configValue === "string"
-        ? obj.configValue
-        : JSON.stringify(obj.configValue),
+      typeof obj.configValue === 'string' ? obj.configValue : JSON.stringify(obj.configValue),
     creatorId,
   });
   if (isPostgresBackend()) preventEmpty(insertedId);
@@ -127,19 +115,14 @@ async function addConfiguration(
   return insertedId;
 }
 
-export function onAdd(
-  obj: FromSchema<typeof S.addReq>,
-  userObj: UserObj
-): Promise<number | null> {
+export function onAdd(obj: FromSchema<typeof S.addReq>, userObj: UserObj): Promise<number | null> {
   const operation = () => addConfiguration(obj, userObj);
-  return isPostgresBackend()
-    ? withPostgresTransaction(operation, { write: true })
-    : operation();
+  return isPostgresBackend() ? withPostgresTransaction(operation, { write: true }) : operation();
 }
 
 async function updateConfiguration(
   params: FromSchema<typeof S.updateReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<number | null> {
   const { userId: updaterId } = userObj;
   const { id, ...rest } = params;
@@ -159,9 +142,7 @@ async function updateConfiguration(
 
   if (rest.configValue !== undefined) {
     updateData.configValue =
-      typeof rest.configValue === "string"
-        ? rest.configValue
-        : JSON.stringify(rest.configValue);
+      typeof rest.configValue === 'string' ? rest.configValue : JSON.stringify(rest.configValue);
   }
 
   const updateRow = await baseSysConfigRepository.onUpdate(id, updateData);
@@ -171,12 +152,10 @@ async function updateConfiguration(
 
 export function onUpdate(
   params: FromSchema<typeof S.updateReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<number | null> {
   const operation = () => updateConfiguration(params, userObj);
-  return isPostgresBackend()
-    ? withPostgresTransaction(operation, { write: true })
-    : operation();
+  return isPostgresBackend() ? withPostgresTransaction(operation, { write: true }) : operation();
 }
 
 async function onDetail(params: FromSchema<typeof S.getReq>) {
@@ -184,7 +163,7 @@ async function onDetail(params: FromSchema<typeof S.getReq>) {
   preventEmpty(row);
   return {
     ...row,
-    configValue: (typeof row.configValue === "string"
+    configValue: (typeof row.configValue === 'string'
       ? JSON.parse(row.configValue)
       : row.configValue) as Record<string, unknown>,
   };
@@ -193,10 +172,10 @@ async function onDetail(params: FromSchema<typeof S.getReq>) {
 const detailApi = {
   req: S.getReq,
   res: S.getRes,
-  pathInfo: { path: "/detail", method: "post", summary: "获取配置详情" },
+  pathInfo: { path: '/detail', method: 'post', summary: '获取配置详情' },
   adapter: bodyAdapter,
   service: onDetail,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 async function onDelete(obj: FromSchema<typeof S.deleteReq>) {
@@ -206,9 +185,9 @@ async function onDelete(obj: FromSchema<typeof S.deleteReq>) {
 }
 
 const schemaReq = {
-  type: "object",
-  properties: { namespace: { type: "string", description: "命名空间" } },
-  required: ["namespace"],
+  type: 'object',
+  properties: { namespace: { type: 'string', description: '命名空间' } },
+  required: ['namespace'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
@@ -226,36 +205,36 @@ async function onSchema(params: FromSchema<typeof schemaReq>) {
 const schemaApi = {
   req: schemaReq,
   res: {
-    type: "object",
+    type: 'object',
     properties: {
-      schema: { type: "object", additionalProperties: true },
-      defaultValues: { type: "object", additionalProperties: true },
+      schema: { type: 'object', additionalProperties: true },
+      defaultValues: { type: 'object', additionalProperties: true },
     },
-    required: ["schema", "defaultValues"],
+    required: ['schema', 'defaultValues'],
   },
-  pathInfo: { path: "/schema", method: "post", summary: "获取领域配置Schema" },
+  pathInfo: { path: '/schema', method: 'post', summary: '获取领域配置Schema' },
   adapter: bodyAdapter,
   service: onSchema,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 const namespacesApi = {
   req: {
-    type: "object",
+    type: 'object',
     additionalProperties: false,
   } as const satisfies JSONSchema,
   res: {
-    type: "array",
+    type: 'array',
     items: {
-      type: "object",
+      type: 'object',
       properties: { ...NamespacesResVO },
       required: [...NamespacesResKeys],
     },
   } as const satisfies JSONSchema,
   pathInfo: {
-    path: "/namespaces",
-    method: "post",
-    summary: "获取已注册配置的命名空间",
+    path: '/namespaces',
+    method: 'post',
+    summary: '获取已注册配置的命名空间',
   },
   adapter: bodyAdapter,
   service: async () => {
@@ -264,8 +243,8 @@ const namespacesApi = {
       const domainService = registry[key as keyof IAdminServices];
       if (
         domainService &&
-        typeof domainService === "object" &&
-        "configProvider" in domainService &&
+        typeof domainService === 'object' &&
+        'configProvider' in domainService &&
         domainService.configProvider
       ) {
         namespaces.push({ namespace: key });
@@ -273,7 +252,7 @@ const namespacesApi = {
     }
     return namespaces;
   },
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 export const utils = {
@@ -288,10 +267,10 @@ export const utils = {
 };
 
 export default createCrudApis(S, {
-  list: { handler: onList, summary: "分页获取系统配置" },
-  add: { handler: onAdd, summary: "添加配置" },
-  update: { handler: onUpdate, summary: "更新配置" },
-  delete: { handler: onDelete, summary: "删除配置" },
+  list: { handler: onList, summary: '分页获取系统配置' },
+  add: { handler: onAdd, summary: '添加配置' },
+  update: { handler: onUpdate, summary: '更新配置' },
+  delete: { handler: onDelete, summary: '删除配置' },
   extra: {
     detail: detailApi,
     schema: schemaApi,

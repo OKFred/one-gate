@@ -1,18 +1,12 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { mailTemplateTable } from "./schema.pg";
-import { type MailTemplatePOLike } from "./model";
-import { eq, and, or, like, asc, desc, count, type SQL } from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { mailTemplateTable } from './schema.pg';
+import { type MailTemplatePOLike } from './model';
+import { eq, and, or, like, asc, desc, count, type SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
-function buildWhereCondition(condition?: {
-  keyword?: string;
-  isEnabled?: boolean;
-}) {
+function buildWhereCondition(condition?: { keyword?: string; isEnabled?: boolean }) {
   const { keyword, isEnabled } = condition || {};
   const conditions: SQL<unknown>[] = [];
   if (hasValue(keyword)) {
@@ -20,8 +14,8 @@ function buildWhereCondition(condition?: {
       or(
         like(mailTemplateTable.name, `%${keyword}%`),
         like(mailTemplateTable.title, `%${keyword}%`),
-        like(mailTemplateTable.category, `%${keyword}%`)
-      ) as SQL<unknown>
+        like(mailTemplateTable.category, `%${keyword}%`),
+      ) as SQL<unknown>,
     );
   }
   if (isEnabled !== undefined) {
@@ -43,7 +37,7 @@ export async function findPageAll(params: {
   return withPostgresTransaction(async () => {
     const db = getPostgresDb();
 
-    const { orderBy = "id", descend = true } = params;
+    const { orderBy = 'id', descend = true } = params;
     const orderField = mailTemplateTable[orderBy] || mailTemplateTable.id;
     const maxLimit = 10000;
     const rows = await db
@@ -78,13 +72,13 @@ export async function findPage(params: {
   return withPostgresTransaction(async () => {
     const db = getPostgresDb();
 
-    const { pageNo, pageSize, orderBy = "id", descend = true } = params;
+    const { pageNo, pageSize, orderBy = 'id', descend = true } = params;
     const offset = (pageNo - 1) * pageSize;
     const orderField = mailTemplateTable[orderBy] || mailTemplateTable.id;
     const where = buildWhereCondition(params);
 
     const countResult = await db
-      .select({ total: count(mailTemplateTable.id).as("total") })
+      .select({ total: count(mailTemplateTable.id).as('total') })
       .from(mailTemplateTable)
       .where(where);
     const total = countResult[0]?.total || 0;
@@ -131,9 +125,7 @@ export async function findByName(name: string) {
   }, {});
 }
 
-export async function onInsert(
-  data: InferInsertModel<typeof mailTemplateTable>
-) {
+export async function onInsert(data: InferInsertModel<typeof mailTemplateTable>) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -144,13 +136,13 @@ export async function onInsert(
         .returning({ id: mailTemplateTable.id });
       return result[0]?.id;
     },
-    { write: true }
+    { write: true },
   );
 }
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof mailTemplateTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof mailTemplateTable>, 'id'>>,
 ) {
   return withPostgresTransaction(
     async () => {
@@ -163,7 +155,7 @@ export async function onUpdate(
         .returning({ id: mailTemplateTable.id });
       return result[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -178,6 +170,6 @@ export async function onDelete(id: number) {
         .returning({ id: mailTemplateTable.id });
       return result[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }

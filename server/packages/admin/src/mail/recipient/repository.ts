@@ -1,13 +1,11 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import db from "@hodor/core/db/index";
-import { mailRecipientTable, type MailRecipientPOLike } from "./model";
-import { eq, asc, desc, count, and, like, type SQL } from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import db from '@hodor/core/db/index';
+import { mailRecipientTable, type MailRecipientPOLike } from './model';
+import { eq, asc, desc, count, and, like, type SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
 
-export async function insertRecipient(
-  data: InferInsertModel<typeof mailRecipientTable>
-) {
+export async function insertRecipient(data: InferInsertModel<typeof mailRecipientTable>) {
   if (isPostgresBackend()) return postgresRepository.insertRecipient(data);
 
   const result = await db
@@ -19,7 +17,7 @@ export async function insertRecipient(
 
 export async function updateRecipient(
   id: number,
-  data: Partial<InferInsertModel<typeof mailRecipientTable>>
+  data: Partial<InferInsertModel<typeof mailRecipientTable>>,
 ) {
   if (isPostgresBackend()) return postgresRepository.updateRecipient(id, data);
 
@@ -57,7 +55,7 @@ export async function findRecipientById(id: number) {
 
 function buildWhereCondition(params: {
   keyword?: string;
-  scope?: "sys" | "biz" | "user";
+  scope?: 'sys' | 'biz' | 'user';
   tenantId?: number;
   userId?: number;
   remoteLoginWarn?: boolean;
@@ -74,9 +72,7 @@ function buildWhereCondition(params: {
     conditions.push(eq(mailRecipientTable.userId, params.userId));
   }
   if (params.remoteLoginWarn !== undefined) {
-    conditions.push(
-      eq(mailRecipientTable.remoteLoginWarn, params.remoteLoginWarn)
-    );
+    conditions.push(eq(mailRecipientTable.remoteLoginWarn, params.remoteLoginWarn));
   }
   if (params.marketingEdm !== undefined) {
     conditions.push(eq(mailRecipientTable.marketingEdm, params.marketingEdm));
@@ -98,7 +94,7 @@ export async function findRecipientPage(params: {
   orderBy?: keyof MailRecipientPOLike;
   descend?: boolean;
   keyword?: string;
-  scope?: "sys" | "biz" | "user";
+  scope?: 'sys' | 'biz' | 'user';
   tenantId?: number;
   userId?: number;
   remoteLoginWarn?: boolean;
@@ -106,13 +102,13 @@ export async function findRecipientPage(params: {
 }) {
   if (isPostgresBackend()) return postgresRepository.findRecipientPage(params);
 
-  const { pageNo, pageSize, orderBy = "id", descend = true } = params;
+  const { pageNo, pageSize, orderBy = 'id', descend = true } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField = mailRecipientTable[orderBy] || mailRecipientTable.id;
   const where = buildWhereCondition(params);
 
   const countResult = await db
-    .select({ total: count(mailRecipientTable.id).as("total") })
+    .select({ total: count(mailRecipientTable.id).as('total') })
     .from(mailRecipientTable)
     .where(where);
 
@@ -130,18 +126,12 @@ export async function findRecipientPage(params: {
 }
 
 export async function findUserRecipientPreference(userId: number) {
-  if (isPostgresBackend())
-    return postgresRepository.findUserRecipientPreference(userId);
+  if (isPostgresBackend()) return postgresRepository.findUserRecipientPreference(userId);
 
   const rows = await db
     .select()
     .from(mailRecipientTable)
-    .where(
-      and(
-        eq(mailRecipientTable.userId, userId),
-        eq(mailRecipientTable.scope, "user")
-      )
-    )
+    .where(and(eq(mailRecipientTable.userId, userId), eq(mailRecipientTable.scope, 'user')))
     .limit(1);
   return rows[0] || null;
 }
@@ -152,7 +142,7 @@ export async function upsertUserRecipientPreference(
   preference: {
     remoteLoginWarn?: boolean;
     marketingEdm?: boolean;
-  }
+  },
 ) {
   const existing = await findUserRecipientPreference(userId);
   if (existing) {
@@ -162,7 +152,7 @@ export async function upsertUserRecipientPreference(
     return await insertRecipient({
       userId,
       email: userEmail,
-      scope: "user",
+      scope: 'user',
       remoteLoginWarn: preference.remoteLoginWarn ?? true,
       marketingEdm: preference.marketingEdm ?? true,
       creatorId: userId,

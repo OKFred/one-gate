@@ -1,5 +1,5 @@
-import { DeviceTaskApplicationError } from "../async-task/application/error.js";
-import type { LegacyDeviceTaskResult } from "../async-task/facade.js";
+import { DeviceTaskApplicationError } from '../async-task/application/error.js';
+import type { LegacyDeviceTaskResult } from '../async-task/facade.js';
 
 interface LegacyCallbackTaskTarget {
   clientId: string;
@@ -17,7 +17,7 @@ export interface LegacyDeviceAppCallbackDependencies {
   getDeviceTask(taskId: string): Promise<LegacyCallbackTaskTarget | undefined>;
   verifyDeviceReportToken(clientId: string, token: string): Promise<void>;
   completeLegacyDeviceTask(
-    result: LegacyDeviceTaskResult
+    result: LegacyDeviceTaskResult,
   ): Promise<LegacyDeviceAppCallbackCompletion>;
 }
 
@@ -28,10 +28,10 @@ export interface LegacyDeviceAppCallbackDependencies {
 export async function completeAuthenticatedLegacyDeviceAppCallback(
   result: LegacyDeviceTaskResult,
   token: string,
-  dependencies: LegacyDeviceAppCallbackDependencies
+  dependencies: LegacyDeviceAppCallbackDependencies,
 ): Promise<LegacyDeviceAppCallbackCompletion> {
   const task = await dependencies.getDeviceTask(result.taskId);
-  if (!task) throw new DeviceTaskApplicationError("Task not found");
+  if (!task) throw new DeviceTaskApplicationError('Task not found');
 
   await dependencies.verifyDeviceReportToken(task.clientId, token);
   return dependencies.completeLegacyDeviceTask(result);

@@ -1,12 +1,9 @@
-import type { FromSchema } from "json-schema-to-ts";
-import { adminI18nLanguageBackendSchemas } from "@hodor/contracts/resources";
-import type { UserObj } from "@hodor/core/types/app";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import {
-  buildPagedListResult,
-  createCrudApis,
-} from "@hodor/core/middleware/encapsulation/crud";
-import * as languageRepository from "./repository";
+import type { FromSchema } from 'json-schema-to-ts';
+import { adminI18nLanguageBackendSchemas } from '@hodor/contracts/resources';
+import type { UserObj } from '@hodor/core/types/app';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import * as languageRepository from './repository';
 
 const S = adminI18nLanguageBackendSchemas;
 
@@ -15,12 +12,7 @@ async function onListAll(params: FromSchema<typeof S.listAllReq>) {
 }
 
 async function onList(params: FromSchema<typeof S.listReq>) {
-  const {
-    orderBy = "sortOrder",
-    descend = false,
-    pageNo = 1,
-    pageSize = 10,
-  } = params;
+  const { orderBy = 'sortOrder', descend = false, pageNo = 1, pageSize = 10 } = params;
   const maxPageSize = 1000;
   const finalPageSize = pageSize > maxPageSize ? maxPageSize : pageSize;
 
@@ -36,10 +28,7 @@ async function onList(params: FromSchema<typeof S.listReq>) {
   return buildPagedListResult(list, total, pageNo, finalPageSize);
 }
 
-async function onAdd(
-  params: FromSchema<typeof S.addReq>,
-  userObj: Pick<UserObj, "userId">
-) {
+async function onAdd(params: FromSchema<typeof S.addReq>, userObj: Pick<UserObj, 'userId'>) {
   return await languageRepository.onInsert({
     ...params,
     creatorId: userObj.userId,
@@ -52,10 +41,7 @@ async function onGet(params: FromSchema<typeof S.getReq>) {
   return row;
 }
 
-async function onUpdate(
-  params: FromSchema<typeof S.updateReq>,
-  userObj: UserObj
-) {
+async function onUpdate(params: FromSchema<typeof S.updateReq>, userObj: UserObj) {
   const { id, ...rest } = params;
   await onGet({ id });
 
@@ -99,11 +85,11 @@ export default createCrudApis(S, {
   listAll: {
     handler: onListAll,
     permission: false,
-    summary: "获取所有语言（不分页）",
+    summary: '获取所有语言（不分页）',
   },
-  list: { handler: onList, summary: "获取语言列表" },
-  add: { handler: onAdd, summary: "添加语言" },
-  update: { handler: onUpdate, summary: "更新语言" },
-  delete: { handler: onDelete, summary: "删除语言" },
-  get: { handler: onGet, summary: "获取语言详情" },
+  list: { handler: onList, summary: '获取语言列表' },
+  add: { handler: onAdd, summary: '添加语言' },
+  update: { handler: onUpdate, summary: '更新语言' },
+  delete: { handler: onDelete, summary: '删除语言' },
+  get: { handler: onGet, summary: '获取语言详情' },
 });

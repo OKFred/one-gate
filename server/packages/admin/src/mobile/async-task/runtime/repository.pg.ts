@@ -1,13 +1,10 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import { eq, sql } from "drizzle-orm";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { eq, sql } from 'drizzle-orm';
 
-import { mobileDeviceTable } from "../../device/schema.pg.js";
-import { mobileAsyncTaskTable } from "../schema.pg.js";
-import { mobileTaskRuntimeTable } from "./schema.pg.js";
-import { TASK_RUNTIME_TTL_MS, type TaskRuntimeSnapshot } from "./domain.js";
+import { mobileDeviceTable } from '../../device/schema.pg.js';
+import { mobileAsyncTaskTable } from '../schema.pg.js';
+import { mobileTaskRuntimeTable } from './schema.pg.js';
+import { TASK_RUNTIME_TTL_MS, type TaskRuntimeSnapshot } from './domain.js';
 
 export type TaskRuntimeRecord = typeof mobileTaskRuntimeTable.$inferSelect;
 
@@ -28,7 +25,7 @@ export class TaskRuntimeRepository {
   async store(
     snapshot: TaskRuntimeSnapshot,
     receivedTimeUtc: number,
-    reportTokenHash: string
+    reportTokenHash: string,
   ): Promise<boolean> {
     return withPostgresTransaction(
       async () => {
@@ -64,15 +61,12 @@ export class TaskRuntimeRepository {
     `);
         return rows.length > 0;
       },
-      { write: true }
+      { write: true },
     );
   }
 
   /** Bind eligibility to the exact snapshot and active task identity in SQL. */
-  async cancellableTaskIds(
-    snapshot: TaskRuntimeSnapshot,
-    now: number
-  ): Promise<string[]> {
+  async cancellableTaskIds(snapshot: TaskRuntimeSnapshot, now: number): Promise<string[]> {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
 

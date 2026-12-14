@@ -30,11 +30,7 @@ import {
 } from '@/utils/authFlow';
 
 export type AuthenticationPhase =
-  | 'PRIMARY_AUTH_REQUIRED'
-  | 'PRIMARY_AUTH_CALLBACK'
-  | 'TOTP_REQUIRED'
-  | 'READY'
-  | 'CHECKING';
+  'PRIMARY_AUTH_REQUIRED' | 'PRIMARY_AUTH_CALLBACK' | 'TOTP_REQUIRED' | 'READY' | 'CHECKING';
 
 interface AuthenticationBoundaryProps {
   readonly scope: 'admin' | 'enterprise' | 'personal';

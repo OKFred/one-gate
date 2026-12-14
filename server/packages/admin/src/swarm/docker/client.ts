@@ -1,14 +1,11 @@
-import { getAllEnv } from "@hodor/core/utils/env";
-import { getRuntimeKey } from "hono/adapter";
-import type { Agent } from "undici";
-import {
-  getActiveDockerConfig,
-  type ActiveDockerConfig,
-} from "../docker_config/active-config.js";
+import { getAllEnv } from '@hodor/core/utils/env';
+import { getRuntimeKey } from 'hono/adapter';
+import type { Agent } from 'undici';
+import { getActiveDockerConfig, type ActiveDockerConfig } from '../docker_config/active-config.js';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
+} from '@hodor/core/middleware/errorHandler/businessError';
 
 export type DockerServiceRecord = Record<string, unknown>;
 export type DockerServiceSpec = Record<string, unknown>;
@@ -112,9 +109,9 @@ function resolveMtlsFetcher(bindingName?: string): CfMtlsFetcher | undefined {
   const candidate = envMap[bindingName];
   if (
     candidate &&
-    typeof candidate === "object" &&
-    "fetch" in candidate &&
-    typeof (candidate as { fetch?: unknown }).fetch === "function"
+    typeof candidate === 'object' &&
+    'fetch' in candidate &&
+    typeof (candidate as { fetch?: unknown }).fetch === 'function'
   ) {
     return candidate as CfMtlsFetcher;
   }
@@ -125,7 +122,7 @@ interface DockerConnection {
   readonly baseUrl: string;
   readonly apiVersion: string;
   readonly dispatcher?: Agent;
-  readonly nodeFetch?: typeof import("undici").fetch;
+  readonly nodeFetch?: typeof import('undici').fetch;
   readonly mtls?: CfMtlsFetcher;
 }
 
@@ -138,7 +135,7 @@ interface DockerRequest {
 
 type DockerResponse = Pick<
   Response,
-  "ok" | "status" | "statusText" | "text" | "json" | "arrayBuffer"
+  'ok' | 'status' | 'statusText' | 'text' | 'json' | 'arrayBuffer'
 > & {
   readonly headers: { get(name: string): string | null };
   readonly body: { cancel(): Promise<void> } | null;
@@ -150,31 +147,25 @@ export class DockerClient {
 
   private async withConnection<T>(
     operation: (connection: DockerConnection) => Promise<T>,
-    supplied?: ActiveDockerConfig
+    supplied?: ActiveDockerConfig,
   ): Promise<T> {
     const config = supplied ?? (await getActiveDockerConfig());
     let dispatcher: Agent | undefined;
-    let nodeFetch: DockerConnection["nodeFetch"];
+    let nodeFetch: DockerConnection['nodeFetch'];
     try {
-      const host = config.host.replace(
-        /^tcp:\/\//,
-        config.tlsVerify ? "https://" : "http://"
-      );
+      const host = config.host.replace(/^tcp:\/\//, config.tlsVerify ? 'https://' : 'http://');
       const url = new URL(host);
       if (
-        !["http:", "https:"].includes(url.protocol) ||
+        !['http:', 'https:'].includes(url.protocol) ||
         url.username ||
         url.password ||
         url.search ||
         url.hash ||
-        (config.tlsVerify && url.protocol !== "https:")
+        (config.tlsVerify && url.protocol !== 'https:')
       )
         throw new Error();
-      const node = getRuntimeKey() === "node";
-      const mtls =
-        config.tlsVerify && !node
-          ? resolveMtlsFetcher(config.cfMtlsBinding)
-          : undefined;
+      const node = getRuntimeKey() === 'node';
+      const mtls = config.tlsVerify && !node ? resolveMtlsFetcher(config.cfMtlsBinding) : undefined;
       if (config.tlsVerify) {
         if (node) {
           if (
@@ -182,7 +173,7 @@ export class DockerClient {
             (config.cfMtlsBinding && !config.clientCert)
           )
             throw new Error();
-          const { Agent, fetch } = await import("undici");
+          const { Agent, fetch } = await import('undici');
           nodeFetch = fetch;
           dispatcher = new Agent({
             connect: {
@@ -198,7 +189,7 @@ export class DockerClient {
         } else if (!mtls) throw new Error();
       }
       return await operation({
-        baseUrl: url.href.replace(/\/$/, ""),
+        baseUrl: url.href.replace(/\/$/, ''),
         apiVersion: config.apiVersion,
         dispatcher,
         nodeFetch,
@@ -207,25 +198,23 @@ export class DockerClient {
     } catch (error) {
       if (error instanceof BusinessError) throw error;
       throw new BusinessError(BusinessErrorCode.DOCKER_API_ERROR, {
-        detail: "Docker connection is unavailable",
+        detail: 'Docker connection is unavailable',
       });
     } finally {
       if (dispatcher)
-        await dispatcher
-          .close()
-          .catch(() => dispatcher!.destroy().catch(() => undefined));
+        await dispatcher.close().catch(() => dispatcher!.destroy().catch(() => undefined));
     }
   }
 
   private async performFetch(
     connection: DockerConnection,
     url: string,
-    init: DockerRequest
+    init: DockerRequest,
   ): Promise<DockerResponse> {
     const options = {
       ...init,
       signal: init.signal ?? AbortSignal.timeout(30000),
-      redirect: "manual" as const,
+      redirect: 'manual' as const,
     };
     try {
       if (connection.mtls) return await connection.mtls.fetch(url, options);
@@ -237,7 +226,7 @@ export class DockerClient {
       return await fetch(url, options);
     } catch {
       throw new BusinessError(BusinessErrorCode.DOCKER_API_ERROR, {
-        detail: "Docker connection is unavailable",
+        detail: 'Docker connection is unavailable',
       });
     }
   }
@@ -245,27 +234,21 @@ export class DockerClient {
   /** A temporary validation connection always releases its own agent. */
   async testRawConnection(options: ActiveDockerConfig): Promise<boolean> {
     return this.withConnection(async (connection) => {
-      const response = await this.performFetch(
-        connection,
-        this.getUrl(connection, "/_ping"),
-        {
-          method: "GET",
-          signal: AbortSignal.timeout(5000),
-        }
-      );
+      const response = await this.performFetch(connection, this.getUrl(connection, '/_ping'), {
+        method: 'GET',
+        signal: AbortSignal.timeout(5000),
+      });
       const body = await response.text();
-      return response.ok && body.trim() === "OK";
+      return response.ok && body.trim() === 'OK';
     }, options);
   }
 
   private getUrl(
     connection: DockerConnection,
     path: string,
-    queryParams?: Record<string, string>
+    queryParams?: Record<string, string>,
   ): string {
-    const versionSegment = connection.apiVersion
-      ? `/${connection.apiVersion}`
-      : "";
+    const versionSegment = connection.apiVersion ? `/${connection.apiVersion}` : '';
     const url = `${connection.baseUrl}${versionSegment}${path}`;
     if (queryParams) {
       const q = new URLSearchParams(queryParams).toString();
@@ -281,18 +264,16 @@ export class DockerClient {
       body?: unknown;
       queryParams?: Record<string, string>;
     },
-    connection?: DockerConnection
+    connection?: DockerConnection,
   ): Promise<T> {
     if (!connection)
-      return this.withConnection((current) =>
-        this.request<T>(method, path, options, current)
-      );
+      return this.withConnection((current) => this.request<T>(method, path, options, current));
     const url = this.getUrl(connection, path, options?.queryParams);
     const headers: Record<string, string> = {};
     let requestBody: string | undefined = undefined;
 
     if (options?.body !== undefined) {
-      headers["Content-Type"] = "application/json";
+      headers['Content-Type'] = 'application/json';
       requestBody = JSON.stringify(options.body);
     }
 
@@ -307,7 +288,7 @@ export class DockerClient {
       let detail = text;
       try {
         const json = JSON.parse(text) as { message?: unknown };
-        if (typeof json.message === "string") detail = json.message;
+        if (typeof json.message === 'string') detail = json.message;
       } catch {
         // text 不是 JSON，直接使用原始文本
       }
@@ -318,8 +299,8 @@ export class DockerClient {
       });
     }
 
-    const contentType = response.headers.get("content-type") || "";
-    if (contentType.includes("application/json")) {
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
       return (await response.json()) as T;
     }
 
@@ -329,14 +310,12 @@ export class DockerClient {
   /**
    * 列出所有服务
    */
-  async listServices(
-    filters?: Record<string, string[]>
-  ): Promise<DockerServiceRecord[]> {
+  async listServices(filters?: Record<string, string[]>): Promise<DockerServiceRecord[]> {
     const queryParams: Record<string, string> = {};
     if (filters) {
       queryParams.filters = JSON.stringify(filters);
     }
-    return this.request<DockerServiceRecord[]>("GET", "/services", {
+    return this.request<DockerServiceRecord[]>('GET', '/services', {
       queryParams,
     });
   }
@@ -345,17 +324,14 @@ export class DockerClient {
    * 获取单个服务详情
    */
   async inspectService(idOrName: string): Promise<DockerServiceRecord> {
-    return this.request<DockerServiceRecord>(
-      "GET",
-      `/services/${encodeURIComponent(idOrName)}`
-    );
+    return this.request<DockerServiceRecord>('GET', `/services/${encodeURIComponent(idOrName)}`);
   }
 
   /**
    * 创建服务
    */
   async createService(spec: DockerServiceSpec): Promise<{ ID: string }> {
-    return this.request<{ ID: string }>("POST", "/services/create", {
+    return this.request<{ ID: string }>('POST', '/services/create', {
       body: spec,
     });
   }
@@ -363,26 +339,18 @@ export class DockerClient {
   /**
    * 更新服务
    */
-  async updateService(
-    idOrName: string,
-    spec: DockerServiceSpec,
-    version: number
-  ): Promise<void> {
-    await this.request(
-      "POST",
-      `/services/${encodeURIComponent(idOrName)}/update`,
-      {
-        body: spec,
-        queryParams: { version: String(version) },
-      }
-    );
+  async updateService(idOrName: string, spec: DockerServiceSpec, version: number): Promise<void> {
+    await this.request('POST', `/services/${encodeURIComponent(idOrName)}/update`, {
+      body: spec,
+      queryParams: { version: String(version) },
+    });
   }
 
   /**
    * 删除服务
    */
   async removeService(idOrName: string): Promise<void> {
-    await this.request("DELETE", `/services/${encodeURIComponent(idOrName)}`);
+    await this.request('DELETE', `/services/${encodeURIComponent(idOrName)}`);
   }
 
   /**
@@ -393,7 +361,7 @@ export class DockerClient {
     if (filters) {
       queryParams.filters = JSON.stringify(filters);
     }
-    return this.request<DockerTask[]>("GET", "/tasks", { queryParams });
+    return this.request<DockerTask[]>('GET', '/tasks', { queryParams });
   }
 
   /**
@@ -402,18 +370,18 @@ export class DockerClient {
   async getServiceLogs(idOrName: string, tail: number = 100): Promise<string> {
     return this.withConnection(async (connection) => {
       const queryParams = {
-        stdout: "true",
-        stderr: "true",
-        timestamps: "true",
+        stdout: 'true',
+        stderr: 'true',
+        timestamps: 'true',
         tail: String(tail),
       };
       const url = this.getUrl(
         connection,
         `/services/${encodeURIComponent(idOrName)}/logs`,
-        queryParams
+        queryParams,
       );
       const response = await this.performFetch(connection, url, {
-        method: "GET",
+        method: 'GET',
       });
 
       if (!response.ok) {
@@ -445,19 +413,19 @@ export class DockerClient {
         const size = buffer.readUInt32BE(offset + 4);
         offset += 8;
         if (offset + size > buffer.length) {
-          const payload = buffer.toString("utf8", offset);
+          const payload = buffer.toString('utf8', offset);
           result.push(payload);
           break;
         }
-        const payload = buffer.toString("utf8", offset, offset + size);
+        const payload = buffer.toString('utf8', offset, offset + size);
         result.push(payload);
         offset += size;
       }
 
       if (result.length === 0 && buffer.length > 0) {
-        return buffer.toString("utf8");
+        return buffer.toString('utf8');
       }
-      return result.join("");
+      return result.join('');
     });
   }
 
@@ -467,17 +435,17 @@ export class DockerClient {
   async getServiceStats(idOrName: string): Promise<DockerServiceStatItem[]> {
     return this.withConnection(async (connection) => {
       const tasks = await this.request<DockerTask[]>(
-        "GET",
-        "/tasks",
+        'GET',
+        '/tasks',
         {
           queryParams: {
             filters: JSON.stringify({
               service: [idOrName],
-              "desired-state": ["running"],
+              'desired-state': ['running'],
             }),
           },
         },
-        connection
+        connection,
       );
 
       const statsResults: DockerServiceStatItem[] = [];
@@ -491,10 +459,10 @@ export class DockerClient {
             const url = this.getUrl(
               connection,
               `/containers/${encodeURIComponent(containerId)}/stats`,
-              { stream: "false" }
+              { stream: 'false' },
             );
             const response = await this.performFetch(connection, url, {
-              method: "GET",
+              method: 'GET',
             });
             if (!response.ok) {
               await response.body?.cancel();
@@ -513,9 +481,7 @@ export class DockerClient {
                 (stats.cpu_stats.system_cpu_usage || 0) -
                 (stats.precpu_stats.system_cpu_usage || 0);
               const onlineCpus =
-                stats.cpu_stats.online_cpus ||
-                stats.cpu_stats.cpu_usage?.percpu_usage?.length ||
-                1;
+                stats.cpu_stats.online_cpus || stats.cpu_stats.cpu_usage?.percpu_usage?.length || 1;
               if (systemDelta > 0 && cpuDelta > 0) {
                 cpuPercent = (cpuDelta / systemDelta) * onlineCpus * 100;
               }
@@ -527,9 +493,7 @@ export class DockerClient {
             let memoryPercent = 0;
             if (stats.memory_stats) {
               const cache =
-                stats.memory_stats.stats?.cache ||
-                stats.memory_stats.stats?.inactive_file ||
-                0;
+                stats.memory_stats.stats?.cache || stats.memory_stats.stats?.inactive_file || 0;
               memoryUsage = (stats.memory_stats.usage || 0) - cache;
               memoryLimit = stats.memory_stats.limit || 0;
               if (memoryLimit > 0) {
@@ -553,19 +517,19 @@ export class DockerClient {
             let blkWrite = 0;
             if (stats.blkio_stats?.io_service_bytes_recursive) {
               for (const io of stats.blkio_stats.io_service_bytes_recursive) {
-                const op = (io.op || "").toLowerCase();
-                if (op === "read" || op === "r") {
+                const op = (io.op || '').toLowerCase();
+                if (op === 'read' || op === 'r') {
                   blkRead += io.value || 0;
-                } else if (op === "write" || op === "w") {
+                } else if (op === 'write' || op === 'w') {
                   blkWrite += io.value || 0;
                 }
               }
             }
 
             statsResults.push({
-              taskId: task.ID || "",
+              taskId: task.ID || '',
               containerId,
-              nodeId: task.NodeID || "",
+              nodeId: task.NodeID || '',
               cpuPercent: Math.round(cpuPercent * 100) / 100,
               memoryUsage,
               memoryLimit,
@@ -578,7 +542,7 @@ export class DockerClient {
           } catch {
             // 容器 stats 报错静默处理
           }
-        })
+        }),
       );
 
       return statsResults;
@@ -593,7 +557,7 @@ export class DockerClient {
     if (filters) {
       queryParams.filters = JSON.stringify(filters);
     }
-    return this.request<DockerNode[]>("GET", "/nodes", { queryParams });
+    return this.request<DockerNode[]>('GET', '/nodes', { queryParams });
   }
 }
 

@@ -1,14 +1,8 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import { and, desc, eq, like, not, or, type SQL } from "drizzle-orm";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { and, desc, eq, like, not, or, type SQL } from 'drizzle-orm';
 
-import { webhookConfigTable } from "./schema.pg.js";
-import {
-  type WebhookConfigInsertPOLike,
-  type WebhookConfigPOLike,
-} from "./model.js";
+import { webhookConfigTable } from './schema.pg.js';
+import { type WebhookConfigInsertPOLike, type WebhookConfigPOLike } from './model.js';
 
 export async function findPage(params: {
   pageNo: number;
@@ -33,14 +27,12 @@ export async function findPage(params: {
       conditions.push(
         or(
           like(webhookConfigTable.source, `%${params.keyword}%`),
-          like(webhookConfigTable.remark, `%${params.keyword}%`)
-        )!
+          like(webhookConfigTable.remark, `%${params.keyword}%`),
+        )!,
       );
     }
     const whereClause = conditions.length ? and(...conditions) : undefined;
-    const orderColumn = params.orderBy
-      ? webhookConfigTable[params.orderBy]
-      : webhookConfigTable.id;
+    const orderColumn = params.orderBy ? webhookConfigTable[params.orderBy] : webhookConfigTable.id;
     const listQuery = db
       .select()
       .from(webhookConfigTable)
@@ -80,8 +72,8 @@ export async function findPrimaryEnabledBySource(source: string) {
         and(
           eq(webhookConfigTable.source, source),
           eq(webhookConfigTable.isEnabled, true),
-          eq(webhookConfigTable.isPrimary, true)
-        )
+          eq(webhookConfigTable.isPrimary, true),
+        ),
       )
       .limit(1);
     return rows[0];
@@ -93,9 +85,7 @@ export async function resetPrimaryFlags(source: string, excludeId?: number) {
     async () => {
       const db = getPostgresDb();
 
-      const conditions: SQL<unknown>[] = [
-        eq(webhookConfigTable.source, source),
-      ];
+      const conditions: SQL<unknown>[] = [eq(webhookConfigTable.source, source)];
       if (excludeId !== undefined) {
         conditions.push(not(eq(webhookConfigTable.id, excludeId)));
       }
@@ -104,7 +94,7 @@ export async function resetPrimaryFlags(source: string, excludeId?: number) {
         .set({ isPrimary: false })
         .where(and(...conditions));
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -119,14 +109,11 @@ export async function onInsert(data: WebhookConfigInsertPOLike) {
         .returning({ id: webhookConfigTable.id });
       return rows[0]?.id ?? null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
-export async function onUpdate(
-  id: number,
-  data: Partial<Omit<WebhookConfigInsertPOLike, "id">>
-) {
+export async function onUpdate(id: number, data: Partial<Omit<WebhookConfigInsertPOLike, 'id'>>) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -138,7 +125,7 @@ export async function onUpdate(
         .returning({ id: webhookConfigTable.id });
       return rows[0] ?? null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -153,6 +140,6 @@ export async function onDelete(id: number) {
         .returning({ id: webhookConfigTable.id });
       return rows[0] ?? null;
     },
-    { write: true }
+    { write: true },
   );
 }

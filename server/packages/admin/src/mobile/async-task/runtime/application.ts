@@ -1,10 +1,10 @@
-import type { FromSchema } from "json-schema-to-ts";
+import type { FromSchema } from 'json-schema-to-ts';
 import type {
   Clock,
   DeviceTaskActor,
   DeviceTaskTarget,
   IdGenerator,
-} from "../application/ports.js";
+} from '../application/ports.js';
 import {
   assertTaskRuntimeReportTime,
   parseTaskRuntimeSnapshot,
@@ -12,13 +12,13 @@ import {
   TASK_RUNTIME_TTL_MS,
   TaskRuntimeError,
   type TaskRuntimeSnapshot,
-} from "./domain.js";
-import type { MobileTaskRuntimeStateResSchema } from "./model.js";
-import type { TaskRuntimeRecord } from "./repository.js";
+} from './domain.js';
+import type { MobileTaskRuntimeStateResSchema } from './model.js';
+import type { TaskRuntimeRecord } from './repository.js';
 
 export interface TaskCancelCommand {
   protocolVersion: 2;
-  action: "CANCEL";
+  action: 'CANCEL';
   commandId: string;
   taskId: string;
   createdAt: number;
@@ -31,24 +31,15 @@ export interface TaskRuntimeDependencies {
     store(
       snapshot: TaskRuntimeSnapshot,
       receivedTimeUtc: number,
-      reportTokenHash: string
+      reportTokenHash: string,
     ): Promise<boolean>;
-    cancellableTaskIds(
-      snapshot: TaskRuntimeSnapshot,
-      now: number
-    ): Promise<string[]>;
+    cancellableTaskIds(snapshot: TaskRuntimeSnapshot, now: number): Promise<string[]>;
   };
   devices: {
-    getByClientId(
-      clientId: string
-    ): Promise<Pick<DeviceTaskTarget, "isEnabled"> | undefined>;
+    getByClientId(clientId: string): Promise<Pick<DeviceTaskTarget, 'isEnabled'> | undefined>;
   };
   publisher: {
-    publish(
-      clientId: string,
-      command: TaskCancelCommand,
-      actor: DeviceTaskActor
-    ): Promise<void>;
+    publish(clientId: string, command: TaskCancelCommand, actor: DeviceTaskActor): Promise<void>;
   };
   clock: Clock;
   ids: IdGenerator;
@@ -61,18 +52,12 @@ export class TaskRuntimeCenter {
     const snapshot = parseTaskRuntimeSnapshot(input);
     const receivedTimeUtc = this.dependencies.clock.now();
     assertTaskRuntimeReportTime(snapshot, receivedTimeUtc);
-    return this.dependencies.repository.store(
-      snapshot,
-      receivedTimeUtc,
-      reportTokenHash
-    );
+    return this.dependencies.repository.store(snapshot, receivedTimeUtc, reportTokenHash);
   }
 
-  async state(
-    clientId: string
-  ): Promise<FromSchema<typeof MobileTaskRuntimeStateResSchema>> {
+  async state(clientId: string): Promise<FromSchema<typeof MobileTaskRuntimeStateResSchema>> {
     const device = await this.dependencies.devices.getByClientId(clientId);
-    if (!device) throw new TaskRuntimeError("MOBILE_TASK_DEVICE_UNAVAILABLE");
+    if (!device) throw new TaskRuntimeError('MOBILE_TASK_DEVICE_UNAVAILABLE');
     const record = await this.dependencies.repository.get(clientId);
     const now = this.dependencies.clock.now();
     const snapshot = record
@@ -86,7 +71,7 @@ export class TaskRuntimeCenter {
         snapshot.sessionStartedAt !== record?.sessionStartedAt ||
         snapshot.timestamp !== record?.deviceTimeUtc)
     ) {
-      throw new TaskRuntimeError("MOBILE_TASK_RUNTIME_INVALID");
+      throw new TaskRuntimeError('MOBILE_TASK_RUNTIME_INVALID');
     }
     const stale =
       !record ||
@@ -106,14 +91,11 @@ export class TaskRuntimeCenter {
     };
   }
 
-  async cancel(
-    input: { clientId: string; taskId: string },
-    actor: DeviceTaskActor
-  ) {
+  async cancel(input: { clientId: string; taskId: string }, actor: DeviceTaskActor) {
     const state = await this.state(input.clientId);
-    if (state.stale) throw new TaskRuntimeError("MOBILE_TASK_RUNTIME_STALE");
+    if (state.stale) throw new TaskRuntimeError('MOBILE_TASK_RUNTIME_STALE');
     if (!state.cancellableTaskIds.includes(input.taskId)) {
-      throw new TaskRuntimeError("MOBILE_TASK_NOT_CANCELLABLE");
+      throw new TaskRuntimeError('MOBILE_TASK_NOT_CANCELLABLE');
     }
     const createdAt = this.dependencies.clock.now();
     if (
@@ -121,11 +103,11 @@ export class TaskRuntimeCenter {
       createdAt < state.receivedTimeUtc ||
       createdAt - state.receivedTimeUtc > TASK_RUNTIME_TTL_MS
     ) {
-      throw new TaskRuntimeError("MOBILE_TASK_RUNTIME_STALE");
+      throw new TaskRuntimeError('MOBILE_TASK_RUNTIME_STALE');
     }
     const command: TaskCancelCommand = {
       protocolVersion: 2,
-      action: "CANCEL",
+      action: 'CANCEL',
       commandId: this.dependencies.ids.next(),
       taskId: input.taskId,
       createdAt,
@@ -135,12 +117,12 @@ export class TaskRuntimeCenter {
       await this.dependencies.publisher.publish(input.clientId, command, actor);
     } catch {
       // A lost publish acknowledgement cannot prove that the phone did not receive it.
-      throw new TaskRuntimeError("MOBILE_TASK_CANCEL_OUTCOME_UNKNOWN");
+      throw new TaskRuntimeError('MOBILE_TASK_CANCEL_OUTCOME_UNKNOWN');
     }
     return {
       taskId: input.taskId,
       commandId: command.commandId,
-      status: "CANCEL_REQUESTED" as const,
+      status: 'CANCEL_REQUESTED' as const,
     };
   }
 }
