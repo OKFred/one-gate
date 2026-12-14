@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
-import { authenticate, checkPages, allowedRequest } from './production.mjs';
+import { authenticate, checkPages, allowedRequest, localIcons } from './production.mjs';
 
 const origin = 'https://app.example.test';
 const system = '/api/v1/admin/system/';
@@ -10,11 +10,14 @@ const user = { SU_ACC: 'sample', SU_PASS: 'fixture-only', FAA: 'unused' };
 const app = `
 <body><script>
   const send = async (name) => (await fetch('/api/v1/admin/system/' + name, {method:'POST'})).json();
-  const show = () => {
+  const show = async () => {
     document.body.innerHTML = '<main>Signed in</main>';
     if (location.hash === '#/me') {
       ['auth/gate/status', 'auth/check', 'menu/tree', 'auth/profile'].forEach(send);
     } else if (location.hash === '#/home') {
+      const response = await fetch('https://api.iconify.design/material-symbols.json?icons=home,person');
+      const {icons} = await response.json();
+      if (!icons.home.body || !icons.person.body) throw Error('Missing symbols');
       document.body.innerHTML = '<main><a href="#/calendar">Calendar</a></main>';
     } else {
       const page = location.hash.split('/').at(-1);
@@ -50,8 +53,12 @@ test('browser signs in once, reuses the session and checks all seven pages witho
     const access = {};
     await context.route('**/*', async (route) => {
       const request = route.request();
-      if (!allowedRequest(origin, request.url(), request.method(), access.submission))
+      if (!allowedRequest(origin, request.url(), request.method(), access.submission)) {
+        const icons = localIcons(request);
+        if (icons)
+          return route.fulfill({ json: icons, headers: { 'Access-Control-Allow-Origin': origin } });
         return route.abort();
+      }
       if (request.method() === 'GET') return route.fulfill({ contentType: 'text/html', body: app });
       const name = request.url().slice((origin + system).length);
       calls.push(name);
@@ -107,4 +114,29 @@ test('browser signs in once, reuses the session and checks all seven pages witho
     }
     await attempt.context.close();
   }
+});
+
+test('only exact Iconify fetches for bundled Material Symbols get a local response', () => {
+  const url = 'https://api2.iconify.design/material-symbols.json?icons=home,expand-more';
+  const lookup = (address, method = 'GET', type = 'fetch') =>
+    localIcons({
+      url: () => address,
+      method: () => method,
+      resourceType: () => type,
+    });
+  assert.equal(lookup(url).prefix, 'material-symbols');
+  assert.ok(lookup(url).icons['expand-more'].body);
+  assert.equal(allowedRequest(origin, url, 'GET'), false);
+  assert.equal(lookup(url, 'POST'), undefined);
+  assert.equal(lookup(url, 'GET', 'script'), undefined);
+  for (const other of [
+    url.replace('https:', 'http:'),
+    url.replace('.design', '.design.example.test'),
+    url.replace('material-symbols', 'other'),
+    url.replace('home', '../home'),
+    url.replace('home', 'missing-symbol-never-bundled'),
+    url + '&icons=person',
+    url + '&extra=1',
+  ])
+    assert.equal(lookup(other), undefined);
 });

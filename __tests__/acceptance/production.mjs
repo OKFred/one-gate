@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { parseEnv } from 'node:util';
@@ -38,6 +39,41 @@ const reads = new Set([
   '/api/v1/admin/i18n/translation/listAll',
   '/api/v1/personal/calendar/due',
 ]);
+
+// The dashboard requests Iconify JSON. Serve only installed symbols without contacting a CDN.
+const ui = createRequire(new URL('../../packages/ui/package.json', import.meta.url));
+const iconOrigins = new Set(['https://api.iconify.design', 'https://api2.iconify.design']);
+
+export function localIcons(request) {
+  if (request.method() !== 'GET' || request.resourceType() !== 'fetch') return;
+  const url = new URL(request.url());
+  if (
+    !iconOrigins.has(url.origin) ||
+    url.username ||
+    url.password ||
+    url.pathname !== '/material-symbols.json' ||
+    url.searchParams.size !== 1
+  )
+    return;
+
+  const names = url.searchParams.get('icons')?.split(',');
+  if (
+    !names?.length ||
+    names.length > 150 ||
+    names.some((name) => name.length > 100 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name))
+  )
+    return;
+  try {
+    const icons = Object.fromEntries(
+      names.map((name) => [name, ui('@iconify-icons/material-symbols/' + name + '.js').default]),
+    );
+    return { prefix: 'material-symbols', icons };
+  } catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND') throw error;
+    // A missing local symbol still fails the request and the browser check.
+    return undefined;
+  }
+}
 
 export function allowedRequest(origin, url, method, submission) {
   const target = new URL(url);
@@ -217,6 +253,10 @@ export async function acceptance(config, scope, accessCookie) {
     await context.route('**/*', async (route) => {
       const request = route.request();
       if (!allowedRequest(origin, request.url(), request.method(), access.submission)) {
+        const icons = localIcons(request);
+        if (icons) {
+          return route.fulfill({ json: icons, headers: { 'Access-Control-Allow-Origin': origin } });
+        }
         return route.abort();
       }
       if (request.method() !== 'POST') return route.continue();
