@@ -1,3 +1,4 @@
+import { postgresLists } from '@hodor/core/db/lists';
 import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 import { postgresNowMilliseconds, postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
 import { isPostgresUniqueConflict } from '@hodor/core/db/postgresql/errors';
@@ -26,8 +27,7 @@ import { activeDepartmentIds, normalizeDepartmentIds } from '../department/refer
 import { DepartmentDeletionError } from '../department/errors';
 import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
 import { SUPER_ADMIN_ROLE_ID } from '@hodor/core/db/init';
-import { ErrorCodes } from './prevention';
-import { RoleDeletionError } from './errors';
+import { ErrorCodes, RoleDeletionError } from './errors';
 import { roleHasNoUserReferences, activeSavedRoleDepartments } from './reference-guards';
 import {
   postgresActorCanDelete,
@@ -88,6 +88,15 @@ function purgeGuard(
     AND ${roleHasNoUserReferences(target)}`;
 }
 
+const lists = postgresLists(roleTable, buildWhereCondition, publicColumns, publicColumns, {
+  id: roleTable.id,
+  name: roleTable.name,
+  remark: roleTable.remark,
+  isEnabled: roleTable.isEnabled,
+  dataScope: roleTable.dataScope,
+  updateTimeUtc: roleTable.updateTimeUtc,
+});
+
 export class RoleRepository {
   constructor(private readonly currentTimeSql: () => SQL = postgresNowMilliseconds) {}
   private async lockAndNow(id: number): Promise<number> {
@@ -96,65 +105,10 @@ export class RoleRepository {
     const result = await db.execute<{ now: unknown }>(sql`SELECT ${this.currentTimeSql()} AS now`);
     return postgresSafeInteger(result.rows[0]?.now);
   }
-  async findPage(params: {
-    keyword?: string;
-    isEnabled?: boolean;
-    orderBy?: keyof RolePOLike;
-    descend?: boolean;
-    pageNo: number;
-    pageSize: number;
-  }) {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
-      const { orderBy = 'id', descend = true, pageNo, pageSize } = params;
-      const where = buildWhereCondition(params);
-      const totals = await db.select({ total: count() }).from(roleTable).where(where);
-      const total = totals[0]?.total ?? 0;
-      const field = publicColumns[orderBy] || roleTable.id;
-      const list =
-        total === 0
-          ? []
-          : await db
-              .select(publicColumns)
-              .from(roleTable)
-              .where(where)
-              .orderBy(descend ? desc(field) : asc(field))
-              .limit(pageSize)
-              .offset((pageNo - 1) * pageSize);
-      return { total, list };
-    });
-  }
-  async findAll(params: {
-    keyword?: string;
-    isEnabled?: boolean;
-    orderBy?: keyof RolePOLike;
-    descend?: boolean;
-  }) {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
-      const { orderBy = 'id', descend = true } = params;
-      const field = publicColumns[orderBy] || roleTable.id;
-      return db
-        .select({
-          id: roleTable.id,
-          name: roleTable.name,
-          remark: roleTable.remark,
-          isEnabled: roleTable.isEnabled,
-          dataScope: roleTable.dataScope,
-          updateTimeUtc: roleTable.updateTimeUtc,
-        })
-        .from(roleTable)
-        .where(buildWhereCondition(params))
-        .orderBy(descend ? desc(field) : asc(field))
-        .limit(10000);
-    });
-  }
+  readonly findPage = lists.findPage;
+  readonly findAll = lists.findAll;
   async findById(id: number): Promise<RolePOLike | null> {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
+    return withPostgresTransaction(async (db) => {
       const [row] = await db
         .select(publicColumns)
         .from(roleTable)
@@ -164,9 +118,7 @@ export class RoleRepository {
     });
   }
   async findDeletedById(id: number): Promise<RoleRecord | null> {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
+    return withPostgresTransaction(async (db) => {
       const [row] = await db
         .select()
         .from(roleTable)
@@ -176,9 +128,7 @@ export class RoleRepository {
     });
   }
   async getRolesByIds(ids: number[]): Promise<{ value: number; label: string }[]> {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
+    return withPostgresTransaction(async (db) => {
       if (!ids.length) return [];
       return db
         .select({ value: roleTable.id, label: roleTable.name })
@@ -187,9 +137,7 @@ export class RoleRepository {
     });
   }
   async getRoleDataScopes(ids: number[]) {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
+    return withPostgresTransaction(async (db) => {
       if (!ids.length) return [];
       return db
         .select({
@@ -207,9 +155,7 @@ export class RoleRepository {
     });
   }
   async getAuthorizationRoles(ids: number[]): Promise<AuthorizationRole[]> {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-
+    return withPostgresTransaction(async (db) => {
       if (!ids.length) return [];
       return db
         .select({
@@ -442,8 +388,7 @@ export class RoleRepository {
     return this.recover(id, expectedDeletedTimeUtc, actorId, false);
   }
   async listDeleted(params: { keyword?: string; pageNo: number; pageSize: number; now?: number }) {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
+    return withPostgresTransaction(async (db) => {
       const now = params.now ?? Date.now();
       const where = and(
         eq(roleTable.isDeleted, true),
@@ -520,8 +465,7 @@ export const roleRepository = new RoleRepository();
 
 export async function purgeExpiredRoles({ now, batchSize }: SoftDeleteCleanupInput) {
   return withPostgresTransaction(
-    async () => {
-      const db = getPostgresDb();
+    async (db) => {
       const cutoff = now - SOFT_DELETE_RETENTION_MS;
       const limit = Math.max(1, Math.min(SOFT_DELETE_BATCH_SIZE, Math.floor(batchSize)));
       const candidates = await db

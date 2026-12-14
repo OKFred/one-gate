@@ -50,13 +50,11 @@ function getEffectiveStatus(row: ApiTokenRecord): {
   return { label: 'Active', color: 'success' };
 }
 
-export default function ApiTokenManagement() {
+export default function ThePage() {
   const t = useTranslation();
-  const [tokenDialogOpen, setTokenDialogOpen] = useState(false);
   const [rawToken, setRawToken] = useState('');
 
   const handleCloseTokenDialog = () => {
-    setTokenDialogOpen(false);
     setRawToken('');
   };
 
@@ -122,11 +120,10 @@ export default function ApiTokenManagement() {
       const res = response as { data?: { ok?: boolean; data?: { rawToken?: string } } } | undefined;
       if (res?.data?.ok === true && res.data.data?.rawToken) {
         setRawToken(res.data.data.rawToken);
-        setTokenDialogOpen(true);
       }
     },
     dialogs: () => (
-      <Dialog open={tokenDialogOpen} onClose={handleCloseTokenDialog} maxWidth="sm" fullWidth>
+      <Dialog open={Boolean(rawToken)} onClose={handleCloseTokenDialog} maxWidth="sm" fullWidth>
         <DialogTitle>{t('apiToken.tokenCreated')}</DialogTitle>
         <DialogContent>
           <Alert severity="warning" sx={{ mb: 2 }}>

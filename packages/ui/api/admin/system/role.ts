@@ -1,75 +1,9 @@
-import { axiosPlus } from '../../config';
-import type { AxiosConfig } from '../../config';
+import { post } from '../../post';
 
-export const listAllFn = (
-  axiosConfig: Omit<AxiosConfig<'/api/v1/admin/system/role/listAll', 'post'>, 'url' | 'method'>,
-) => {
-  return axiosPlus({
-    url: '/api/v1/admin/system/role/listAll',
-    method: 'post',
-    ...axiosConfig,
-  });
-};
-
-export const listFn = (
-  axiosConfig: Omit<AxiosConfig<'/api/v1/admin/system/role/list', 'post'>, 'url' | 'method'>,
-) => {
-  return axiosPlus({
-    url: '/api/v1/admin/system/role/list',
-    method: 'post',
-    ...axiosConfig,
-  });
-};
-
-export const getFn = (
-  axiosConfig: Omit<AxiosConfig<'/api/v1/admin/system/role/get', 'post'>, 'url' | 'method'>,
-) => {
-  return axiosPlus({
-    url: '/api/v1/admin/system/role/get',
-    method: 'post',
-    ...axiosConfig,
-  });
-};
-
-export const addFn = (
-  axiosConfig: Omit<AxiosConfig<'/api/v1/admin/system/role/add', 'post'>, 'url' | 'method'>,
-) => {
-  return axiosPlus({
-    url: '/api/v1/admin/system/role/add',
-    method: 'post',
-    ...axiosConfig,
-  });
-};
-
-export const updateFn = (
-  axiosConfig: Omit<AxiosConfig<'/api/v1/admin/system/role/update', 'post'>, 'url' | 'method'>,
-) => {
-  return axiosPlus({
-    url: '/api/v1/admin/system/role/update',
-    method: 'post',
-    ...axiosConfig,
-  });
-};
-
-export const deleteFn = (
-  axiosConfig: Omit<AxiosConfig<'/api/v1/admin/system/role/delete', 'post'>, 'url' | 'method'>,
-) => {
-  return axiosPlus({
-    url: '/api/v1/admin/system/role/delete',
-    method: 'post',
-    ...axiosConfig,
-  });
-};
-
-export const deleteWithUndoFn = (
-  axiosConfig: Omit<
-    AxiosConfig<'/api/v1/admin/system/role/deleteWithUndo', 'post'>,
-    'url' | 'method'
-  >,
-) => {
-  return axiosPlus({
-    url: '/api/v1/admin/system/role/deleteWithUndo',
-    method: 'post',
-    ...axiosConfig,
-  });
-};
+export const listAllFn = post('/api/v1/admin/system/role/listAll');
+export const listFn = post('/api/v1/admin/system/role/list');
+export const getFn = post('/api/v1/admin/system/role/get');
+export const addFn = post('/api/v1/admin/system/role/add');
+export const updateFn = post('/api/v1/admin/system/role/update');
+export const deleteFn = post('/api/v1/admin/system/role/delete');
+export const deleteWithUndoFn = post('/api/v1/admin/system/role/deleteWithUndo');

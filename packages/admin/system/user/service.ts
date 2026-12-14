@@ -6,7 +6,7 @@ import type { FromSchema } from 'json-schema-to-ts';
 import { hashPassword, verifyPassword } from '@hodor/core/utils/crypto';
 import type { UserObj } from '@hodor/core/types/app';
 import { adminSystemUserBackendSchemas } from '@hodor/contracts/resources';
-import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import { readPage, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
 import {
   preventSuperAdminDelete,
   preventSuperAdminDisable,
@@ -30,23 +30,11 @@ async function onListAll(
 }
 
 async function onList(params: FromSchema<typeof S.listReq>): Promise<FromSchema<typeof S.listRes>> {
-  const { orderBy = 'id', descend = true, pageNo = 1, pageSize = 10 } = params;
-  const finalPageSize = pageSize > 1000 ? 1000 : pageSize;
-
-  const { total, list } = await userRepository.findPage({
-    keyword: params.keyword,
-    isEnabled: params.isEnabled,
-    orderBy,
-    descend,
-    pageNo,
-    pageSize: finalPageSize,
-  });
-
-  const rowsFiltered = list.map((row) => {
-    const { password: _password, ...rest } = row; // 注意：不返回密码字段
-    return rest;
-  });
-  return buildPagedListResult(rowsFiltered, total, pageNo, finalPageSize);
+  const page = await readPage(params, (page) =>
+    userRepository.findPage({ keyword: params.keyword, isEnabled: params.isEnabled, ...page }),
+  );
+  const list = page.list.map(({ password: _password, ...row }) => row);
+  return { ...page, list };
 }
 
 async function onAdd(params: FromSchema<typeof S.addReq>, userObj: UserObj): Promise<number> {

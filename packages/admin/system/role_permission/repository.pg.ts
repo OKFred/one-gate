@@ -1,7 +1,6 @@
+import { postgresLists } from '@hodor/core/db/lists';
 import {
   and,
-  asc,
-  desc,
   eq,
   getTableColumns,
   inArray,
@@ -97,48 +96,12 @@ async function updateCounts(roleIds: number[]): Promise<void> {
   if (rows.length !== unique.length) conflict();
 }
 
+const columns = getTableColumns(rolePermissionTable);
+const lists = postgresLists(rolePermissionTable, where, columns, columns, columns);
+
 class PostgresRolePermissionRepository {
-  findPage(
-    params: Filters & {
-      orderBy?: keyof RolePermissionPOLike;
-      descend?: boolean;
-      pageNo: number;
-      pageSize: number;
-    },
-  ) {
-    return withPostgresTransaction(async () => {
-      const db = getPostgresDb();
-      const order = rolePermissionTable[params.orderBy ?? 'id'];
-      const [count] = await db
-        .select({ total: sql`count(*)`.mapWith(postgresSafeInteger) })
-        .from(rolePermissionTable)
-        .where(where(params));
-      const list = await db
-        .select()
-        .from(rolePermissionTable)
-        .where(where(params))
-        .orderBy(params.descend === false ? asc(order) : desc(order))
-        .limit(params.pageSize)
-        .offset((params.pageNo - 1) * params.pageSize);
-      return { total: count?.total ?? 0, list };
-    });
-  }
-  findAll(
-    params: Filters & {
-      orderBy?: keyof RolePermissionPOLike;
-      descend?: boolean;
-    },
-  ) {
-    return withPostgresTransaction(async () => {
-      const order = rolePermissionTable[params.orderBy ?? 'id'];
-      return getPostgresDb()
-        .select()
-        .from(rolePermissionTable)
-        .where(where(params))
-        .orderBy(params.descend === false ? asc(order) : desc(order))
-        .limit(10000);
-    });
-  }
+  readonly findPage = lists.findPage;
+  readonly findAll = lists.findAll;
   findById(id: number): Promise<RolePermissionPOLike | null> {
     return withPostgresTransaction(async () => {
       const [row] = await getPostgresDb()

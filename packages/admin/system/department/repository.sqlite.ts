@@ -1,3 +1,4 @@
+import { sqliteLists } from '@hodor/core/db/lists';
 import db from '@hodor/core/db/index';
 import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
@@ -45,59 +46,21 @@ function validParentForUpdate(id: number, parentId: number | null): SQL {
   )`;
 }
 
+const lists = sqliteLists(departmentTable, buildWhereCondition, publicColumns, publicColumns, {
+  id: departmentTable.id,
+  name: departmentTable.name,
+  parentId: departmentTable.parentId,
+  remark: departmentTable.remark,
+  isEnabled: departmentTable.isEnabled,
+  updateTimeUtc: departmentTable.updateTimeUtc,
+});
+
 export class DepartmentRepository {
   /** SQL expressions stay unevaluated until execution; tests can inject an isolated clock. */
   constructor(private readonly currentTimeSql: () => SQL = getCurrentTimestampUtcSql) {}
 
-  async findPage(params: {
-    keyword?: string;
-    isEnabled?: boolean;
-    orderBy?: keyof DepartmentPOLike;
-    descend?: boolean;
-    pageNo: number;
-    pageSize: number;
-  }) {
-    const { orderBy = 'id', descend = true, pageNo, pageSize } = params;
-    const orderField = publicColumns[orderBy] || departmentTable.id;
-    const where = buildWhereCondition(params);
-    const totals = await db.select({ total: count() }).from(departmentTable).where(where);
-    const total = totals[0]?.total ?? 0;
-    const list =
-      total === 0
-        ? []
-        : await db
-            .select(publicColumns)
-            .from(departmentTable)
-            .where(where)
-            .orderBy(descend ? desc(orderField) : asc(orderField))
-            .limit(pageSize)
-            .offset((pageNo - 1) * pageSize);
-    return { total, list };
-  }
-
-  async findAll(params: {
-    keyword?: string;
-    isEnabled?: boolean;
-    orderBy?: keyof DepartmentPOLike;
-    descend?: boolean;
-  }) {
-    const { orderBy = 'id', descend = true } = params;
-    const orderField = publicColumns[orderBy] || departmentTable.id;
-    return db
-      .select({
-        id: departmentTable.id,
-        name: departmentTable.name,
-        parentId: departmentTable.parentId,
-        remark: departmentTable.remark,
-        isEnabled: departmentTable.isEnabled,
-        updateTimeUtc: departmentTable.updateTimeUtc,
-      })
-      .from(departmentTable)
-      .where(buildWhereCondition(params))
-      .orderBy(descend ? desc(orderField) : asc(orderField))
-      .limit(10000);
-  }
-
+  readonly findPage = lists.findPage;
+  readonly findAll = lists.findAll;
   async findById(id: number): Promise<DepartmentPOLike | null> {
     const rows = await db
       .select(publicColumns)

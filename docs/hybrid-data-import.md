@@ -10,10 +10,10 @@ directory outside the checkout; symbolic links and junctions are refused.
 `DATABASE_URL` and optional `PG_SSL_CA_FILE` come from the private environment.
 Remote PostgreSQL connections always verify TLS.
 
-From `server/`, preflight a private Wrangler SQL export:
+From the repository root, preflight a private Wrangler SQL export:
 
 ```sh
-pnpm exec tsx --env-file=C:/private/import.env scripts/postgresql/import-d1.ts --source-sql=C:/private/export.sql --archive=C:/private/rehearsal-check --schema=one_gate_rehearsal
+pnpm exec tsx --env-file=C:/private/import.env tooling/backend/postgresql/import-d1.ts --source-sql=C:/private/export.sql --archive=C:/private/rehearsal-check --schema=one_gate_rehearsal
 ```
 
 Alternatively, use `--source=C:/private/snapshot.sqlite` for a closed SQLite
@@ -29,7 +29,7 @@ every row until the transactional apply. Each invocation requires a new archive
 directory. Apply explicitly after reviewing the private preflight report:
 
 ```sh
-pnpm exec tsx --env-file=C:/private/import.env scripts/postgresql/import-d1.ts --source-sql=C:/private/export.sql --archive=C:/private/rehearsal-apply --schema=one_gate_rehearsal --apply
+pnpm exec tsx --env-file=C:/private/import.env tooling/backend/postgresql/import-d1.ts --source-sql=C:/private/export.sql --archive=C:/private/rehearsal-apply --schema=one_gate_rehearsal --apply
 ```
 
 The package alias `pnpm run db:import:d1` uses the same flags when the private

@@ -26,3 +26,9 @@ export function rethrowRoleNameConflict(error: unknown): never {
   }
   throw error;
 }
+
+export const ErrorCodes = {
+  SUPER_ADMIN_DELETE: 'errorHandler.system.role.superAdminDeleteProhibited',
+  SUPER_ADMIN_UPDATE: 'errorHandler.system.role.superAdminUpdateProhibited',
+  ROLE_NOT_EXIST: 'errorHandler.roleNotExist',
+} as const;

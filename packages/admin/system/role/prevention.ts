@@ -3,15 +3,8 @@ import { SUPER_ADMIN_ROLE_ID } from '@hodor/core/db/init';
 import { utils as roleUtils } from './service';
 import { DataScope } from '@hodor/core/types/dataScope';
 
-/**
- * 角色模块错误码映射
- * 必须同步在 src/db/initTranslation.ts 中补全翻译
- */
-export const ErrorCodes = {
-  SUPER_ADMIN_DELETE: 'errorHandler.system.role.superAdminDeleteProhibited',
-  SUPER_ADMIN_UPDATE: 'errorHandler.system.role.superAdminUpdateProhibited',
-  ROLE_NOT_EXIST: 'errorHandler.roleNotExist',
-} as const;
+import { ErrorCodes } from './errors';
+export { ErrorCodes };
 
 /**
  * 禁止删除超级管理员角色

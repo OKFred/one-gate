@@ -1,16 +1,14 @@
+import { sqliteLists } from '@hodor/core/db/lists';
 import db from '@hodor/core/db/index';
 import { userTable, type UserPOLike } from './model';
 import {
-  asc,
+  getTableColumns,
   count,
-  desc,
   eq,
-  or,
   like,
   and,
   inArray,
   sql,
-  type SQL,
   type InferInsertModel,
 } from 'drizzle-orm';
 import hasValue from '@hodor/core/utils/hasValue';
@@ -20,86 +18,28 @@ import { RoleDeletionError } from '../role/errors';
 import { DepartmentDeletionError } from '../department/errors';
 import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
 
-export const buildWhereCondition = (condition?: { keyword?: string; isEnabled?: boolean }) => {
-  const { keyword, isEnabled } = condition || {};
-  const conditions: SQL<unknown>[] = [];
-  if (hasValue(keyword)) {
-    conditions.push(or(like(userTable.username, `%${keyword}%`)) as SQL<unknown>);
-  }
-  if (isEnabled !== undefined) {
-    conditions.push(eq(userTable.isEnabled, isEnabled));
-  }
-  return conditions.length > 0
-    ? conditions.length === 1
-      ? conditions[0]
-      : and(...conditions)
-    : undefined;
-};
+export function buildWhereCondition(condition?: { keyword?: string; isEnabled?: boolean }) {
+  const { keyword, isEnabled } = condition ?? {};
+  return and(
+    hasValue(keyword) ? like(userTable.username, `%${keyword}%`) : undefined,
+    isEnabled !== undefined ? eq(userTable.isEnabled, isEnabled) : undefined,
+  );
+}
+
+const columns = getTableColumns(userTable);
+const lists = sqliteLists(userTable, buildWhereCondition, columns, columns, {
+  id: userTable.id,
+  username: userTable.username,
+  langCode: userTable.langCode,
+  remark: userTable.remark,
+  departmentId: userTable.departmentId,
+  roleIdArr: userTable.roleIdArr,
+  isEnabled: userTable.isEnabled,
+});
 
 export class UserRepository {
-  async findPage(params: {
-    keyword?: string;
-    isEnabled?: boolean;
-    orderBy?: keyof UserPOLike;
-    descend?: boolean;
-    pageNo: number;
-    pageSize: number;
-  }) {
-    const { keyword, isEnabled, orderBy = 'id', descend = true, pageNo, pageSize } = params;
-    const offset = (pageNo - 1) * pageSize;
-    const orderField = userTable[orderBy] || userTable.id;
-
-    // 查询总数
-    const countResult = await db
-      .select({ total: count(userTable.id).as('total') })
-      .from(userTable)
-      .where(buildWhereCondition({ keyword, isEnabled }));
-    const total = countResult[0]?.total || 0;
-
-    if (total === 0) {
-      return { total, list: [] };
-    }
-
-    // 查询列表数据
-    const rows = await db
-      .select()
-      .from(userTable)
-      .where(buildWhereCondition({ keyword, isEnabled }))
-      .orderBy(!descend ? asc(orderField) : desc(orderField))
-      .limit(pageSize)
-      .offset(offset);
-
-    return { total, list: rows };
-  }
-
-  async findAll(params: {
-    keyword?: string;
-    isEnabled?: boolean;
-    orderBy?: keyof UserPOLike;
-    descend?: boolean;
-  }) {
-    const { keyword, isEnabled, orderBy = 'id', descend = true } = params;
-    const orderField = userTable[orderBy] || userTable.id;
-    const maxLimit = 10000;
-
-    const rows = await db
-      .select({
-        id: userTable.id,
-        username: userTable.username,
-        langCode: userTable.langCode,
-        remark: userTable.remark,
-        departmentId: userTable.departmentId,
-        roleIdArr: userTable.roleIdArr,
-        isEnabled: userTable.isEnabled,
-      })
-      .from(userTable)
-      .where(buildWhereCondition({ keyword, isEnabled }))
-      .orderBy(!descend ? asc(orderField) : desc(orderField))
-      .limit(maxLimit);
-
-    return rows;
-  }
-
+  readonly findPage = lists.findPage;
+  readonly findAll = lists.findAll;
   async findById(id: number): Promise<UserPOLike | null> {
     const rows = await db.select().from(userTable).where(eq(userTable.id, id)).limit(1);
     return rows[0] || null;

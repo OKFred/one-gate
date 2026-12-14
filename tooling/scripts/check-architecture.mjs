@@ -209,6 +209,19 @@ function checkAnyRatchet(errors, notices) {
   }
 }
 
+function checkTestLayout(errors) {
+  for (const dir of ['apps', 'packages', 'tooling', '__tests__']) {
+    const tests = walkFiles(path.join(REPO_ROOT, dir), (_, name) =>
+      /\.(?:spec|test|contract-tests)\.[cm]?[jt]sx?$/.test(name),
+    );
+    for (const { rel } of tests) {
+      if (rel.split('/').filter((segment) => segment === '__tests__').length !== 1) {
+        errors.push('[test-layout] Expected exactly one __tests__ directory in ' + rel);
+      }
+    }
+  }
+}
+
 function checkRetiredArtifacts(errors) {
   const retiredPaths = ['platform/vite.config.ts'];
   for (const rel of retiredPaths) {
@@ -230,6 +243,7 @@ function main() {
   checkFrontendRules(errors);
   checkAnyRatchet(errors, notices);
   checkRetiredArtifacts(errors);
+  checkTestLayout(errors);
 
   for (const notice of notices) {
     console.log(notice);

@@ -1,4 +1,4 @@
-import process from 'process';
+import ts from 'typescript';
 import fs from 'fs';
 import path from 'path';
 import { parse } from '@babel/parser';
@@ -14,8 +14,17 @@ interface DependencyGraph {
   };
 }
 
-// 缓存已解析的路径
-const pathCache = new Map<string, string | null>();
+const projectRoot = path.resolve(import.meta.dirname, '../..');
+const apiRoot = path.join(projectRoot, 'apps/api');
+const configPath = path.join(apiRoot, 'tsconfig.json');
+const config = ts.readConfigFile(configPath, ts.sys.readFile);
+if (config.error) throw new Error('Cannot load apps/api/tsconfig.json');
+const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, apiRoot);
+const cache = ts.createModuleResolutionCache(
+  projectRoot,
+  ts.sys.useCaseSensitiveFileNames ? (name) => name : (name) => name.toLowerCase(),
+  options,
+);
 
 function analyzeImports(code: string, filePath: string) {
   const result = {
@@ -34,6 +43,13 @@ function analyzeImports(code: string, filePath: string) {
       // 静态 import
       ImportDeclaration(pathNode) {
         result.static.push(pathNode.node.source.value);
+      },
+
+      ExportNamedDeclaration({ node }) {
+        if (node.source) result.static.push(node.source.value);
+      },
+      ExportAllDeclaration({ node }) {
+        result.static.push(node.source.value);
       },
 
       // require() 和 import()
@@ -77,101 +93,56 @@ function analyzeImports(code: string, filePath: string) {
       },
     });
   } catch (error) {
-    console.error(`Parse error in ${filePath}:`, error);
+    throw new Error('Cannot analyze ' + filePath, { cause: error });
   }
 
   return result;
 }
 
 function shouldAnalyzeFile(filePath: string): boolean {
-  const normalized = filePath.replace(/\\/g, '/');
-  if (normalized.startsWith('src/api/')) {
-    if (normalized.startsWith('src/api/system/auth/')) {
-      return true;
-    }
-    const parts = normalized.split('/');
-    const dirParts = parts.slice(0, -1);
-    if (dirParts.length > 3) {
-      return false;
-    }
-  }
-  return true;
+  return (
+    /^(?:apps\/api\/src|packages)\/.+\.[jt]sx?$/.test(filePath) &&
+    !/(?:^|\/)(?:__tests__|node_modules|dist|generated)\/|\.d\.ts$/.test(filePath)
+  );
 }
 
-function resolveImportPath(
-  importPath: string,
-  currentFilePath: string,
-  projectRoot: string,
-): string | null {
-  const cacheKey = `${currentFilePath}:${importPath}`;
-  if (pathCache.has(cacheKey)) return pathCache.get(cacheKey)!;
-
-  let resolvedPath: string;
-
-  // 处理路径别名 @/ -> src/
-  if (importPath.startsWith('@/')) {
-    resolvedPath = path.resolve(projectRoot, 'src', importPath.substring(2));
-  } else if (importPath.startsWith('.') || importPath.startsWith('/')) {
-    // 相对路径
-    const currentDir = path.dirname(currentFilePath);
-    resolvedPath = path.resolve(currentDir, importPath);
-  } else {
-    // node_modules 依赖，跳过
-    pathCache.set(cacheKey, null);
-    return null;
-  }
-
-  const extensions = ['.ts', '.tsx', '.js', '.jsx', '/index.ts', '/index.js'];
-
-  for (const ext of extensions) {
-    const testPath = resolvedPath + ext;
-    if (fs.existsSync(testPath)) {
-      const result = path.relative(projectRoot, testPath).replace(/\\/g, '/');
-      pathCache.set(cacheKey, result);
-      return result;
-    }
-  }
-
-  if (fs.existsSync(resolvedPath)) {
-    const result = path.relative(projectRoot, resolvedPath).replace(/\\/g, '/');
-    pathCache.set(cacheKey, result);
-    return result;
-  }
-
-  pathCache.set(cacheKey, null);
-  return null;
+function resolveImportPath(importPath: string, currentFilePath: string): string | null {
+  if (!/^(?:\.{1,2}\/|@\/|@hodor\/)/.test(importPath)) return null;
+  const { resolvedModule } = ts.resolveModuleName(
+    importPath,
+    currentFilePath,
+    options,
+    ts.sys,
+    cache,
+  );
+  if (!resolvedModule) return null;
+  const file = path.relative(projectRoot, resolvedModule.resolvedFileName).replace(/\\/g, '/');
+  return shouldAnalyzeFile(file) ? file : null;
 }
 
-function analyzeDependencies(entryFiles: string[], projectRoot: string): DependencyGraph {
+function analyzeDependencies(entryFiles: string[]): DependencyGraph {
   const graph: DependencyGraph = {};
   const visited = new Set<string>();
 
   function analyzeFile(filePath: string) {
     const absolutePath = path.resolve(projectRoot, filePath);
 
-    if (visited.has(filePath) || !fs.existsSync(absolutePath)) {
+    if (visited.has(filePath) || !shouldAnalyzeFile(filePath) || !fs.existsSync(absolutePath)) {
       return;
     }
 
     visited.add(filePath);
-
-    if (!shouldAnalyzeFile(filePath)) {
-      if (!graph[filePath]) {
-        graph[filePath] = { static: [], dynamic: [], computed: [] };
-      }
-      return;
-    }
 
     const code = fs.readFileSync(absolutePath, 'utf-8');
     const imports = analyzeImports(code, filePath);
 
     // 解析所有导入路径为实际文件路径
     const resolvedStatic = imports.static
-      .map((imp) => resolveImportPath(imp, absolutePath, projectRoot))
+      .map((imp) => resolveImportPath(imp, absolutePath))
       .filter(Boolean) as string[];
 
     const resolvedDynamic = imports.dynamic
-      .map((imp) => resolveImportPath(imp, absolutePath, projectRoot))
+      .map((imp) => resolveImportPath(imp, absolutePath))
       .filter(Boolean) as string[];
 
     graph[filePath] = {
@@ -192,8 +163,13 @@ function analyzeDependencies(entryFiles: string[], projectRoot: string): Depende
       if (computed.startsWith('template:')) {
         const pattern = computed.replace('template:', '').replace('*', '');
         const dir = path.dirname(path.resolve(path.dirname(absolutePath), pattern));
-        if (fs.existsSync(dir)) {
-          const possibleFiles = findPossibleImports(dir, projectRoot);
+        if (
+          shouldAnalyzeFile(
+            path.relative(projectRoot, path.join(dir, 'index.ts')).split(path.sep).join('/'),
+          ) &&
+          fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory()
+        ) {
+          const possibleFiles = findPossibleImports(dir);
           possibleFiles.forEach((file) => analyzeFile(file));
         }
       }
@@ -204,7 +180,7 @@ function analyzeDependencies(entryFiles: string[], projectRoot: string): Depende
   return graph;
 }
 
-function findPossibleImports(dir: string, projectRoot: string): string[] {
+function findPossibleImports(dir: string): string[] {
   const files: string[] = [];
   if (!fs.existsSync(dir)) return files;
 
@@ -233,34 +209,26 @@ function sanitizeId(str: string): string {
 }
 
 export default function main() {
-  const projectRoot = process.cwd();
-  // 支持多个入口点
-  const entryFiles = ['src/node.ts' /* , "src/worker.ts" */].filter((f) =>
-    fs.existsSync(path.resolve(projectRoot, f)),
-  );
+  const entryFiles = [
+    'apps/api/src/node.ts',
+    'apps/api/src/worker.ts',
+    'apps/api/src/worker.postgresql.ts',
+  ];
+  if (!entryFiles.every((file) => fs.existsSync(path.join(projectRoot, file)))) {
+    throw new Error('Missing API entry point');
+  }
 
   console.log(`Analyzing entry points: ${entryFiles.join(', ')}`);
-  const graph = analyzeDependencies(entryFiles, projectRoot);
+  const graph = analyzeDependencies(entryFiles);
 
   console.log('=== Analysis Summary ===');
   console.log(`Total files analyzed: ${Object.keys(graph).length}`);
 
   function getCollapsedNode(filePath: string): string {
-    const normalized = filePath.replace(/\\/g, '/');
-    if (normalized.startsWith('src/api/')) {
-      const parts = normalized.split('/');
-      if (parts.length > 3) {
-        if (parts[2] === 'system' && parts[3] === 'auth') {
-          return `src/api/system/auth`;
-        }
-        return `src/api/${parts[2]}`;
-      }
+    if (filePath.startsWith('packages/')) {
+      return filePath.split('/').slice(0, -1).slice(0, 3).join('/');
     }
-    const dir = path.dirname(filePath).replace(/\\/g, '/');
-    if (dir === '.' || dir === 'src' || dir === '') {
-      return filePath;
-    }
-    return dir;
+    return filePath;
   }
 
   class DAGBuilder {
@@ -321,7 +289,7 @@ graph LR
           continue;
         }
 
-        const dirId = sanitizeId(dir);
+        const dirId = 'group_' + sanitizeId(dir);
         mermaidContent += `  subgraph ${dirId} ["${dir}/"]\n`;
         for (const file of files) {
           const fileId = sanitizeId(file);
@@ -432,7 +400,7 @@ graph LR
           continue;
         }
 
-        const dirId = sanitizeId(parentDir);
+        const dirId = 'group_' + sanitizeId(parentDir);
         mermaidContent += `  subgraph ${dirId} ["${parentDir}/"]\n`;
         for (const node of nodes) {
           const nodeId = sanitizeId(node);
@@ -501,8 +469,12 @@ graph LR
 
   const compactContent = generateMermaid(false);
 
-  updateReadme('./README.md', compactContent);
-  updateReadme('./README_zh_CN.md', compactContent);
+  const output = path.join(projectRoot, 'dist/api-dependencies.mmd');
+  fs.mkdirSync(path.dirname(output), { recursive: true });
+  fs.writeFileSync(output, compactContent, 'utf-8');
+  console.log('Wrote dist/api-dependencies.mmd');
+  for (const file of ['README.md', 'README_zh_CN.md'])
+    updateReadme(path.join(projectRoot, file), compactContent);
 }
 
 main();

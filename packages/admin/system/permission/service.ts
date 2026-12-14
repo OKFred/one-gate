@@ -1,7 +1,7 @@
 import type { FromSchema } from 'json-schema-to-ts';
 import type { UserObj } from '@hodor/core/types/app';
 import { adminSystemPermissionBackendSchemas } from '@hodor/contracts/resources';
-import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import { readPage, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
 import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
 import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
 import { permissionRepository } from './repository';
@@ -19,30 +19,20 @@ async function onListAll(
 }
 
 async function onList(params: FromSchema<typeof S.listReq>): Promise<FromSchema<typeof S.listRes>> {
-  const { orderBy = 'id', descend = true, pageNo = 1, pageSize = 10 } = params;
-  const finalPageSize = pageSize > 1000 ? 1000 : pageSize;
-
-  const { total, list } = await permissionRepository.findPage({
-    keyword: params.keyword,
-    isEnabled: params.isEnabled,
-    code: params.code,
-    name: params.name,
-    category: params.category,
-    orderBy,
-    descend,
-    pageNo,
-    pageSize: finalPageSize,
-  });
-
-  return buildPagedListResult(
-    list.map((row) => ({
-      ...row,
-      category: row.category as 'action',
-    })),
-    total,
-    pageNo,
-    finalPageSize,
+  const page = await readPage(params, (page) =>
+    permissionRepository.findPage({
+      keyword: params.keyword,
+      isEnabled: params.isEnabled,
+      code: params.code,
+      name: params.name,
+      category: params.category,
+      ...page,
+    }),
   );
+  return {
+    ...page,
+    list: page.list.map((row) => ({ ...row, category: row.category as 'action' })),
+  };
 }
 
 export type PermissionAddLike = FromSchema<typeof S.addReq>;

@@ -1,11 +1,17 @@
+import {
+  listAllReqBase,
+  listReqBase,
+  listResponseWrapper,
+  orderByWrapper,
+  objectSchema,
+} from '@hodor/core/middleware/encapsulation/common.schema';
+
 import { sqliteTable, integer } from 'drizzle-orm/sqlite-core';
 import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
 import type { JSONSchema } from 'json-schema-to-ts';
 import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
-  IndexPO,
   IndexVO,
-  AuditPO,
   AuditVO,
   IndexKey,
   AuditKeys,
@@ -29,12 +35,6 @@ const RolePermissionBasePO = {
   },
 } as const satisfies Partial<Record<keyof RolePermissionPOLike, JSONSchema>>;
 
-const _RolePermissionPO = {
-  ...IndexPO,
-  ...RolePermissionBasePO,
-  ...AuditPO,
-} as const satisfies Record<keyof RolePermissionPOLike, JSONSchema>;
-
 export type RolePermissionPOLike = InferSelectModel<typeof rolePermissionTable>;
 type RolePermissionSelectPOLike = InferInsertModel<typeof rolePermissionTable>;
 type RolePermissionAddPOLike = Omit<RolePermissionPOLike, IndexKeyLike | AuditAddOmitKeyLike>;
@@ -50,11 +50,9 @@ export const RolePermissionVO = {
   ...IndexVO,
   ...RolePermissionBaseVO,
   ...AuditVO,
-} as const satisfies Partial<Record<keyof RolePermissionVOLike, JSONSchema>>;
+} as const satisfies Record<keyof RolePermissionVOLike, JSONSchema>;
 export const RolePermissionListVO = RolePermissionVO;
-export const RolePermissionAddVO = {
-  ...RolePermissionBaseVO,
-} as const satisfies Partial<Record<keyof RolePermissionVOLike, JSONSchema>>;
+export const RolePermissionAddVO = RolePermissionBaseVO;
 export const RolePermissionUpdateVO = {
   ...IndexVO,
   ...RolePermissionBaseVO,
@@ -71,15 +69,9 @@ export const RolePermissionAddKeys = [
   'roleId',
   'permissionId',
 ] as const satisfies RequiredKeys<RolePermissionAddVOLike>[];
-export const RolePermissionUpdateKeys = [
-  ...IndexKey,
-] as const satisfies RequiredKeys<RolePermissionUpdateVOLike>[];
-export const RolePermissionDeleteKeys = [
-  ...IndexKey,
-] as const satisfies RequiredKeys<RolePermissionDeleteVOLike>[];
-export const RolePermissionGetKeys = [
-  ...IndexKey,
-] as const satisfies RequiredKeys<RolePermissionGetVOLike>[];
+export const RolePermissionUpdateKeys = IndexKey;
+export const RolePermissionDeleteKeys = IndexKey;
+export const RolePermissionGetKeys = IndexKey;
 const RolePermissionBaseKeys = [
   ...IndexKey,
   ...RolePermissionAddKeys,
@@ -107,3 +99,36 @@ export const rolePermissionTable = sqliteTable('system_role_permission', {
 });
 
 export default rolePermissionTable;
+
+const filters = { roleId: RolePermissionVO.roleId, permissionId: RolePermissionVO.permissionId };
+const orderBy = orderByWrapper(RolePermissionSortableKeys);
+export const schemas = {
+  listAllReq: objectSchema({ ...listAllReqBase, ...filters, orderBy }, []),
+  listAllRes: { type: 'array', items: objectSchema(RolePermissionListVO, RolePermissionListKeys) },
+  listReq: objectSchema({ ...listReqBase, ...filters, orderBy }, []),
+  listRes: listResponseWrapper(RolePermissionListVO, RolePermissionListKeys),
+  addReq: objectSchema(RolePermissionAddVO, RolePermissionAddKeys),
+  updateReq: objectSchema(RolePermissionUpdateVO, RolePermissionUpdateKeys),
+  deleteReq: objectSchema(IndexVO, RolePermissionDeleteKeys),
+  getReq: objectSchema(IndexVO, RolePermissionGetKeys),
+  getRes: objectSchema(RolePermissionVO, RolePermissionDetailKeys),
+  idRes: IndexVO.id,
+} as const;
+
+export const batchReq = objectSchema(
+  {
+    roleId: RolePermissionVO.roleId,
+    permissionIds: {
+      type: 'array',
+      items: { type: 'number' },
+      description: '权限ID列表',
+      minItems: 1,
+    },
+  },
+  ['roleId', 'permissionIds'],
+);
+export const batchAddRes = { type: 'number', description: '成功添加的数量' } as const;
+export const batchDeleteRes = { type: 'number', description: '成功删除的数量' } as const;
+export const getPermissionsByRoleReq = objectSchema({ roleId: RolePermissionVO.roleId }, [
+  'roleId',
+]);

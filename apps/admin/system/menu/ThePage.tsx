@@ -1,33 +1,39 @@
-import { useRef, useMemo } from 'react';
-import { PageLayout } from '@/components/Responsive/index';
+import * as MenuAPI from '@/api/admin/system/menu';
+import type { ListAllMenuRes } from '@/api/admin/system/type';
+import Icon from '@/components/Icon';
+import { showSnackbar } from '@/components/Notification';
 import { useTranslation } from '@/hooks/useTranslation';
-import TheFilter, { type TheFilterRef } from './TheFilter';
-import TheForm, { type TheFormRef } from './TheForm';
-import TheTree, { type TheTreeRef } from './TheTree';
-import { TheActionButtons } from './TheActionButtons';
+import TheTree from '../tree/TheTree';
+import type { TreeQuery } from '../tree/tree';
+import TheForm from './TheForm';
+import { THIS_PERMISSION } from './constant';
 
-export interface Props {
-  localObj: LocalObj;
-}
+const detail = (item: ListAllMenuRes[number]) => item.path;
 
-export interface LocalObj {
-  treeRef: React.RefObject<TheTreeRef | null>;
-  formRef: React.RefObject<TheFormRef | null>;
-  filterRef: React.RefObject<TheFilterRef | null>;
+async function load(data: TreeQuery) {
+  return (await MenuAPI.listAllFn({ data })).data.data ?? [];
 }
 
 export default function ThePage() {
   const t = useTranslation();
-  const treeRef = useRef<TheTreeRef>(null);
-  const formRef = useRef<TheFormRef>(null);
-  const filterRef = useRef<TheFilterRef>(null);
-  const localObj: LocalObj = useMemo(() => ({ treeRef, formRef, filterRef }), []);
-
   return (
-    <PageLayout title={t('menu.title')} actions={<TheActionButtons formRef={formRef} />}>
-      <TheFilter ref={localObj.filterRef} localObj={localObj} />
-      <TheForm ref={localObj.formRef} localObj={localObj} />
-      <TheTree ref={localObj.treeRef} localObj={localObj} />
-    </PageLayout>
+    <TheTree
+      title={t('menu.title')}
+      placeholder={t('filter.keywordLabel')}
+      addChild={t('menu.dialog.addSubMenu')}
+      confirmDelete={t('table.deleteConfirm')}
+      permissions={THIS_PERMISSION}
+      load={load}
+      detail={detail}
+      icon={(item) => item.icon && <Icon name={item.icon} size={20} />}
+      label={(item) => t(item.name ?? '')}
+      disabledText={t('status.disabled')}
+      Form={TheForm}
+      remove={async ({ id }, refresh) => {
+        await MenuAPI.deleteFn({ data: { id } });
+        refresh();
+        showSnackbar({ message: t('dialog.operationSuccess'), type: 'success' });
+      }}
+    />
   );
 }

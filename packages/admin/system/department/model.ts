@@ -1,12 +1,20 @@
+import {
+  listAllReqBase,
+  listReqBase,
+  listResponseWrapper,
+  orderByWrapper,
+  objectSchema,
+  deleteVersionRequest,
+  deleteReceipt,
+} from '@hodor/core/middleware/encapsulation/common.schema';
+
 import { sqliteTable, integer, text, uniqueIndex, index, check } from 'drizzle-orm/sqlite-core';
 import { sql, type InferSelectModel, type InferInsertModel } from 'drizzle-orm';
 import { softDeleteColumns } from '@hodor/core/db/soft-delete';
 import type { JSONSchema } from 'json-schema-to-ts';
 import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
-  IndexPO,
   IndexVO,
-  AuditPO,
   AuditVO,
   IndexKey,
   AuditKeys,
@@ -41,11 +49,7 @@ const DepartmentBasePO = {
     maxLength: 500,
   },
 } as const satisfies Partial<Record<keyof DepartmentPOLike, JSONSchema>>;
-const _DepartmentPO = {
-  ...IndexPO,
-  ...DepartmentBasePO,
-  ...AuditPO,
-} as const satisfies Record<keyof DepartmentPOLike, JSONSchema>;
+
 export type DepartmentRecord = InferSelectModel<typeof departmentTable>;
 export type DepartmentPOLike = Omit<DepartmentRecord, 'isDeleted' | 'deletedTimeUtc' | 'deleterId'>;
 type DepartmentSelectPOLike = Omit<
@@ -65,11 +69,9 @@ export const DepartmentVO = {
   ...IndexVO,
   ...DepartmentBaseVO,
   ...AuditVO,
-} as const satisfies Partial<Record<keyof DepartmentVOLike, JSONSchema>>; // 详情
+} as const satisfies Record<keyof DepartmentVOLike, JSONSchema>; // 详情
 export const DepartmentListVO = DepartmentVO; // 列表
-export const DepartmentAddVO = {
-  ...DepartmentBaseVO,
-} as const satisfies Partial<Record<keyof DepartmentVOLike, JSONSchema>>; // 新增
+export const DepartmentAddVO = DepartmentBaseVO; // 新增
 export const DepartmentUpdateVO = {
   ...IndexVO,
   ...DepartmentBaseVO,
@@ -80,32 +82,8 @@ export type DepartmentUpdateVOLike = DepartmentUpdatePOLike;
 export type DepartmentDeleteVOLike = Pick<DepartmentVOLike, IndexKeyLike>;
 export type DepartmentGetVOLike = Pick<DepartmentVOLike, IndexKeyLike>;
 
-export const DepartmentDeleteWithUndoReq = {
-  type: 'object',
-  properties: {
-    id: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
-    expectedUpdateTimeUtc: {
-      type: ['integer', 'null'],
-      minimum: 0,
-      maximum: Number.MAX_SAFE_INTEGER,
-    },
-  },
-  required: ['id', 'expectedUpdateTimeUtc'],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
-
-export const DepartmentDeleteWithUndoRes = {
-  type: 'object',
-  properties: {
-    resourceType: { type: 'string', const: 'department' },
-    id: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
-    expectedDeletedTimeUtc: { type: 'integer', minimum: 0 },
-    undoExpiresTimeUtc: { type: 'integer', minimum: 0 },
-    serverTimeUtc: { type: 'integer', minimum: 0 },
-  },
-  required: ['resourceType', 'id', 'expectedDeletedTimeUtc', 'undoExpiresTimeUtc', 'serverTimeUtc'],
-  additionalProperties: false,
-} as const satisfies JSONSchema;
+export const DepartmentDeleteWithUndoReq = deleteVersionRequest;
+export const DepartmentDeleteWithUndoRes = deleteReceipt('department');
 
 //----------------- Required Keys ----------------//
 export const DepartmentAddKeys = [
@@ -114,15 +92,9 @@ export const DepartmentAddKeys = [
   'isEnabled',
   'remark',
 ] as const satisfies RequiredKeys<DepartmentAddVOLike>[];
-export const DepartmentUpdateKeys = [
-  ...IndexKey,
-] as const satisfies RequiredKeys<DepartmentUpdateVOLike>[];
-export const DepartmentDeleteKeys = [
-  ...IndexKey,
-] as const satisfies RequiredKeys<DepartmentDeleteVOLike>[];
-export const DepartmentGetKeys = [
-  ...IndexKey,
-] as const satisfies RequiredKeys<DepartmentGetVOLike>[];
+export const DepartmentUpdateKeys = IndexKey;
+export const DepartmentDeleteKeys = IndexKey;
+export const DepartmentGetKeys = IndexKey;
 const DepartmentBaseKeys = [
   ...IndexKey,
   ...DepartmentAddKeys,
@@ -166,3 +138,44 @@ export const departmentTable = sqliteTable(
 );
 
 export default departmentTable;
+
+const filters = { isEnabled: DepartmentVO.isEnabled };
+const orderBy = orderByWrapper(DepartmentSortableKeys);
+export const schemas = {
+  listAllReq: objectSchema({ ...listAllReqBase, ...filters, orderBy }, []),
+  listAllRes: {
+    type: 'array',
+    items: objectSchema(
+      { ...IndexVO, ...DepartmentBaseVO, updateTimeUtc: DepartmentVO.updateTimeUtc },
+      [...DepartmentGetKeys, 'updateTimeUtc'],
+    ),
+  },
+  listReq: objectSchema(
+    { ...listReqBase, ...filters, parentId: { ...IndexVO.id, description: '父部门ID' }, orderBy },
+    [],
+  ),
+  listRes: listResponseWrapper(DepartmentListVO, DepartmentListKeys),
+  addReq: objectSchema(DepartmentAddVO, DepartmentAddKeys),
+  updateReq: objectSchema(DepartmentUpdateVO, DepartmentUpdateKeys),
+  deleteReq: objectSchema(IndexVO, DepartmentDeleteKeys),
+  getReq: objectSchema(IndexVO, DepartmentGetKeys),
+  getRes: objectSchema(DepartmentVO, DepartmentDetailKeys),
+  deleteWithUndoReq: DepartmentDeleteWithUndoReq,
+  deleteWithUndoRes: DepartmentDeleteWithUndoRes,
+  idRes: IndexVO.id,
+} as const;
+
+export const treeReq = objectSchema({}, []);
+export const treeRes = {
+  type: 'array',
+  items: objectSchema(
+    {
+      ...DepartmentVO,
+      children: {
+        type: 'array',
+        items: { properties: { ...DepartmentVO, children: { type: 'array' } } },
+      },
+    },
+    [...DepartmentDetailKeys, 'children'],
+  ),
+} as const;

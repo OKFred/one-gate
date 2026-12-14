@@ -1,11 +1,17 @@
+import {
+  listAllReqBase,
+  listReqBase,
+  listResponseWrapper,
+  orderByWrapper,
+  objectSchema,
+} from '@hodor/core/middleware/encapsulation/common.schema';
+
 import { sqliteTable, integer, text } from 'drizzle-orm/sqlite-core';
 import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
 import type { JSONSchema } from 'json-schema-to-ts';
 import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
-  IndexPO,
   IndexVO,
-  AuditPO,
   AuditVO,
   IndexKey,
   AuditKeys,
@@ -64,11 +70,7 @@ const MenuBasePO = {
     description: '是否启用',
   },
 } as const satisfies Partial<Record<keyof MenuPOLike, JSONSchema>>;
-const _MenuPO = {
-  ...IndexPO,
-  ...MenuBasePO,
-  ...AuditPO,
-} as const satisfies Record<keyof MenuPOLike, JSONSchema>;
+
 export type MenuPOLike = InferSelectModel<typeof menuTable>; // 列表
 type MenuSelectPOLike = InferInsertModel<typeof menuTable>;
 type MenuAddPOLike = Omit<MenuPOLike, IndexKeyLike | AuditAddOmitKeyLike>;
@@ -82,11 +84,9 @@ export const MenuVO = {
   ...IndexVO,
   ...MenuBaseVO,
   ...AuditVO,
-} as const satisfies Partial<Record<keyof MenuVOLike, JSONSchema>>; // 详情
+} as const satisfies Record<keyof MenuVOLike, JSONSchema>; // 详情
 export const MenuListVO = MenuVO; // 列表
-export const MenuAddVO = {
-  ...MenuBaseVO,
-} as const satisfies Partial<Record<keyof MenuVOLike, JSONSchema>>; // 新增
+export const MenuAddVO = MenuBaseVO; // 新增
 export const MenuUpdateVO = {
   ...IndexVO,
   ...MenuBaseVO,
@@ -108,9 +108,9 @@ export const MenuAddKeys = [
   'remark',
   'isEnabled',
 ] as const satisfies RequiredKeys<MenuAddVOLike>[];
-export const MenuUpdateKeys = [...IndexKey] as const satisfies RequiredKeys<MenuUpdateVOLike>[];
-export const MenuDeleteKeys = [...IndexKey] as const satisfies RequiredKeys<MenuDeleteVOLike>[];
-export const MenuGetKeys = [...IndexKey] as const satisfies RequiredKeys<MenuGetVOLike>[];
+export const MenuUpdateKeys = IndexKey;
+export const MenuDeleteKeys = IndexKey;
+export const MenuGetKeys = IndexKey;
 const MenuBaseKeys = [
   ...IndexKey,
   ...MenuAddKeys,
@@ -145,3 +145,32 @@ export const menuTable = sqliteTable('system_menu', {
 });
 
 export default menuTable;
+
+const filters = { business: MenuVO.business, isEnabled: MenuVO.isEnabled };
+const orderBy = orderByWrapper(MenuSortableKeys);
+export const schemas = {
+  listAllReq: objectSchema({ ...listAllReqBase, ...filters, orderBy }, []),
+  listAllRes: { type: 'array', items: objectSchema({ ...IndexVO, ...MenuBaseVO }, MenuGetKeys) },
+  listReq: objectSchema({ ...listReqBase, ...filters, orderBy }, []),
+  listRes: listResponseWrapper(MenuListVO, MenuListKeys),
+  addReq: objectSchema(MenuAddVO, MenuAddKeys),
+  updateReq: objectSchema(MenuUpdateVO, MenuUpdateKeys),
+  deleteReq: objectSchema(IndexVO, MenuDeleteKeys),
+  getReq: objectSchema(IndexVO, MenuGetKeys),
+  getRes: objectSchema(MenuVO, MenuDetailKeys),
+  idRes: IndexVO.id,
+} as const;
+
+function menuLevel<const Children extends JSONSchema>(children: Children) {
+  return objectSchema({ ...MenuVO, children }, [...MenuDetailKeys, 'children']);
+}
+const leaf = menuLevel({ type: 'array', maxLength: 0, minLength: 0 });
+const branch = menuLevel({ type: 'array', items: leaf });
+export const treeReq = objectSchema(
+  { showAll: { description: '是否显示所有菜单（包括未启用的）', type: 'boolean' } },
+  [],
+);
+export const treeRes = {
+  type: 'array',
+  items: menuLevel({ type: 'array', items: branch }),
+} as const;
