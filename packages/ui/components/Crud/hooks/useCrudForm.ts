@@ -1,3 +1,4 @@
+import { buildMutationData } from '@hodor/client/crud/form';
 import {
   useCallback,
   useRef,
@@ -110,6 +111,11 @@ export function useCrudForm<
     const idKey = (cfg.apiKeyName || 'id') as keyof TRecord;
     const recordId = row[idKey] as unknown as number | string;
     const reqVersion = ++detailRequestVersion.current;
+    const session = captureAuthSession();
+    const acceptsDetail = () =>
+      mountedRef.current &&
+      reqVersion === detailRequestVersion.current &&
+      isCurrentAuthSession(session);
     clearErrors();
 
     const applyRow = (targetRow: TRecord) => {
@@ -125,12 +131,12 @@ export function useCrudForm<
       try {
         const payloadKey = cfg.api.detail.payloadKey || (idKey as string);
         const res = await cfg.api.detail.fn({ data: { [payloadKey]: recordId } });
-        if (!mountedRef.current || reqVersion !== detailRequestVersion.current) return;
+        if (!acceptsDetail()) return;
         const detailData = res.data?.data;
         const mergedRow = detailData ? ({ ...row, ...detailData } as TRecord) : row;
         applyRow(mergedRow);
       } catch {
-        if (!mountedRef.current || reqVersion !== detailRequestVersion.current) return;
+        if (!acceptsDetail()) return;
         updateState({ formLoading: false });
       }
       return;
@@ -189,25 +195,15 @@ export function useCrudForm<
         submitForm = await cfg.form.beforeSubmit(submitForm, isEdit, extraContextRef.current);
       }
 
-      const allowedKeys = Object.keys(
-        (activeSchema as { properties?: Record<string, unknown> }).properties || {},
+      // A delayed extension must not submit stale form data using a new session.
+      if (!acceptsSubmit()) return;
+      const finalPayload = buildMutationData(
+        submitForm,
+        activeSchema,
+        contextParamsRef.current,
+        cfg.apiKeyName || 'id',
+        editId,
       );
-      if (allowedKeys.length > 0) {
-        const filtered = {} as Partial<TRecord>;
-        for (const key of allowedKeys) {
-          if (key in (submitForm as Record<string, unknown>)) {
-            (filtered as Record<string, unknown>)[key] = (submitForm as Record<string, unknown>)[
-              key
-            ];
-          }
-        }
-        submitForm = filtered;
-      }
-
-      const idKey = (cfg.apiKeyName || 'id') as keyof TRecord;
-      const finalPayload = isEdit
-        ? { ...(contextParamsRef.current || {}), ...submitForm, [idKey]: editId }
-        : { ...(contextParamsRef.current || {}), ...submitForm };
 
       if (cfg.form.validateAfterTransform) {
         const clientErrors = validate(finalPayload);

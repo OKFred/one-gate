@@ -16,9 +16,8 @@ import {
   getValueByPath,
   interpolateTemplate,
   parseJsonStringArray,
-  resolveColorHash,
-  stripHtmlTags,
-} from './utils';
+} from '@hodor/client/crud/values';
+import { resolveColorHash, stripHtmlTags } from './utils';
 
 function renderEnumOrBooleanTag(
   row: Record<string, unknown>,

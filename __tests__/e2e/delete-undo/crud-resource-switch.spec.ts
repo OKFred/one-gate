@@ -236,3 +236,22 @@ test('new config object references for the same semantic resource do not reload 
   await expect(page.getByLabel('Record name')).toHaveValue('Unsaved draft');
   expect(state.lists).toHaveLength(queries);
 });
+
+test('a session change during async form preparation closes the editor and blocks the stale write', async ({
+  page,
+}) => {
+  const state = await install(page);
+  await page.goto(origin + '/?deferSubmit');
+  await record(page, 'role').getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  const phase = page.getByTestId('submit-phase');
+  await expect(phase).toHaveText('preparing');
+  await page.evaluate(() => {
+    localStorage.setItem('hodor:auth-session', 'next-fixture-session');
+    window.dispatchEvent(new Event('hodor:auth-changed'));
+    window.dispatchEvent(new Event('resume-submit'));
+  });
+  await expect(phase).toHaveText('prepared');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(state.updates).toEqual([]);
+});

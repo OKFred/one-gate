@@ -19,7 +19,7 @@ import { postCrudEndpoint } from '@/api/crud';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useTranslation } from '@/hooks/useTranslation';
 import { renderContractIcon } from './iconRegistry';
-import { evaluateCondition, getValueByPath, resolvePayloadMap } from './utils';
+import { evaluateCondition, getValueByPath, resolvePayloadMap } from '@hodor/client/crud/values';
 
 interface ContractDetailDialogProps {
   open: boolean;

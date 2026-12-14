@@ -1,3 +1,4 @@
+import type { CrudAdapters } from '@hodor/client/crud/resource';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import type { ProjectedFormField } from '@hodor/contracts/frontend';
 import type { CrudHelpers, RowAction } from '../types';
@@ -12,7 +13,9 @@ export interface FormFieldExtensionContext<TRecord> {
   disabled: boolean;
 }
 
-export interface CrudExtensions<TRecord extends Record<string, unknown> = Record<string, unknown>> {
+export interface CrudExtensions<
+  TRecord extends Record<string, unknown> = Record<string, unknown>,
+> extends CrudAdapters<TRecord> {
   toolbarActions?:
     ReactNode | ((helpers: CrudHelpers<TRecord>, t: (key: string) => string) => ReactNode);
   rowActions?: (t: (key: string) => string, helpers?: CrudHelpers<TRecord>) => RowAction<TRecord>[];
@@ -40,18 +43,4 @@ export interface CrudExtensions<TRecord extends Record<string, unknown> = Record
     submittedForm: Partial<TRecord>,
     helpers: { refreshTable: () => void },
   ) => void | Promise<void>;
-  listAdapter?: (args: {
-    data: Record<string, unknown>;
-    errorPresentation?: 'global' | 'local';
-  }) => Promise<{
-    data: {
-      ok?: boolean;
-      data?: { list?: TRecord[]; total?: number; hasMore?: boolean; cursor?: string };
-    };
-  }>;
-  mutationAdapter?: {
-    add?: (args: { data: Record<string, unknown> }) => Promise<unknown>;
-    update?: (args: { data: Record<string, unknown> }) => Promise<unknown>;
-    delete?: (args: { data: { id: number | string } }) => Promise<unknown>;
-  };
 }

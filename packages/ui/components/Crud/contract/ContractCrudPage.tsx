@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
 import { CircularProgress } from '@mui/material';
-import { resolveResourceMeta } from '@hodor/contracts';
 import {
   compileFrontendValidationSchema,
   projectCardFields,
@@ -8,11 +7,7 @@ import {
   projectFormConfig,
   projectTableColumns,
 } from '@hodor/contracts/frontend';
-import type {
-  CrudActionSpec,
-  CrudResourceContract,
-  ValueTransformType,
-} from '@hodor/contracts/types';
+import type { CrudActionSpec, CrudResourceContract } from '@hodor/contracts/types';
 import { postCrudEndpoint } from '@/api/crud';
 import { showConfirm, showSnackbar } from '@/components/Notification';
 import { usePermission } from '@/hooks/usePermission';
@@ -24,7 +19,10 @@ import { ContractDetailDialog } from './ContractDetailDialog';
 import { ContractFormRenderer } from './ContractFormRenderer';
 import { renderContractIcon } from './iconRegistry';
 import type { CrudExtensions } from './types';
-import { encodeBase64Utf8, evaluateCondition, getValueByPath, resolvePayloadMap } from './utils';
+import { evaluateCondition } from '@hodor/client/crud/values';
+import { transformFilters } from '@hodor/client/crud/query';
+import { initializeForm, transformForm } from '@hodor/client/crud/form';
+import { createCrudApi, createSoftDelete, runApiAction } from '@hodor/client/crud/resource';
 
 export interface ContractCrudPageProps<
   TRecord extends Record<string, unknown> = Record<string, unknown>,
@@ -33,28 +31,6 @@ export interface ContractCrudPageProps<
   extensions?: CrudExtensions<TRecord>;
   contextParams?: Record<string, unknown>;
   embedded?: boolean;
-}
-
-function applySingleTransform(val: unknown, transform: ValueTransformType): unknown {
-  switch (transform) {
-    case 'trim':
-      return typeof val === 'string' ? val.trim() : val;
-    case 'uppercase':
-      return typeof val === 'string' ? val.toUpperCase() : val;
-    case 'emptyToNull':
-      return typeof val === 'string' && val.trim() === '' ? null : val;
-    case 'emptyToUndefined':
-      return typeof val === 'string' && val.trim() === '' ? undefined : val;
-    case 'base64':
-      return typeof val === 'string' && val.length > 0 ? encodeBase64Utf8(val) : val;
-    case 'number':
-      if (val === '' || val === null || val === undefined) return undefined;
-      return Number(val);
-    case 'jsonStringArray':
-    case 'epochMs':
-    default:
-      return val;
-  }
 }
 
 export function ContractCrudPage<
@@ -68,7 +44,6 @@ export function ContractCrudPage<
   const [actionLoadingKey, setActionLoadingKey] = useState<string | null>(null);
   const [detailRow, setDetailRow] = useState<Record<string, unknown> | null>(null);
 
-  const meta = useMemo(() => resolveResourceMeta(contract), [contract]);
   const projectedColumns = useMemo(() => projectTableColumns(contract), [contract]);
   const projectedCards = useMemo(() => projectCardFields(contract), [contract]);
   const projectedFilter = useMemo(() => projectFilterConfig(contract), [contract]);
@@ -80,121 +55,9 @@ export function ContractCrudPage<
     [contract],
   );
 
+  const { meta } = projectedForm;
   const idKey = meta.apiKeyName;
   const fixedParams = contract.api?.fixedParams;
-
-  const listFn =
-    extensions?.listAdapter ??
-    (async (args: { data: Record<string, unknown>; errorPresentation?: 'global' | 'local' }) => {
-      return await postCrudEndpoint<{
-        list?: TRecord[];
-        total?: number;
-        hasMore?: boolean;
-        cursor?: string;
-      }>(meta.endpoints.list, {
-        data: { ...(fixedParams ?? {}), ...args.data },
-        errorPresentation: args.errorPresentation,
-      });
-    });
-
-  const addFn =
-    !contract.readonly && meta.operations.add && meta.endpoints.add
-      ? (extensions?.mutationAdapter?.add ??
-        ((args: { data: Record<string, unknown> }) =>
-          postCrudEndpoint(meta.endpoints.add!, {
-            data: args.data,
-          })))
-      : undefined;
-
-  const updateFn =
-    !contract.readonly && meta.operations.update && meta.endpoints.update
-      ? (extensions?.mutationAdapter?.update ??
-        ((args: { data: Record<string, unknown> }) =>
-          postCrudEndpoint(meta.endpoints.update!, {
-            data: args.data,
-          })))
-      : undefined;
-
-  const deleteFn =
-    !contract.readonly && meta.operations.delete && meta.endpoints.delete
-      ? (extensions?.mutationAdapter?.delete ??
-        ((args: { data: { id: number | string } }) => {
-          const payload = idKey === 'id' ? { id: args.data.id } : { [idKey]: args.data.id };
-          return postCrudEndpoint(meta.endpoints.delete!, { data: payload });
-        }))
-      : undefined;
-
-  const detailConfig =
-    meta.endpoints.detail && contract.api?.loadDetailOnEdit
-      ? {
-          loadOnEdit: true,
-          payloadKey: idKey,
-          fn: (args: { data: Record<string, unknown>; errorPresentation?: 'global' | 'local' }) =>
-            postCrudEndpoint<Partial<TRecord>>(meta.endpoints.detail!, {
-              data: args.data,
-              errorPresentation: args.errorPresentation,
-            }),
-        }
-      : undefined;
-
-  const softDeleteConfig: SchemaCrudConfig<
-    TRecord,
-    Record<string, unknown>,
-    Record<string, unknown>,
-    unknown,
-    Record<string, unknown>,
-    Record<string, unknown>,
-    number | string
-  >['softDelete'] =
-    !contract.readonly && contract.softDelete
-      ? (() => {
-          const sd = contract.softDelete;
-          const deletePath =
-            sd.deletePath ?? meta.endpoints.deleteWithUndo ?? `${meta.basePath}/deleteWithUndo`;
-          const getPath = sd.getPath ?? meta.endpoints.get ?? `${meta.basePath}/get`;
-          const expectedTimeField = sd.expectedUpdateTimeField ?? 'updateTimeUtc';
-          const recyclePerms = sd.recycleBinPermissions ?? [];
-          const verifyReadPerms = sd.verifyReadPermissions ?? meta.permissions.read;
-
-          return {
-            resourceType: sd.resourceType,
-            displayName: (row) => String(getValueByPath(row, sd.displayNameField) ?? ''),
-            expectedUpdateTimeUtc: (row) =>
-              (getValueByPath(row, expectedTimeField) as number | null | undefined) ?? null,
-            confirmationContent: (_row, translate) => translate(sd.confirmMessageKey),
-            delete: ({ data, errorPresentation }) =>
-              postCrudEndpoint(deletePath, {
-                data: data as unknown as Record<string, unknown>,
-                errorPresentation,
-              }),
-            canOpenRecycleBin: () =>
-              recyclePerms.length === 0 ||
-              permissionRef.current.hasAllPermissions([...recyclePerms]),
-            verifyCurrent: getPath
-              ? async (row) => {
-                  if (
-                    verifyReadPerms.length > 0 &&
-                    !permissionRef.current.hasAllPermissions([...verifyReadPerms])
-                  ) {
-                    return null;
-                  }
-                  try {
-                    const idVal = row[idKey as keyof TRecord];
-                    const res = await postCrudEndpoint<Record<string, unknown>>(getPath, {
-                      data: { [idKey]: idVal },
-                      errorPresentation: 'local',
-                    });
-                    return res.data?.ok === true && res.data.data?.[idKey] === idVal ? true : null;
-                  } catch {
-                    return null;
-                  }
-                }
-              : undefined,
-            retryableErrorCodes: sd.retryableErrorCodes,
-            stateChangedErrorCodes: sd.stateChangedErrorCodes,
-          };
-        })()
-      : undefined;
 
   const handleApiAction = async (
     act: CrudActionSpec,
@@ -213,21 +76,11 @@ export function ContractCrudPage<
     const rowKey = `${act.key}:${String(row[idKey as keyof TRecord])}`;
     setActionLoadingKey(rowKey);
     try {
-      const payload = resolvePayloadMap(act.payloadMap, row);
-      const res = await postCrudEndpoint<unknown>(act.url, { data: payload });
-      const passed =
-        act.successCheck === 'truthyData' ? Boolean(res.data?.data) : res.data?.ok !== false;
-
-      if (passed) {
-        if (act.successMessageKey) {
-          showSnackbar({ message: t(act.successMessageKey), type: 'success' });
-        }
-        if (act.refreshAfter) {
-          helpers.refreshTable();
-        }
-      } else if (act.errorMessageKey) {
-        showSnackbar({ message: t(act.errorMessageKey), type: 'error' });
+      const result = await runApiAction(act, row, postCrudEndpoint);
+      if (result?.messageKey) {
+        showSnackbar({ message: t(result.messageKey), type: result.passed ? 'success' : 'error' });
       }
+      if (result?.refresh) helpers.refreshTable();
     } catch {
       // 全局 HTTP 拦截器统一展示错误
     } finally {
@@ -289,19 +142,15 @@ export function ContractCrudPage<
     cursorPagination: contract.pagination?.mode === 'cursor',
     resourceKey: meta.resourceKey,
     apiKeyName: idKey as keyof TRecord,
-    softDelete: softDeleteConfig,
+    softDelete: createSoftDelete(contract, meta, postCrudEndpoint, (codes) =>
+      permissionRef.current.hasAllPermissions(codes),
+    ),
     permissions: {
       add: [...meta.permissions.add],
       edit: [...meta.permissions.edit],
       delete: [...meta.permissions.delete],
     },
-    api: {
-      list: listFn,
-      ...(detailConfig ? { detail: detailConfig } : {}),
-      ...(addFn ? { add: addFn } : {}),
-      ...(updateFn ? { update: updateFn } : {}),
-      ...(deleteFn ? { delete: deleteFn } : {}),
-    },
+    api: createCrudApi<TRecord>(contract, meta, postCrudEndpoint, extensions),
     filter: {
       defaultFilters: projectedFilter.defaultFilters,
       fields: (translate) =>
@@ -325,28 +174,7 @@ export function ContractCrudPage<
               ]
             : undefined,
         })),
-      transformRequest: (filters) => {
-        const transformed: Record<string, unknown> = { ...(fixedParams ?? {}) };
-        for (const [key, rawVal] of Object.entries(filters)) {
-          const spec = projectedFilter.fields.find((f) => f.name === key);
-          if (!spec?.transform) {
-            transformed[key] = rawVal === '' ? undefined : rawVal;
-            continue;
-          }
-          if (spec.transform === 'trim') {
-            const s = typeof rawVal === 'string' ? rawVal.trim() : rawVal;
-            transformed[key] = s === '' ? undefined : s;
-          } else if (spec.transform === 'emptyToUndefined') {
-            transformed[key] = rawVal === '' ? undefined : rawVal;
-          } else if (spec.transform === 'number') {
-            const str = String(rawVal ?? '').trim();
-            transformed[key] = str && Number.isFinite(Number(str)) ? Number(str) : undefined;
-          } else if (spec.transform === 'boolean') {
-            transformed[key] = rawVal === undefined ? undefined : Boolean(rawVal);
-          }
-        }
-        return transformed;
-      },
+      transformRequest: (filters) => transformFilters(filters, projectedFilter.fields, fixedParams),
     },
     table: {
       columns: (translate, _extra, helpers) =>
@@ -360,47 +188,12 @@ export function ContractCrudPage<
       defaultForm: projectedForm.defaultForm as Partial<TRecord>,
       validateAfterTransform: true,
       afterOpen: (form, isEdit, row) => {
-        let next = { ...form } as Record<string, unknown>;
-        for (const f of projectedForm.fields) {
-          if (!isEdit && f.ui.jsonStringArrayOptions?.defaultOnAdd) {
-            const current = next[f.name];
-            if (!current || current === '') {
-              next[f.name] = JSON.stringify(f.ui.jsonStringArrayOptions.defaultOnAdd);
-            }
-          }
-        }
-        if (extensions?.afterOpen) {
-          next = extensions.afterOpen(next as Partial<TRecord>, isEdit, row) as Record<
-            string,
-            unknown
-          >;
-        }
-        return next as Partial<TRecord>;
+        const next = initializeForm<TRecord>(form, projectedForm.fields, isEdit);
+        return extensions?.afterOpen ? extensions.afterOpen(next, isEdit, row) : next;
       },
       beforeSubmit: async (form, isEdit) => {
-        let next = { ...form } as Record<string, unknown>;
-        for (const f of projectedForm.fields) {
-          const transforms = f.ui.valueTransform
-            ? Array.isArray(f.ui.valueTransform)
-              ? f.ui.valueTransform
-              : [f.ui.valueTransform]
-            : [];
-          for (const tr of transforms) {
-            next[f.name] = applySingleTransform(next[f.name], tr);
-          }
-          if (f.ui.jsonStringArrayOptions?.nullUnless) {
-            if (!evaluateCondition(f.ui.jsonStringArrayOptions.nullUnless, next, isEdit)) {
-              next[f.name] = null;
-            }
-          }
-        }
-        if (extensions?.beforeSubmitAsync) {
-          next = (await extensions.beforeSubmitAsync(next as Partial<TRecord>, isEdit)) as Record<
-            string,
-            unknown
-          >;
-        }
-        return next as Partial<TRecord>;
+        const next = transformForm<TRecord>(form, projectedForm.fields, isEdit);
+        return extensions?.beforeSubmitAsync ? extensions.beforeSubmitAsync(next, isEdit) : next;
       },
       afterAdd: extensions?.afterAdd,
       renderForm: (form, setForm, isMobile, translate, _extraContext, isEdit) => (
