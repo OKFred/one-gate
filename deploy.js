@@ -141,8 +141,8 @@ async function main() {
   }
 
   const apps = [
-    { name: 'server', dockerfile: 'server/Dockerfile' },
-    { name: 'platform', dockerfile: 'platform/Dockerfile' },
+    { name: 'server', dockerfile: 'tooling/deploy/backend.Dockerfile' },
+    { name: 'platform', dockerfile: 'tooling/deploy/frontend.Dockerfile' },
   ];
 
   for (const app of apps) {

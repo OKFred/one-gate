@@ -1,0 +1,35 @@
+FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
+
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision=$SOURCE_COMMIT
+ENV SOURCE_COMMIT=$SOURCE_COMMIT
+RUN node -e "if (!/^[a-f0-9]{40}$/.test(process.env.SOURCE_COMMIT || '')) process.exit(1)"
+
+# 设置工作目录
+WORKDIR /app
+
+# 与工作区使用相同的 pnpm 版本
+RUN npm install --global --allow-scripts=pnpm pnpm@12.29.0
+
+# 复制根级工作区与后端依赖清单并安装依赖
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY packages/contracts/package.json ./packages/contracts/
+COPY apps/admin/package.json ./apps/admin/
+COPY apps/enterprise/package.json ./apps/enterprise/
+COPY apps/personal/package.json ./apps/personal/
+COPY packages/ui/package.json ./packages/ui/
+COPY apps/api/package.json ./apps/api/
+COPY packages/admin/package.json ./packages/admin/
+COPY packages/core/package.json ./packages/core/
+COPY packages/enterprise/package.json ./packages/enterprise/
+COPY packages/personal/package.json ./packages/personal/
+
+RUN pnpm install --frozen-lockfile
+COPY packages ./packages
+COPY apps/api ./apps/api
+RUN pnpm contracts:build && pnpm build:api
+WORKDIR /app/apps/api
+EXPOSE 8787
+
+# 执行启动命令
+CMD ["node", "--env-file=/run/secrets/onegate.env", "./dist/apps/api/src/node.js"]

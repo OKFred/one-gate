@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, 'codex/**']
   workflow_dispatch:
 
 permissions:
@@ -30,10 +30,10 @@ jobs:
           persist-credentials: false
       - name: Build the Node image from public sources
         if: needs.secrets.outputs.scope != 'frontend'
-        run: docker build --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-backend:$GITHUB_SHA" --file server/Dockerfile .
+        run: docker build --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-backend:$GITHUB_SHA" --file tooling/deploy/backend.Dockerfile .
       - name: Build the shared frontend image from public sources
         if: needs.secrets.outputs.scope != 'backend'
-        run: docker build --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-frontend:$GITHUB_SHA" --file platform/Dockerfile .
+        run: docker build --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-frontend:$GITHUB_SHA" --file tooling/deploy/frontend.Dockerfile .
 
   postgresql:
     needs: secrets
@@ -75,24 +75,22 @@ jobs:
         run: pnpm run contracts:build
       - name: Check PostgreSQL DDL against models
         run: pnpm run db:generate:postgresql
-        working-directory: server
       - name: Real PostgreSQL integration tests
         run: pnpm exec vitest run --config vitest.config.postgresql.mts
-        working-directory: server/apps/server
+        working-directory: apps/api
       - name: Build the shared Docker and Worker frontend artifact
         if: needs.secrets.outputs.scope != 'backend'
-        run: pnpm run build:combined && node scripts/test-container-layout.mjs
-        working-directory: platform
+        run: pnpm run build:combined && node tooling/frontend/test-container-layout.mjs
       # Wrangler requires the configured asset directory even for a backend-only dry run.
       - name: Prepare empty asset directory for backend-only bundling
         if: needs.secrets.outputs.scope == 'backend'
-        run: mkdir -p platform/dist
+        run: mkdir -p dist/web
       - name: Bundle PostgreSQL Worker locally
         run: pnpm exec wrangler deploy --config wrangler.postgresql.jsonc --dry-run --outdir .wrangler/ci-pg-bundle
-        working-directory: server/apps/server
+        working-directory: apps/api
       - name: Bundle coordination Worker locally
         run: pnpm exec wrangler deploy --config wrangler.backplane.jsonc --dry-run --outdir .wrangler/ci-backplane-bundle
-        working-directory: server/apps/server
+        working-directory: apps/api
 
   backend:
     needs: secrets
@@ -122,18 +120,17 @@ jobs:
       - name: Architecture guardrails
         run: pnpm run check:architecture
       - name: Backend lint
-        run: pnpm --dir server run lint:check
+        run: pnpm run lint:backend
       - name: Check asset DDL matches current models
         run: |
-          pnpm exec tsc --noEmit --strict --skipLibCheck --module ESNext --moduleResolution Bundler --target ESNext --types node scripts/generate-enterprise-assets.ts
+          pnpm exec tsc --noEmit --strict --skipLibCheck --module ESNext --moduleResolution Bundler --target ESNext --types node tooling/backend/generate-enterprise-assets.ts
           pnpm run db:generate:assets
           pnpm run db:generate:cloudflare-usage
           pnpm run db:generate:calendar
           pnpm run db:generate:mobile-task-runtime
           pnpm run db:generate:personal-assets
-        working-directory: server
       - name: Create isolated Worker test configuration
-        working-directory: server/apps/server
+        working-directory: apps/api
         run: |
           cat > .dev.vars <<'EOF'
           NODE_ENV=test
@@ -148,19 +145,17 @@ jobs:
           EOF
       - name: Node tests
         run: pnpm exec vitest run --config vitest.config.node.mts --maxWorkers=2
-        working-directory: server/apps/server
+        working-directory: apps/api
       - name: Worker and D1 test suite
         run: pnpm exec vitest run --config vitest.config.workers.mts --maxWorkers=2
-        working-directory: server/apps/server
+        working-directory: apps/api
       - name: Backend application types
-        run: pnpm exec tsc --noEmit -p apps/server/tsconfig.json
-        working-directory: server
+        run: pnpm exec tsc --noEmit -p apps/api/tsconfig.json
       - name: Build Node backend
-        run: pnpm run build
-        working-directory: server
+        run: pnpm run build:api
       - name: Bundle Worker locally
         run: pnpm exec wrangler deploy --dry-run --outdir .wrangler/ci-bundle
-        working-directory: server/apps/server
+        working-directory: apps/api
 
   frontend:
     needs: secrets
@@ -189,34 +184,26 @@ jobs:
       - name: Architecture guardrails
         run: pnpm run check:architecture
       - name: Frontend lint
-        run: pnpm run lint:check
-        working-directory: platform
+        run: pnpm run lint:frontend
       - name: Reject native browser dialogs
         run: pnpm run check:native-dialogs
-        working-directory: platform
       - name: Browser test types
         run: pnpm run typecheck:e2e
-        working-directory: platform
       - name: Check the combined frontend when PostgreSQL is skipped
         if: needs.secrets.outputs.scope == 'frontend'
-        run: pnpm run build:combined && node scripts/test-container-layout.mjs
-        working-directory: platform
+        run: pnpm run build:combined && node tooling/frontend/test-container-layout.mjs
       - name: Check the Worker bundle against the changed frontend assets
         if: needs.secrets.outputs.scope == 'frontend'
         run: pnpm exec wrangler deploy --config wrangler.postgresql.jsonc --dry-run --outdir .wrangler/ci-pg-bundle
-        working-directory: server/apps/server
+        working-directory: apps/api
       - name: Build all frontends
         run: pnpm run build:all
-        working-directory: platform
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps --no-shell chromium
-        working-directory: platform
       - name: Mocked E2E test suite
         run: pnpm exec playwright test --project=chromium --workers=2
-        working-directory: platform
       - name: Personal asset spaces and evidence boundary tests
         run: pnpm run test:e2e:personal-assets
-        working-directory: platform
 
   secrets:
     runs-on: ubuntu-latest
@@ -249,10 +236,10 @@ jobs:
       - name: Check tracked code format
         run: npm exec --yes --package=prettier@3.10.1 -- prettier --check "**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,css,scss,html,json,jsonc,yml,yaml}"
       - name: Test CI routing
-        run: node --test scripts/ci-scope.test.mjs
+        run: node --test tooling/scripts/ci-scope.test.mjs
       - name: Select checks using the full history already scanned
         id: scope
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/ci-scope.mjs
+        run: node tooling/scripts/ci-scope.mjs

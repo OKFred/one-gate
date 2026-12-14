@@ -184,19 +184,203 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@aws-sdk/client-s3':
+        specifier: ^3.1029.0
+        version: 3.1172.0
+      '@aws-sdk/s3-request-presigner':
+        specifier: ^3.1029.0
+        version: 3.1172.0
+      '@cfworker/json-schema':
+        specifier: ^4.1.1
+        version: 4.1.6
+      '@hono/node-server':
+        specifier: ^1.13.8
+        version: 1.19.19(hono@4.13.19)
+      '@hono/swagger-ui':
+        specifier: ^0.6.1
+        version: 0.6.2(hono@4.13.19)
+      '@hono/zod-openapi':
+        specifier: ^1.3.0
+        version: 1.6.3(hono@4.13.19)(zod@4.6.7)
+      '@scalar/hono-api-reference':
+        specifier: ^0.10.7
+        version: 0.10.20(hono@4.13.19)
+      cache-manager:
+        specifier: ^7.2.8
+        version: 7.2.9
+      cron-parser:
+        specifier: ^5.5.0
+        version: 5.10.6
+      drizzle-orm:
+        specifier: ^0.45.2
+        version: 0.45.4(@libsql/client@0.15.15)(@types/pg@8.23.1)(pg@8.23.1)
+      hono:
+        specifier: ^4.12.12
+        version: 4.13.19
+      hono-openapi:
+        specifier: ^1.3.0
+        version: 1.6.0(hono@4.13.19)(zod@4.6.7)
+      hono-pino:
+        specifier: ^0.10.3
+        version: 0.10.3(hono@4.13.19)(pino@10.4.0)
+      http-status-codes:
+        specifier: ^2.3.0
+        version: 2.3.0
+      node-cron:
+        specifier: ^4.2.1
+        version: 4.6.0
+      nodemailer:
+        specifier: ^7.0.3
+        version: 7.0.13
+      openapi3-ts:
+        specifier: ^4.5.0
+        version: 4.6.2
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+      pino:
+        specifier: ^10.3.1
+        version: 10.4.0
+      pino-roll:
+        specifier: ^4.0.0
+        version: 4.0.0
+      undici:
+        specifier: 8.14.1
+        version: 8.14.1
+      worker-mailer:
+        specifier: ^1.2.1
+        version: 1.3.1
+      xmldom:
+        specifier: ^0.6.0
+        version: 0.6.0
+      yaml:
+        specifier: ^2.9.0
+        version: 2.9.1
     devDependencies:
+      '@babel/parser':
+        specifier: ^7.28.4
+        version: 7.29.14
+      '@babel/traverse':
+        specifier: ^7.28.4
+        version: 7.29.14(supports-color@10.2.2)
+      '@cloudflare/vitest-pool-workers':
+        specifier: ^0.16.15
+        version: 0.16.20(@vitest/runner@4.1.12)(@vitest/snapshot@4.1.12)(vitest@4.1.12(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)))
+      '@eslint/eslintrc':
+        specifier: ^3.3.5
+        version: 3.3.7(supports-color@10.2.2)
+      '@eslint/js':
+        specifier: ^9.33.0
+        version: 9.39.5
+      '@libsql/client':
+        specifier: ^0.15.12
+        version: 0.15.15
+      '@playwright/test':
+        specifier: 1.62.1
+        version: 1.62.1
+      '@rolldown/plugin-babel':
+        specifier: ^0.2.3
+        version: 0.2.4(@babel/core@7.29.13(supports-color@10.2.2))(@babel/runtime@8.1.2)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
+      '@types/babel__traverse':
+        specifier: ^7.28.0
+        version: 7.28.0
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      '@types/node-cron':
+        specifier: ^3.0.11
+        version: 3.0.11
+      '@types/nodemailer':
+        specifier: ^6.4.17
+        version: 6.4.24
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      '@types/react':
+        specifier: ^19.1.10
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.1.7
+        version: 19.3.0(@types/react@19.3.0)
+      '@types/react-syntax-highlighter':
+        specifier: ^15.5.13
+        version: 15.5.13
+      '@types/xmldom':
+        specifier: ^0.1.34
+        version: 0.1.34
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^8.27.0
+        version: 8.73.0(@typescript-eslint/parser@8.73.0(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.8.3))(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.8.3)
+      '@typescript/native-preview':
+        specifier: 7.0.0-dev.20250623.1
+        version: 7.0.0-dev.20250623.1
+      '@vitejs/plugin-react':
+        specifier: ^6.0.2
+        version: 6.3.0(@rolldown/plugin-babel@0.2.4(@babel/core@7.29.13(supports-color@10.2.2))(@babel/runtime@8.1.2)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)))(babel-plugin-react-compiler@1.0.0)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
+      babel-plugin-react-compiler:
+        specifier: ^1.0.0
+        version: 1.0.0
+      dotenv:
+        specifier: ^17.2.1
+        version: 17.4.2
+      drizzle-kit:
+        specifier: ^0.31.10
+        version: 0.31.11
+      eslint:
+        specifier: ^9.33.0
+        version: 9.39.5(jiti@2.4.2)(supports-color@10.2.2)
+      eslint-config-prettier:
+        specifier: ^10.1.8
+        version: 10.1.8(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))
+      eslint-plugin-prettier:
+        specifier: ^5.5.4
+        version: 5.5.7(eslint-config-prettier@10.1.8(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2)))(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))(prettier@3.10.1)
+      eslint-plugin-react-compiler:
+        specifier: 19.1.0-rc.2
+        version: 19.1.0-rc.2(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))(supports-color@10.2.2)
+      eslint-plugin-react-hooks:
+        specifier: ^5.2.0
+        version: 5.2.0(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))
+      eslint-plugin-react-refresh:
+        specifier: ^0.4.20
+        version: 0.4.26(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))
+      globals:
+        specifier: ^16.3.0
+        version: 16.5.0
+      json-schema-to-ts:
+        specifier: ^3.1.1
+        version: 3.1.1
       lint-staged:
         specifier: 17.6.1
         version: 17.6.1
+      openapi-typescript:
+        specifier: ^7.9.1
+        version: 7.13.0(typescript@5.8.3)
       prettier:
         specifier: 3.10.1
         version: 3.10.1
+      tsc-alias:
+        specifier: ^1.8.11
+        version: 1.9.10
       tsx:
         specifier: ^4.21.0
         version: 4.23.15
       typescript:
         specifier: ~5.8.3
         version: 5.8.3
+      typescript-eslint:
+        specifier: ^8.39.1
+        version: 8.73.0(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.8.3)
+      vite:
+        specifier: ^8.0.14
+        version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: ~4.1.8
+        version: 4.1.12(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
+      wrangler:
+        specifier: ^4.100.0
+        version: 4.165.0(@types/node@26.6.12)(vitest@4.1.12(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)))
 
   packages/contracts:
     devDependencies:
@@ -219,67 +403,8 @@ importers:
         specifier: ~4.1.8
         version: 4.1.12(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
 
-  platform:
-    devDependencies:
-      '@eslint/js':
-        specifier: ^9.33.0
-        version: 9.39.5
-      '@playwright/test':
-        specifier: 1.62.1
-        version: 1.62.1
-      '@rolldown/plugin-babel':
-        specifier: ^0.2.3
-        version: 0.2.4(@babel/core@7.29.13(supports-color@10.2.2))(@babel/runtime@8.1.2)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
-      '@types/node':
-        specifier: 26.6.12
-        version: 26.6.12
-      '@types/react':
-        specifier: ^19.1.10
-        version: 19.3.0
-      '@types/react-dom':
-        specifier: ^19.1.7
-        version: 19.3.0(@types/react@19.3.0)
-      '@types/react-syntax-highlighter':
-        specifier: ^15.5.13
-        version: 15.5.13
-      '@vitejs/plugin-react':
-        specifier: ^6.0.2
-        version: 6.3.0(@rolldown/plugin-babel@0.2.4(@babel/core@7.29.13(supports-color@10.2.2))(@babel/runtime@8.1.2)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)))(babel-plugin-react-compiler@1.0.0)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
-      babel-plugin-react-compiler:
-        specifier: ^1.0.0
-        version: 1.0.0
-      eslint:
-        specifier: ^9.33.0
-        version: 9.39.5(jiti@2.4.2)(supports-color@10.2.2)
-      eslint-plugin-prettier:
-        specifier: ^5.5.4
-        version: 5.5.7(eslint-config-prettier@10.1.8(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2)))(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))(prettier@3.10.1)
-      eslint-plugin-react-compiler:
-        specifier: 19.1.0-rc.2
-        version: 19.1.0-rc.2(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))(supports-color@10.2.2)
-      eslint-plugin-react-hooks:
-        specifier: ^5.2.0
-        version: 5.2.0(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))
-      eslint-plugin-react-refresh:
-        specifier: ^0.4.20
-        version: 0.4.26(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))
-      globals:
-        specifier: ^16.3.0
-        version: 16.5.0
-      openapi-typescript:
-        specifier: ^7.9.1
-        version: 7.13.0(typescript@5.8.3)
-      typescript:
-        specifier: ~5.8.3
-        version: 5.8.3
-      typescript-eslint:
-        specifier: ^8.39.1
-        version: 8.73.0(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.8.3)
-      vite:
-        specifier: ^8.0.14
-        version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)
 
-  platform/apps/admin:
+  apps/admin:
     dependencies:
       '@cloudflare/realtimekit-react':
         specifier: ^2.0.1
@@ -295,7 +420,7 @@ importers:
         version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
       '@hodor/contracts':
         specifier: workspace:*
-        version: link:../../../packages/contracts
+        version: link:../../packages/contracts
       '@hodor/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -388,7 +513,7 @@ importers:
         specifier: ^8.0.14
         version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)
 
-  platform/apps/enterprise:
+  apps/enterprise:
     dependencies:
       '@emotion/react':
         specifier: ^11.14.0
@@ -398,7 +523,7 @@ importers:
         version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
       '@hodor/contracts':
         specifier: workspace:*
-        version: link:../../../packages/contracts
+        version: link:../../packages/contracts
       '@hodor/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -446,7 +571,7 @@ importers:
         specifier: ^8.0.14
         version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)
 
-  platform/apps/personal:
+  apps/personal:
     dependencies:
       '@emotion/react':
         specifier: ^11.14.0
@@ -456,7 +581,7 @@ importers:
         version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
       '@hodor/contracts':
         specifier: workspace:*
-        version: link:../../../packages/contracts
+        version: link:../../packages/contracts
       '@hodor/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -504,7 +629,7 @@ importers:
         specifier: ^8.0.14
         version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)
 
-  platform/packages/ui:
+  packages/ui:
     dependencies:
       '@emotion/react':
         specifier: ^11.14.0
@@ -514,7 +639,7 @@ importers:
         version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
       '@hodor/contracts':
         specifier: workspace:*
-        version: link:../../../packages/contracts
+        version: link:../../packages/contracts
       '@iconify-icons/material-symbols':
         specifier: ^1.2.58
         version: 1.2.59
@@ -601,161 +726,8 @@ importers:
         specifier: ^8.0.14
         version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)
 
-  server:
-    dependencies:
-      '@aws-sdk/client-s3':
-        specifier: ^3.1029.0
-        version: 3.1172.0
-      '@aws-sdk/s3-request-presigner':
-        specifier: ^3.1029.0
-        version: 3.1172.0
-      '@cfworker/json-schema':
-        specifier: ^4.1.1
-        version: 4.1.6
-      '@hono/node-server':
-        specifier: ^1.13.8
-        version: 1.19.19(hono@4.13.19)
-      '@hono/swagger-ui':
-        specifier: ^0.6.1
-        version: 0.6.2(hono@4.13.19)
-      '@hono/zod-openapi':
-        specifier: ^1.3.0
-        version: 1.6.3(hono@4.13.19)(zod@4.6.7)
-      '@scalar/hono-api-reference':
-        specifier: ^0.10.7
-        version: 0.10.20(hono@4.13.19)
-      cache-manager:
-        specifier: ^7.2.8
-        version: 7.2.9
-      cron-parser:
-        specifier: ^5.5.0
-        version: 5.10.6
-      drizzle-orm:
-        specifier: ^0.45.2
-        version: 0.45.4(@libsql/client@0.15.15)(@types/pg@8.23.1)(pg@8.23.1)
-      hono:
-        specifier: ^4.12.12
-        version: 4.13.19
-      hono-openapi:
-        specifier: ^1.3.0
-        version: 1.6.0(hono@4.13.19)(zod@4.6.7)
-      hono-pino:
-        specifier: ^0.10.3
-        version: 0.10.3(hono@4.13.19)(pino@10.4.0)
-      http-status-codes:
-        specifier: ^2.3.0
-        version: 2.3.0
-      node-cron:
-        specifier: ^4.2.1
-        version: 4.6.0
-      nodemailer:
-        specifier: ^7.0.3
-        version: 7.0.13
-      openapi3-ts:
-        specifier: ^4.5.0
-        version: 4.6.2
-      pg:
-        specifier: ^8.23.1
-        version: 8.23.1
-      pino:
-        specifier: ^10.3.1
-        version: 10.4.0
-      pino-roll:
-        specifier: ^4.0.0
-        version: 4.0.0
-      undici:
-        specifier: 8.14.1
-        version: 8.14.1
-      worker-mailer:
-        specifier: ^1.2.1
-        version: 1.3.1
-      xmldom:
-        specifier: ^0.6.0
-        version: 0.6.0
-      yaml:
-        specifier: ^2.9.0
-        version: 2.9.1
-    devDependencies:
-      '@babel/parser':
-        specifier: ^7.28.4
-        version: 7.29.14
-      '@babel/traverse':
-        specifier: ^7.28.4
-        version: 7.29.14(supports-color@10.2.2)
-      '@cloudflare/vitest-pool-workers':
-        specifier: ^0.16.15
-        version: 0.16.20(@vitest/runner@4.1.12)(@vitest/snapshot@4.1.12)(vitest@4.1.12(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)))
-      '@eslint/eslintrc':
-        specifier: ^3.3.5
-        version: 3.3.7(supports-color@10.2.2)
-      '@eslint/js':
-        specifier: ^9.22.0
-        version: 9.39.5
-      '@libsql/client':
-        specifier: ^0.15.12
-        version: 0.15.15
-      '@types/babel__traverse':
-        specifier: ^7.28.0
-        version: 7.28.0
-      '@types/node':
-        specifier: 26.6.12
-        version: 26.6.12
-      '@types/node-cron':
-        specifier: ^3.0.11
-        version: 3.0.11
-      '@types/nodemailer':
-        specifier: ^6.4.17
-        version: 6.4.24
-      '@types/pg':
-        specifier: ^8.23.1
-        version: 8.23.1
-      '@types/xmldom':
-        specifier: ^0.1.34
-        version: 0.1.34
-      '@typescript-eslint/eslint-plugin':
-        specifier: ^8.27.0
-        version: 8.73.0(@typescript-eslint/parser@8.73.0(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.8.3))(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.8.3)
-      '@typescript/native-preview':
-        specifier: 7.0.0-dev.20250623.1
-        version: 7.0.0-dev.20250623.1
-      dotenv:
-        specifier: ^17.2.1
-        version: 17.4.2
-      drizzle-kit:
-        specifier: ^0.31.10
-        version: 0.31.11
-      eslint:
-        specifier: ^9.22.0
-        version: 9.39.5(jiti@2.4.2)(supports-color@10.2.2)
-      eslint-config-prettier:
-        specifier: ^10.1.8
-        version: 10.1.8(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))
-      eslint-plugin-prettier:
-        specifier: ^5.2.3
-        version: 5.5.7(eslint-config-prettier@10.1.8(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2)))(eslint@9.39.5(jiti@2.4.2)(supports-color@10.2.2))(prettier@3.10.1)
-      globals:
-        specifier: ^16.0.0
-        version: 16.5.0
-      json-schema-to-ts:
-        specifier: ^3.1.1
-        version: 3.1.1
-      tsc-alias:
-        specifier: ^1.8.11
-        version: 1.9.10
-      tsx:
-        specifier: ^4.21.0
-        version: 4.23.15
-      typescript:
-        specifier: ^5.8.2
-        version: 5.8.3
-      vitest:
-        specifier: ~4.1.8
-        version: 4.1.12(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
-      wrangler:
-        specifier: ^4.100.0
-        version: 4.165.0(@types/node@26.6.12)(vitest@4.1.12(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)))
 
-  server/apps/server:
+  apps/api:
     dependencies:
       '@aws-sdk/client-s3':
         specifier: ^3.1029.0
@@ -771,7 +743,7 @@ importers:
         version: link:../../packages/admin
       '@hodor/contracts':
         specifier: workspace:*
-        version: link:../../../packages/contracts
+        version: link:../../packages/contracts
       '@hodor/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -921,11 +893,11 @@ importers:
         specifier: ^4.100.0
         version: 4.165.0(@types/node@26.6.12)(vitest@4.1.12(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)))
 
-  server/packages/admin:
+  packages/admin:
     dependencies:
       '@hodor/contracts':
         specifier: workspace:*
-        version: link:../../../packages/contracts
+        version: link:../../packages/contracts
       '@hodor/core':
         specifier: workspace:*
         version: link:../core
@@ -942,7 +914,7 @@ importers:
         specifier: ^5.15.2
         version: 5.16.1(supports-color@10.2.2)
 
-  server/packages/core:
+  packages/core:
     dependencies:
       '@aws-sdk/client-s3':
         specifier: ^3.1029.0
@@ -955,7 +927,7 @@ importers:
         version: 4.1.6
       '@hodor/contracts':
         specifier: workspace:*
-        version: link:../../../packages/contracts
+        version: link:../../packages/contracts
       '@hono/node-server':
         specifier: ^1.13.8
         version: 1.19.19(hono@4.13.19)
@@ -1020,14 +992,14 @@ importers:
         specifier: ^2.9.0
         version: 2.9.1
 
-  server/packages/enterprise:
+  packages/enterprise:
     dependencies:
       '@hodor/admin':
         specifier: workspace:*
         version: link:../admin
       '@hodor/contracts':
         specifier: workspace:*
-        version: link:../../../packages/contracts
+        version: link:../../packages/contracts
       '@hodor/core':
         specifier: workspace:*
         version: link:../core
@@ -1038,14 +1010,14 @@ importers:
         specifier: ^4.12.12
         version: 4.13.19
 
-  server/packages/personal:
+  packages/personal:
     dependencies:
       '@hodor/admin':
         specifier: workspace:*
         version: link:../admin
       '@hodor/contracts':
         specifier: workspace:*
-        version: link:../../../packages/contracts
+        version: link:../../packages/contracts
       '@hodor/core':
         specifier: workspace:*
         version: link:../core

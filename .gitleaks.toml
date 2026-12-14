@@ -8,7 +8,7 @@ id = "private-key"
 
 [[rules.allowlists]]
 description = "Public loopback TLS fixtures pinned by SHA256 in node-provider-transport.node.spec.ts"
-paths = ['''^server/apps/server/test/fixtures/node-transport/(?:server|client)-key\.pem$''']
+paths = ['''^(?:server/apps/server|apps/api)/test/fixtures/node-transport/(?:server|client)-key\.pem$''']
 
 [[rules]]
 id = "generic-api-key"
@@ -17,42 +17,42 @@ id = "generic-api-key"
 description = "Published RFC 6238 test vector in PostgreSQL integration fixture"
 condition = "AND"
 regexTarget = "secret"
-paths = ['''^server/apps/server/src/admin\.postgresql\.node\.spec\.ts$''']
+paths = ['''^(?:server/apps/server|apps/api)/src/admin\.postgresql\.node\.spec\.ts$''']
 regexes = ['''^(?:GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ)$''']
 
 [[rules.allowlists]]
 description = "Published RFC 6238 test vector in authenticated map route fixture"
 condition = "AND"
 regexTarget = "secret"
-paths = ['''^server/packages/admin/src/base/map/routes\.spec\.ts$''']
+paths = ['''^(?:server/packages/admin/src|packages/admin)/base/map/routes\.spec\.ts$''']
 regexes = ['''^(?:GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ)$''']
 
 [[rules.allowlists]]
 description = "Reviewed synthetic fixture or translation identifier"
 condition = "AND"
 regexTarget = "secret"
-paths = ['''^server/packages/admin/src/maintenance/cron/notification\-executor\.integration\.spec\.ts$''']
+paths = ['''^(?:server/packages/admin/src|packages/admin)/maintenance/cron/notification\-executor\.integration\.spec\.ts$''']
 regexes = ['''^(?:us_treasury_30y_yield)$''']
 
 [[rules.allowlists]]
 description = "Reviewed synthetic fixture or translation identifier"
 condition = "AND"
 regexTarget = "secret"
-paths = ['''^server/packages/admin/src/system/auth/sso/application/sso\-center\.spec\.ts$''']
+paths = ['''^(?:server/packages/admin/src|packages/admin)/system/auth/sso/application/sso\-center\.spec\.ts$''']
 regexes = ['''^(?:hodor\-1\-subject\-1)$''']
 
 [[rules.allowlists]]
 description = "Reviewed synthetic fixture or translation identifier"
 condition = "AND"
 regexTarget = "secret"
-paths = ['''^server/packages/admin/src/system/auth/totp\-gate/totp\-gate\.spec\.ts$''']
+paths = ['''^(?:server/packages/admin/src|packages/admin)/system/auth/totp\-gate/totp\-gate\.spec\.ts$''']
 regexes = ['''^(?:GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ)$''']
 
 [[rules.allowlists]]
 description = "Reviewed synthetic fixture or translation identifier"
 condition = "AND"
 regexTarget = "secret"
-paths = ['''^server/packages/core/src/db/migrations/schema\-migration(?:\.node)?\.spec\.ts$''']
+paths = ['''^(?:server/packages/core/src|packages/core)/db/migrations/schema\-migration(?:\.node)?\.spec\.ts$''']
 regexes = ['''^(?:us_treasury_30y_yield)$''']
 
 [[rules.allowlists]]
@@ -73,5 +73,5 @@ regexes = ['''^(?:i18n\.api\.duplicateKeys)$''']
 description = "SHA256 pins of the two published loopback transport fixtures"
 condition = "AND"
 regexTarget = "secret"
-paths = ['''^server/apps/server/src/node-provider-transport\.node\.spec\.ts$''']
+paths = ['''^(?:server/apps/server/src|apps/api/src)/node-provider-transport\.node\.spec\.ts$''']
 regexes = ['''^(?:2a04ce2cecb98c053f32d76e31511b352ae6662d5794021baf5e942000e9e719|24514610b6605d218c86368372f7c8a975db77f37a0b90f861dcb48c831b3998)$''']

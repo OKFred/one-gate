@@ -1,0 +1,17 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.app.json"
+    },
+    {
+      "path": "./tsconfig.e2e.json"
+    },
+    {
+      "path": "./__tests__/e2e/fixtures/crud-switch/tsconfig.json"
+    },
+    {
+      "path": "./__tests__/e2e/fixtures/personal-assets/tsconfig.json"
+    }
+  ]
+}

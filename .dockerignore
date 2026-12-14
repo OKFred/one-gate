@@ -25,3 +25,12 @@ docs
 **/.secrets
 code-reviews
 **/*.tsbuildinfo
+
+**/__tests__
+**/*.spec.*
+**/*.test.*
+**/.auth
+**/fixtures
+**/test
+**/e2e
+**/*.contract-tests.*

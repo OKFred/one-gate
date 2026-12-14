@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": false,
+    "strictNullChecks": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@hodor/core/*": ["packages/core/*"],
+      "@hodor/admin/*": ["packages/admin/*"],
+      "@hodor/enterprise/*": ["packages/enterprise/*"],
+      "@hodor/personal/*": ["packages/personal/*"]
+    }
+  },
+  "exclude": ["node_modules", "**/dist", "**/*.spec.ts", "**/*.test.ts"]
+}

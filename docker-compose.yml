@@ -3,7 +3,7 @@ services:
     image: onegate-backend:${ONEGATE_IMAGE_REVISION:?Set the full source commit}
     build:
       context: .
-      dockerfile: server/Dockerfile
+      dockerfile: tooling/deploy/backend.Dockerfile
       args:
         SOURCE_COMMIT: ${ONEGATE_IMAGE_REVISION:?Set the full source commit}
     restart: unless-stopped
@@ -49,7 +49,7 @@ services:
     image: onegate-frontend:${ONEGATE_IMAGE_REVISION:?Set the full source commit}
     build:
       context: .
-      dockerfile: platform/Dockerfile
+      dockerfile: tooling/deploy/frontend.Dockerfile
       args:
         SOURCE_COMMIT: ${ONEGATE_IMAGE_REVISION:?Set the full source commit}
     restart: unless-stopped
