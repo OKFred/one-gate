@@ -236,10 +236,33 @@ jobs:
       - name: Check tracked code format
         run: npm exec --yes --package=prettier@3.10.1 -- prettier --check "**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,css,scss,html,json,jsonc,yml,yaml}"
       - name: Test CI routing
-        run: node --test tooling/scripts/ci-scope.test.mjs
+        run: node --test __tests__/architecture/ci-scope.test.mjs
       - name: Select checks using the full history already scanned
         id: scope
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node tooling/scripts/ci-scope.mjs
+  release-gate:
+    needs: [secrets, frontend, backend, containers, postgresql]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Check release policy and all required results
+        env:
+          SCOPE: ${{ needs.secrets.outputs.scope }}
+          SECRETS: ${{ needs.secrets.result }}
+          FRONTEND: ${{ needs.frontend.result }}
+          BACKEND: ${{ needs.backend.result }}
+          CONTAINERS: ${{ needs.containers.result }}
+          POSTGRESQL: ${{ needs.postgresql.result }}
+        run: |
+          node --test __tests__/architecture/release-gate.test.mjs
+          node tooling/scripts/release-gate.mjs

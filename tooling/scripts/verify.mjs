@@ -8,6 +8,7 @@ const fastOnly = process.argv.includes('--fast');
 /** @type {Array<{ name: string; args: string[] }>} */
 const fastSteps = [
   { name: 'format:check', args: ['run', 'format:check'] },
+  { name: 'test:architecture', args: ['run', 'test:architecture'] },
   { name: 'contracts:build', args: ['run', 'contracts:build'] },
   { name: 'contracts:check', args: ['run', 'contracts:check'] },
   { name: 'contracts:test', args: ['--filter', '@hodor/contracts', 'test'] },

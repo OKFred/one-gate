@@ -46,6 +46,6 @@
       "@hodor/personal/*": ["../../packages/personal/*"]
     }
   },
-  "exclude": ["test"],
+  "exclude": ["**/__tests__/**"],
   "include": ["worker-configuration.d.ts", "src/**/*.ts"]
 }

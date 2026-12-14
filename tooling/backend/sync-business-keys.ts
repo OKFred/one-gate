@@ -29,7 +29,8 @@ function scanRoutes(
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {
     if (entry.isDirectory()) {
-      if (entry.name === 'node_modules' || entry.name === 'dist') continue;
+      if (entry.name === '__tests__' || entry.name === 'node_modules' || entry.name === 'dist')
+        continue;
       routes.push(
         ...scanRoutes(path.join(dir, entry.name), packageName, [...relativePathParts, entry.name]),
       );

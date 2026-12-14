@@ -1,0 +1,16 @@
+{
+  "extends": "../../apps/api/tsconfig.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/vitest-pool-workers", "@cloudflare/vitest-pool-workers/types"],
+    "rootDir": "../.."
+  },
+  "include": [
+    "./**/*.ts",
+    "../../apps/api/worker-configuration.d.ts",
+    "../architecture/**/*.spec.ts",
+    "../smoke/**/*.spec.ts",
+    "../migration/**/*.spec.ts",
+    "../integration/**/*.spec.ts"
+  ],
+  "exclude": []
+}

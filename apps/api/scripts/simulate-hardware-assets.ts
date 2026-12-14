@@ -6,7 +6,7 @@ import { serve } from '@hono/node-server';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { eq, sql } from 'drizzle-orm';
 import db from '@hodor/core/db/index';
-import { setupTestDb } from '@hodor/core/db/testHelper';
+import { setupTestDb } from '@hodor/core/db/__tests__/testHelper';
 import { setEnv } from '@hodor/core/utils/env';
 import { tokenUtils } from '@hodor/core/utils/token';
 import errorHandler from '@hodor/core/middleware/errorHandler';

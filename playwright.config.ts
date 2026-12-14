@@ -3,6 +3,12 @@ import { readAuthBundle } from './__tests__/e2e/support/auth-state.js';
 import { readE2EEnvironment } from './__tests__/e2e/support/test-environment.js';
 
 const e2eEnvironment = readE2EEnvironment();
+if (
+  e2eEnvironment.mockAuth &&
+  !['localhost', '127.0.0.1', '[::1]'].includes(new URL(e2eEnvironment.baseUrl).hostname)
+) {
+  throw new Error('Mock Playwright tests require a loopback preview URL');
+}
 const authBundle = e2eEnvironment.mockAuth ? undefined : readAuthBundle();
 
 export default defineConfig({
@@ -57,7 +63,13 @@ export default defineConfig({
     },
     {
       name: 'chromium',
-      testIgnore: [/auth\.setup\.ts/, /personal-assets(?:-model)?\.spec\.ts/],
+      testDir: '.',
+      testMatch: [
+        '**/__tests__/e2e/**/*.spec.ts',
+        '**/__tests__/acceptance/browser/*.spec.ts',
+        '**/apps/{admin,enterprise,personal}/**/__tests__/*.spec.ts',
+      ],
+      testIgnore: ['**/dist/**', '**/node_modules/**', /personal-assets(?:-model)?\.spec\.ts$/],
       use: {
         ...devices['Desktop Chrome'],
         channel: process.env.CI ? 'chromium' : 'chrome',

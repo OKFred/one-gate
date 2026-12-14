@@ -10,8 +10,8 @@ export default defineConfig({
     ...node.test,
     name: 'postgresql',
     include: [
-      'src/**/*postgresql*.node.spec.ts',
-      '../../packages/{admin,personal,enterprise,core}/**/*postgresql*.node.spec.ts',
+      '../../__tests__/{architecture,integration,migration,smoke}/**/*postgresql*.node.spec.ts',
+      '../../packages/{admin,core,enterprise,personal}/**/__tests__/**/*postgresql*.node.spec.ts',
     ],
     testTimeout: 30_000,
     hookTimeout: 30_000,

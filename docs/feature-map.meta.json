@@ -5,8 +5,8 @@
       "entry": "/login",
       "flow": "/login (密码 / SSO /sso/callback) -> TOTP Gate 验证 -> /home",
       "e2e": [
-        "__tests__/e2e/auth/auth-ui.spec.ts",
-        "__tests__/e2e/platform-errors/login-limit.spec.ts"
+        "apps/admin/login/__tests__/auth-ui.spec.ts",
+        "apps/admin/login/__tests__/login-limit.spec.ts"
       ]
     },
     {
@@ -14,9 +14,9 @@
       "entry": "/home",
       "flow": "/home 快捷入口卡片 & Cloudflare 单行摘要 (仅 >=80% 预警展开) -> /home?view=usage",
       "e2e": [
-        "__tests__/e2e/cloudflare-home/home-summary.spec.ts",
-        "__tests__/e2e/cloudflare-home/cloudflare-home.spec.ts",
-        "__tests__/e2e/cloudflare-home/usage-trend-math.spec.ts"
+        "apps/admin/home/__tests__/home-summary.spec.ts",
+        "apps/admin/home/__tests__/cloudflare-home.spec.ts",
+        "apps/admin/home/__tests__/usage-trend-math.spec.ts"
       ]
     },
     {
@@ -24,21 +24,21 @@
       "entry": "/calendar",
       "flow": "/home 日历快捷入口 -> /calendar 新建/编辑/确认提醒 & 订阅链接",
       "e2e": [
-        "__tests__/e2e/calendar/calendar.spec.ts",
-        "__tests__/e2e/calendar/subscription.spec.ts"
+        "apps/admin/calendar/__tests__/calendar.spec.ts",
+        "apps/admin/calendar/__tests__/subscription.spec.ts"
       ]
     },
     {
       "name": "天地图空间工作区",
       "entry": "/home?view=map",
       "flow": "/home 天地图卡片 -> /home?view=map 底图切换/注记图层加载",
-      "e2e": ["__tests__/e2e/tianditu/tianditu.spec.ts"]
+      "e2e": ["apps/admin/map-workspace/__tests__/tianditu.spec.ts"]
     },
     {
       "name": "多模型 AI 对话助手",
       "entry": "/admin/ai/chat",
       "flow": "/admin/ai/config 配置模型 -> /home AI 卡片或侧边栏 -> /admin/ai/chat 对话与模型切换",
-      "e2e": ["__tests__/e2e/cloudflare-home/cloudflare-home.spec.ts"]
+      "e2e": ["apps/admin/home/__tests__/cloudflare-home.spec.ts"]
     },
     {
       "name": "契约驱动 CRUD（列表/筛选/表单/详情）",
@@ -47,7 +47,7 @@
       "e2e": [
         "__tests__/e2e/contract-crud/contract-crud.spec.ts",
         "__tests__/e2e/delete-undo/crud-resource-switch.spec.ts",
-        "__tests__/e2e/api-token/create-reveal.spec.ts"
+        "apps/admin/system/api-token/__tests__/create-reveal.spec.ts"
       ]
     },
     {
@@ -55,9 +55,9 @@
       "entry": "/admin/system/role",
       "flow": "/admin/system/{role,department} 删除 -> 撤销 Snackbar 或 /admin/recycle-bin 恢复/彻底清除",
       "e2e": [
-        "__tests__/e2e/delete-undo/delete-undo.spec.ts",
-        "__tests__/e2e/delete-undo/role-delete-undo.spec.ts",
-        "__tests__/e2e/recycle-bin/recycle-bin.spec.ts",
+        "apps/admin/system/department/__tests__/delete-undo.spec.ts",
+        "apps/admin/system/role/__tests__/role-delete-undo.spec.ts",
+        "apps/admin/recycle-bin/__tests__/recycle-bin.spec.ts",
         "__tests__/e2e/delete-undo/api-failure.spec.ts"
       ]
     },
@@ -65,15 +65,15 @@
       "name": "企业多租户与资产台账 (Module Federation)",
       "entry": "/enterprise/asset",
       "flow": "admin Host MicroApp -> gate-enterprise /enterprise/tenant, /enterprise/asset, /enterprise/organization/attendance",
-      "e2e": ["__tests__/e2e/enterprise-assets/assets.spec.ts"]
+      "e2e": ["apps/enterprise/asset/__tests__/assets.spec.ts"]
     },
     {
       "name": "个人资产空间与偏好设置 (Module Federation)",
       "entry": "/personal/asset",
       "flow": "admin Host MicroApp -> gate-personal /personal/asset, /personal/base/preference & 个人档案",
       "e2e": [
-        "__tests__/e2e/personal-assets.spec.ts",
-        "__tests__/e2e/personal-assets-model.spec.ts"
+        "apps/personal/asset/__tests__/personal-assets.spec.ts",
+        "apps/personal/asset/__tests__/personal-assets-model.spec.ts"
       ]
     },
     {
@@ -81,8 +81,9 @@
       "entry": "/admin/mobile/async-task",
       "flow": "/admin/mobile/device (WebSocket Ops) -> /admin/mobile/app -> /admin/mobile/async-task 下发与状态轮询",
       "e2e": [
-        "__tests__/e2e/mobile-task-runtime/device-tasks.spec.ts",
-        "__tests__/e2e/smoke/hodor-device.spec.ts"
+        "apps/admin/mobile/device/__tests__/device-tasks.spec.ts",
+        "__tests__/acceptance/browser/hodor-device.spec.ts",
+        "apps/admin/mobile/device/__tests__/client-deployment.spec.ts"
       ]
     }
   ],
@@ -96,13 +97,13 @@
     "/personal/home": "个人端独立首页"
   },
   "specRouteHints": {
-    "__tests__/e2e/api-token/create-reveal.spec.ts": ["/admin/system/api-token"],
-    "__tests__/e2e/auth/auth-ui.spec.ts": ["/login", "/sso/callback", "/home"],
-    "__tests__/e2e/calendar/calendar.spec.ts": ["/calendar", "/home"],
-    "__tests__/e2e/calendar/subscription.spec.ts": ["/calendar"],
-    "__tests__/e2e/cloudflare-home/cloudflare-home.spec.ts": ["/home", "/admin/ai/chat"],
-    "__tests__/e2e/cloudflare-home/home-summary.spec.ts": ["/home"],
-    "__tests__/e2e/cloudflare-home/usage-trend-math.spec.ts": ["/home"],
+    "apps/admin/system/api-token/__tests__/create-reveal.spec.ts": ["/admin/system/api-token"],
+    "apps/admin/login/__tests__/auth-ui.spec.ts": ["/login", "/sso/callback", "/home"],
+    "apps/admin/calendar/__tests__/calendar.spec.ts": ["/calendar", "/home"],
+    "apps/admin/calendar/__tests__/subscription.spec.ts": ["/calendar"],
+    "apps/admin/home/__tests__/cloudflare-home.spec.ts": ["/home", "/admin/ai/chat"],
+    "apps/admin/home/__tests__/home-summary.spec.ts": ["/home"],
+    "apps/admin/home/__tests__/usage-trend-math.spec.ts": ["/home"],
     "__tests__/e2e/contract-crud/contract-crud.spec.ts": [
       "/admin/ai/config",
       "/admin/base/webhook_config",
@@ -114,20 +115,21 @@
       "/admin/system/role"
     ],
     "__tests__/e2e/delete-undo/crud-resource-switch.spec.ts": ["/admin/system/role"],
-    "__tests__/e2e/delete-undo/delete-undo.spec.ts": ["/admin/system/department"],
-    "__tests__/e2e/delete-undo/role-delete-undo.real.spec.ts": ["/admin/system/role"],
-    "__tests__/e2e/delete-undo/role-delete-undo.spec.ts": ["/admin/system/role"],
-    "__tests__/e2e/enterprise-assets/assets.spec.ts": ["/enterprise/asset", "/enterprise/tenant"],
-    "__tests__/e2e/mobile-task-runtime/device-tasks.spec.ts": [
+    "apps/admin/system/department/__tests__/delete-undo.spec.ts": ["/admin/system/department"],
+    "__tests__/acceptance/browser/role-delete-undo.real.spec.ts": ["/admin/system/role"],
+    "apps/admin/system/role/__tests__/role-delete-undo.spec.ts": ["/admin/system/role"],
+    "apps/enterprise/asset/__tests__/assets.spec.ts": ["/enterprise/asset", "/enterprise/tenant"],
+    "apps/admin/mobile/device/__tests__/device-tasks.spec.ts": [
       "/admin/mobile/async-task",
       "/admin/mobile/device"
     ],
-    "__tests__/e2e/personal-assets-model.spec.ts": ["/personal/asset"],
-    "__tests__/e2e/personal-assets.spec.ts": ["/personal/asset"],
-    "__tests__/e2e/platform-errors/login-limit.spec.ts": ["/login"],
+    "apps/personal/asset/__tests__/personal-assets-model.spec.ts": ["/personal/asset"],
+    "apps/personal/asset/__tests__/personal-assets.spec.ts": ["/personal/asset"],
+    "apps/admin/login/__tests__/login-limit.spec.ts": ["/login"],
     "__tests__/e2e/platform-errors/platform-errors.spec.ts": [],
-    "__tests__/e2e/recycle-bin/recycle-bin.spec.ts": ["/admin/recycle-bin"],
-    "__tests__/e2e/smoke/hodor-device.spec.ts": ["/admin/mobile/device"],
-    "__tests__/e2e/tianditu/tianditu.spec.ts": ["/home"]
+    "apps/admin/recycle-bin/__tests__/recycle-bin.spec.ts": ["/admin/recycle-bin"],
+    "__tests__/acceptance/browser/hodor-device.spec.ts": ["/admin/mobile/device"],
+    "apps/admin/map-workspace/__tests__/tianditu.spec.ts": ["/home"],
+    "apps/admin/mobile/device/__tests__/client-deployment.spec.ts": ["/admin/mobile/device"]
   }
 }
