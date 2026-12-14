@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import { Apartment } from '@mui/icons-material';
 import * as DepartmentAPI from '@/api/admin/system/department';
 import type { ListAllDepartmentRes } from '@/api/admin/system/type';
-import { classifyApiFailure } from '@/api/config';
 import { usePermission, permissions } from '@/hooks/usePermission';
 import { useTranslation } from '@/hooks/useTranslation';
 import { captureAuthSession, isCurrentAuthSession } from '@/utils/auth';
@@ -10,6 +9,7 @@ import { captureUndoRequestTime, publishResourceChange, showDeleteUndo } from '@
 import TheTree from '../tree/TheTree';
 import type { TreeQuery } from '../tree/tree';
 import TheForm from './TheForm';
+import { deleteDepartment, undoPolicy } from './deletion';
 
 type Department = ListAllDepartmentRes[number];
 const departmentPermissions = permissions.admin.system.department;
@@ -56,37 +56,14 @@ export default function ThePage() {
       },
     };
 
-    let receipt: DepartmentAPI.DeleteUndoReceipt | null = null;
-    try {
-      const { data } = await DepartmentAPI.deleteWithUndoFn({
-        data: { id, expectedUpdateTimeUtc: updateTimeUtc ?? null },
-        errorPresentation: 'local',
-      });
-      if (data?.ok === true) receipt = data.data;
-    } catch (error) {
-      const failure = classifyApiFailure(error);
-      if (!isCurrentAuthSession(session) || failure.kind === 'session') return;
-      if (failure.kind === 'business') {
-        showDeleteUndo({ ...notice, receipt: null, deletionFailure: failure });
-        return;
-      }
-      // 网络错误或响应丢失时只能确认当前状态，不重发删除。
-    }
-    if (!isCurrentAuthSession(session)) return;
-    showDeleteUndo({
-      ...notice,
-      receipt,
-      retryableErrorCodes: [
-        'errorHandler.department.nameConflict',
-        'errorHandler.department.invalidParent',
-      ],
-      stateChangedErrorCodes: [
-        'errorHandler.department.staleDeletion',
-        'errorHandler.department.notDeleted',
-        'errorHandler.department.stateConflict',
-      ],
-    });
-    await publishResourceChange('department', 'page');
+    const outcome = await deleteDepartment(
+      { id, updateTimeUtc },
+      async (data) =>
+        (await DepartmentAPI.deleteWithUndoFn({ data, errorPresentation: 'local' })).data,
+    );
+    if (!outcome || !isCurrentAuthSession(session)) return;
+    showDeleteUndo({ ...notice, ...undoPolicy, ...outcome });
+    if (!outcome.deletionFailure) await publishResourceChange('department', 'page');
   }
 
   return (

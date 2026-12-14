@@ -5,6 +5,8 @@
 export const system = {
   // 角色权限管理
   'rolePermission.title': '角色权限管理',
+  'rolePermission.reconciled': '未能确认全部更改。已重新读取角色权限，请核对剩余更改后再保存。',
+  'rolePermission.reloadFailed': '无法读取当前角色权限，请刷新后再操作。',
   'rolePermission.batchAdd': '批量添加权限',
   'rolePermission.selectRole': '选择角色',
   'rolePermission.selectPermissions': '选择权限',

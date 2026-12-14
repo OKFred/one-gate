@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import {
   Box,
   Chip,
@@ -9,7 +9,7 @@ import {
   OutlinedInput,
   Select,
 } from '@mui/material';
-import TheTreeField, { type TreeOption } from '../tree/TheTreeField';
+import TheTreeField from '../tree/TheTreeField';
 import { adminSystemUserContract } from '@hodor/contracts/resources';
 import { ContractCrudPage, type CrudExtensions } from '@/components/Crud/contract';
 import { useFormErrorContext } from '@/hooks/useFormError';
@@ -18,44 +18,18 @@ import * as RegionAPI from '@/api/admin/i18n/region';
 import * as LanguageAPI from '@/api/admin/i18n/language';
 import * as RoleAPI from '@/api/admin/system/role';
 import * as DepartmentAPI from '@/api/admin/system/department';
-import type { ListAllLanguageRes, ListAllRegionRes } from '@/api/admin/i18n/type';
-import type { ListAllRoleRes, ListUserRes } from '@/api/admin/system/type';
-
-type RegionOptionItem = NonNullable<ListAllRegionRes>[number];
-type LanguageOptionItem = NonNullable<ListAllLanguageRes>[number];
-type RoleOptionItem = NonNullable<ListAllRoleRes>[number];
-
-type DepartmentTreeNode = TreeOption<number>;
-
-interface SelectOptionPair {
-  value: number;
-  label: string;
-}
-
-type UserRecord = NonNullable<ListUserRes['list']>[number] & {
-  departmentObj?: SelectOptionPair | null;
-  regionObj?: SelectOptionPair | null;
-  roleArr?: SelectOptionPair[];
-} & Record<string, unknown>;
-
-function findDepartmentName(nodes: DepartmentTreeNode[], id?: number | null): string | null {
-  if (!id) return null;
-  for (const node of nodes) {
-    if (node.id === id) return node.name;
-    if (node.children?.length) {
-      const found = findDepartmentName(node.children, id);
-      if (found) return found;
-    }
-  }
-  return null;
-}
-
-function getRegionDisplayLabel(region: RegionOptionItem, preferredLang?: string): string {
-  const labels = (region.labels ?? {}) as Record<string, string | undefined>;
-  const localized = (preferredLang && labels[preferredLang]) || Object.values(labels).find(Boolean);
-  const code = region.alpha2Code ?? '';
-  return localized ? `${localized} (${code})` : code;
-}
+import {
+  userOptions,
+  type UserRecord,
+  type LanguageOptionItem,
+  type DepartmentTreeNode,
+  type RegionOptionItem,
+  type RoleOptionItem,
+  type SelectOptionPair,
+  getRegionDisplayLabel,
+  roleOptions,
+  regionOption,
+} from './options';
 
 interface UserRegionFieldProps {
   label: string;
@@ -89,16 +63,9 @@ function UserRegionField({
         input={<OutlinedInput label={label} />}
         onChange={(e) => {
           errorContext?.clearFieldError('regionObj');
-          const rawVal = String(e.target.value);
-          if (rawVal === '') {
-            setForm((prev) => ({ ...prev, regionObj: null }));
-            return;
-          }
-          const matched = regions.find((r) => r.id === Number(rawVal));
-          setForm((prev) => ({
-            ...prev,
-            regionObj: matched ? { value: matched.id, label: matched.alpha2Code ?? '' } : null,
-          }));
+          const id = Number(e.target.value);
+          const regionObj = regionOption(regions.find((item) => item.id === id));
+          setForm((prev) => ({ ...prev, regionObj }));
         }}
       >
         <MenuItem value="">{emptyLabel}</MenuItem>
@@ -173,20 +140,15 @@ function UserRoleField({ label, value, roles, disabled, setForm }: UserRoleField
         input={<OutlinedInput label={label} />}
         renderValue={(selected) => (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-            {(selected as number[]).map((roleId) => {
-              const role = roles.find((r) => r.id === roleId);
-              return <Chip key={roleId} label={role?.name ?? String(roleId)} size="small" />;
-            })}
+            {roleOptions(roles, selected as number[]).map(({ value, label }) => (
+              <Chip key={value} label={label} size="small" />
+            ))}
           </Box>
         )}
         onChange={(e) => {
           errorContext?.clearFieldError('roleArr');
-          const nextIds = (e.target.value as number[]).map(Number);
-          const nextArr: SelectOptionPair[] = nextIds.map((roleId) => {
-            const matched = roles.find((r) => r.id === roleId);
-            return { value: roleId, label: matched?.name ?? String(roleId) };
-          });
-          setForm((prev) => ({ ...prev, roleArr: nextArr }));
+          const roleArr = roleOptions(roles, (e.target.value as number[]).map(Number));
+          setForm((prev) => ({ ...prev, roleArr }));
         }}
       >
         {roles.map((role) => (
@@ -230,57 +192,14 @@ export default function ThePage() {
     };
   }, []);
 
-  const getDepartmentLabel = (deptId?: number | null) =>
-    findDepartmentName(departmentTree, deptId) ?? '--';
-
-  const getRoleNamesLabel = (roleIdArr?: number[]) => {
-    if (!roleIdArr || roleIdArr.length === 0) return '--';
-    return roleIdArr.map((id) => roles.find((r) => r.id === id)?.name ?? String(id)).join(', ');
-  };
-
-  const getLanguageLabel = (langCode?: string) => {
-    if (!langCode) return '--';
-    const matched = languages.find((l) => l.langCode === langCode);
-    return matched?.nativeName || langCode;
-  };
-
-  const getRegionLabel = (regionId?: number | null) => {
-    if (!regionId) return '--';
-    const matched = regions.find((r) => r.id === regionId);
-    return matched ? getRegionDisplayLabel(matched, userInfo?.langCode) : String(regionId);
-  };
+  const options = useMemo(
+    () => userOptions(departmentTree, languages, regions, roles, userInfo?.langCode),
+    [departmentTree, languages, regions, roles, userInfo?.langCode],
+  );
 
   const extensions: CrudExtensions<UserRecord> = {
-    customCells: {
-      departmentId: (row) => getDepartmentLabel(row.departmentId),
-      roleIdArr: (row) => getRoleNamesLabel(row.roleIdArr),
-      langCode: (row) => getLanguageLabel(row.langCode),
-      regionId: (row) => getRegionLabel(row.regionId),
-    },
-    afterOpen: (form, isEdit, row) => {
-      if (!isEdit) {
-        return {
-          ...form,
-          langCode: form.langCode || userInfo?.langCode || '',
-        };
-      }
-      if (!row) return form;
-      const deptName = findDepartmentName(departmentTree, row.departmentId);
-      const matchedRegion = row.regionId ? regions.find((r) => r.id === row.regionId) : undefined;
-      const mappedRoles: SelectOptionPair[] = (row.roleIdArr ?? []).map((id) => {
-        const matched = roles.find((r) => r.id === id);
-        return { value: id, label: matched?.name ?? String(id) };
-      });
-      return {
-        ...form,
-        departmentObj:
-          row.departmentId && deptName ? { value: row.departmentId, label: deptName } : null,
-        regionObj: matchedRegion
-          ? { value: matchedRegion.id, label: matchedRegion.alpha2Code ?? '' }
-          : null,
-        roleArr: mappedRoles,
-      };
-    },
+    customCells: options.labels,
+    afterOpen: options.open,
     customFormFields: {
       departmentObj: ({ t, form, disabled, setForm }) => (
         <TheTreeField
