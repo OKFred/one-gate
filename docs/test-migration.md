@@ -4,7 +4,7 @@
 
 | 原路径 | 当前路径 |
 |---|---|
-| `packages/contracts/src/__tests__/contracts.spec.ts` | `packages/contracts/src/__tests__/__tests__/contracts.spec.ts` |
+| `packages/contracts/src/__tests__/contracts.spec.ts` | `packages/contracts/src/__tests__/contracts.spec.ts` |
 | `platform/e2e/api-token/create-reveal.spec.ts` | `apps/admin/system/api-token/__tests__/create-reveal.spec.ts` |
 | `platform/e2e/auth/auth-ui.spec.ts` | `apps/admin/login/__tests__/auth-ui.spec.ts` |
 | `platform/e2e/calendar/calendar.spec.ts` | `apps/admin/calendar/__tests__/calendar.spec.ts` |

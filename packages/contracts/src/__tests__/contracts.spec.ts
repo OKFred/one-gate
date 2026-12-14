@@ -9,7 +9,7 @@ import {
   projectTableColumns,
   resolveResourceMeta,
   type CrudResourceContract,
-} from '../../index.js';
+} from '../index.js';
 
 const sampleContract: CrudResourceContract = {
   version: 1,
