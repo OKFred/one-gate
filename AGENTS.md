@@ -1,6 +1,6 @@
 # Repository Guidance
 
-Read `.agents/AGENTS.md` and the referenced global, workflow, backend and frontend guidance before changing this repository. Code under `server/` must also follow `server/AGENTS.md`.
+Read `.agents/AGENTS.md` and the referenced global, workflow, backend and frontend guidance before changing this repository. Code under `apps/api/` must also follow `apps/api/AGENTS.md`.
 
 ## Text and line endings
 
@@ -57,3 +57,7 @@ Read `.agents/AGENTS.md` and the referenced global, workflow, backend and fronte
 ## 格式化
 
 打开仓库根目录，使用推荐的 Prettier 和 ESLint 扩展。首次安装运行 pnpm hooks:install 启用本仓库钩子。保存格式化当前文件，提交前仅格式化暂存内容并检查国际化。CI 只读校验。通过 pnpm cr:review 手动审查。仅在授权的终端显式设置 ONE_GATE_AUTO_REVIEW=1、AI_BASE_URL 和 AI_KEY 后，提交才会触发外部审查。
+
+## 工作区定位
+
+使用 `pnpm locate /admin/system/department` 查找页面、领域包和资源契约。页面使用 `ThePage.tsx`，页面专属组件保留 `The` 前缀。参阅[根命令对照](docs/workspace-commands.md)。后端包及 API 宿主遵循 [API 规范](apps/api/AGENTS.md)。

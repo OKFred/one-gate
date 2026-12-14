@@ -1,5 +1,5 @@
 #!/bin/sh
 set -eu
 pnpm run format:staged
-node platform/scripts/scan-i18n-enhanced.js --fail-on-missing
-node platform/scripts/check-locale-parity.js --fail-on-missing
+node tooling/frontend/scan-i18n-enhanced.js --fail-on-missing
+node tooling/frontend/check-locale-parity.js --fail-on-missing

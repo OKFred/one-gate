@@ -1,0 +1,69 @@
+# 工作区命令迁移
+
+在仓库根运行。旧目录入口已停用，数据库初始化仅由显式命令触发。
+
+| 原命令 | 根命令 |
+|---|---|
+| `pnpm --dir server run dev` | `pnpm run dev:api` |
+| `pnpm --dir server run debug` | `pnpm run debug` |
+| `pnpm --dir server run build` | `pnpm run build:api` |
+| `pnpm --dir server run start` | `pnpm run start` |
+| `pnpm --dir server run worker:dev` | `pnpm run worker:dev` |
+| `pnpm --dir server run worker:types` | `pnpm run worker:types` |
+| `pnpm --dir server run totp:enroll` | `pnpm run totp:enroll` |
+| `pnpm --dir server run db:init` | `pnpm run db:init` |
+| `pnpm --dir server run db:migrate:worker:local` | `pnpm run db:migrate:worker:local` |
+| `pnpm --dir server run db:migrate:worker:remote` | `pnpm run db:migrate:worker:remote` |
+| `pnpm --dir server run db:migrate:department:node` | `pnpm run db:migrate:department:node` |
+| `pnpm --dir server run db:migrate:role:node` | `pnpm run db:migrate:role:node` |
+| `pnpm --dir server run db:migrate:assets:node` | `pnpm run db:migrate:assets:node` |
+| `pnpm --dir server run db:migrate:cloudflare-usage:node` | `pnpm run db:migrate:cloudflare-usage:node` |
+| `pnpm --dir server run db:migrate:calendar:node` | `pnpm run db:migrate:calendar:node` |
+| `pnpm --dir server run db:migrate:calendar-subscription:node` | `pnpm run db:migrate:calendar-subscription:node` |
+| `pnpm --dir server run db:migrate:personal-assets:node` | `pnpm run db:migrate:personal-assets:node` |
+| `pnpm --dir server run db:migrate:mobile-task-runtime:node` | `pnpm run db:migrate:mobile-task-runtime:node` |
+| `pnpm --dir server run db:preflight:role:worker:local` | `pnpm run db:preflight:role:worker:local` |
+| `pnpm --dir server run db:preflight:role:worker:remote` | `pnpm run db:preflight:role:worker:remote` |
+| `pnpm --dir server run db:check:worker:local` | `pnpm run db:check:worker:local` |
+| `pnpm --dir server run db:check:worker:remote` | `pnpm run db:check:worker:remote` |
+| `pnpm --dir server run db:generate` | `pnpm run db:generate` |
+| `pnpm --dir server run db:generate:assets` | `pnpm run db:generate:assets` |
+| `pnpm --dir server run db:generate:cloudflare-usage` | `pnpm run db:generate:cloudflare-usage` |
+| `pnpm --dir server run db:generate:calendar` | `pnpm run db:generate:calendar` |
+| `pnpm --dir server run db:generate:calendar-subscription` | `pnpm run db:generate:calendar-subscription` |
+| `pnpm --dir server run db:generate:personal-assets` | `pnpm run db:generate:personal-assets` |
+| `pnpm --dir server run db:generate:mobile-task-runtime` | `pnpm run db:generate:mobile-task-runtime` |
+| `pnpm --dir server run sync:permissions` | `pnpm run sync:permissions` |
+| `pnpm --dir server run sync:business` | `pnpm run sync:business` |
+| `pnpm --dir server run sync:schemas` | `pnpm run sync:schemas` |
+| `pnpm --dir server run lint` | `pnpm run lint:backend:fix` |
+| `pnpm --dir server run lint:check` | `pnpm run lint:backend` |
+| `pnpm --dir server run db:generate:postgresql` | `pnpm run db:generate:postgresql` |
+| `pnpm --dir server run db:migrate:postgresql` | `pnpm run db:migrate:postgresql` |
+| `pnpm --dir server run db:seed:postgresql` | `pnpm run db:seed:postgresql` |
+| `pnpm --dir server run db:import:d1` | `pnpm run db:import:d1` |
+| `pnpm --dir server run db:preflight:assets:worker` | `pnpm run db:preflight:assets:worker` |
+| `pnpm --dir server run worker:dev:postgresql` | `pnpm run worker:dev:postgresql` |
+| `pnpm --dir server run worker:types:postgresql` | `pnpm run worker:types:postgresql` |
+| `pnpm --dir platform run dev:admin` | `pnpm run dev:admin` |
+| `pnpm --dir platform run dev:enterprise` | `pnpm run dev:enterprise` |
+| `pnpm --dir platform run dev:personal` | `pnpm run dev:personal` |
+| `pnpm --dir platform run dev:all` | `pnpm run dev:all` |
+| `pnpm --dir platform run build:admin` | `pnpm run build:admin` |
+| `pnpm --dir platform run build:enterprise` | `pnpm run build:enterprise` |
+| `pnpm --dir platform run build:personal` | `pnpm run build:personal` |
+| `pnpm --dir platform run build:all` | `pnpm run build:all` |
+| `pnpm --dir platform run build:combined` | `pnpm run build:combined` |
+| `pnpm --dir platform run test:container-layout` | `pnpm run test:container-layout` |
+| `pnpm --dir platform run build` | `pnpm run build:all` |
+| `pnpm --dir platform run test:e2e:auth` | `pnpm run test:e2e:auth` |
+| `pnpm --dir platform run test:e2e` | `pnpm run test:e2e` |
+| `pnpm --dir platform run test:e2e:headed` | `pnpm run test:e2e:headed` |
+| `pnpm --dir platform run test:e2e:auth-flow` | `pnpm run test:e2e:auth-flow` |
+| `pnpm --dir platform run typecheck:e2e` | `pnpm run typecheck:e2e` |
+| `pnpm --dir platform run test:e2e:personal-assets` | `pnpm run test:e2e:personal-assets` |
+| `pnpm --dir platform run i18n:scan` | `pnpm run i18n:scan` |
+| `pnpm --dir platform run i18n:scan:json` | `pnpm run i18n:scan:json` |
+| `pnpm --dir platform run lint` | `pnpm run lint:frontend:fix` |
+| `pnpm --dir platform run lint:check` | `pnpm run lint:frontend` |
+| `pnpm --dir platform run check:native-dialogs` | `pnpm run check:native-dialogs` |

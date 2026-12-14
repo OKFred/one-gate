@@ -1,11 +1,6 @@
 packages:
   - 'packages/*'
-  - 'server'
-  - 'server/packages/*'
-  - 'server/apps/*'
-  - 'platform'
-  - 'platform/packages/*'
-  - 'platform/apps/*'
+  - 'apps/*'
 
 minimumReleaseAge: 0
 

@@ -13,12 +13,9 @@ const REPO_ROOT = path.resolve(PKG_ROOT, '../..');
 const RESOURCES_DIR = path.join(PKG_ROOT, 'src', 'resources');
 const SCHEMA_PATH = path.join(PKG_ROOT, 'schema', 'crud-resource.schema.json');
 
-const PERMISSIONS_TS_PATH = path.join(
-  REPO_ROOT,
-  'server/packages/core/src/constants/permissions.ts',
-);
-const OPENAPI_DTS_PATH = path.join(REPO_ROOT, 'platform/packages/ui/src/types/openapi.d.ts');
-const UI_LOCALES_DIR = path.join(REPO_ROOT, 'platform/packages/ui/src/locales');
+const PERMISSIONS_TS_PATH = path.join(REPO_ROOT, 'packages/core/constants/permissions.ts');
+const OPENAPI_DTS_PATH = path.join(REPO_ROOT, 'packages/ui/types/openapi.d.ts');
+const UI_LOCALES_DIR = path.join(REPO_ROOT, 'packages/ui/locales');
 
 function collectJsonFiles(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
@@ -210,7 +207,7 @@ async function main(): Promise<void> {
   const getAppLocales = async (app: string) => {
     const cached = appLocaleCache.get(app);
     if (cached) return cached;
-    const appLocDir = path.join(REPO_ROOT, 'platform/apps', app, 'src/locales');
+    const appLocDir = path.join(REPO_ROOT, 'apps', app, 'locales');
     const zh = (await loadLocaleKeys(appLocDir, 'zh-CN')) ?? new Set<string>();
     const en = (await loadLocaleKeys(appLocDir, 'en-US')) ?? new Set<string>();
     const entry = { zh, en };

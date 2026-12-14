@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    "esModuleInterop": true,
+    "module": "ESNext",
+    "target": "ESNext",
+    "moduleResolution": "bundler",
+    "outDir": "./dist",
+    "strict": false,
+    "skipLibCheck": true,
+    "noUncheckedSideEffectImports": true,
+    "resolveJsonModule": true,
+    "lib": ["ESNext"],
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@hodor/core/*": ["../../packages/core/*"],
+      "@hodor/admin/*": ["../../packages/admin/*"],
+      "@hodor/enterprise/*": ["../../packages/enterprise/*"],
+      "@hodor/personal/*": ["../../packages/personal/*"]
+    }
+  },
+  "include": ["src/**/*", "worker-configuration.d.ts", "worker-backplane-configuration.d.ts"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "build",
+    "coverage",
+    "test/**/**",
+    "src/**/*.spec.ts",
+    "src/**/*.test.ts"
+  ],
+  "tsc-alias": {
+    "verbose": true,
+    "resolveFullPaths": true
+  }
+}

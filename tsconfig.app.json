@@ -1,0 +1,14 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./apps/admin/tsconfig.json"
+    },
+    {
+      "path": "./apps/enterprise/tsconfig.json"
+    },
+    {
+      "path": "./apps/personal/tsconfig.json"
+    }
+  ]
+}

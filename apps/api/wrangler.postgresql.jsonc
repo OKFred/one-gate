@@ -1,0 +1,79 @@
+{
+  "$schema": "https://cdn.jsdelivr.net/npm/wrangler/config-schema.json",
+  "name": "one-gate-postgresql",
+  "main": "src/worker.postgresql.ts",
+  "compatibility_date": "2026-03-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../../dist/web",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*",
+      "/api",
+      "/healthCheck",
+      "/readyz",
+      "/version.json",
+      "/calendar-subscription.ics",
+      "/calendar-subscription.ics/*",
+    ],
+  },
+  "observability": {
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": true },
+  },
+  "triggers": { "crons": ["* * * * *"] },
+  "alias": {
+    "@hodor/core": "../../packages/core",
+    "@hodor/admin": "../../packages/admin",
+    "@hodor/enterprise": "../../packages/enterprise",
+    "@hodor/personal": "../../packages/personal",
+  },
+  "vars": {
+    "NODE_ENV": "production",
+    "BASE_API_PATH": "/api/v1",
+    "LOCALE": "en-US",
+    "VERSION": "local-development",
+    "DATABASE_BACKEND": "postgresql",
+    "PG_SCHEMA": "one_gate_prod",
+    "BACKGROUND_EXECUTOR": "worker",
+    "R2_BUCKET_NAME": "one-gate-objects",
+    "APP_PUBLIC_ORIGIN": "https://app.example.com",
+    "BACKPLANE_ORIGIN": "https://realtime.example.com",
+    "MOBILE_OPS_ALLOWED_ORIGINS": "https://app.example.com",
+  },
+  "secrets": {
+    "required": [
+      "HODOR_AUTH_MASTER_KEY",
+      "JWT_SECRET",
+      "HODOR_TOTP_GATE_SECRET",
+      "HODOR_ALLOWED_WEB_ORIGINS",
+      "MOBILE_SENSITIVE_DATA_KEY",
+      "MOBILE_RELEASE_PUBLISH_TOKEN",
+      "BACKPLANE_TOKEN",
+    ],
+  },
+  // Create a cache-disabled Hyperdrive configuration; point its origin at the direct database endpoint.
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000" }],
+  "kv_namespaces": [{ "binding": "KV", "id": "00000000000000000000000000000000" }],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "TOTP_GATE_COORDINATOR",
+        "class_name": "TotpGateCoordinator",
+        "script_name": "one-gate-backplane",
+      },
+      {
+        "name": "MOBILE_OPS",
+        "class_name": "MobileOpsSession",
+        "script_name": "one-gate-backplane",
+      },
+    ],
+  },
+  // Transfer the existing namespaces in a private reviewed deployment configuration first.
+  // This template must never create replacement namespaces.
+  "services": [{ "binding": "BACKPLANE", "service": "one-gate-backplane" }],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "one-gate-objects" }],
+  "ai": { "binding": "AI" },
+}

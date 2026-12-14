@@ -26,6 +26,8 @@
 
 - 代码风格、禁用 `any`、禁用 `t() || 'fallback'`、禁用原生 `alert`/`confirm`/`prompt`、跨包导入边界、Drizzle `.default()` 禁令与功能地图新鲜度均已接入 ESLint、`pnpm run check:architecture`、`pnpm run contracts:check` 与 `pnpm run feature-map:check`。
 - 在仓库根目录执行 `pnpm run verify:fast` 和 `git diff --check`。仅修改一端也应保持全链路门禁可通过。
+- Git 钩子只格式化暂存文件、检查词条并按需发起审查。版本在构建阶段生成，提交不写入环境文件。默认关闭外部 AI 审查，手动执行 `pnpm cr:review`，或在可信终端显式设置 `ONE_GATE_AUTO_REVIEW=1` 和私有审查凭据后启用提交后自动审查。
+- 纯文档、纯前端和纯后端 PR 按范围验证。跨端、未知改动与 `main` 执行全量。生产发布要求同一 `main` 提交完整 CI 成功。Actions 不可用时，须另行确认本地等价验证。
 
 ## 4. 验收证据与回归
 
@@ -35,7 +37,9 @@ TDD 可选，明确缺陷可以先写失败用例复现。自动化测试和回�
 
 - **前端或交互改动**完成后，用 Playwright 或浏览器实际走一遍关键交互路径，确认无控制台错误、页面异常与非预期 4xx/5xx，并保留验证结果或脱敏截图。
 - **表结构、路由、权限或契约**变动时，执行 `pnpm run sync:all`，并补充或更新对应的 Vitest / Playwright 用例。
-- **生产故障**修复后，补充能捕获原故障的回归用例。对反复出现的问题，评估能否用 ESLint、`scripts/check-architecture.mjs`、`packages/contracts/scripts/validate.ts` 或现有测试套件防止复发。
+- **生产故障**修复后，补充能捕获原故障的回归用例。对反复出现的问题，评估能否用 ESLint、`tooling/scripts/check-architecture.mjs`、`packages/contracts/scripts/validate.ts` 或现有测试套件防止复发。
+
+业务测试随模块放入 `__tests__/`。全局冒烟、跨模块集成、端到端、架构、迁移及发布验收放在根目录 `__tests__/`。生产镜像、浏览器构建和 Worker 包排除测试、夹具和认证状态。公开 CI 只使用测试配置，正式验收在受控环境内执行并脱敏。
 
 ## 5. 规范修改限制
 

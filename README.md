@@ -5,9 +5,8 @@
 One Gate is a Hono and React administration workspace for authentication,
 permissions and business applications. The backend runs on Node.js with SQLite
 or Cloudflare Workers with D1. The frontend includes admin, enterprise and
-personal applications with a shared UI package. An optional PostgreSQL backend
-supports the authentication, enterprise assets and recycle-bin workflow on Node
-and Workers; see [PostgreSQL setup and supported scope](docs/postgresql.md).
+personal applications with a shared UI package. Both runtimes support PostgreSQL
+and can [share one database](docs/hybrid-ha.md).
 
 Features include users, roles and departments, SSO and a TOTP security gate,
 task scheduling, and a shared recycle bin with a 30-day recovery window.
@@ -20,18 +19,20 @@ moves and retirement; installation and measurement history use UTC intervals.
 
 ## Local development
 
-Use the Node.js version in [.nvmrc](.nvmrc) and pnpm 12.29.0. The backend and
-frontend are separate pnpm workspaces. Internal `@hodor/*` package names remain
-unchanged.
+Use Node.js 26.15.0 from [.nvmrc](.nvmrc) and pnpm 12.29.0. The applications and
+shared packages use one pnpm workspace and one lockfile. Run all commands from
+the repository root.
 
 ```sh
 git clone https://github.com/OKFred/one-gate.git
-cd one-gate/server
+cd one-gate
 pnpm install --frozen-lockfile
-cp apps/server/.env.example apps/server/.dev.vars
+pnpm run contracts:build
+pnpm run hooks:install
+cp apps/api/.env.example apps/api/.dev.vars
 ```
 
-Edit `server/apps/server/.dev.vars` before initialization:
+Edit `apps/api/.dev.vars` before initialization:
 
 - Set `DB_FILE_NAME=file:./local.db`, a unique `SUPER_ADMIN_PASSWORD` and
   `JWT_SECRET`.
@@ -42,12 +43,13 @@ Edit `server/apps/server/.dev.vars` before initialization:
 - Keep local origins in `HODOR_ALLOWED_WEB_ORIGINS`; add ports 5174 and 5175 when
   using the other frontend applications.
 
-From `server/`, generate local TOTP enrollment and initialize a **new local** database:
+Generate the local TOTP enrollment and initialize a **new local** SQLite database.
+Load the API environment before importing the initialization code.
 
 ```sh
 pnpm run totp:enroll --environment=local --sync-dev-vars
-pnpm --filter @hodor/server exec tsx --env-file=.dev.vars ../../packages/core/src/db/initTable.ts node
-pnpm run dev
+pnpm run db:init node --env=.dev.vars
+pnpm run dev:api
 ```
 
 Open the generated `.secrets/totp-gate.local.html` locally to enroll an
@@ -55,21 +57,29 @@ authenticator. This file contains your local TOTP secret and must stay private.
 The backend listens on `http://localhost:8787`. Database initialization creates
 the configured administrator; it is not an upgrade procedure for an existing database.
 
-In another terminal, from the repository root:
+Start the admin app in a second terminal at the repository root.
 
 ```sh
-cd platform
-pnpm install --frozen-lockfile
 pnpm run dev:admin
 ```
 
 Open `http://localhost:5173`. The development API URL is configured in
-`platform/.env.development`; override it in `.env.development.local` if needed.
+`.env.development`. Override it in `.env.development.local` if needed.
 Use `dev:enterprise`, `dev:personal` or `dev:all` for the other applications.
+
+Run `pnpm locate /admin/system/department` to find the page, backend module
+and any shared contract. See the [frontend](docs/frontend/README.md) and
+[backend](docs/backend/readme.md) guides for builds and tests.
+
+The workspace Prettier settings apply on save in VS Code with the Prettier
+extension. The local Git hooks format staged files and check translations.
+External AI review is opt-in. Run `pnpm cr:review` manually or enable the
+post-commit review in a trusted shell with `ONE_GATE_AUTO_REVIEW=1` and
+private review credentials.
 
 ## Asset DDL maintenance
 
-From `server/`, check that the current asset models match the committed DDL:
+Check the asset models against the committed DDL from the repository root.
 
 ```sh
 pnpm run db:generate:assets
@@ -86,14 +96,16 @@ PostgreSQL upgrades; the old untracked Node migration replay has been retired.
 
 ## Verification and deployment
 
-[CI](.github/workflows/test.yml) runs on GitHub-hosted Linux runners with
-test-only configuration: Node tests, focused Worker/D1 regression tests,
-frontend types/builds, mocked browser tests and secret scanning. Real email
-delivery tests are skipped without explicit mail credentials.
+Run `pnpm verify:fast` and `git diff --check` before review. [CI](.github/workflows/test.yml)
+selects checks for documentation, frontend or backend PRs. Mixed changes,
+unknown changes and pushes to `main` run the full suite with test-only settings.
+Production releases require successful checks for the same `main` commit.
+If Actions is unavailable, obtain explicit approval before substituting local
+evidence. Real email delivery tests are skipped without explicit mail credentials.
 
 CI does not deploy production services. For your own deployment, provision your
 resources, replace the placeholders in
-[`server/apps/server/wrangler.jsonc`](server/apps/server/wrangler.jsonc), configure
+[`apps/api/wrangler.jsonc`](apps/api/wrangler.jsonc), configure
 the required secrets separately and apply the versioned D1 migrations before
 deploying. See [deployment notes](docs/deployment.md). No existing production
 credentials or resources are provided by this repository.
