@@ -52,7 +52,7 @@ regexes = ['''^(?:GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ)$''']
 description = "Reviewed synthetic fixture or translation identifier"
 condition = "AND"
 regexTarget = "secret"
-paths = ['''^(?:server/packages/core/src|packages/core)/db/migrations/schema\-migration\.spec\.ts$''']
+paths = ['''^(?:server/packages/core/src|packages/core)/db/migrations/schema\-migration(?:\.node)?\.spec\.ts$''']
 regexes = ['''^(?:us_treasury_30y_yield)$''']
 
 [[rules.allowlists]]
@@ -68,3 +68,10 @@ condition = "AND"
 regexTarget = "secret"
 paths = ['''^server/src/middleware/errorHandler/businessError/errorMapping\.ts$''']
 regexes = ['''^(?:i18n\.api\.duplicateKeys)$''']
+
+[[rules.allowlists]]
+description = "SHA256 pins of the two published loopback transport fixtures"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^(?:server/apps/server/src|apps/api/src)/node-provider-transport\.node\.spec\.ts$''']
+regexes = ['''^(?:2a04ce2cecb98c053f32d76e31511b352ae6662d5794021baf5e942000e9e719|24514610b6605d218c86368372f7c8a975db77f37a0b90f861dcb48c831b3998)$''']
