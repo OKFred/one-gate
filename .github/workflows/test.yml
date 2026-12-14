@@ -200,6 +200,8 @@ jobs:
         run: pnpm run build:all
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps --no-shell chromium
+      - name: Check release sign-in with synthetic responses
+        run: pnpm run test:acceptance:mock
       - name: Mocked E2E test suite
         run: pnpm exec playwright test --project=chromium --workers=2
       - name: Personal asset spaces and evidence boundary tests
@@ -237,6 +239,8 @@ jobs:
         run: npm exec --yes --package=prettier@3.10.1 -- prettier --check "**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,css,scss,html,json,jsonc,yml,yaml}"
       - name: Test CI routing
         run: node --test __tests__/architecture/ci-scope.test.mjs
+      - name: Exercise release safeguards offline
+        run: node --test tooling/deploy/__tests__/*.test.mjs
       - name: Select checks using the full history already scanned
         id: scope
         env:

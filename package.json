@@ -90,7 +90,16 @@
     "test:workers": "pnpm --dir apps/api exec vitest run --config vitest.config.workers.mts --maxWorkers=2",
     "test:postgresql": "pnpm --dir apps/api exec vitest run --config vitest.config.postgresql.mts",
     "bench:cache": "tsx tooling/bench/cache.ts",
-    "test:architecture": "node --test __tests__/architecture/*.test.mjs"
+    "test:architecture": "node --test __tests__/architecture/*.test.mjs",
+    "verify:release": "node tooling/deploy/release.mjs verify",
+    "release:build": "node tooling/deploy/release.mjs build",
+    "release:push": "node tooling/deploy/release.mjs push",
+    "deploy:compose": "node tooling/deploy/release.mjs compose",
+    "deploy:worker": "node tooling/deploy/release.mjs worker",
+    "acceptance:auth": "node tooling/deploy/release.mjs auth",
+    "acceptance:production": "node tooling/deploy/release.mjs accept",
+    "test:release": "node --test tooling/deploy/__tests__/*.test.mjs",
+    "test:acceptance:mock": "node --test __tests__/acceptance/production.browser.test.mjs"
   },
   "packageManager": "pnpm@12.29.0",
   "engines": {

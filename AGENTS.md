@@ -65,3 +65,5 @@ Read `.agents/AGENTS.md` and the referenced global, workflow, backend and fronte
 ## 测试与发布门禁
 
 模块内测试放在所属模块的 `__tests__/`，跨模块和全局检查放在根 `__tests__/`。参阅[测试迁移对照](docs/test-migration.md)。本地缓存耗时用 `pnpm bench:cache` 复测。生产发布要求远端 main 同一提交全部 CI 通过，Actions 不可用时须另行确认本地等价验证。模拟和生产证据分开记录。
+
+发布、登录验收和凭据要求见[受控发布手册](docs/controlled-release.md)。线上验收须显式指定受信任的目标，使用已有会话或正常登录并完成 TOTP。不得记录生产凭据或认证状态。
