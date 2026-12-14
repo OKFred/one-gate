@@ -150,7 +150,7 @@ jobs:
         run: pnpm exec vitest run --config vitest.config.node.mts --maxWorkers=2
         working-directory: server/apps/server
       - name: Worker and D1 test suite
-        run: pnpm exec vitest run --config vitest.config.workers.mts --maxWorkers=1
+        run: pnpm exec vitest run --config vitest.config.workers.mts --maxWorkers=2
         working-directory: server/apps/server
       - name: Backend application types
         run: pnpm exec tsc --noEmit -p apps/server/tsconfig.json
