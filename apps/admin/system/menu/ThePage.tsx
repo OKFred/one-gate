@@ -2,11 +2,11 @@ import * as MenuAPI from '@/api/admin/system/menu';
 import type { ListAllMenuRes } from '@/api/admin/system/type';
 import Icon from '@/components/Icon';
 import { showSnackbar } from '@/components/Notification';
+import { permissions } from '@/hooks/usePermission';
 import { useTranslation } from '@/hooks/useTranslation';
 import TheTree from '../tree/TheTree';
 import type { TreeQuery } from '../tree/tree';
 import TheForm from './TheForm';
-import { THIS_PERMISSION } from './constant';
 
 const detail = (item: ListAllMenuRes[number]) => item.path;
 
@@ -22,7 +22,7 @@ export default function ThePage() {
       placeholder={t('filter.keywordLabel')}
       addChild={t('menu.dialog.addSubMenu')}
       confirmDelete={t('table.deleteConfirm')}
-      permissions={THIS_PERMISSION}
+      permissions={permissions.admin.system.menu}
       load={load}
       detail={detail}
       icon={(item) => item.icon && <Icon name={item.icon} size={20} />}

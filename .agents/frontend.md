@@ -17,8 +17,7 @@
 - **时间戳统一使用 `dayjs`**：数据库毫秒戳直接传入 `dayjs(ts).format(...)`，禁止 `new Date().toLocaleString()`（由 ESLint 硬拦截）。
 - **MUI 语义色板**：亮/暗模式适配优先使用 `background.paper`、`background.default`、`divider`、`action.*` 等语义 token，避免硬编码 `rgba` 或手写 `palette.mode` 分支。
 
-## 3. 异常拦截与页面常量
+## 3. 异常拦截与提示
 
 - 全局拦截器（`@/api/config.ts`）已统一弹窗提示 HTTP 失败；组件内 `try ... catch {}` 直接留空 catch（禁止重复 `console.error` 或 `showSnackbar`），仅需在 `finally` 复位 loading 状态。
-- 仅直接引入 `./constant` 的非契约页保留 `constant.ts`；若变更了引用该常量的页面权限，执行 `node tooling/frontend/generate-constants.js`。
 - **严禁使用原生弹窗**：`alert`、`confirm`、`prompt` 统一使用 `@/components/Notification` 的 `showConfirm` / `showSnackbar` 与受控 MUI Dialog（由 ESLint 与 `check:native-dialogs` 硬拦截）。

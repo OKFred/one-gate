@@ -20,9 +20,6 @@ export const permissions = {
     /** 底座 */
     base: {
       read: 'admin.base:read',
-      add: 'admin.base:add',
-      edit: 'admin.base:edit',
-      delete: 'admin.base:delete',
       /** 自动生成: map */
       map: {
         read: 'admin.base.map:read',
@@ -112,9 +109,6 @@ export const permissions = {
     /** 邮件 */
     mail: {
       read: 'admin.mail:read',
-      add: 'admin.mail:add',
-      edit: 'admin.mail:edit',
-      delete: 'admin.mail:delete',
       /** 自动生成: recipient */
       recipient: {
         read: 'admin.mail.recipient:read',
@@ -359,9 +353,6 @@ export const permissions = {
     /** 移动端管理 */
     mobile: {
       read: 'admin.mobile:read',
-      add: 'admin.mobile:add',
-      edit: 'admin.mobile:edit',
-      delete: 'admin.mobile:delete',
       /** 自动生成: tiktok_task */
       tiktok_task: {
         read: 'admin.mobile.tiktok_task:read',

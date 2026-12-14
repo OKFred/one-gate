@@ -125,7 +125,7 @@ export default createCrudApis(S, {
 pnpm run sync:all
 ```
 
-该命令串联执行：`contracts:generate` → `contracts:build` → `sync:business` → `sync:permissions` → `sync:openapi` → `contracts:check` → `feature-map:generate`（同步校验全部契约的元 Schema、后端权限种子、`openapi.d.ts` 路径及 `zh-CN`/`en-US` 双语文案）。执行通过后即可在 `/admin/rpa/config` 直接访问完整页面。
+该命令串联执行：`contracts:generate` → `contracts:build` → `sync:business`（含权限同步） → `sync:openapi` → `contracts:check` → `feature-map:generate`（同步校验全部契约的元 Schema、后端权限种子、`openapi.d.ts` 路径及 `zh-CN`/`en-US` 双语文案）。执行通过后即可在 `/admin/rpa/config` 直接访问完整页面。
 
 ---
 

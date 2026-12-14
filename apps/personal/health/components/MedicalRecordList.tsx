@@ -35,9 +35,8 @@ import {
 import * as HealthAPI from '@/api/personal/health';
 import { classifyApiFailure } from '@/api/config';
 import { useTranslation } from '@/hooks/useTranslation';
-import { usePermission } from '@/hooks/usePermission';
+import { usePermission, permissions } from '@/hooks/usePermission';
 import { captureAuthSession, isCurrentAuthSession, subscribeAuthChanges } from '@/utils/auth';
-import { THIS_PERMISSION } from '../constant';
 import {
   categories,
   healthFailure,
@@ -48,16 +47,17 @@ import {
 import { MedicalRecordForm } from './MedicalRecordForm';
 import { MedicalRecordDetails } from './MedicalRecordDetails';
 
+const healthPermissions = permissions.personal.health;
 const columns = { xs: 'minmax(0, 1fr)', lg: '102px 96px minmax(0, 1.15fr) minmax(0, 1fr) 64px' };
 type Query = { category: 'all' | MedicalCategory; keyword: string; page: number; pageSize: number };
 
 export function MedicalRecordList() {
   const t = useTranslation();
   const { permissionCodes, loading: permissionsLoading } = usePermission();
-  const readable = permissionCodes.has(THIS_PERMISSION.read);
-  const addable = readable && permissionCodes.has(THIS_PERMISSION.add);
-  const editable = readable && permissionCodes.has(THIS_PERMISSION.edit);
-  const deletable = readable && permissionCodes.has(THIS_PERMISSION.delete);
+  const readable = permissionCodes.has(healthPermissions.read);
+  const addable = readable && permissionCodes.has(healthPermissions.add);
+  const editable = readable && permissionCodes.has(healthPermissions.edit);
+  const deletable = readable && permissionCodes.has(healthPermissions.delete);
   const [query, setQuery] = useState<Query>({
     category: 'all',
     keyword: '',
