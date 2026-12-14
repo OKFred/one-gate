@@ -18,7 +18,7 @@
 **/swagger-ui*
 **/worker*configuration.d.ts
 **/openapi.d.ts
-**/usePermission.ts
+packages/client/permission/codes.ts
 **/initRegion.ts
 **/constants/permissions.ts
 **/types/business.ts

@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url';
 const shared = new Set([
   'docs/feature-map.md',
   'packages/ui/types/openapi.d.ts',
+  'packages/client/types/openapi.d.ts',
+  'packages/client/permission/codes.ts',
   'packages/ui/hooks/usePermission.ts',
   'packages/core/constants/permissions.ts',
   'packages/core/types/business.ts',
@@ -25,7 +27,7 @@ function scopeOf(path) {
 
   if (/(?:^|\/)(?:[^/]+\.config|tsconfig(?:\.[^/]+)?)\./u.test(path)) return 'full';
   if (
-    /^(?:apps\/(?:admin|enterprise|personal)|packages\/ui|__tests__\/(?:e2e|acceptance)|public)\/.+\.(?:tsx?|css|html|svg|gif|ico|png|jpe?g)$/u.test(
+    /^(?:apps\/(?:admin|enterprise|personal)|packages\/(?:ui|client)|__tests__\/(?:e2e|acceptance)|public)\/.+\.(?:tsx?|css|html|svg|gif|ico|png|jpe?g)$/u.test(
       path,
     )
   )

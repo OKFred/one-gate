@@ -1,0 +1,18 @@
+{
+  "name": "@hodor/client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./types/openapi": {
+      "types": "./types/openapi.d.ts"
+    },
+    "./api/*": "./api/*.ts",
+    "./permission/*": "./permission/*.ts",
+    "./crud/*": "./crud/*.ts"
+  },
+  "dependencies": {
+    "@hodor/contracts": "workspace:*",
+    "axios": "^1.11.0"
+  }
+}

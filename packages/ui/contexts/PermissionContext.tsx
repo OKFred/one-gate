@@ -1,3 +1,4 @@
+import { permissionChecks } from '@hodor/client/permission/check';
 import React, {
   createContext,
   useState,
@@ -47,10 +48,7 @@ export const PermissionProvider: React.FC<{ children: ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
   const t = useTranslation();
 
-  // 将权限列表转换为 Set，方便快速查找
-  const permissionCodes = useMemo(() => {
-    return new Set(permissions.filter((p) => p.isEnabled).map((p) => p.code));
-  }, [permissions]);
+  const checks = useMemo(() => permissionChecks(permissions), [permissions]);
 
   // 加载权限数据
   const loadPermissions = useCallback(async () => {
@@ -78,32 +76,9 @@ export const PermissionProvider: React.FC<{ children: ReactNode }> = ({ children
     loadPermissions();
   }, [loadPermissions]);
 
-  // 检查是否有多个权限中的任意一个
-  const hasAnyPermission = useCallback(
-    (codes: string[]): boolean => {
-      return codes.some((code) => permissionCodes.has(code));
-    },
-    [permissionCodes],
-  );
-
-  // 检查是否同时拥有多个权限
-  const hasAllPermissions = useCallback(
-    (codes: string[]): boolean => {
-      return codes.every((code) => permissionCodes.has(code));
-    },
-    [permissionCodes],
-  );
-
   const value = useMemo(
-    () => ({
-      permissions,
-      permissionCodes,
-      loading,
-      hasAnyPermission,
-      hasAllPermissions,
-      refreshPermissions: loadPermissions,
-    }),
-    [permissions, permissionCodes, loading, hasAnyPermission, hasAllPermissions, loadPermissions],
+    () => ({ permissions, ...checks, loading, refreshPermissions: loadPermissions }),
+    [permissions, checks, loading, loadPermissions],
   );
 
   return <PermissionContext.Provider value={value}>{children}</PermissionContext.Provider>;

@@ -80,8 +80,8 @@
     "test:e2e:personal-assets": "playwright test --config playwright.personal-assets.config.ts",
     "i18n:scan": "node ./tooling/frontend/scan-i18n-enhanced.js",
     "i18n:scan:json": "node ./tooling/frontend/scan-i18n-enhanced.js --json",
-    "lint:frontend:fix": "eslint --config tooling/frontend/eslint.config.mjs apps/admin apps/personal apps/enterprise packages/ui __tests__/e2e __tests__/acceptance playwright*.config.ts --max-warnings=0 --fix",
-    "lint:frontend": "eslint --config tooling/frontend/eslint.config.mjs apps/admin apps/personal apps/enterprise packages/ui __tests__/e2e __tests__/acceptance playwright*.config.ts --max-warnings=0",
+    "lint:frontend:fix": "eslint --config tooling/frontend/eslint.config.mjs apps/admin apps/personal apps/enterprise packages/ui packages/client __tests__/e2e __tests__/acceptance playwright*.config.ts --max-warnings=0 --fix",
+    "lint:frontend": "eslint --config tooling/frontend/eslint.config.mjs apps/admin apps/personal apps/enterprise packages/ui packages/client __tests__/e2e __tests__/acceptance playwright*.config.ts --max-warnings=0",
     "check:native-dialogs": "node ./tooling/frontend/check-native-dialogs.mjs",
     "build": "pnpm build:combined && pnpm build:api",
     "test": "pnpm test:node && pnpm test:workers",
@@ -100,7 +100,7 @@
     "acceptance:production": "node tooling/deploy/release.mjs accept",
     "test:release": "node --test tooling/deploy/__tests__/*.test.mjs",
     "test:acceptance:mock": "node --test __tests__/acceptance/production.browser.test.mjs",
-    "test:ui": "node --test \"apps/*/**/__tests__/*.test.mjs\""
+    "test:ui": "node --test \"apps/*/**/__tests__/*.test.mjs\" \"packages/client/**/__tests__/*.test.mjs\""
   },
   "packageManager": "pnpm@12.29.0",
   "engines": {

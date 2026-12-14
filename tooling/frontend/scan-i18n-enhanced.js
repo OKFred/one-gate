@@ -478,6 +478,7 @@ async function main() {
     join(baseDir, 'apps/enterprise'),
     join(baseDir, 'apps/personal'),
     join(baseDir, 'packages/ui'),
+    join(baseDir, 'packages/client'),
   ];
   console.log(`📁 扫描前端代码目录: \n${platformSrcDirs.map((d) => '  - ' + d).join('\n')}`);
 

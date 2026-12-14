@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
-const OPENAPI_OUT = path.join(REPO_ROOT, 'packages/ui/types/openapi.d.ts');
+const OPENAPI_OUT = path.join(REPO_ROOT, 'packages/client/types/openapi.d.ts');
 const TMP_JSON = path.join(os.tmpdir(), `hodor-openapi-${process.pid}.json`);
 const PNPM = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 

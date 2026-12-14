@@ -14,7 +14,7 @@ const RESOURCES_DIR = path.join(PKG_ROOT, 'src', 'resources');
 const SCHEMA_PATH = path.join(PKG_ROOT, 'schema', 'crud-resource.schema.json');
 
 const PERMISSIONS_TS_PATH = path.join(REPO_ROOT, 'packages/core/constants/permissions.ts');
-const OPENAPI_DTS_PATH = path.join(REPO_ROOT, 'packages/ui/types/openapi.d.ts');
+const OPENAPI_DTS_PATH = path.join(REPO_ROOT, 'packages/client/types/openapi.d.ts');
 const UI_LOCALES_DIR = path.join(REPO_ROOT, 'packages/ui/locales');
 
 function collectJsonFiles(dir: string): string[] {
