@@ -68,7 +68,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Enable pnpm
-        run: corepack enable && corepack install --global pnpm@11.5.0
+        run: npm install -g --allow-scripts=pnpm pnpm@12.29.0
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
       - name: Build shared contracts
@@ -112,7 +112,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Enable pnpm
-        run: corepack enable && corepack install --global pnpm@11.5.0
+        run: npm install -g --allow-scripts=pnpm pnpm@12.29.0
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
       - name: Build shared contracts
@@ -179,7 +179,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Enable pnpm
-        run: corepack enable && corepack install --global pnpm@11.5.0
+        run: npm install -g --allow-scripts=pnpm pnpm@12.29.0
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
       - name: Build and validate shared contracts
@@ -243,6 +243,9 @@ jobs:
           (cd "$tool_dir" && grep "  $archive$" "$checksums" | sha256sum --check --strict)
           tar -xzf "$tool_dir/$archive" -C "$tool_dir"
           "$tool_dir/gitleaks" git . --log-opts="--all --full-history -m" --redact --no-banner
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
       - name: Test CI routing
         run: node --test scripts/ci-scope.test.mjs
       - name: Select checks using the full history already scanned

@@ -5,7 +5,7 @@
 This pnpm workspace contains the Hono host in `apps/server/` and the shared
 `core`, `admin`, `enterprise` and `personal` packages under `packages/`.
 It supports Node.js/SQLite and Cloudflare Workers/D1. Use the Node.js version in
-`../.nvmrc` and pnpm 11.5.0.
+`../.nvmrc` and pnpm 12.29.0.
 
 Follow the root README to create private local configuration and initialize a
 new database before running `pnpm dev`. Environment values must be loaded before

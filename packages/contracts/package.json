@@ -45,7 +45,7 @@
   },
   "devDependencies": {
     "@cfworker/json-schema": "^4.1.1",
-    "@types/node": "^22.13.10",
+    "@types/node": "26.6.12",
     "json-schema-to-ts": "^3.1.1",
     "tsx": "^4.21.0",
     "typescript": "~5.8.3",

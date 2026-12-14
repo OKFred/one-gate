@@ -4,7 +4,7 @@
 
 此 pnpm 工作区包含 `apps/server/` 中的 Hono 宿主，以及 `packages/` 下的
 `core`、`admin`、`enterprise`、`personal` 包。支持 Node.js/SQLite 和 Workers/D1。
-使用 `../.nvmrc` 指定的 Node.js 版本及 pnpm 11.5.0。
+使用 `../.nvmrc` 指定的 Node.js 版本及 pnpm 12.29.0。
 
 先按根目录说明创建本地配置并初始化新数据库，再运行 `pnpm dev`。环境变量必须在
 初始化模块导入前加载。准备好 `apps/server/.dev.vars` 后，在 `server/` 中执行：

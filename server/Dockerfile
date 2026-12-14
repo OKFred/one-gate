@@ -1,4 +1,4 @@
-FROM node:24.16.0-bookworm-slim@sha256:2c87ef9bd3c6a3bd4b472b4bec2ce9d16354b0c574f736c476489d09f560a203
+FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
 
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision=$SOURCE_COMMIT
@@ -8,8 +8,8 @@ RUN node -e "if (!/^[a-f0-9]{40}$/.test(process.env.SOURCE_COMMIT || '')) proces
 # 设置工作目录
 WORKDIR /app
 
-# 启用 corepack 并锁定 pnpm 版本
-RUN npm install --global pnpm@11.5.0
+# 与工作区使用相同的 pnpm 版本
+RUN npm install --global --allow-scripts=pnpm pnpm@12.29.0
 
 # 复制根级工作区与后端依赖清单并安装依赖
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./

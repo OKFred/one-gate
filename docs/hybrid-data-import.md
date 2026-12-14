@@ -5,7 +5,7 @@ This tool imports a sealed private snapshot into a new or genuinely empty
 does not acquire a production writer freeze. Freeze every source writer and
 record that release decision separately before taking the final snapshot.
 
-Run Node.js 24.10 or later. Keep the source, environment file and every output
+Run the Node.js LTS release in the root .nvmrc. Keep the source, environment file and every output
 directory outside the checkout; symbolic links and junctions are refused.
 `DATABASE_URL` and optional `PG_SSL_CA_FILE` come from the private environment.
 Remote PostgreSQL connections always verify TLS.

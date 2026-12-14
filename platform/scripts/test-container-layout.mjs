@@ -50,7 +50,8 @@ assert.doesNotMatch(compose, /data\.db|registry\.cn-|db:init/u);
 
 for (const dockerfile of ['server/Dockerfile', 'platform/Dockerfile']) {
   const source = read(dockerfile);
-  assert.match(source, /FROM node:24\.16\.0-/u);
+  assert.ok(source.startsWith('FROM node:' + read('.nvmrc').trim() + '-bookworm-slim@sha256:'));
+  assert.ok(source.includes(JSON.parse(read('package.json')).packageManager));
   assert.match(source, /org\.opencontainers\.image\.revision=\$SOURCE_COMMIT/u);
   assert.match(source, /--frozen-lockfile/u);
   assert.doesNotMatch(source, /:latest|registry\.cn-|db:init|openapi-typescript/u);

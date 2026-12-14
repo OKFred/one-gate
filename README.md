@@ -20,7 +20,7 @@ moves and retirement; installation and measurement history use UTC intervals.
 
 ## Local development
 
-Use the Node.js version in [.nvmrc](.nvmrc) and pnpm 11.5.0. The backend and
+Use the Node.js version in [.nvmrc](.nvmrc) and pnpm 12.29.0. The backend and
 frontend are separate pnpm workspaces. Internal `@hodor/*` package names remain
 unchanged.
 

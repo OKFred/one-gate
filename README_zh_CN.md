@@ -15,7 +15,7 @@ One Gate 是基于 Hono 和 React 的管理与业务应用工作区。后端支�
 
 ## 本地启动
 
-使用 [.nvmrc](.nvmrc) 指定的 Node.js 版本和 pnpm 11.5.0。`server/` 与 `platform/`
+使用 [.nvmrc](.nvmrc) 指定的 Node.js 版本和 pnpm 12.29.0。`server/` 与 `platform/`
 分别安装依赖；内部 `@hodor/*` 包名保持兼容。
 
 ```sh
