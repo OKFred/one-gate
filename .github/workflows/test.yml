@@ -246,6 +246,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      - name: Check tracked code format
+        run: npm exec --yes --package=prettier@3.10.1 -- prettier --check "**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,css,scss,html,json,jsonc,yml,yaml}"
       - name: Test CI routing
         run: node --test scripts/ci-scope.test.mjs
       - name: Select checks using the full history already scanned

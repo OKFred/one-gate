@@ -7,6 +7,7 @@ const fastOnly = process.argv.includes('--fast');
 
 /** @type {Array<{ name: string; args: string[] }>} */
 const fastSteps = [
+  { name: 'format:check', args: ['run','format:check'] },
   { name: 'contracts:build', args: ['run', 'contracts:build'] },
   { name: 'contracts:check', args: ['run', 'contracts:check'] },
   { name: 'contracts:test', args: ['--filter', '@hodor/contracts', 'test'] },
@@ -51,9 +52,9 @@ for (const [index, step] of steps.entries()) {
     console.error(`FAILED ${label} after ${elapsedSec}s:`, result.error.message);
     process.exit(1);
   }
-  if (typeof result.status === 'number' && result.status !== 0) {
+  if (result.status !== 0) {
     console.error(`FAILED ${label} with exit code ${result.status} (${elapsedSec}s)`);
-    process.exit(result.status);
+    process.exit(result.status ?? 1);
   }
   console.log(`PASSED ${label} (${elapsedSec}s)`);
 }

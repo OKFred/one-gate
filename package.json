@@ -14,11 +14,26 @@
     "verify:fast": "node scripts/verify.mjs --fast",
     "verify": "node scripts/verify.mjs",
     "sync:openapi": "node scripts/sync-openapi.mjs",
-    "sync:all": "pnpm run contracts:generate && pnpm run contracts:build && pnpm --dir server run sync:business && pnpm --dir server run sync:permissions && pnpm run sync:openapi && pnpm run contracts:check && pnpm run feature-map:generate"
+    "sync:all": "pnpm run contracts:generate && pnpm run contracts:build && pnpm --dir server run sync:business && pnpm --dir server run sync:permissions && pnpm run sync:openapi && pnpm run contracts:check && pnpm run feature-map:generate",
+    "format": "node scripts/format.mjs --write",
+    "format:check": "node scripts/format.mjs --check",
+    "format:staged": "lint-staged",
+    "hooks:install": "node scripts/hooks.mjs",
+    "lint": "pnpm --dir platform lint:check && pnpm --dir server lint:check",
+    "lint:fix": "pnpm --dir platform lint && pnpm --dir server lint"
   },
   "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=26.15.0 <27",
     "pnpm": ">=12.29.0 <13"
+  },
+  "devDependencies": {
+    "prettier": "3.10.1",
+    "lint-staged": "17.6.1",
+    "typescript": "~5.8.3",
+    "tsx": "^4.21.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,css,scss,html,json,jsonc,yml,yaml}": "prettier --write --ignore-unknown"
   }
 }

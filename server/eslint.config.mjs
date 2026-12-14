@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import typescriptEslint from "@typescript-eslint/eslint-plugin";
-import prettier from "eslint-plugin-prettier";
+
 import globals from "globals";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,7 +48,7 @@ export default [
   {
     plugins: {
       "@typescript-eslint": typescriptEslint,
-      prettier,
+
     },
 
     languageOptions: {
@@ -82,12 +82,7 @@ export default [
           destructuredArrayIgnorePattern: "^_",
         },
       ],
-      "prettier/prettier": [
-        "error",
-        {
-          endOfLine: "lf",
-        },
-      ],
+
     },
   },
   {

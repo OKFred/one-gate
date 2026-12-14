@@ -37,7 +37,6 @@
     "sync:permissions": "pnpm --filter @hodor/server sync:permissions",
     "sync:business": "tsx scripts/sync-business-keys.ts",
     "sync:schemas": "tsx -r dotenv/config ./scripts/sync-schemas.ts",
-    "format": "prettier --write .",
     "lint": "eslint . --fix",
     "lint:check": "eslint . --max-warnings=0",
     "db:generate:postgresql": "tsx scripts/postgresql/generate.ts",
@@ -47,11 +46,6 @@
     "db:preflight:assets:worker": "pnpm --filter @hodor/server db:preflight:assets:worker",
     "worker:dev:postgresql": "pnpm --filter @hodor/server worker:dev:postgresql",
     "worker:types:postgresql": "pnpm --filter @hodor/server worker:types:postgresql"
-  },
-  "lint-staged": {
-    "*.{js,ts,json,md}": [
-      "prettier --write"
-    ]
   },
   "keywords": [],
   "author": "FZ",
@@ -106,8 +100,6 @@
     "eslint-plugin-prettier": "^5.2.3",
     "globals": "^16.0.0",
     "json-schema-to-ts": "^3.1.1",
-    "lint-staged": "^17.0.2",
-    "prettier": "^3.5.3",
     "tsc-alias": "^1.8.11",
     "tsx": "^4.21.0",
     "typescript": "^5.8.2",

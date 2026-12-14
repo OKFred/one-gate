@@ -67,8 +67,8 @@ function parseMenuMap(zhDict) {
   while ((bm = blockRe.exec(arrMatch[1])) !== null) {
     const body = bm[1];
     const idM = body.match(/\bid:\s*(\d+)/);
-    const nameM = body.match(/\bname:\s*"([^"]+)"/);
-    const pathM = body.match(/\bpath:\s*"([^"]+)"/);
+    const nameM = body.match(/\bname:\s*["']([^"']+)["']/);
+    const pathM = body.match(/\bpath:\s*["']([^"']+)["']/);
     const pidM = body.match(/\bparentId:\s*(\d+)/);
     if (!idM || !nameM) continue;
     nodes.push({
