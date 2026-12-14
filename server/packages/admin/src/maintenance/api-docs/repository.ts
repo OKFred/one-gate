@@ -1,10 +1,10 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import db from "@hodor/core/db/index";
-import { apiDocsTable, type ApiDocsPOLike } from "./model";
-import { eq, or, like, and, asc, desc, count, type SQL } from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import db from '@hodor/core/db/index';
+import { apiDocsTable, type ApiDocsPOLike } from './model';
+import { eq, or, like, and, asc, desc, count, type SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
 function buildWhereCondition(condition?: { keyword?: string }) {
   const { keyword } = condition || {};
@@ -14,8 +14,8 @@ function buildWhereCondition(condition?: { keyword?: string }) {
     conditions.push(
       or(
         like(apiDocsTable.name, `%${keyword}%`),
-        like(apiDocsTable.description, `%${keyword}%`)
-      ) as SQL<unknown>
+        like(apiDocsTable.description, `%${keyword}%`),
+      ) as SQL<unknown>,
     );
   }
 
@@ -35,7 +35,7 @@ export async function findPage(params: {
 }) {
   if (isPostgresBackend()) return postgresRepository.findPage(params);
 
-  const { pageNo, pageSize, orderBy = "id", descend = true } = params;
+  const { pageNo, pageSize, orderBy = 'id', descend = true } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField = apiDocsTable[orderBy] || apiDocsTable.id;
   const where = buildWhereCondition(params);
@@ -64,32 +64,24 @@ export async function findPage(params: {
 export async function findById(id: number) {
   if (isPostgresBackend()) return postgresRepository.findById(id);
 
-  const rows = await db
-    .select()
-    .from(apiDocsTable)
-    .where(eq(apiDocsTable.id, id))
-    .limit(1);
+  const rows = await db.select().from(apiDocsTable).where(eq(apiDocsTable.id, id)).limit(1);
   return rows[0] || null;
 }
 
 export async function onInsert(data: InferInsertModel<typeof apiDocsTable>) {
   if (isPostgresBackend()) return postgresRepository.onInsert(data);
 
-  const result = await db
-    .insert(apiDocsTable)
-    .values(data)
-    .returning({ id: apiDocsTable.id });
+  const result = await db.insert(apiDocsTable).values(data).returning({ id: apiDocsTable.id });
   return result[0]?.id || null;
 }
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof apiDocsTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof apiDocsTable>, 'id'>>,
 ) {
   if (isPostgresBackend()) return postgresRepository.onUpdate(id, data);
 
-  const { getCurrentTimestampUtcSql } =
-    await import("@hodor/core/utils/timestamp");
+  const { getCurrentTimestampUtcSql } = await import('@hodor/core/utils/timestamp');
   const result = await db
     .update(apiDocsTable)
     .set({

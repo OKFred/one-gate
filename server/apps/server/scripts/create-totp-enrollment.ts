@@ -1,15 +1,15 @@
-import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-import QRCode from "qrcode";
+import QRCode from 'qrcode';
 
-const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 function encodeBase32(bytes: Uint8Array): string {
   let buffer = 0;
   let bits = 0;
-  let encoded = "";
+  let encoded = '';
   for (const byte of bytes) {
     buffer = (buffer << 8) | byte;
     bits += 8;
@@ -24,48 +24,42 @@ function encodeBase32(bytes: Uint8Array): string {
 
 function readArgument(name: string): string | undefined {
   const prefix = `--${name}=`;
-  return process.argv
-    .find((argument) => argument.startsWith(prefix))
-    ?.slice(prefix.length);
+  return process.argv.find((argument) => argument.startsWith(prefix))?.slice(prefix.length);
 }
 
 function readExistingSecret(path: string): string | undefined {
   if (!existsSync(path)) return undefined;
-  const match = /^HODOR_TOTP_GATE_SECRET=([A-Z2-7]+)$/mu.exec(
-    readFileSync(path, "utf8")
-  );
+  const match = /^HODOR_TOTP_GATE_SECRET=([A-Z2-7]+)$/mu.exec(readFileSync(path, 'utf8'));
   return match?.[1];
 }
 
 function upsertEnvironmentSecret(path: string, secret: string): void {
-  const existing = existsSync(path) ? readFileSync(path, "utf8") : "";
+  const existing = existsSync(path) ? readFileSync(path, 'utf8') : '';
   const line = `HODOR_TOTP_GATE_SECRET=${secret}`;
   const next = /^HODOR_TOTP_GATE_SECRET=.*$/mu.test(existing)
     ? existing.replace(/^HODOR_TOTP_GATE_SECRET=.*$/gmu, line)
-    : `${existing.trimEnd()}${existing.trim() ? "\n" : ""}${line}\n`;
-  writeFileSync(path, next.replace(/\r\n/gu, "\n"), "utf8");
+    : `${existing.trimEnd()}${existing.trim() ? '\n' : ''}${line}\n`;
+  writeFileSync(path, next.replace(/\r\n/gu, '\n'), 'utf8');
 }
 
 async function main(): Promise<void> {
-  const environment = readArgument("environment") ?? "local";
+  const environment = readArgument('environment') ?? 'local';
   if (!/^[a-z0-9-]{1,32}$/u.test(environment)) {
-    throw new Error(
-      "Environment must contain only lowercase letters, digits, and hyphens"
-    );
+    throw new Error('Environment must contain only lowercase letters, digits, and hyphens');
   }
-  const outputDirectory = resolve(process.cwd(), "../../../.secrets");
+  const outputDirectory = resolve(process.cwd(), '../../../.secrets');
   const secretPath = resolve(outputDirectory, `totp-gate.${environment}.env`);
   const htmlPath = resolve(outputDirectory, `totp-gate.${environment}.html`);
   mkdirSync(outputDirectory, { recursive: true });
 
-  const rotate = process.argv.includes("--rotate");
+  const rotate = process.argv.includes('--rotate');
   const existing = readExistingSecret(secretPath);
   const secret = existing && !rotate ? existing : encodeBase32(randomBytes(20));
-  const issuer = "Hodor";
+  const issuer = 'Hodor';
   const account = `${environment}-gate`;
   const otpauth = `otpauth://totp/${encodeURIComponent(`${issuer}:${account}`)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
   const qrDataUrl = await QRCode.toDataURL(otpauth, {
-    errorCorrectionLevel: "M",
+    errorCorrectionLevel: 'M',
     margin: 2,
     width: 320,
   });
@@ -126,26 +120,26 @@ async function main(): Promise<void> {
 </html>
 `;
 
-  writeFileSync(secretPath, `HODOR_TOTP_GATE_SECRET=${secret}\n`, "utf8");
-  writeFileSync(htmlPath, html, "utf8");
-  const syncedDevVars = process.argv.includes("--sync-dev-vars");
+  writeFileSync(secretPath, `HODOR_TOTP_GATE_SECRET=${secret}\n`, 'utf8');
+  writeFileSync(htmlPath, html, 'utf8');
+  const syncedDevVars = process.argv.includes('--sync-dev-vars');
   if (syncedDevVars) {
-    upsertEnvironmentSecret(resolve(process.cwd(), ".dev.vars"), secret);
+    upsertEnvironmentSecret(resolve(process.cwd(), '.dev.vars'), secret);
   }
-  const fingerprint = createHash("sha256")
-    .update(Buffer.from(secret, "utf8"))
-    .digest("hex")
+  const fingerprint = createHash('sha256')
+    .update(Buffer.from(secret, 'utf8'))
+    .digest('hex')
     .slice(0, 12);
   console.log(
     JSON.stringify({
-      event: "totp.enrollment.created",
+      event: 'totp.enrollment.created',
       environment,
       reusedExistingSecret: Boolean(existing),
       syncedDevVars,
       fingerprint,
       secretPath,
       htmlPath,
-    })
+    }),
   );
 }
 

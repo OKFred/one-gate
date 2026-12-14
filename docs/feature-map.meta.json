@@ -32,17 +32,13 @@
       "name": "天地图空间工作区",
       "entry": "/home?view=map",
       "flow": "/home 天地图卡片 -> /home?view=map 底图切换/注记图层加载",
-      "e2e": [
-        "platform/e2e/tianditu/tianditu.spec.ts"
-      ]
+      "e2e": ["platform/e2e/tianditu/tianditu.spec.ts"]
     },
     {
       "name": "多模型 AI 对话助手",
       "entry": "/admin/ai/chat",
       "flow": "/admin/ai/config 配置模型 -> /home AI 卡片或侧边栏 -> /admin/ai/chat 对话与模型切换",
-      "e2e": [
-        "platform/e2e/cloudflare-home/cloudflare-home.spec.ts"
-      ]
+      "e2e": ["platform/e2e/cloudflare-home/cloudflare-home.spec.ts"]
     },
     {
       "name": "契约驱动 CRUD（列表/筛选/表单/详情）",
@@ -69,18 +65,13 @@
       "name": "企业多租户与资产台账 (Module Federation)",
       "entry": "/enterprise/asset",
       "flow": "admin Host MicroApp -> gate-enterprise /enterprise/tenant, /enterprise/asset, /enterprise/organization/attendance",
-      "e2e": [
-        "platform/e2e/enterprise-assets/assets.spec.ts"
-      ]
+      "e2e": ["platform/e2e/enterprise-assets/assets.spec.ts"]
     },
     {
       "name": "个人资产空间与偏好设置 (Module Federation)",
       "entry": "/personal/asset",
       "flow": "admin Host MicroApp -> gate-personal /personal/asset, /personal/base/preference & 个人档案",
-      "e2e": [
-        "platform/e2e/personal-assets.spec.ts",
-        "platform/e2e/personal-assets-model.spec.ts"
-      ]
+      "e2e": ["platform/e2e/personal-assets.spec.ts", "platform/e2e/personal-assets-model.spec.ts"]
     },
     {
       "name": "移动端设备运维与异步任务运行时",
@@ -115,13 +106,19 @@
       "/admin/mail/log",
       "/admin/base/log"
     ],
-    "platform/e2e/delete-undo/api-failure.spec.ts": ["/admin/system/department", "/admin/system/role"],
+    "platform/e2e/delete-undo/api-failure.spec.ts": [
+      "/admin/system/department",
+      "/admin/system/role"
+    ],
     "platform/e2e/delete-undo/crud-resource-switch.spec.ts": ["/admin/system/role"],
     "platform/e2e/delete-undo/delete-undo.spec.ts": ["/admin/system/department"],
     "platform/e2e/delete-undo/role-delete-undo.real.spec.ts": ["/admin/system/role"],
     "platform/e2e/delete-undo/role-delete-undo.spec.ts": ["/admin/system/role"],
     "platform/e2e/enterprise-assets/assets.spec.ts": ["/enterprise/asset", "/enterprise/tenant"],
-    "platform/e2e/mobile-task-runtime/device-tasks.spec.ts": ["/admin/mobile/async-task", "/admin/mobile/device"],
+    "platform/e2e/mobile-task-runtime/device-tasks.spec.ts": [
+      "/admin/mobile/async-task",
+      "/admin/mobile/device"
+    ],
     "platform/e2e/personal-assets-model.spec.ts": ["/personal/asset"],
     "platform/e2e/personal-assets.spec.ts": ["/personal/asset"],
     "platform/e2e/platform-errors/login-limit.spec.ts": ["/login"],

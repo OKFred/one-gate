@@ -1,23 +1,23 @@
-import { dashboardApi } from "./services/dashboard.js";
+import { dashboardApi } from './services/dashboard.js';
 import {
   incomeListApi,
   incomeAddApi,
   incomeUpdateApi,
   incomeDeleteApi,
-} from "./services/income.js";
+} from './services/income.js';
 import {
   expenseListApi,
   expenseAddApi,
   expenseUpdateApi,
   expenseDeleteApi,
-} from "./services/expense.js";
+} from './services/expense.js';
 import {
   dataSourceListApi,
   dataSourceAddApi,
   dataSourceUpdateApi,
   dataSourceDeleteApi,
   dataSourceSyncApi,
-} from "./services/data-source.js";
+} from './services/data-source.js';
 
 const service = {
   dashboard: dashboardApi,

@@ -78,7 +78,11 @@
     },
     {
       "name": "accountId",
-      "schema": { "type": ["string", "null"], "nullable": true, "description": "账户 ID (仅 R2 需要)" },
+      "schema": {
+        "type": ["string", "null"],
+        "nullable": true,
+        "description": "账户 ID (仅 R2 需要)"
+      },
       "ui": {
         "labelKey": "oss.config.accountId",
         "table": false,
@@ -153,7 +157,14 @@
       "name": "isEnabled",
       "preset": "isEnabled",
       "requiredOn": ["add", "list", "detail", "get"],
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": true,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "filter": false,
         "form": { "show": true, "widget": "switch", "span": 6, "defaultValue": true }

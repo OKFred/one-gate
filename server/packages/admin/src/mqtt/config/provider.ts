@@ -1,5 +1,5 @@
-import { type IDomainConfigProvider } from "../../base/sys_config/model.js";
-import { type JSONSchema } from "json-schema-to-ts";
+import { type IDomainConfigProvider } from '../../base/sys_config/model.js';
+import { type JSONSchema } from 'json-schema-to-ts';
 
 /**
  * MQTT 领域配置 Provider
@@ -11,7 +11,7 @@ export class MqttConfigProvider implements IDomainConfigProvider {
    * @returns 命名空间字符串 "mqtt"
    */
   getNamespace(): string {
-    return "mqtt";
+    return 'mqtt';
   }
 
   /**
@@ -21,73 +21,73 @@ export class MqttConfigProvider implements IDomainConfigProvider {
   getJsonSchema(): Record<string, JSONSchema> {
     return {
       provider: {
-        type: "string",
-        enum: ["EMQX", "Aliyun"],
-        description: "MQTT 服务提供商 (EMQX 自建 / 阿里云 MQTT 或 IoT 平台)",
+        type: 'string',
+        enum: ['EMQX', 'Aliyun'],
+        description: 'MQTT 服务提供商 (EMQX 自建 / 阿里云 MQTT 或 IoT 平台)',
       },
       host: {
-        type: "string",
-        description: "MQTT Broker 服务地址 / 域名",
-        examples: ["127.0.0.1", "mqtt.cn-hangzhou.aliyuncs.com"],
+        type: 'string',
+        description: 'MQTT Broker 服务地址 / 域名',
+        examples: ['127.0.0.1', 'mqtt.cn-hangzhou.aliyuncs.com'],
       },
       port: {
-        type: "number",
-        description: "端口号 (如 1883, 8883, 8083)",
+        type: 'number',
+        description: '端口号 (如 1883, 8883, 8083)',
         default: 1883,
       },
       protocol: {
-        type: "string",
-        enum: ["mqtt", "mqtts", "ws", "wss"],
-        description: "传输协议",
-        default: "mqtt",
+        type: 'string',
+        enum: ['mqtt', 'mqtts', 'ws', 'wss'],
+        description: '传输协议',
+        default: 'mqtt',
       },
       clientId: {
-        type: "string",
-        description: "客户端 ID (ClientId)",
+        type: 'string',
+        description: '客户端 ID (ClientId)',
       },
       username: {
-        type: ["string", "null"],
+        type: ['string', 'null'],
         nullable: true,
-        description: "认证用户名 (EMQX 模式或阿里云 DeviceId)",
+        description: '认证用户名 (EMQX 模式或阿里云 DeviceId)',
       },
       password: {
-        type: ["string", "null"],
+        type: ['string', 'null'],
         nullable: true,
-        description: "认证密码 (EMQX 模式)",
+        description: '认证密码 (EMQX 模式)',
       },
       instanceId: {
-        type: ["string", "null"],
+        type: ['string', 'null'],
         nullable: true,
-        description: "阿里云 MQTT 实例 ID (微消息队列 MQTT / 企业版实例)",
+        description: '阿里云 MQTT 实例 ID (微消息队列 MQTT / 企业版实例)',
       },
       accessKey: {
-        type: ["string", "null"],
+        type: ['string', 'null'],
         nullable: true,
-        description: "阿里云 AccessKey ID (Aliyun 模式)",
+        description: '阿里云 AccessKey ID (Aliyun 模式)',
       },
       secretKey: {
-        type: ["string", "null"],
+        type: ['string', 'null'],
         nullable: true,
-        description: "阿里云 AccessKey Secret (Aliyun 模式)",
+        description: '阿里云 AccessKey Secret (Aliyun 模式)',
       },
       productKey: {
-        type: ["string", "null"],
+        type: ['string', 'null'],
         nullable: true,
-        description: "阿里云 IoT 平台 ProductKey (可选)",
+        description: '阿里云 IoT 平台 ProductKey (可选)',
       },
       deviceName: {
-        type: ["string", "null"],
+        type: ['string', 'null'],
         nullable: true,
-        description: "阿里云 IoT 平台 DeviceName (可选)",
+        description: '阿里云 IoT 平台 DeviceName (可选)',
       },
       keepalive: {
-        type: "number",
-        description: "心跳维持时间 (秒)",
+        type: 'number',
+        description: '心跳维持时间 (秒)',
         default: 60,
       },
       cleanSession: {
-        type: "boolean",
-        description: "是否清除会话 (Clean Session)",
+        type: 'boolean',
+        description: '是否清除会话 (Clean Session)',
         default: true,
       },
     };
@@ -99,11 +99,11 @@ export class MqttConfigProvider implements IDomainConfigProvider {
    */
   getDefaultValues(): Record<string, unknown> {
     return {
-      provider: "EMQX",
-      host: "127.0.0.1",
+      provider: 'EMQX',
+      host: '127.0.0.1',
       port: 1883,
-      protocol: "mqtt",
-      clientId: "hodor_server_admin",
+      protocol: 'mqtt',
+      clientId: 'hodor_server_admin',
       keepalive: 60,
       cleanSession: true,
     };

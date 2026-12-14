@@ -1,22 +1,22 @@
-import { sql, type SQL } from "drizzle-orm";
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
-import { TenantError } from "../../tenant/errors";
-import { TELEMETRY_LIMITS, TELEMETRY_NAMESPACES } from "./domain";
-import { TelemetryError } from "./errors";
-import type { TelemetryCatalogContent } from "./model";
+import { sql, type SQL } from 'drizzle-orm';
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
+import { TenantError } from '../../tenant/errors';
+import { TELEMETRY_LIMITS, TELEMETRY_NAMESPACES } from './domain';
+import { TelemetryError } from './errors';
+import type { TelemetryCatalogContent } from './model';
 
 export type CatalogJoinRow = {
   hostAssetId: string;
-  hostStatus: "active" | "retired";
+  hostStatus: 'active' | 'retired';
   hostRetiredTimeUtc: unknown;
   assetId: string | null;
-  assetStatus: "active" | "retired" | null;
+  assetStatus: 'active' | 'retired' | null;
   assetRetiredTimeUtc: unknown;
   assetModel: string | null;
   assetCreateTimeUtc: unknown;
   assetUpdateTimeUtc: unknown;
   identifierId: unknown;
-  identifierType: "wwn" | "sn" | null;
+  identifierType: 'wwn' | 'sn' | null;
   identifierNamespace: string | null;
   identifierValue: string | null;
   identifierCreateTimeUtc: unknown;
@@ -32,7 +32,7 @@ export function catalogQuery(
   tenantId: number,
   hostAssetId: string,
   guard: SQL,
-  verified: SQL
+  verified: SQL,
 ): SQL {
   const supported = sql`((identity.identifier_type = 'wwn' AND identity.namespace = ${TELEMETRY_NAMESPACES.wwn})
     OR (identity.identifier_type = 'sn' AND identity.namespace = ${TELEMETRY_NAMESPACES.sn}))`;
@@ -60,9 +60,8 @@ export function catalogQuery(
 }
 
 function integer(value: unknown): number {
-  const parsed =
-    typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
-  if (typeof parsed !== "number" || !Number.isSafeInteger(parsed) || parsed < 0)
+  const parsed = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+  if (typeof parsed !== 'number' || !Number.isSafeInteger(parsed) || parsed < 0)
     throw new BusinessError(TelemetryError.INVALID_CATALOG);
   return parsed;
 }
@@ -72,20 +71,19 @@ function nullableInteger(value: unknown): number | null {
 
 export function projectCatalog(
   tenantId: number,
-  rows: readonly CatalogJoinRow[]
+  rows: readonly CatalogJoinRow[],
 ): TelemetryCatalogContent {
   if (rows.length === 0) throw new BusinessError(TenantError.NOT_VISIBLE);
   if (rows.length > TELEMETRY_LIMITS.joinRows)
     throw new BusinessError(TelemetryError.CATALOG_TOO_LARGE);
   const first = rows[0];
-  type CatalogAsset = TelemetryCatalogContent["assets"][number];
+  type CatalogAsset = TelemetryCatalogContent['assets'][number];
   const assets = new Map<string, CatalogAsset>();
   const identifierIds = new Map<string, Set<number>>();
   const assignmentIds = new Map<string, Set<number>>();
   for (const row of rows) {
     if (row.assetId === null) continue;
-    if (row.assetStatus === null)
-      throw new BusinessError(TelemetryError.INVALID_CATALOG);
+    if (row.assetStatus === null) throw new BusinessError(TelemetryError.INVALID_CATALOG);
     let asset = assets.get(row.assetId);
     if (!asset) {
       asset = {
@@ -115,13 +113,13 @@ export function projectCatalog(
           throw new BusinessError(TelemetryError.INVALID_CATALOG);
         let effectiveFromUtc = Math.max(
           integer(row.identifierCreateTimeUtc),
-          nullableInteger(row.identifierUpdateTimeUtc) ?? 0
+          nullableInteger(row.identifierUpdateTimeUtc) ?? 0,
         );
-        if (row.identifierType === "sn")
+        if (row.identifierType === 'sn')
           effectiveFromUtc = Math.max(
             effectiveFromUtc,
             integer(row.assetCreateTimeUtc),
-            nullableInteger(row.assetUpdateTimeUtc) ?? 0
+            nullableInteger(row.assetUpdateTimeUtc) ?? 0,
           );
         asset.identifiers.push({
           identifierType: row.identifierType,

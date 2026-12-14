@@ -1,11 +1,11 @@
 /** 清理仅用于文档展示、不会影响校验的 JSON Schema 字段。 */
 function cleanSchema(schema: unknown): unknown {
-  if (schema === null || typeof schema !== "object") return schema;
+  if (schema === null || typeof schema !== 'object') return schema;
   if (Array.isArray(schema)) return schema.map(cleanSchema);
 
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(schema)) {
-    if (key === "example" || key === "examples" || key === "description") {
+    if (key === 'example' || key === 'examples' || key === 'description') {
       continue;
     }
     result[key] = cleanSchema(value);
@@ -24,7 +24,7 @@ export interface StoredSchemaRow {
  */
 export function mergeSchemaSources(
   registeredSchemas: ReadonlyMap<string, object>,
-  storedSchemas: StoredSchemaRow[]
+  storedSchemas: StoredSchemaRow[],
 ): Map<string, string> {
   const merged = new Map<string, string>();
 
@@ -34,10 +34,7 @@ export function mergeSchemaSources(
 
   for (const row of storedSchemas) {
     try {
-      merged.set(
-        row.code,
-        JSON.stringify(cleanSchema(JSON.parse(row.schemaData)))
-      );
+      merged.set(row.code, JSON.stringify(cleanSchema(JSON.parse(row.schemaData))));
     } catch {
       // 损坏的 D1 热修复不能覆盖发布产物内置的有效系统 Schema。
       if (!merged.has(row.code)) {

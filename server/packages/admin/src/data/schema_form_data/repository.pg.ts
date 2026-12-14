@@ -1,21 +1,10 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { schemaFormDataTable } from "./schema.pg";
-import { type SchemaFormDataPOLike } from "./model";
-import { schemaFormTable } from "../schema_form/schema.pg";
-import {
-  asc,
-  count,
-  desc,
-  eq,
-  and,
-  type SQL,
-  type InferInsertModel,
-} from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { schemaFormDataTable } from './schema.pg';
+import { type SchemaFormDataPOLike } from './model';
+import { schemaFormTable } from '../schema_form/schema.pg';
+import { asc, count, desc, eq, and, type SQL, type InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
 export const buildWhereCondition = (condition?: {
   id?: number;
@@ -54,19 +43,12 @@ export class SchemaFormDataRepository {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
 
-      const {
-        formCode,
-        businessId,
-        orderBy = "id",
-        descend = true,
-        pageNo,
-        pageSize,
-      } = params;
+      const { formCode, businessId, orderBy = 'id', descend = true, pageNo, pageSize } = params;
       const offset = (pageNo - 1) * pageSize;
       const orderField = schemaFormDataTable[orderBy] || schemaFormDataTable.id;
 
       const countResult = await db
-        .select({ total: count(schemaFormDataTable.id).as("total") })
+        .select({ total: count(schemaFormDataTable.id).as('total') })
         .from(schemaFormDataTable)
         .where(buildWhereCondition({ formCode, businessId }));
       const total = countResult[0]?.total || 0;
@@ -102,7 +84,7 @@ export class SchemaFormDataRepository {
 
   async findByFormCodeAndBusinessId(
     formCode: string,
-    businessId: number
+    businessId: number,
   ): Promise<SchemaFormDataPOLike | null> {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
@@ -113,29 +95,22 @@ export class SchemaFormDataRepository {
         .where(
           and(
             eq(schemaFormDataTable.formCode, formCode),
-            eq(schemaFormDataTable.businessId, businessId)
-          )
+            eq(schemaFormDataTable.businessId, businessId),
+          ),
         )
         .limit(1);
       return rows[0] || null;
     }, {});
   }
 
-  async findFormConfig(
-    formCode: string
-  ): Promise<{ schemaData: string } | null> {
+  async findFormConfig(formCode: string): Promise<{ schemaData: string } | null> {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
 
       const formConfigs = await db
         .select({ schemaData: schemaFormTable.schemaData })
         .from(schemaFormTable)
-        .where(
-          and(
-            eq(schemaFormTable.code, formCode),
-            eq(schemaFormTable.isEnabled, true)
-          )
-        )
+        .where(and(eq(schemaFormTable.code, formCode), eq(schemaFormTable.isEnabled, true)))
         .limit(1);
       return formConfigs[0] || null;
     }, {});
@@ -144,8 +119,8 @@ export class SchemaFormDataRepository {
   async onInsert(
     data: Omit<
       InferInsertModel<typeof schemaFormDataTable>,
-      "id" | "createTimeUtc" | "updateTimeUtc"
-    >
+      'id' | 'createTimeUtc' | 'updateTimeUtc'
+    >,
   ): Promise<number> {
     return withPostgresTransaction(
       async () => {
@@ -160,18 +135,15 @@ export class SchemaFormDataRepository {
           .returning({ id: schemaFormDataTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
   async onUpdate(
     id: number,
     data: Partial<
-      Omit<
-        InferInsertModel<typeof schemaFormDataTable>,
-        "id" | "createTimeUtc" | "updateTimeUtc"
-      >
-    >
+      Omit<InferInsertModel<typeof schemaFormDataTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>
+    >,
   ): Promise<number> {
     return withPostgresTransaction(
       async () => {
@@ -187,7 +159,7 @@ export class SchemaFormDataRepository {
           .returning({ id: schemaFormDataTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -202,7 +174,7 @@ export class SchemaFormDataRepository {
           .returning({ id: schemaFormDataTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 }

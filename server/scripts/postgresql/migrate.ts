@@ -1,107 +1,88 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { Client } from "pg";
-import { getTableConfig } from "drizzle-orm/pg-core";
-import { validatePostgresSchema } from "../../packages/core/src/db/postgresql/runtime";
-import { verifiedPostgresConnection } from "../../packages/core/src/db/postgresql/connection";
-import { postgresTables, postgresTableNames } from "./generate";
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { Client } from 'pg';
+import { getTableConfig } from 'drizzle-orm/pg-core';
+import { validatePostgresSchema } from '../../packages/core/src/db/postgresql/runtime';
+import { verifiedPostgresConnection } from '../../packages/core/src/db/postgresql/connection';
+import { postgresTables, postgresTableNames } from './generate';
 
-export type PostgresMigrationClient = Pick<Client, "query">;
-export const postgresMigrationId = "0001_core_enterprise";
+export type PostgresMigrationClient = Pick<Client, 'query'>;
+export const postgresMigrationId = '0001_core_enterprise';
 export const postgresMigrationSql = readFileSync(
-  new URL(
-    "../../apps/server/postgresql-migrations/0001_core_enterprise.sql",
-    import.meta.url
-  ),
-  "utf8"
+  new URL('../../apps/server/postgresql-migrations/0001_core_enterprise.sql', import.meta.url),
+  'utf8',
 );
-export const postgresMigrationChecksum = createHash("sha256")
+export const postgresMigrationChecksum = createHash('sha256')
   .update(postgresMigrationSql)
-  .digest("hex");
-const cloudflareMigrationId = "0002_cloudflare_usage";
+  .digest('hex');
+const cloudflareMigrationId = '0002_cloudflare_usage';
 const cloudflareMigrationSql = readFileSync(
-  new URL(
-    "../../apps/server/postgresql-migrations/0002_cloudflare_usage.sql",
-    import.meta.url
-  ),
-  "utf8"
+  new URL('../../apps/server/postgresql-migrations/0002_cloudflare_usage.sql', import.meta.url),
+  'utf8',
 );
-const cloudflareMigrationChecksum = createHash("sha256")
+const cloudflareMigrationChecksum = createHash('sha256')
   .update(cloudflareMigrationSql)
-  .digest("hex");
-const calendarMigrationId = "0003_personal_calendar";
+  .digest('hex');
+const calendarMigrationId = '0003_personal_calendar';
 const calendarMigrationSql = readFileSync(
-  new URL(
-    "../../apps/server/postgresql-migrations/0003_personal_calendar.sql",
-    import.meta.url
-  ),
-  "utf8"
+  new URL('../../apps/server/postgresql-migrations/0003_personal_calendar.sql', import.meta.url),
+  'utf8',
 );
-const calendarMigrationChecksum = createHash("sha256")
-  .update(calendarMigrationSql)
-  .digest("hex");
-const subscriptionMigrationId = "0004_personal_calendar_subscription";
+const calendarMigrationChecksum = createHash('sha256').update(calendarMigrationSql).digest('hex');
+const subscriptionMigrationId = '0004_personal_calendar_subscription';
 const subscriptionMigrationSql = readFileSync(
   new URL(
-    "../../apps/server/postgresql-migrations/0004_personal_calendar_subscription.sql",
-    import.meta.url
+    '../../apps/server/postgresql-migrations/0004_personal_calendar_subscription.sql',
+    import.meta.url,
   ),
-  "utf8"
+  'utf8',
 );
-const subscriptionMigrationChecksum = createHash("sha256")
+const subscriptionMigrationChecksum = createHash('sha256')
   .update(subscriptionMigrationSql)
-  .digest("hex");
-const assetPlacementMigrationId = "0005_personal_asset_placement";
+  .digest('hex');
+const assetPlacementMigrationId = '0005_personal_asset_placement';
 const assetPlacementMigrationSql = readFileSync(
   new URL(
-    "../../apps/server/postgresql-migrations/0005_personal_asset_placement.sql",
-    import.meta.url
+    '../../apps/server/postgresql-migrations/0005_personal_asset_placement.sql',
+    import.meta.url,
   ),
-  "utf8"
+  'utf8',
 );
-const assetPlacementMigrationChecksum = createHash("sha256")
+const assetPlacementMigrationChecksum = createHash('sha256')
   .update(assetPlacementMigrationSql)
-  .digest("hex");
-const assetMetadataMigrationId = "0006_personal_asset_metadata";
+  .digest('hex');
+const assetMetadataMigrationId = '0006_personal_asset_metadata';
 const assetMetadataMigrationSql = readFileSync(
   new URL(
-    "../../apps/server/postgresql-migrations/0006_personal_asset_metadata.sql",
-    import.meta.url
+    '../../apps/server/postgresql-migrations/0006_personal_asset_metadata.sql',
+    import.meta.url,
   ),
-  "utf8"
+  'utf8',
 );
-const assetMetadataMigrationChecksum = createHash("sha256")
+const assetMetadataMigrationChecksum = createHash('sha256')
   .update(assetMetadataMigrationSql)
-  .digest("hex");
-const fullBusinessMigrationId = "0007_full_business";
+  .digest('hex');
+const fullBusinessMigrationId = '0007_full_business';
 const fullBusinessMigrationSql = readFileSync(
-  new URL(
-    "../../apps/server/postgresql-migrations/0007_full_business.sql",
-    import.meta.url
-  ),
-  "utf8"
+  new URL('../../apps/server/postgresql-migrations/0007_full_business.sql', import.meta.url),
+  'utf8',
 );
-const fullBusinessMigrationChecksum = createHash("sha256")
+const fullBusinessMigrationChecksum = createHash('sha256')
   .update(fullBusinessMigrationSql)
-  .digest("hex");
-const hybridRuntimeMigrationId = "0008_hybrid_runtime";
+  .digest('hex');
+const hybridRuntimeMigrationId = '0008_hybrid_runtime';
 const hybridRuntimeMigrationSql = readFileSync(
-  new URL(
-    "../../apps/server/postgresql-migrations/0008_hybrid_runtime.sql",
-    import.meta.url
-  ),
-  "utf8"
+  new URL('../../apps/server/postgresql-migrations/0008_hybrid_runtime.sql', import.meta.url),
+  'utf8',
 );
-const hybridRuntimeMigrationChecksum = createHash("sha256")
+const hybridRuntimeMigrationChecksum = createHash('sha256')
   .update(hybridRuntimeMigrationSql)
-  .digest("hex");
+  .digest('hex');
 
 function migrationTableNames(sql: string): string[] {
-  return [...sql.matchAll(/^CREATE TABLE "([a-z0-9_]+)" \(/gm)]
-    .map((match) => match[1])
-    .sort();
+  return [...sql.matchAll(/^CREATE TABLE "([a-z0-9_]+)" \(/gm)].map((match) => match[1]).sort();
 }
 
 const assetPlacementTableNames = [
@@ -183,7 +164,7 @@ export const postgresMigrations = [
   },
 ] as const;
 
-const ledger = "_one_gate_pg_migrations";
+const ledger = '_one_gate_pg_migrations';
 
 interface CatalogEntry {
   kind: string;
@@ -194,7 +175,7 @@ interface CatalogEntry {
 /** Fingerprint structural metadata only; never read business row contents. */
 export async function postgresCatalogFingerprint(
   client: PostgresMigrationClient,
-  schema: string
+  schema: string,
 ): Promise<string> {
   validatePostgresSchema(schema);
   const { rows } = await client.query<CatalogEntry>(
@@ -226,41 +207,41 @@ export async function postgresCatalogFingerprint(
       concat_ws('|',s.seqstart,s.seqincrement,s.seqmin,s.seqmax,s.seqcache,s.seqcycle)
     FROM pg_sequence s JOIN pg_class c ON c.oid=s.seqrelid JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname=$1`,
-    [schema, ledger]
+    [schema, ledger],
   );
   const canonical = rows
     .map((entry) => {
       if (
-        typeof entry.kind !== "string" ||
-        typeof entry.name !== "string" ||
-        typeof entry.definition !== "string"
+        typeof entry.kind !== 'string' ||
+        typeof entry.name !== 'string' ||
+        typeof entry.definition !== 'string'
       )
-        throw new Error("Invalid PostgreSQL catalog response");
+        throw new Error('Invalid PostgreSQL catalog response');
       return JSON.stringify([entry.kind, entry.name, entry.definition]);
     })
     .sort()
-    .join("\n");
-  return createHash("sha256").update(canonical).digest("hex");
+    .join('\n');
+  return createHash('sha256').update(canonical).digest('hex');
 }
 
 export async function assertPostgresSchema(
   client: PostgresMigrationClient,
   schema: string,
-  tableNames: readonly string[] = postgresTableNames
+  tableNames: readonly string[] = postgresTableNames,
 ): Promise<void> {
   validatePostgresSchema(schema);
   const tables = await client.query<{ name: string }>(
     `SELECT c.relname AS name FROM pg_class c
     JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relkind IN ('r','p') AND c.relname<>$2`,
-    [schema, ledger]
+    [schema, ledger],
   );
   if (
     tables.rows
       .map((row) => row.name)
       .sort()
-      .join("\n") !== tableNames.join("\n")
+      .join('\n') !== tableNames.join('\n')
   )
-    throw new Error("PostgreSQL supported table set does not match");
+    throw new Error('PostgreSQL supported table set does not match');
   const actual = await client.query<{
     table_name: string;
     name: string;
@@ -275,7 +256,7 @@ export async function assertPostgresSchema(
     FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
       LEFT JOIN pg_attrdef d ON d.adrelid=c.oid AND d.adnum=a.attnum
     WHERE n.nspname=$1 AND c.relkind IN ('r','p') AND c.relname<>$2 AND a.attnum>0 AND NOT a.attisdropped`,
-    [schema, ledger]
+    [schema, ledger],
   );
   const expected = postgresTables.flatMap((table) => {
     const config = getTableConfig(table);
@@ -283,71 +264,61 @@ export async function assertPostgresSchema(
     return config.columns.map((column) => ({ table: config.name, column }));
   });
   if (actual.rows.length !== expected.length)
-    throw new Error("PostgreSQL supported column count does not match");
+    throw new Error('PostgreSQL supported column count does not match');
   for (const { table, column } of expected) {
-    const found = actual.rows.find(
-      (row) => row.table_name === table && row.name === column.name
-    );
+    const found = actual.rows.find((row) => row.table_name === table && row.name === column.name);
     if (
       !found ||
       found.type !== column.getSQLType() ||
       found.not_null !== column.notNull ||
       !!found.identity !== !!column.generatedIdentity
     )
-      throw new Error("PostgreSQL column contract mismatch");
-    if (
-      found.default_value !== null &&
-      column.name !== "create_time_utc" &&
-      !found.identity
-    )
-      throw new Error("Unexpected PostgreSQL business default");
+      throw new Error('PostgreSQL column contract mismatch');
+    if (found.default_value !== null && column.name !== 'create_time_utc' && !found.identity)
+      throw new Error('Unexpected PostgreSQL business default');
   }
   const invalid = await client.query<{ count: string }>(
     `SELECT count(*)::text AS count FROM pg_constraint co
     JOIN pg_namespace n ON n.oid=co.connamespace WHERE n.nspname=$1 AND NOT co.convalidated`,
-    [schema]
+    [schema],
   );
-  if (invalid.rows[0]?.count !== "0")
-    throw new Error("Unvalidated PostgreSQL constraint");
+  if (invalid.rows[0]?.count !== '0') throw new Error('Unvalidated PostgreSQL constraint');
   const outside = await client.query<{ count: string }>(
     `SELECT count(*)::text AS count FROM pg_constraint co
     JOIN pg_namespace own ON own.oid=co.connamespace JOIN pg_class target ON target.oid=co.confrelid
     JOIN pg_namespace other ON other.oid=target.relnamespace WHERE co.contype='f' AND own.nspname=$1 AND other.nspname<>$1`,
-    [schema]
+    [schema],
   );
-  if (outside.rows[0]?.count !== "0")
-    throw new Error("PostgreSQL foreign key points outside application schema");
-  const guard = await client.query<{ id: number }>(
-    `SELECT id FROM one_gate_write_guard`
-  );
+  if (outside.rows[0]?.count !== '0')
+    throw new Error('PostgreSQL foreign key points outside application schema');
+  const guard = await client.query<{ id: number }>(`SELECT id FROM one_gate_write_guard`);
   if (guard.rows.length !== 1 || guard.rows[0].id !== 1)
-    throw new Error("PostgreSQL write guard is not initialized");
+    throw new Error('PostgreSQL write guard is not initialized');
 }
 
-export type PostgresMigrationStatus = "pending" | "applied" | "already_applied";
+export type PostgresMigrationStatus = 'pending' | 'applied' | 'already_applied';
 
 /** Apply an ordered migration prefix atomically to an explicitly named schema. */
 export async function migratePostgres(
   client: PostgresMigrationClient,
-  options: { schema: string; apply?: boolean }
+  options: { schema: string; apply?: boolean },
 ): Promise<PostgresMigrationStatus> {
   const schema = validatePostgresSchema(options.schema);
-  await client.query(options.apply ? "BEGIN" : "BEGIN READ ONLY");
+  await client.query(options.apply ? 'BEGIN' : 'BEGIN READ ONLY');
   try {
     await client.query("SET LOCAL statement_timeout='30s'");
     if (options.apply)
-      await client.query(
-        "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
-        [`one-gate:migration:${schema}`]
-      );
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+        `one-gate:migration:${schema}`,
+      ]);
     const namespace = await client.query<{ present: boolean }>(
-      "SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname=$1) AS present",
-      [schema]
+      'SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname=$1) AS present',
+      [schema],
     );
     if (!namespace.rows[0]?.present) {
       if (!options.apply) {
-        await client.query("COMMIT");
-        return "pending";
+        await client.query('COMMIT');
+        return 'pending';
       }
       await client.query(`CREATE SCHEMA "${schema}"`);
     }
@@ -355,7 +326,7 @@ export async function migratePostgres(
     const entries = await client.query<{ name: string }>(
       `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname=$1 AND c.relkind IN ('r','p')`,
-      [schema]
+      [schema],
     );
     const hasLedger = entries.rows.some((row) => row.name === ledger);
     let appliedCount = 0;
@@ -368,11 +339,9 @@ export async function migratePostgres(
       for (const [index, recorded] of prior.rows.entries()) {
         const expected = postgresMigrations[index];
         if (!expected || recorded.id !== expected.id)
-          throw new Error(
-            "PostgreSQL migration ledger is not an ordered known prefix"
-          );
+          throw new Error('PostgreSQL migration ledger is not an ordered known prefix');
         if (recorded.checksum !== expected.checksum)
-          throw new Error("PostgreSQL migration checksum mismatch");
+          throw new Error('PostgreSQL migration checksum mismatch');
       }
       appliedCount = prior.rows.length;
       if (prior.rows.length) {
@@ -381,19 +350,19 @@ export async function migratePostgres(
           prior.rows[appliedCount - 1].contract_checksum !==
           (await postgresCatalogFingerprint(client, schema))
         )
-          throw new Error("PostgreSQL schema fingerprint mismatch");
+          throw new Error('PostgreSQL schema fingerprint mismatch');
       }
     }
     if (appliedCount === postgresMigrations.length) {
       await assertPostgresSchema(client, schema);
-      await client.query("COMMIT");
-      return "already_applied";
+      await client.query('COMMIT');
+      return 'already_applied';
     }
     if (!appliedCount && entries.rows.some((row) => row.name !== ledger))
-      throw new Error("PostgreSQL schema has unmarked existing tables");
+      throw new Error('PostgreSQL schema has unmarked existing tables');
     if (!options.apply) {
-      await client.query("COMMIT");
-      return "pending";
+      await client.query('COMMIT');
+      return 'pending';
     }
     await client.query(`CREATE TABLE IF NOT EXISTS ${ledger} (
       id text PRIMARY KEY NOT NULL, checksum text NOT NULL, contract_checksum text NOT NULL, applied_time_utc bigint NOT NULL
@@ -404,14 +373,14 @@ export async function migratePostgres(
       const fingerprint = await postgresCatalogFingerprint(client, schema);
       await client.query(
         `INSERT INTO ${ledger} (id,checksum,contract_checksum,applied_time_utc) VALUES ($1,$2,$3,$4)`,
-        [migration.id, migration.checksum, fingerprint, Date.now()]
+        [migration.id, migration.checksum, fingerprint, Date.now()],
       );
     }
     await assertPostgresSchema(client, schema);
-    await client.query("COMMIT");
-    return "applied";
+    await client.query('COMMIT');
+    return 'applied';
   } catch (error: unknown) {
-    await client.query("ROLLBACK");
+    await client.query('ROLLBACK');
     throw error;
   }
 }
@@ -421,34 +390,28 @@ export function postgresToolOptions(args: string[]) {
   let schema: string | undefined = process.env.PG_SCHEMA;
   const seen = new Set<string>();
   for (const arg of args) {
-    const key = arg.split("=", 1)[0];
-    if (seen.has(key)) throw new Error("Duplicate PostgreSQL tool argument");
+    const key = arg.split('=', 1)[0];
+    if (seen.has(key)) throw new Error('Duplicate PostgreSQL tool argument');
     seen.add(key);
-    if (arg === "--apply") apply = true;
-    else if (arg.startsWith("--schema="))
-      schema = arg.slice("--schema=".length);
-    else
-      throw new Error(
-        "Use --schema=<one_gate application schema> and optional --apply"
-      );
+    if (arg === '--apply') apply = true;
+    else if (arg.startsWith('--schema=')) schema = arg.slice('--schema='.length);
+    else throw new Error('Use --schema=<one_gate application schema> and optional --apply');
   }
-  if (!schema) throw new Error("An explicit PG_SCHEMA or --schema is required");
+  if (!schema) throw new Error('An explicit PG_SCHEMA or --schema is required');
   return { schema: validatePostgresSchema(schema), apply };
 }
 
 /** Connection strings stay in process environment; remote tools require verified TLS. */
 export function createPostgresToolClient() {
   const connection = process.env.DATABASE_URL;
-  if (!connection) throw new Error("A private DATABASE_URL is required");
+  if (!connection) throw new Error('A private DATABASE_URL is required');
   return new Client({
     ...verifiedPostgresConnection(
       connection,
-      process.env.PG_SSL_CA_FILE
-        ? readFileSync(process.env.PG_SSL_CA_FILE, "utf8")
-        : undefined
+      process.env.PG_SSL_CA_FILE ? readFileSync(process.env.PG_SSL_CA_FILE, 'utf8') : undefined,
     ),
     connectionTimeoutMillis: 10_000,
-    application_name: "one-gate-schema-tools",
+    application_name: 'one-gate-schema-tools',
   });
 }
 
@@ -460,22 +423,19 @@ async function main() {
     console.log(
       JSON.stringify({
         schema: options.schema,
-        mode: options.apply ? "apply" : "check",
+        mode: options.apply ? 'apply' : 'check',
         status: await migratePostgres(client, options),
-      })
+      }),
     );
   } finally {
     await client.end();
   }
 }
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
-) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   void main().catch(() => {
     console.error(
-      "PostgreSQL migration/check did not complete; no credentials or database records logged"
+      'PostgreSQL migration/check did not complete; no credentials or database records logged',
     );
     process.exitCode = 1;
   });

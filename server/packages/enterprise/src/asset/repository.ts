@@ -1,5 +1,5 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import { postgresAssetRepository } from "./repository.pg";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import { postgresAssetRepository } from './repository.pg';
 import {
   activate,
   add,
@@ -7,12 +7,12 @@ import {
   findPage,
   retire,
   update,
-} from "./repositories/asset-core.sqlite";
+} from './repositories/asset-core.sqlite';
 import {
   addIdentifier,
   identifiers,
   updateIdentifier,
-} from "./repositories/asset-identifier.sqlite";
+} from './repositories/asset-identifier.sqlite';
 import {
   assign,
   assignments,
@@ -20,8 +20,8 @@ import {
   bindings,
   closeAssignment,
   closeBinding,
-} from "./repositories/asset-relation.sqlite";
-import { mappingPage, resolve } from "./repositories/asset-mapping.sqlite";
+} from './repositories/asset-relation.sqlite';
+import { mappingPage, resolve } from './repositories/asset-mapping.sqlite';
 
 export class AssetRepository {
   findPage = findPage;
@@ -46,23 +46,23 @@ export class AssetRepository {
 const sqliteAssetRepository = new AssetRepository();
 type AssetRepositoryPort = Pick<
   AssetRepository,
-  | "findPage"
-  | "findById"
-  | "add"
-  | "update"
-  | "retire"
-  | "activate"
-  | "identifiers"
-  | "addIdentifier"
-  | "updateIdentifier"
-  | "assignments"
-  | "assign"
-  | "closeAssignment"
-  | "bindings"
-  | "bind"
-  | "closeBinding"
-  | "resolve"
-  | "mappingPage"
+  | 'findPage'
+  | 'findById'
+  | 'add'
+  | 'update'
+  | 'retire'
+  | 'activate'
+  | 'identifiers'
+  | 'addIdentifier'
+  | 'updateIdentifier'
+  | 'assignments'
+  | 'assign'
+  | 'closeAssignment'
+  | 'bindings'
+  | 'bind'
+  | 'closeBinding'
+  | 'resolve'
+  | 'mappingPage'
 >;
 
 /** Each method selects a real backend implementation while retaining the shared contract. */

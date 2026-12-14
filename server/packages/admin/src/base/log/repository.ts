@@ -1,6 +1,6 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepositoryImplementation from "./repository.pg";
-import db from "@hodor/core/db/index";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepositoryImplementation from './repository.pg';
+import db from '@hodor/core/db/index';
 import {
   baseSysLogTable,
   baseAuditLogTable,
@@ -9,21 +9,9 @@ import {
   type SysLogPOLike,
   type AuditLogPOLike,
   type BizLogPOLike,
-} from "./model";
-import {
-  eq,
-  like,
-  asc,
-  desc,
-  count,
-  and,
-  gte,
-  lte,
-  inArray,
-  sql,
-  type SQL,
-} from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
+} from './model';
+import { eq, like, asc, desc, count, and, gte, lte, inArray, sql, type SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
 
 /**
  * 校验 JSON 动态键名是否合法（防止路径注入）。
@@ -37,11 +25,8 @@ function isValidJsonKey(key: string): boolean {
 
 // ----------------- Sys Log -----------------
 
-export async function insertSysLog(
-  data: InferInsertModel<typeof baseSysLogTable>
-) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.insertSysLog(data);
+export async function insertSysLog(data: InferInsertModel<typeof baseSysLogTable>) {
+  if (isPostgresBackend()) return postgresRepositoryImplementation.insertSysLog(data);
 
   const result = await db
     .insert(baseSysLogTable)
@@ -50,11 +35,8 @@ export async function insertSysLog(
   return result[0]?.id;
 }
 
-export async function insertHttpRequestLog(
-  data: InferInsertModel<typeof baseHttpRequestLogTable>
-) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.insertHttpRequestLog(data);
+export async function insertHttpRequestLog(data: InferInsertModel<typeof baseHttpRequestLogTable>) {
+  if (isPostgresBackend()) return postgresRepositoryImplementation.insertHttpRequestLog(data);
 
   const result = await db
     .insert(baseHttpRequestLogTable)
@@ -75,8 +57,7 @@ export async function findHttpRequestLogPage(params: {
   orderBy?: keyof typeof baseHttpRequestLogTable.$inferSelect;
   descend?: boolean;
 }) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findHttpRequestLogPage(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findHttpRequestLogPage(params);
 
   const {
     namespace,
@@ -87,12 +68,11 @@ export async function findHttpRequestLogPage(params: {
     creatorId,
     pageNo,
     pageSize,
-    orderBy = "id",
+    orderBy = 'id',
     descend = true,
   } = params;
   const offset = (pageNo - 1) * pageSize;
-  const orderField =
-    baseHttpRequestLogTable[orderBy] || baseHttpRequestLogTable.id;
+  const orderField = baseHttpRequestLogTable[orderBy] || baseHttpRequestLogTable.id;
 
   const conditions: SQL[] = [];
   if (namespace) {
@@ -102,9 +82,7 @@ export async function findHttpRequestLogPage(params: {
     conditions.push(eq(baseHttpRequestLogTable.method, method.toUpperCase()));
   }
   if (protocol) {
-    conditions.push(
-      eq(baseHttpRequestLogTable.protocol, protocol.toLowerCase())
-    );
+    conditions.push(eq(baseHttpRequestLogTable.protocol, protocol.toLowerCase()));
   }
   if (responseStatus) {
     conditions.push(eq(baseHttpRequestLogTable.responseStatus, responseStatus));
@@ -145,15 +123,14 @@ export async function findSysLogPage(params: {
   descend?: boolean;
   filters?: Record<string, unknown>;
 }) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findSysLogPage(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findSysLogPage(params);
 
   const {
     namespace,
     creatorId,
     pageNo,
     pageSize,
-    orderBy = "id",
+    orderBy = 'id',
     descend = true,
     filters,
   } = params;
@@ -176,16 +153,14 @@ export async function findSysLogPage(params: {
       if (v !== undefined && v !== null) {
         // 键名已通过白名单校验，使用字符串拼接构建静态路径，值仍由参数绑定保护
         const path = `$.${k}`;
-        conditions.push(
-          sql`json_extract(${baseSysLogTable.logValue}, ${path}) = ${v}`
-        );
+        conditions.push(sql`json_extract(${baseSysLogTable.logValue}, ${path}) = ${v}`);
       }
     }
   }
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
   const countResult = await db
-    .select({ total: count(baseSysLogTable.id).as("total") })
+    .select({ total: count(baseSysLogTable.id).as('total') })
     .from(baseSysLogTable)
     .where(whereClause);
   const total = countResult[0]?.total || 0;
@@ -207,11 +182,8 @@ export async function findSysLogPage(params: {
 
 // ----------------- Audit Log -----------------
 
-export async function insertAuditLog(
-  data: InferInsertModel<typeof baseAuditLogTable>
-) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.insertAuditLog(data);
+export async function insertAuditLog(data: InferInsertModel<typeof baseAuditLogTable>) {
+  if (isPostgresBackend()) return postgresRepositoryImplementation.insertAuditLog(data);
 
   const result = await db
     .insert(baseAuditLogTable)
@@ -227,16 +199,9 @@ export async function findAuditLogPage(params: {
   orderBy?: keyof AuditLogPOLike;
   descend?: boolean;
 }) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findAuditLogPage(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findAuditLogPage(params);
 
-  const {
-    namespace,
-    pageNo,
-    pageSize,
-    orderBy = "id",
-    descend = true,
-  } = params;
+  const { namespace, pageNo, pageSize, orderBy = 'id', descend = true } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField = baseAuditLogTable[orderBy] || baseAuditLogTable.id;
 
@@ -247,7 +212,7 @@ export async function findAuditLogPage(params: {
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
   const countResult = await db
-    .select({ total: count(baseAuditLogTable.id).as("total") })
+    .select({ total: count(baseAuditLogTable.id).as('total') })
     .from(baseAuditLogTable)
     .where(whereClause);
   const total = countResult[0]?.total || 0;
@@ -269,11 +234,8 @@ export async function findAuditLogPage(params: {
 
 // ----------------- Biz Log -----------------
 
-export async function insertBizLog(
-  data: InferInsertModel<typeof baseBizLogTable>
-) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.insertBizLog(data);
+export async function insertBizLog(data: InferInsertModel<typeof baseBizLogTable>) {
+  if (isPostgresBackend()) return postgresRepositoryImplementation.insertBizLog(data);
 
   const result = await db
     .insert(baseBizLogTable)
@@ -294,14 +256,13 @@ export async function findBizLogPage(params: {
   startTime?: number;
   endTime?: number;
 }) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findBizLogPage(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findBizLogPage(params);
 
   const {
     namespace,
     pageNo,
     pageSize,
-    orderBy = "id",
+    orderBy = 'id',
     descend = true,
     filters,
     likeFilters,
@@ -334,9 +295,7 @@ export async function findBizLogPage(params: {
       if (v !== undefined && v !== null) {
         // 键名已通过白名单校验，使用字符串拼接构建静态路径，值仍由参数绑定保护
         const path = `$.${k}`;
-        conditions.push(
-          sql`json_extract(${baseBizLogTable.logValue}, ${path}) = ${v}`
-        );
+        conditions.push(sql`json_extract(${baseBizLogTable.logValue}, ${path}) = ${v}`);
       }
     }
   }
@@ -346,20 +305,18 @@ export async function findBizLogPage(params: {
         console.warn(`[findBizLogPage] 非法 JSON 键名已跳过: "${k}"`);
         continue;
       }
-      if (v !== undefined && v !== null && v !== "") {
+      if (v !== undefined && v !== null && v !== '') {
         // 键名已通过白名单校验，使用字符串拼接构建静态路径，值仍由参数绑定保护
         const path = `$.${k}`;
         const pattern = `%${v}%`;
-        conditions.push(
-          sql`json_extract(${baseBizLogTable.logValue}, ${path}) LIKE ${pattern}`
-        );
+        conditions.push(sql`json_extract(${baseBizLogTable.logValue}, ${path}) LIKE ${pattern}`);
       }
     }
   }
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
   const countResult = await db
-    .select({ total: count(baseBizLogTable.id).as("total") })
+    .select({ total: count(baseBizLogTable.id).as('total') })
     .from(baseBizLogTable)
     .where(whereClause);
   const total = countResult[0]?.total || 0;
@@ -381,20 +338,14 @@ export async function findBizLogPage(params: {
 
 // Utilities for standard ID fetches
 export async function findSysLogById(id: number) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findSysLogById(id);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findSysLogById(id);
 
-  const rows = await db
-    .select()
-    .from(baseSysLogTable)
-    .where(eq(baseSysLogTable.id, id))
-    .limit(1);
+  const rows = await db.select().from(baseSysLogTable).where(eq(baseSysLogTable.id, id)).limit(1);
   return rows[0] || null;
 }
 
 export async function findAuditLogById(id: number) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findAuditLogById(id);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findAuditLogById(id);
 
   const rows = await db
     .select()
@@ -405,14 +356,9 @@ export async function findAuditLogById(id: number) {
 }
 
 export async function findBizLogById(id: number) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findBizLogById(id);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findBizLogById(id);
 
-  const rows = await db
-    .select()
-    .from(baseBizLogTable)
-    .where(eq(baseBizLogTable.id, id))
-    .limit(1);
+  const rows = await db.select().from(baseBizLogTable).where(eq(baseBizLogTable.id, id)).limit(1);
   return rows[0] || null;
 }
 
@@ -423,8 +369,7 @@ export async function findTimelineChunkSys(params: {
   limit: number;
   namespaces?: string[];
 }) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findTimelineChunkSys(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findTimelineChunkSys(params);
 
   const conditions: SQL[] = [];
   if (params.namespaces && params.namespaces.length > 0) {
@@ -447,8 +392,7 @@ export async function findTimelineChunkAudit(params: {
   limit: number;
   namespaces?: string[];
 }) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findTimelineChunkAudit(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findTimelineChunkAudit(params);
 
   const conditions: SQL[] = [];
   if (params.namespaces && params.namespaces.length > 0) {
@@ -471,8 +415,7 @@ export async function findTimelineChunkBiz(params: {
   limit: number;
   namespaces?: string[];
 }) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findTimelineChunkBiz(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findTimelineChunkBiz(params);
 
   const conditions: SQL[] = [];
   if (params.namespaces && params.namespaces.length > 0) {

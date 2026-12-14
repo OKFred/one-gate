@@ -3,16 +3,16 @@
  * 基于 fetch() 标准 API，兼容 Node.js 18+ 和 Cloudflare Workers
  */
 
-import { type AppDatabase } from "@hodor/core/db/index";
+import { type AppDatabase } from '@hodor/core/db/index';
 import {
   isPostgresBackend,
   withPostgresTransaction,
   type PostgresDatabase,
-} from "@hodor/core/db/postgresql/runtime";
-import { jobsRegistry } from "./registry";
-import { findEnabledByKey } from "../api-task/repository";
-import { registry } from "../../common/registry";
-import { formatCronNotification, parseCronParameters } from "./notification";
+} from '@hodor/core/db/postgresql/runtime';
+import { jobsRegistry } from './registry';
+import { findEnabledByKey } from '../api-task/repository';
+import { registry } from '../../common/registry';
+import { formatCronNotification, parseCronParameters } from './notification';
 
 export interface ApiTaskDef {
   baseUrl: string;
@@ -39,16 +39,14 @@ export interface ApiTaskResult {
  */
 export async function executeApiTask(
   task: ApiTaskDef,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
 ): Promise<ApiTaskResult> {
   // 支持 path 参数替换，兼容根层级属性和独立的 "path" 对象参数结构 (例如 {"path": {"petId": 123}})
   let tempPath = task.path;
   const paramsCopy = { ...params };
 
   const hasDedicatedPathParams =
-    paramsCopy.path &&
-    typeof paramsCopy.path === "object" &&
-    !Array.isArray(paramsCopy.path);
+    paramsCopy.path && typeof paramsCopy.path === 'object' && !Array.isArray(paramsCopy.path);
 
   const pathParams = hasDedicatedPathParams
     ? { ...(paramsCopy.path as Record<string, unknown>) }
@@ -77,10 +75,10 @@ export async function executeApiTask(
 
   // 拼接 baseUrl 和 path，保留 baseUrl 中的路径后缀（例如 /v2）
   let fullUrlStr = task.baseUrl;
-  if (fullUrlStr.endsWith("/") && tempPath.startsWith("/")) {
+  if (fullUrlStr.endsWith('/') && tempPath.startsWith('/')) {
     fullUrlStr += tempPath.slice(1);
-  } else if (!fullUrlStr.endsWith("/") && !tempPath.startsWith("/")) {
-    fullUrlStr += "/" + tempPath;
+  } else if (!fullUrlStr.endsWith('/') && !tempPath.startsWith('/')) {
+    fullUrlStr += '/' + tempPath;
   } else {
     fullUrlStr += tempPath;
   }
@@ -89,7 +87,7 @@ export async function executeApiTask(
 
   // 合并默认请求头
   const headersInit: Record<string, string> = {
-    "Content-Type": "application/json",
+    'Content-Type': 'application/json',
   };
   if (task.headers) {
     try {
@@ -102,9 +100,7 @@ export async function executeApiTask(
 
   // 检查是否存在独立的 "query" 对象参数结构 (例如 {"query": {"foo": "bar"}})
   const hasDedicatedQueryParams =
-    paramsCopy.query &&
-    typeof paramsCopy.query === "object" &&
-    !Array.isArray(paramsCopy.query);
+    paramsCopy.query && typeof paramsCopy.query === 'object' && !Array.isArray(paramsCopy.query);
 
   if (hasDedicatedQueryParams) {
     const queryParams = paramsCopy.query as Record<string, unknown>;
@@ -118,9 +114,7 @@ export async function executeApiTask(
 
   // 检查是否存在独立的 "body" 对象参数结构 (例如 {"body": {"age": 10}})
   const hasDedicatedBodyParams =
-    paramsCopy.body &&
-    typeof paramsCopy.body === "object" &&
-    !Array.isArray(paramsCopy.body);
+    paramsCopy.body && typeof paramsCopy.body === 'object' && !Array.isArray(paramsCopy.body);
 
   let finalBodyObj: Record<string, unknown> | undefined;
   if (hasDedicatedBodyParams) {
@@ -130,7 +124,7 @@ export async function executeApiTask(
 
   // 处理未被消费的普通/平铺参数 (向后兼容)
   let body: string | undefined;
-  if (method === "GET" || method === "DELETE") {
+  if (method === 'GET' || method === 'DELETE') {
     // 根级平铺的普通参数追加到 query string
     for (const [k, v] of Object.entries(paramsCopy)) {
       if (v !== undefined && v !== null) {
@@ -160,7 +154,7 @@ export async function executeApiTask(
       body,
       signal: controller.signal,
       timeoutMs,
-      namespace: "cron.executor",
+      namespace: 'cron.executor',
       remark: `Cron Job Executor Task: ${task.method} ${task.path}`,
     });
 
@@ -181,13 +175,13 @@ export async function executeApiTask(
     };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
-    const isTimeout = message.includes("abort") || message.includes("timeout");
+    const isTimeout = message.includes('abort') || message.includes('timeout');
     return {
       statusCode: isTimeout ? 408 : 0,
       responseBody: message,
       success: false,
       headers: {},
-      statusText: isTimeout ? "Request Timeout" : "Network Error",
+      statusText: isTimeout ? 'Request Timeout' : 'Network Error',
       url: url.toString(),
       redirected: false,
     };
@@ -215,7 +209,7 @@ export interface JobExecutor {
    */
   execute(
     job: { jobKey: string; parameters?: string | null; name: string },
-    db: AppDatabase | PostgresDatabase
+    db: AppDatabase | PostgresDatabase,
   ): Promise<JobExecutorResult>;
 }
 
@@ -229,7 +223,7 @@ export class StaticJobExecutor implements JobExecutor {
 
   async execute(
     job: { jobKey: string; parameters?: string | null; name: string },
-    db: AppDatabase | PostgresDatabase
+    db: AppDatabase | PostgresDatabase,
   ): Promise<JobExecutorResult> {
     const handler = jobsRegistry[job.jobKey];
     if (!handler) {
@@ -241,10 +235,9 @@ export class StaticJobExecutor implements JobExecutor {
     try {
       const params = job.parameters ? JSON.parse(job.parameters) : {};
       if (isPostgresBackend()) {
-        await withPostgresTransaction(
-          (database) => handler({ params, db: database }),
-          { write: true }
-        );
+        await withPostgresTransaction((database) => handler({ params, db: database }), {
+          write: true,
+        });
       } else {
         await handler({ params, db });
       }
@@ -271,7 +264,7 @@ export class HttpJobExecutor implements JobExecutor {
 
   async execute(
     job: { jobKey: string; parameters?: string | null; name: string },
-    _db: AppDatabase
+    _db: AppDatabase,
   ): Promise<JobExecutorResult> {
     const apiTask = await findEnabledByKey(job.jobKey);
     if (!apiTask) {
@@ -288,14 +281,9 @@ export class HttpJobExecutor implements JobExecutor {
         if (notification) {
           let text: string;
           try {
-            text = formatCronNotification(
-              job.name,
-              result.responseBody,
-              notification
-            );
+            text = formatCronNotification(job.name, result.responseBody, notification);
           } catch (error: unknown) {
-            const message =
-              error instanceof Error ? error.message : String(error);
+            const message = error instanceof Error ? error.message : String(error);
             await registry.base.webhook.send({
               source: notification.webhookSource,
               text: `【${notification.title?.trim() || job.name}】\n采集成功，但响应解析失败：${message.slice(0, 500)}`,
@@ -319,16 +307,14 @@ export class HttpJobExecutor implements JobExecutor {
         if (notification) {
           await registry.base.webhook.send({
             source: notification.webhookSource,
-            text: `【${notification.title?.trim() || job.name}】\n采集失败：HTTP ${result.statusCode} ${result.statusText ?? ""}`.trim(),
+            text: `【${notification.title?.trim() || job.name}】\n采集失败：HTTP ${result.statusCode} ${result.statusText ?? ''}`.trim(),
           });
         }
         return {
           status: false,
           outcomeUnknown: result.statusCode === 0 || result.statusCode === 408,
           errorMessage: `HTTP ${result.statusCode}: ${result.responseBody.slice(0, 500)}`,
-          responseBody: notification
-            ? result.responseBody.slice(0, 20_000)
-            : result.responseBody,
+          responseBody: notification ? result.responseBody.slice(0, 20_000) : result.responseBody,
         };
       }
     } catch (err: unknown) {
@@ -341,7 +327,4 @@ export class HttpJobExecutor implements JobExecutor {
   }
 }
 
-export const jobExecutors: JobExecutor[] = [
-  new StaticJobExecutor(),
-  new HttpJobExecutor(),
-];
+export const jobExecutors: JobExecutor[] = [new StaticJobExecutor(), new HttpJobExecutor()];

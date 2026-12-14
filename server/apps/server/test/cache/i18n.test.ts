@@ -3,44 +3,44 @@
  * 运行: npx tsx test/cache/i18n.test.ts
  */
 
-import { kv } from "../../src/middleware/cache/index";
+import { kv } from '../../src/middleware/cache/index';
 
 /**
  * 模拟数据：多语言翻译
  */
 const mockTranslations = [
-  { langCode: "zh-CN", tKey: "common.save", tValue: "保存" },
-  { langCode: "zh-CN", tKey: "common.cancel", tValue: "取消" },
-  { langCode: "zh-CN", tKey: "common.delete", tValue: "删除" },
-  { langCode: "zh-CN", tKey: "error.not_found", tValue: "未找到资源" },
+  { langCode: 'zh-CN', tKey: 'common.save', tValue: '保存' },
+  { langCode: 'zh-CN', tKey: 'common.cancel', tValue: '取消' },
+  { langCode: 'zh-CN', tKey: 'common.delete', tValue: '删除' },
+  { langCode: 'zh-CN', tKey: 'error.not_found', tValue: '未找到资源' },
 
-  { langCode: "en-US", tKey: "common.save", tValue: "Save" },
-  { langCode: "en-US", tKey: "common.cancel", tValue: "Cancel" },
-  { langCode: "en-US", tKey: "common.delete", tValue: "Delete" },
-  { langCode: "en-US", tKey: "error.not_found", tValue: "Resource not found" },
+  { langCode: 'en-US', tKey: 'common.save', tValue: 'Save' },
+  { langCode: 'en-US', tKey: 'common.cancel', tValue: 'Cancel' },
+  { langCode: 'en-US', tKey: 'common.delete', tValue: 'Delete' },
+  { langCode: 'en-US', tKey: 'error.not_found', tValue: 'Resource not found' },
 
-  { langCode: "ja-JP", tKey: "common.save", tValue: "保存" },
-  { langCode: "ja-JP", tKey: "common.cancel", tValue: "キャンセル" },
+  { langCode: 'ja-JP', tKey: 'common.save', tValue: '保存' },
+  { langCode: 'ja-JP', tKey: 'common.cancel', tValue: 'キャンセル' },
 ];
 
 // 前缀常量，模拟原来的 I18nTranslation 命名空间
-const I18N_PREFIX = "i18n.translation:";
+const I18N_PREFIX = 'i18n.translation:';
 
 /**
  * 测试基础功能
  */
 async function testBasicOperations() {
-  console.log("\n=== 测试多语言缓存基础功能 ===\n");
+  console.log('\n=== 测试多语言缓存基础功能 ===\n');
 
   // 1. 清空 i18n 相关缓存
   const keys = await kv.list({ prefix: I18N_PREFIX });
   for (const k of keys.keys) {
     await kv.delete(k.name);
   }
-  console.log("1. 已清空 i18n 相关的测试缓存\n");
+  console.log('1. 已清空 i18n 相关的测试缓存\n');
 
   // 2. 批量写入翻译数据
-  console.log("2. 批量写入翻译数据...");
+  console.log('2. 批量写入翻译数据...');
   const writePromises = mockTranslations.map((item) => {
     const cacheKey = `${I18N_PREFIX}${item.langCode}.${item.tKey}`;
     return kv.put(cacheKey, item.tValue);
@@ -49,7 +49,7 @@ async function testBasicOperations() {
   console.log(`  已写入 ${mockTranslations.length} 条翻译\n`);
 
   // 3. 读取翻译
-  console.log("3. 测试读取翻译:");
+  console.log('3. 测试读取翻译:');
   const zhSave = await kv.get(`${I18N_PREFIX}zh-CN.common.save`);
   const enSave = await kv.get(`${I18N_PREFIX}en-US.common.save`);
   const jaCancel = await kv.get(`${I18N_PREFIX}ja-JP.common.cancel`);
@@ -58,31 +58,31 @@ async function testBasicOperations() {
   console.log(`  en-US.common.save => "${enSave}"`);
   console.log(`  ja-JP.common.cancel => "${jaCancel}"`);
 
-  console.assert(zhSave === "保存", "❌ 中文测试失败");
-  console.assert(enSave === "Save", "❌ 英文测试失败");
-  console.assert(jaCancel === "キャンセル", "❌ 日文测试失败");
-  console.log("  ✅ 读取测试通过\n");
+  console.assert(zhSave === '保存', '❌ 中文测试失败');
+  console.assert(enSave === 'Save', '❌ 英文测试失败');
+  console.assert(jaCancel === 'キャンセル', '❌ 日文测试失败');
+  console.log('  ✅ 读取测试通过\n');
 }
 
 /**
  * 测试列表功能
  */
 async function testListOperations() {
-  console.log("\n=== 测试列表功能 ===\n");
+  console.log('\n=== 测试列表功能 ===\n');
 
   // 1. 列出所有键
-  console.log("1. 列出所有翻译键:");
+  console.log('1. 列出所有翻译键:');
   const allKeys = await kv.list({ prefix: I18N_PREFIX, limit: 100 });
   console.log(`  总共 ${allKeys.keys.length} 个键`);
   console.log(
     `  前 5 个: ${allKeys.keys
       .slice(0, 5)
       .map((k) => k.name)
-      .join(", ")}\n`
+      .join(', ')}\n`,
   );
 
   // 2. 按前缀过滤（列出所有中文翻译）
-  console.log("2. 列出所有中文翻译 (zh-CN.*):");
+  console.log('2. 列出所有中文翻译 (zh-CN.*):');
   const zhKeys = await kv.list({
     prefix: `${I18N_PREFIX}zh-CN.`,
     limit: 100,
@@ -94,8 +94,8 @@ async function testListOperations() {
   console.log();
 
   // 3. 按语言统计翻译数量
-  console.log("3. 统计每种语言的翻译数量:");
-  const languages = ["zh-CN", "en-US", "ja-JP"];
+  console.log('3. 统计每种语言的翻译数量:');
+  const languages = ['zh-CN', 'en-US', 'ja-JP'];
   for (const lang of languages) {
     const result = await kv.list({
       prefix: `${I18N_PREFIX}${lang}.`,
@@ -103,14 +103,14 @@ async function testListOperations() {
     });
     console.log(`  ${lang}: ${result.keys.length} 条`);
   }
-  console.log("  ✅ 列表测试通过\n");
+  console.log('  ✅ 列表测试通过\n');
 }
 
 /**
  * 测试获取支持的语言
  */
 async function testGetSupportedLanguages() {
-  console.log("\n=== 测试获取支持的语言 ===\n");
+  console.log('\n=== 测试获取支持的语言 ===\n');
 
   const listResult = await kv.list({
     prefix: I18N_PREFIX,
@@ -120,7 +120,7 @@ async function testGetSupportedLanguages() {
 
   for (const item of listResult.keys) {
     // 移除前缀后提取语言代码: i18n.translation:zh-CN.common.save -> zh-CN
-    const parts = item.name.replace(I18N_PREFIX, "").split(".");
+    const parts = item.name.replace(I18N_PREFIX, '').split('.');
     const langCode = parts[0];
     if (langCode) {
       languages.add(langCode);
@@ -128,26 +128,26 @@ async function testGetSupportedLanguages() {
   }
 
   const supportedLanguages = Array.from(languages).sort();
-  console.log("支持的语言:");
+  console.log('支持的语言:');
   supportedLanguages.forEach((lang) => console.log(`  - ${lang}`));
 
-  console.assert(supportedLanguages.includes("zh-CN"), "❌ 缺少中文");
-  console.assert(supportedLanguages.includes("en-US"), "❌ 缺少英文");
-  console.assert(supportedLanguages.includes("ja-JP"), "❌ 缺少日文");
-  console.log("  ✅ 语言检测通过\n");
+  console.assert(supportedLanguages.includes('zh-CN'), '❌ 缺少中文');
+  console.assert(supportedLanguages.includes('en-US'), '❌ 缺少英文');
+  console.assert(supportedLanguages.includes('ja-JP'), '❌ 缺少日文');
+  console.log('  ✅ 语言检测通过\n');
 }
 
 /**
  * 测试回退逻辑
  */
 async function testFallbackLogic() {
-  console.log("\n=== 测试回退逻辑 ===\n");
+  console.log('\n=== 测试回退逻辑 ===\n');
 
   // 模拟获取翻译的函数
   async function getTranslation(
     langCode: string,
     key: string,
-    fallbackLangCode: string = "en-US"
+    fallbackLangCode: string = 'en-US',
   ): Promise<string> {
     // 先尝试获取指定语言的翻译
     const cacheKey = `${I18N_PREFIX}${langCode}.${key}`;
@@ -169,29 +169,29 @@ async function testFallbackLogic() {
     return key;
   }
 
-  console.log("1. 测试正常翻译:");
-  const t1 = await getTranslation("zh-CN", "common.save");
+  console.log('1. 测试正常翻译:');
+  const t1 = await getTranslation('zh-CN', 'common.save');
   console.log(`  zh-CN.common.save => "${t1}"`);
-  console.assert(t1 === "保存", "❌ 正常翻译失败");
+  console.assert(t1 === '保存', '❌ 正常翻译失败');
 
-  console.log("\n2. 测试回退到英文:");
-  const t2 = await getTranslation("ja-JP", "common.delete"); // 日文没有 delete
+  console.log('\n2. 测试回退到英文:');
+  const t2 = await getTranslation('ja-JP', 'common.delete'); // 日文没有 delete
   console.log(`  ja-JP.common.delete (不存在) => "${t2}"`);
-  console.assert(t2 === "Delete", "❌ 回退失败");
+  console.assert(t2 === 'Delete', '❌ 回退失败');
 
-  console.log("\n3. 测试键不存在:");
-  const t3 = await getTranslation("zh-CN", "not.exist.key");
+  console.log('\n3. 测试键不存在:');
+  const t3 = await getTranslation('zh-CN', 'not.exist.key');
   console.log(`  zh-CN.not.exist.key => "${t3}"`);
-  console.assert(t3 === "not.exist.key", "❌ 键不存在处理失败");
+  console.assert(t3 === 'not.exist.key', '❌ 键不存在处理失败');
 
-  console.log("  ✅ 回退逻辑测试通过\n");
+  console.log('  ✅ 回退逻辑测试通过\n');
 }
 
 /**
  * 性能测试
  */
 async function testPerformance() {
-  console.log("\n=== 性能测试 ===\n");
+  console.log('\n=== 性能测试 ===\n');
 
   const iterations = 1000;
 
@@ -200,8 +200,8 @@ async function testPerformance() {
 
   const promises = [];
   for (let i = 0; i < iterations; i++) {
-    const lang = i % 2 === 0 ? "zh-CN" : "en-US";
-    const keys = ["common.save", "common.cancel", "common.delete"];
+    const lang = i % 2 === 0 ? 'zh-CN' : 'en-US';
+    const keys = ['common.save', 'common.cancel', 'common.delete'];
     const key = keys[i % keys.length];
     promises.push(kv.get(`${I18N_PREFIX}${lang}.${key}`));
   }
@@ -214,15 +214,15 @@ async function testPerformance() {
   console.log(`  耗时: ${duration}ms`);
   console.log(`  平均: ${(duration / iterations).toFixed(3)}ms/次`);
   console.log(`  QPS: ${Math.round(iterations / (duration / 1000))}`);
-  console.log("  ✅ 性能测试完成\n");
+  console.log('  ✅ 性能测试完成\n');
 }
 
 /**
  * 运行所有测试
  */
 async function runAllTests() {
-  console.log("🧪 开始测试多语言缓存 (全局单实例)\n");
-  console.log("=".repeat(50));
+  console.log('🧪 开始测试多语言缓存 (全局单实例)\n');
+  console.log('='.repeat(50));
 
   try {
     await testBasicOperations();
@@ -231,10 +231,10 @@ async function runAllTests() {
     await testFallbackLogic();
     await testPerformance();
 
-    console.log("=".repeat(50));
-    console.log("\n✅ 所有测试通过！\n");
+    console.log('='.repeat(50));
+    console.log('\n✅ 所有测试通过！\n');
   } catch (error) {
-    console.error("\n❌ 测试失败:", error);
+    console.error('\n❌ 测试失败:', error);
     process.exit(1);
   }
 }

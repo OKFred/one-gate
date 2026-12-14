@@ -32,7 +32,14 @@
     {
       "name": "id",
       "preset": "id",
-      "in": { "list": true, "detail": true, "add": false, "update": false, "get": true, "listAll": false },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": false,
+        "get": true,
+        "listAll": false
+      },
       "ui": {
         "labelKey": "columns.id",
         "table": { "show": true, "renderer": "text" },
@@ -47,7 +54,14 @@
         "maxLength": 100
       },
       "requiredOn": ["list", "detail"],
-      "in": { "list": true, "detail": true, "add": false, "update": false, "listAll": false, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": false,
+        "listAll": false,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "schemaFormData.filter.formCode",
         "table": { "show": true },
@@ -68,7 +82,14 @@
         "description": "关联的业务记录 ID"
       },
       "requiredOn": ["list", "detail"],
-      "in": { "list": true, "detail": true, "add": false, "update": false, "listAll": false, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": false,
+        "listAll": false,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "schemaFormData.filter.businessId",
         "table": { "show": true },

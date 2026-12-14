@@ -1,23 +1,18 @@
-import { postgresSafeInteger } from "@hodor/core/db/postgresql/sql";
-import { postgresNowMilliseconds } from "@hodor/core/db/postgresql/sql";
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
+import { postgresNowMilliseconds } from '@hodor/core/db/postgresql/sql';
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { eq, and, desc, sql } from 'drizzle-orm';
 
-import { mobileDeviceAppTable } from "./schema.pg";
+import { mobileDeviceAppTable } from './schema.pg';
 import {
   type MobileDeviceAppAddVOLike,
   type MobileDeviceAppUpdateVOLike,
   type MobileDeviceAppPOLike,
-} from "./model";
-import { mobileAppTable } from "../app/schema.pg";
+} from './model';
+import { mobileAppTable } from '../app/schema.pg';
 
 export class MobileDeviceAppRepository {
-  async add(
-    data: MobileDeviceAppAddVOLike & { creatorId: number }
-  ): Promise<number> {
+  async add(data: MobileDeviceAppAddVOLike & { creatorId: number }): Promise<number> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
@@ -28,13 +23,11 @@ export class MobileDeviceAppRepository {
           .returning({ id: mobileDeviceAppTable.id });
         return result.id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
-  async update(
-    data: MobileDeviceAppUpdateVOLike & { updaterId: number }
-  ): Promise<void> {
+  async update(data: MobileDeviceAppUpdateVOLike & { updaterId: number }): Promise<void> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
@@ -47,19 +40,16 @@ export class MobileDeviceAppRepository {
           })
           .where(eq(mobileDeviceAppTable.id, data.id));
       },
-      { write: true }
+      { write: true },
     );
   }
 
   async upsert(
-    data: MobileDeviceAppAddVOLike & { creatorId: number; updaterId: number }
+    data: MobileDeviceAppAddVOLike & { creatorId: number; updaterId: number },
   ): Promise<void> {
     return withPostgresTransaction(
       async () => {
-        const existing = await this.getByClientIdAndAppId(
-          data.clientId,
-          data.appId
-        );
+        const existing = await this.getByClientIdAndAppId(data.clientId, data.appId);
         if (existing) {
           await this.update({
             id: existing.id,
@@ -73,7 +63,7 @@ export class MobileDeviceAppRepository {
           await this.add(data);
         }
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -82,11 +72,9 @@ export class MobileDeviceAppRepository {
       async () => {
         const db = getPostgresDb();
 
-        await db
-          .delete(mobileDeviceAppTable)
-          .where(eq(mobileDeviceAppTable.id, id));
+        await db.delete(mobileDeviceAppTable).where(eq(mobileDeviceAppTable.id, id));
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -104,7 +92,7 @@ export class MobileDeviceAppRepository {
 
   async getByClientIdAndAppId(
     clientId: string,
-    appId: number
+    appId: number,
   ): Promise<MobileDeviceAppPOLike | undefined> {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
@@ -113,10 +101,7 @@ export class MobileDeviceAppRepository {
         .select()
         .from(mobileDeviceAppTable)
         .where(
-          and(
-            eq(mobileDeviceAppTable.clientId, clientId),
-            eq(mobileDeviceAppTable.appId, appId)
-          )
+          and(eq(mobileDeviceAppTable.clientId, clientId), eq(mobileDeviceAppTable.appId, appId)),
         );
       return result;
     }, {});
@@ -127,28 +112,18 @@ export class MobileDeviceAppRepository {
     pageSize: number;
     clientId?: string;
     appId?: number;
-    installStatus?: "INSTALLED" | "INSTALLING" | "FAILED" | "UNINSTALLED";
+    installStatus?: 'INSTALLED' | 'INSTALLING' | 'FAILED' | 'UNINSTALLED';
     orderBy?: keyof MobileDeviceAppPOLike;
     descend?: boolean;
   }) {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
 
-      const {
-        pageNo,
-        pageSize,
-        clientId,
-        appId,
-        installStatus,
-        orderBy,
-        descend,
-      } = params;
+      const { pageNo, pageSize, clientId, appId, installStatus, orderBy, descend } = params;
       const whereCondition = and(
         clientId ? eq(mobileDeviceAppTable.clientId, clientId) : undefined,
         appId ? eq(mobileDeviceAppTable.appId, appId) : undefined,
-        installStatus
-          ? eq(mobileDeviceAppTable.installStatus, installStatus)
-          : undefined
+        installStatus ? eq(mobileDeviceAppTable.installStatus, installStatus) : undefined,
       );
 
       const [{ count }] = await db
@@ -162,18 +137,13 @@ export class MobileDeviceAppRepository {
           mobileApp: mobileAppTable,
         })
         .from(mobileDeviceAppTable)
-        .leftJoin(
-          mobileAppTable,
-          eq(mobileDeviceAppTable.appId, mobileAppTable.id)
-        )
+        .leftJoin(mobileAppTable, eq(mobileDeviceAppTable.appId, mobileAppTable.id))
         .where(whereCondition)
         .$dynamic();
 
       if (orderBy) {
         query = query.orderBy(
-          descend
-            ? desc(mobileDeviceAppTable[orderBy])
-            : mobileDeviceAppTable[orderBy]
+          descend ? desc(mobileDeviceAppTable[orderBy]) : mobileDeviceAppTable[orderBy],
         );
       } else {
         query = query.orderBy(desc(mobileDeviceAppTable.createTimeUtc));
@@ -182,9 +152,9 @@ export class MobileDeviceAppRepository {
       const list = await query.limit(pageSize).offset((pageNo - 1) * pageSize);
       const mappedList = list.map((row) => ({
         ...row.mobileDeviceApp,
-        appName: row.mobileApp?.name ?? "",
+        appName: row.mobileApp?.name ?? '',
         appIconUrl: row.mobileApp?.iconUrl ?? null,
-        appPackageName: row.mobileApp?.packageName ?? "",
+        appPackageName: row.mobileApp?.packageName ?? '',
       }));
 
       return {
@@ -201,5 +171,4 @@ export class MobileDeviceAppRepository {
 
 export const mobileDeviceAppRepo = new MobileDeviceAppRepository();
 
-export const postgresMobileDeviceAppRepository =
-  new MobileDeviceAppRepository();
+export const postgresMobileDeviceAppRepository = new MobileDeviceAppRepository();

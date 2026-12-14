@@ -1,67 +1,61 @@
-import createApp from "./index.js";
-import { readFileSync } from "node:fs";
-import { getEnv, setEnv } from "@hodor/core/utils/env.js";
-import { serve } from "@hono/node-server";
-import cron from "node-cron";
-import { runMaintenance } from "./maintenance.js";
-import { runOwnedMaintenance } from "./background-ownership.js";
-import {
-  startMqttEventListener,
-  stopMqttEventListener,
-} from "@hodor/admin/mqtt/listener.js";
-import { startOwnedMqttListener } from "./mqtt-ownership.js";
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime.js";
-import { createNodePostgresRuntime } from "@hodor/core/db/postgresql/drivers.js";
+import createApp from './index.js';
+import { readFileSync } from 'node:fs';
+import { getEnv, setEnv } from '@hodor/core/utils/env.js';
+import { serve } from '@hono/node-server';
+import cron from 'node-cron';
+import { runMaintenance } from './maintenance.js';
+import { runOwnedMaintenance } from './background-ownership.js';
+import { startMqttEventListener, stopMqttEventListener } from '@hodor/admin/mqtt/listener.js';
+import { startOwnedMqttListener } from './mqtt-ownership.js';
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime.js';
+import { createNodePostgresRuntime } from '@hodor/core/db/postgresql/drivers.js';
 import {
   InMemoryTotpAttemptCoordinator,
   HttpTotpAttemptCoordinator,
   createTotpGateCenter,
-} from "@hodor/admin/system/auth/totp-gate/index.js";
+} from '@hodor/admin/system/auth/totp-gate/index.js';
 import {
   createBackplaneClient,
   readBackplaneConfiguration,
-} from "@hodor/core/runtime/backplane.js";
+} from '@hodor/core/runtime/backplane.js';
 
 const totpCoordinator = new InMemoryTotpAttemptCoordinator();
 
 /** 启动 Node HTTP、定时任务与 AutoJS6 MQTT 监听服务。 */
 function main() {
   const postgresql = isPostgresBackend();
-  const connectionString = getEnv("DATABASE_URL");
-  const caFile = getEnv("PG_SSL_CA_FILE");
-  if (postgresql && !connectionString)
-    throw new Error("DATABASE_URL is required for PostgreSQL");
+  const connectionString = getEnv('DATABASE_URL');
+  const caFile = getEnv('PG_SSL_CA_FILE');
+  if (postgresql && !connectionString) throw new Error('DATABASE_URL is required for PostgreSQL');
   const database =
     postgresql && connectionString
       ? createNodePostgresRuntime({
           connectionString,
-          schema: getEnv("PG_SCHEMA") || "one_gate",
-          ca: caFile ? readFileSync(caFile, "utf8") : undefined,
+          schema: getEnv('PG_SCHEMA') || 'one_gate',
+          ca: caFile ? readFileSync(caFile, 'utf8') : undefined,
         })
       : undefined;
   const backplaneConfiguration = postgresql
     ? readBackplaneConfiguration({
-        BACKPLANE_ORIGIN: getEnv("BACKPLANE_ORIGIN"),
-        BACKPLANE_TOKEN: getEnv("BACKPLANE_TOKEN"),
-        APP_PUBLIC_ORIGIN: getEnv("APP_PUBLIC_ORIGIN"),
+        BACKPLANE_ORIGIN: getEnv('BACKPLANE_ORIGIN'),
+        BACKPLANE_TOKEN: getEnv('BACKPLANE_TOKEN'),
+        APP_PUBLIC_ORIGIN: getEnv('APP_PUBLIC_ORIGIN'),
       })
     : undefined;
   if (postgresql && !backplaneConfiguration)
-    throw new Error("Shared authentication coordinator is required");
+    throw new Error('Shared authentication coordinator is required');
   const coordinator = backplaneConfiguration
-    ? new HttpTotpAttemptCoordinator(
-        createBackplaneClient(backplaneConfiguration)
-      )
+    ? new HttpTotpAttemptCoordinator(createBackplaneClient(backplaneConfiguration))
     : totpCoordinator;
   const app = createApp({
     resolveTotpGateCenter: () => createTotpGateCenter(coordinator),
   });
   // 启动服务器
-  const PORT = Number(getEnv("PORT"));
-  if (!PORT) throw new Error("Env:PORT is missing");
+  const PORT = Number(getEnv('PORT'));
+  if (!PORT) throw new Error('Env:PORT is missing');
   const server = serve({
     port: PORT,
-    hostname: getEnv("HOST") || "0.0.0.0",
+    hostname: getEnv('HOST') || '0.0.0.0',
     fetch: database
       ? (request, env) => database.run(async () => app.fetch(request, env))
       : app.fetch,
@@ -70,27 +64,24 @@ function main() {
   if (!postgresql) void startMqttEventListener();
   const mqtt = database ? startOwnedMqttListener(database) : undefined;
   void mqtt?.catch(() =>
-    console.error(
-      JSON.stringify({ event: "mqtt.start_failed", level: "error" })
-    )
+    console.error(JSON.stringify({ event: 'mqtt.start_failed', level: 'error' })),
   );
 
   // 启动定时任务驱动 (每分钟扫描并执行一次)
   let maintenance: Promise<unknown> | undefined;
-  const scheduler = cron.schedule("* * * * *", async () => {
-    if (getEnv("ONE_GATE_MAINTENANCE") === "1" || maintenance) return;
+  const scheduler = cron.schedule('* * * * *', async () => {
+    if (getEnv('ONE_GATE_MAINTENANCE') === '1' || maintenance) return;
     maintenance = (async () => {
       try {
-        if (database)
-          await database.run(() => runOwnedMaintenance("node", runMaintenance));
+        if (database) await database.run(() => runOwnedMaintenance('node', runMaintenance));
         else await runMaintenance();
       } catch {
         console.error(
           JSON.stringify({
-            event: "scheduler.failed",
-            runtime: "node",
-            level: "error",
-          })
+            event: 'scheduler.failed',
+            runtime: 'node',
+            level: 'error',
+          }),
         );
       }
     })();
@@ -118,25 +109,23 @@ function main() {
         await database?.close();
       }
     })());
-  server.on("close", () => {
+  server.on('close', () => {
     void closeResources().catch(() =>
       console.error(
         JSON.stringify({
-          event: "runtime.shutdown_failed",
-          runtime: "node",
-          level: "error",
-        })
-      )
+          event: 'runtime.shutdown_failed',
+          runtime: 'node',
+          level: 'error',
+        }),
+      ),
     );
   });
-  for (const signal of ["SIGINT", "SIGTERM"] as const)
+  for (const signal of ['SIGINT', 'SIGTERM'] as const)
     process.once(signal, () => {
-      setEnv({ ONE_GATE_MAINTENANCE: "1" });
+      setEnv({ ONE_GATE_MAINTENANCE: '1' });
       void scheduler.stop();
       void stopConsumer().catch(() =>
-        console.error(
-          JSON.stringify({ event: "mqtt.stop_failed", level: "error" })
-        )
+        console.error(JSON.stringify({ event: 'mqtt.stop_failed', level: 'error' })),
       );
       server.close();
     });

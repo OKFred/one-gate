@@ -1,16 +1,16 @@
-import { describe, it, expect, beforeAll, afterEach } from "vitest";
-import db from "@hodor/core/db/index";
-import { setupTestDb, clearTestData } from "@hodor/core/db/testHelper";
-import { exportDeletionRecord } from "../service";
-import * as complianceRepository from "../repository";
+import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+import db from '@hodor/core/db/index';
+import { setupTestDb, clearTestData } from '@hodor/core/db/testHelper';
+import { exportDeletionRecord } from '../service';
+import * as complianceRepository from '../repository';
 
 // 静态导入 SQL 文件
-import complianceSql from "@hodor/core/db/sql/maintenance_compliance.sql?raw";
+import complianceSql from '@hodor/core/db/sql/maintenance_compliance.sql?raw';
 
-import { initAdminRegistry } from "../../../register";
+import { initAdminRegistry } from '../../../register';
 
-describe("Compliance 全链路集成测试", () => {
-  const testTables = ["compliance_archives"];
+describe('Compliance 全链路集成测试', () => {
+  const testTables = ['compliance_archives'];
 
   beforeAll(async () => {
     initAdminRegistry();
@@ -22,41 +22,41 @@ describe("Compliance 全链路集成测试", () => {
     await clearTestData(db, testTables);
   });
 
-  it("能够正确归档数据变更日志并进行多字段过滤查询", async () => {
+  it('能够正确归档数据变更日志并进行多字段过滤查询', async () => {
     // 1. 插入多条合规归档数据
     const id1 = await exportDeletionRecord(
       {
-        sourceTable: "users",
-        sourcePrimaryKey: "user_001",
-        deleteReason: "personal_data",
-        deleteType: "purge",
-        complianceNote: "(EU) 2016/679",
+        sourceTable: 'users',
+        sourcePrimaryKey: 'user_001',
+        deleteReason: 'personal_data',
+        deleteType: 'purge',
+        complianceNote: '(EU) 2016/679',
         restorable: false,
       },
-      1
+      1,
     );
 
     const id2 = await exportDeletionRecord(
       {
-        sourceTable: "users",
-        sourcePrimaryKey: "user_002",
-        deleteReason: "system",
-        deleteType: "anonymize",
-        complianceNote: "(CN) PIPL 2021",
+        sourceTable: 'users',
+        sourcePrimaryKey: 'user_002',
+        deleteReason: 'system',
+        deleteType: 'anonymize',
+        complianceNote: '(CN) PIPL 2021',
         restorable: true,
       },
-      1
+      1,
     );
 
     const id3 = await exportDeletionRecord(
       {
-        sourceTable: "orders",
-        sourcePrimaryKey: "order_999",
-        deleteReason: "system",
-        deleteType: "purge",
+        sourceTable: 'orders',
+        sourcePrimaryKey: 'order_999',
+        deleteReason: 'system',
+        deleteType: 'purge',
         restorable: false,
       },
-      2
+      2,
     );
 
     expect(id1).toBeGreaterThan(0);
@@ -75,18 +75,16 @@ describe("Compliance 全链路集成测试", () => {
     const pageUsers = await complianceRepository.findPage({
       pageNo: 1,
       pageSize: 10,
-      sourceTable: "users",
+      sourceTable: 'users',
     });
     expect(pageUsers.total).toBe(2);
-    expect(pageUsers.list.every((item) => item.sourceTable === "users")).toBe(
-      true
-    );
+    expect(pageUsers.list.every((item) => item.sourceTable === 'users')).toBe(true);
 
     // 4. 按 deleteReason 过滤
     const pageSystem = await complianceRepository.findPage({
       pageNo: 1,
       pageSize: 10,
-      deleteReason: "system",
+      deleteReason: 'system',
     });
     expect(pageSystem.total).toBe(2);
 
@@ -94,9 +92,9 @@ describe("Compliance 全链路集成测试", () => {
     const pageKeyword = await complianceRepository.findPage({
       pageNo: 1,
       pageSize: 10,
-      keyword: "user_002",
+      keyword: 'user_002',
     });
     expect(pageKeyword.total).toBe(1);
-    expect(pageKeyword.list[0].sourcePrimaryKey).toBe("user_002");
+    expect(pageKeyword.list[0].sourcePrimaryKey).toBe('user_002');
   });
 });

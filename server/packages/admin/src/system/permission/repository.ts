@@ -1,19 +1,9 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepositoryImplementation from "./repository.pg";
-import db from "@hodor/core/db/index";
-import { permissionTable, type PermissionPOLike } from "./model";
-import {
-  asc,
-  count,
-  desc,
-  eq,
-  or,
-  like,
-  and,
-  type SQL,
-  type InferInsertModel,
-} from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepositoryImplementation from './repository.pg';
+import db from '@hodor/core/db/index';
+import { permissionTable, type PermissionPOLike } from './model';
+import { asc, count, desc, eq, or, like, and, type SQL, type InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
 export const buildWhereCondition = (condition?: {
   keyword?: string;
@@ -28,8 +18,8 @@ export const buildWhereCondition = (condition?: {
     conditions.push(
       or(
         like(permissionTable.code, `%${keyword}%`),
-        like(permissionTable.name, `%${keyword}%`)
-      ) as SQL<unknown>
+        like(permissionTable.name, `%${keyword}%`),
+      ) as SQL<unknown>,
     );
   }
   if (hasValue(code)) {
@@ -69,7 +59,7 @@ export class PermissionRepository {
       code,
       name,
       category,
-      orderBy = "id",
+      orderBy = 'id',
       descend = true,
       pageNo,
       pageSize,
@@ -78,7 +68,7 @@ export class PermissionRepository {
     const orderField = permissionTable[orderBy] || permissionTable.id;
 
     const countResult = await db
-      .select({ total: count(permissionTable.id).as("total") })
+      .select({ total: count(permissionTable.id).as('total') })
       .from(permissionTable)
       .where(buildWhereCondition({ keyword, isEnabled, code, name, category }));
     const total = countResult[0]?.total || 0;
@@ -107,15 +97,7 @@ export class PermissionRepository {
     orderBy?: keyof PermissionPOLike;
     descend?: boolean;
   }) {
-    const {
-      keyword,
-      isEnabled,
-      code,
-      name,
-      category,
-      orderBy = "id",
-      descend = true,
-    } = params;
+    const { keyword, isEnabled, code, name, category, orderBy = 'id', descend = true } = params;
     const orderField = permissionTable[orderBy] || permissionTable.id;
     const maxLimit = 10000;
 
@@ -139,11 +121,7 @@ export class PermissionRepository {
   }
 
   async findById(id: number): Promise<PermissionPOLike | null> {
-    const rows = await db
-      .select()
-      .from(permissionTable)
-      .where(eq(permissionTable.id, id))
-      .limit(1);
+    const rows = await db.select().from(permissionTable).where(eq(permissionTable.id, id)).limit(1);
     return rows[0] || null;
   }
 
@@ -153,10 +131,7 @@ export class PermissionRepository {
   }
 
   async onInsert(
-    data: Omit<
-      InferInsertModel<typeof permissionTable>,
-      "id" | "createTimeUtc" | "updateTimeUtc"
-    >
+    data: Omit<InferInsertModel<typeof permissionTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>,
   ): Promise<number> {
     const res = await db
       .insert(permissionTable)
@@ -171,11 +146,8 @@ export class PermissionRepository {
   async onUpdate(
     id: number,
     data: Partial<
-      Omit<
-        InferInsertModel<typeof permissionTable>,
-        "id" | "createTimeUtc" | "updateTimeUtc"
-      >
-    >
+      Omit<InferInsertModel<typeof permissionTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>
+    >,
   ): Promise<number> {
     const res = await db
       .update(permissionTable)
@@ -200,46 +172,44 @@ export class PermissionRepository {
 const sqliteRepositoryImplementation = new PermissionRepository();
 export const permissionRepository = {
   findPage: (
-    ...args: Parameters<PermissionRepository["findPage"]>
-  ): ReturnType<PermissionRepository["findPage"]> =>
+    ...args: Parameters<PermissionRepository['findPage']>
+  ): ReturnType<PermissionRepository['findPage']> =>
     isPostgresBackend()
       ? postgresRepositoryImplementation.permissionRepository.findPage(...args)
       : sqliteRepositoryImplementation.findPage(...args),
   findAll: (
-    ...args: Parameters<PermissionRepository["findAll"]>
-  ): ReturnType<PermissionRepository["findAll"]> =>
+    ...args: Parameters<PermissionRepository['findAll']>
+  ): ReturnType<PermissionRepository['findAll']> =>
     isPostgresBackend()
       ? postgresRepositoryImplementation.permissionRepository.findAll(...args)
       : sqliteRepositoryImplementation.findAll(...args),
   findById: (
-    ...args: Parameters<PermissionRepository["findById"]>
-  ): ReturnType<PermissionRepository["findById"]> =>
+    ...args: Parameters<PermissionRepository['findById']>
+  ): ReturnType<PermissionRepository['findById']> =>
     isPostgresBackend()
       ? postgresRepositoryImplementation.permissionRepository.findById(...args)
       : sqliteRepositoryImplementation.findById(...args),
   getAllPermissions: (
-    ...args: Parameters<PermissionRepository["getAllPermissions"]>
-  ): ReturnType<PermissionRepository["getAllPermissions"]> =>
+    ...args: Parameters<PermissionRepository['getAllPermissions']>
+  ): ReturnType<PermissionRepository['getAllPermissions']> =>
     isPostgresBackend()
-      ? postgresRepositoryImplementation.permissionRepository.getAllPermissions(
-          ...args
-        )
+      ? postgresRepositoryImplementation.permissionRepository.getAllPermissions(...args)
       : sqliteRepositoryImplementation.getAllPermissions(...args),
   onInsert: (
-    ...args: Parameters<PermissionRepository["onInsert"]>
-  ): ReturnType<PermissionRepository["onInsert"]> =>
+    ...args: Parameters<PermissionRepository['onInsert']>
+  ): ReturnType<PermissionRepository['onInsert']> =>
     isPostgresBackend()
       ? postgresRepositoryImplementation.permissionRepository.onInsert(...args)
       : sqliteRepositoryImplementation.onInsert(...args),
   onUpdate: (
-    ...args: Parameters<PermissionRepository["onUpdate"]>
-  ): ReturnType<PermissionRepository["onUpdate"]> =>
+    ...args: Parameters<PermissionRepository['onUpdate']>
+  ): ReturnType<PermissionRepository['onUpdate']> =>
     isPostgresBackend()
       ? postgresRepositoryImplementation.permissionRepository.onUpdate(...args)
       : sqliteRepositoryImplementation.onUpdate(...args),
   onDelete: (
-    ...args: Parameters<PermissionRepository["onDelete"]>
-  ): ReturnType<PermissionRepository["onDelete"]> =>
+    ...args: Parameters<PermissionRepository['onDelete']>
+  ): ReturnType<PermissionRepository['onDelete']> =>
     isPostgresBackend()
       ? postgresRepositoryImplementation.permissionRepository.onDelete(...args)
       : sqliteRepositoryImplementation.onDelete(...args),

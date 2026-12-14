@@ -15,7 +15,7 @@ import {
   type DeviceInfoInput,
   type DevicePresenceInput,
   type DeviceReportedStatus,
-} from "../domain/device.js";
+} from '../domain/device.js';
 import {
   SENSITIVE_METADATA_PLACEHOLDER,
   isRecord,
@@ -25,8 +25,8 @@ import {
   validateCustomMetadata,
   validateReportedExtra,
   type CustomMetadata,
-} from "../domain/metadata.js";
-import { DeviceApplicationError } from "./error.js";
+} from '../domain/metadata.js';
+import { DeviceApplicationError } from './error.js';
 import type {
   DeviceActor,
   DeviceClockPort,
@@ -34,13 +34,9 @@ import type {
   DeviceRecord,
   DeviceRepositoryPort,
   DeviceSortKey,
-} from "./ports.js";
+} from './ports.js';
 
-export type {
-  DeviceEventInput,
-  DeviceInfoInput,
-  DevicePresenceInput,
-} from "../domain/device.js";
+export type { DeviceEventInput, DeviceInfoInput, DevicePresenceInput } from '../domain/device.js';
 
 export interface DeviceCenterDependencies {
   repository: DeviceRepositoryPort;
@@ -87,7 +83,7 @@ export interface UpdateDeviceMetadataInput {
   customMetadata: unknown;
 }
 
-export type RevealDeviceTarget = "identifiers" | "customMetadata" | "event";
+export type RevealDeviceTarget = 'identifiers' | 'customMetadata' | 'event';
 
 function fail(message: string): never {
   throw new DeviceApplicationError(message);
@@ -126,7 +122,7 @@ export class DeviceCenter {
 
   async addDevice(input: AddDeviceInput, actor: DeviceActor): Promise<number> {
     if (await this.dependencies.repository.getByClientId(input.clientId)) {
-      fail("Device clientId already exists");
+      fail('Device clientId already exists');
     }
     return this.dependencies.repository.add({
       clientId: input.clientId,
@@ -164,14 +160,11 @@ export class DeviceCenter {
     });
   }
 
-  async updateDevice(
-    input: UpdateDeviceInput,
-    actor: DeviceActor
-  ): Promise<boolean> {
+  async updateDevice(input: UpdateDeviceInput, actor: DeviceActor): Promise<boolean> {
     const existing = await this.dependencies.repository.getById(input.id);
-    if (!existing) fail("Device not found");
+    if (!existing) fail('Device not found');
     if (input.clientId !== existing.clientId) {
-      fail("Device clientId is immutable");
+      fail('Device clientId is immutable');
     }
     await this.dependencies.repository.update({
       id: input.id,
@@ -186,7 +179,7 @@ export class DeviceCenter {
 
   async getDevice(id: number) {
     const row = await this.dependencies.repository.getById(id);
-    if (!row) fail("Device not found");
+    if (!row) fail('Device not found');
     return this.toDeviceView(row, this.dependencies.clock.now());
   }
 
@@ -197,18 +190,14 @@ export class DeviceCenter {
 
   async updateDeviceMetadata(
     input: UpdateDeviceMetadataInput,
-    actor: DeviceActor
+    actor: DeviceActor,
   ): Promise<boolean> {
     const row = await this.dependencies.repository.getById(input.id);
-    if (!row) fail("Device not found");
+    if (!row) fail('Device not found');
     const metadata = validateCustomMetadata(input.customMetadata);
     const oldSensitive = await this.readSensitiveCustomMetadata(row);
     for (const [key, entry] of Object.entries(metadata)) {
-      if (
-        entry.sensitive &&
-        entry.value === SENSITIVE_METADATA_PLACEHOLDER &&
-        oldSensitive[key]
-      ) {
+      if (entry.sensitive && entry.value === SENSITIVE_METADATA_PLACEHOLDER && oldSensitive[key]) {
         metadata[key] = oldSensitive[key];
       }
     }
@@ -219,7 +208,7 @@ export class DeviceCenter {
       sensitiveKeys.length > 0
         ? await this.dependencies.crypto.encrypt(
             JSON.stringify(sensitive),
-            `mobile-device:${row.clientId}:custom-metadata`
+            `mobile-device:${row.clientId}:custom-metadata`,
           )
         : null;
     await this.dependencies.repository.updateSnapshot(row.clientId, {
@@ -232,7 +221,7 @@ export class DeviceCenter {
 
   async listDeviceEvents(input: ListDeviceEventsInput) {
     const device = await this.dependencies.repository.getById(input.deviceId);
-    if (!device) fail("Device not found");
+    if (!device) fail('Device not found');
     const page = await this.dependencies.repository.listEvents({
       clientId: device.clientId,
       pageNo: input.pageNo,
@@ -260,33 +249,33 @@ export class DeviceCenter {
   }
 
   async revealSensitive(id: number, target: RevealDeviceTarget) {
-    if (target === "event") {
+    if (target === 'event') {
       const event = await this.dependencies.repository.getEventById(id);
-      if (!event?.payloadCiphertext) fail("Sensitive event not found");
+      if (!event?.payloadCiphertext) fail('Sensitive event not found');
       const plaintext = await this.dependencies.crypto.decrypt(
         event.payloadCiphertext,
-        `mobile-device-event:${event.clientId}:${event.eventId}`
+        `mobile-device-event:${event.clientId}:${event.eventId}`,
       );
       const payload: unknown = JSON.parse(plaintext);
       return isRecord(payload) ? payload : {};
     }
     const row = await this.dependencies.repository.getById(id);
-    if (!row) fail("Device not found");
-    if (target === "customMetadata") {
+    if (!row) fail('Device not found');
+    if (target === 'customMetadata') {
       return this.readSensitiveCustomMetadata(row);
     }
     const imeis: unknown = row.imeiCiphertext
       ? JSON.parse(
           await this.dependencies.crypto.decrypt(
             row.imeiCiphertext,
-            `mobile-device:${row.clientId}:imeis`
-          )
+            `mobile-device:${row.clientId}:imeis`,
+          ),
         )
       : [];
     const serialNumber = row.serialCiphertext
       ? await this.dependencies.crypto.decrypt(
           row.serialCiphertext,
-          `mobile-device:${row.clientId}:serial`
+          `mobile-device:${row.clientId}:serial`,
         )
       : null;
     return { imeis, serialNumber };
@@ -294,7 +283,7 @@ export class DeviceCenter {
 
   async resetReportToken(id: number): Promise<{ token: string }> {
     const row = await this.dependencies.repository.getById(id);
-    if (!row?.isEnabled) fail("Unknown or disabled device");
+    if (!row?.isEnabled) fail('Unknown or disabled device');
     const generated = await this.dependencies.crypto.generateToken();
     await this.dependencies.repository.updateSnapshot(row.clientId, {
       reportTokenHash: generated.tokenHash,
@@ -302,48 +291,33 @@ export class DeviceCenter {
     return { token: generated.token };
   }
 
-  async verifyDeviceReportToken(
-    clientId: string,
-    token: string
-  ): Promise<void> {
+  async verifyDeviceReportToken(clientId: string, token: string): Promise<void> {
     await this.requireTrustedDevice(clientId, token);
   }
 
-  async processDevicePresence(
-    input: DevicePresenceInput,
-    token?: string
-  ): Promise<void> {
+  async processDevicePresence(input: DevicePresenceInput, token?: string): Promise<void> {
     const row = await this.requireTrustedDevice(input.deviceId, token);
-    const snapshot = applyRule(() =>
-      projectPresence(row, input, this.dependencies.clock.now())
-    );
+    const snapshot = applyRule(() => projectPresence(row, input, this.dependencies.clock.now()));
     await this.dependencies.repository.updateSnapshot(input.deviceId, snapshot);
   }
 
-  async processDeviceInfo(
-    input: DeviceInfoInput,
-    token?: string
-  ): Promise<void> {
+  async processDeviceInfo(input: DeviceInfoInput, token?: string): Promise<void> {
     await this.requireTrustedDevice(input.deviceId, token);
-    const identifiers = applyRule(() =>
-      normalizeDeviceIdentifiers(input.identifiers)
-    );
-    const capabilities = applyRule(() =>
-      validateCapabilities(input.capabilities)
-    );
-    applyRule(() => assertReportJsonSize(capabilities, "capabilities"));
+    const identifiers = applyRule(() => normalizeDeviceIdentifiers(input.identifiers));
+    const capabilities = applyRule(() => validateCapabilities(input.capabilities));
+    applyRule(() => assertReportJsonSize(capabilities, 'capabilities'));
     const reportedExtra = validateReportedExtra(input.reportedExtra);
     const imeiCiphertext =
       identifiers.imeis.length > 0
         ? await this.dependencies.crypto.encrypt(
             JSON.stringify(identifiers.imeis),
-            `mobile-device:${input.deviceId}:imeis`
+            `mobile-device:${input.deviceId}:imeis`,
           )
         : null;
     const serialCiphertext = identifiers.serialNumber
       ? await this.dependencies.crypto.encrypt(
           identifiers.serialNumber,
-          `mobile-device:${input.deviceId}:serial`
+          `mobile-device:${input.deviceId}:serial`,
         )
       : null;
     await this.dependencies.repository.updateSnapshot(input.deviceId, {
@@ -359,9 +333,7 @@ export class DeviceCenter {
       imeiMaskedJson: JSON.stringify(identifiers.imeis.map(maskIdentifier)),
       imeiCiphertext,
       serialStatus: identifiers.serialStatus,
-      serialMasked: identifiers.serialNumber
-        ? maskIdentifier(identifiers.serialNumber)
-        : null,
+      serialMasked: identifiers.serialNumber ? maskIdentifier(identifiers.serialNumber) : null,
       serialCiphertext,
       capabilitiesJson: JSON.stringify(capabilities),
       reportedExtraJson: JSON.stringify(reportedExtra),
@@ -370,16 +342,14 @@ export class DeviceCenter {
 
   async processDeviceEvent(
     input: DeviceEventInput,
-    token?: string
+    token?: string,
   ): Promise<{ duplicate: boolean }> {
     await this.requireTrustedDevice(input.deviceId, token);
-    const projection = applyRule(() =>
-      projectDeviceEvent(input, this.dependencies.clock.now())
-    );
+    const projection = applyRule(() => projectDeviceEvent(input, this.dependencies.clock.now()));
     const payloadCiphertext = projection.sensitive
       ? await this.dependencies.crypto.encrypt(
           JSON.stringify(input.data),
-          `mobile-device-event:${input.deviceId}:${input.eventId}`
+          `mobile-device-event:${input.deviceId}:${input.eventId}`,
         )
       : null;
     const inserted = await this.dependencies.repository.insertEvent({
@@ -391,25 +361,19 @@ export class DeviceCenter {
       payloadCiphertext,
     });
     if (inserted && Object.keys(projection.snapshot).length > 0) {
-      await this.dependencies.repository.updateSnapshot(
-        input.deviceId,
-        projection.snapshot
-      );
+      await this.dependencies.repository.updateSnapshot(input.deviceId, projection.snapshot);
     }
     return { duplicate: !inserted };
   }
 
   async markTimedOutDevicesOffline(): Promise<number> {
     const now = this.dependencies.clock.now();
-    return this.dependencies.repository.markTimedOutOffline(
-      now - DEVICE_ONLINE_THRESHOLD_MS,
-      now
-    );
+    return this.dependencies.repository.markTimedOutOffline(now - DEVICE_ONLINE_THRESHOLD_MS, now);
   }
 
   async cleanupExpiredDeviceEvents(): Promise<number> {
     return this.dependencies.repository.deleteEventsBefore(
-      this.dependencies.clock.now() - DEVICE_EVENT_RETENTION_MS
+      this.dependencies.clock.now() - DEVICE_EVENT_RETENTION_MS,
     );
   }
 
@@ -424,8 +388,8 @@ export class DeviceCenter {
         ? trustedScripts.filter(
             (script): script is { scriptId: string; version: number } =>
               isRecord(script) &&
-              typeof script.scriptId === "string" &&
-              typeof script.version === "number"
+              typeof script.scriptId === 'string' &&
+              typeof script.version === 'number',
           )
         : [],
     };
@@ -435,32 +399,24 @@ export class DeviceCenter {
     return (await this.dependencies.crypto.hashToken(deviceId)).slice(0, 12);
   }
 
-  private async requireTrustedDevice(
-    clientId: string,
-    token?: string
-  ): Promise<DeviceRecord> {
+  private async requireTrustedDevice(clientId: string, token?: string): Promise<DeviceRecord> {
     const row = await this.dependencies.repository.getByClientId(clientId);
-    if (!row?.isEnabled) fail("Unknown or disabled device");
+    if (!row?.isEnabled) fail('Unknown or disabled device');
     if (
       token !== undefined &&
       (!row.reportTokenHash ||
-        !(await this.dependencies.crypto.verifyToken(
-          token,
-          row.reportTokenHash
-        )))
+        !(await this.dependencies.crypto.verifyToken(token, row.reportTokenHash)))
     ) {
-      fail("Invalid or expired device report token");
+      fail('Invalid or expired device report token');
     }
     return row;
   }
 
-  private async readSensitiveCustomMetadata(
-    row: DeviceRecord
-  ): Promise<CustomMetadata> {
+  private async readSensitiveCustomMetadata(row: DeviceRecord): Promise<CustomMetadata> {
     if (!row.customSensitiveMetadataCiphertext) return {};
     const plaintext = await this.dependencies.crypto.decrypt(
       row.customSensitiveMetadataCiphertext,
-      `mobile-device:${row.clientId}:custom-metadata`
+      `mobile-device:${row.clientId}:custom-metadata`,
     );
     return validateCustomMetadata(JSON.parse(plaintext) as unknown);
   }

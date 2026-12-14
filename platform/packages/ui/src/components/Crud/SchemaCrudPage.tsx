@@ -7,11 +7,7 @@ import ResponsiveList from '@/components/Responsive/ResponsiveList';
 
 import { useResponsive } from '@/hooks/useResponsive';
 import { useTranslation } from '@/hooks/useTranslation';
-import {
-  captureAuthSession,
-  isCurrentAuthSession,
-  subscribeAuthChanges,
-} from '@/utils/auth';
+import { captureAuthSession, isCurrentAuthSession, subscribeAuthChanges } from '@/utils/auth';
 import { subscribeResourceChanges } from '@/utils/delete-undo';
 
 import type { SchemaCrudConfig, CrudHelpers, QueryState } from './types';

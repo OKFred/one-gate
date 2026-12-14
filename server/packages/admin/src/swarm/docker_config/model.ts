@@ -1,60 +1,60 @@
-import type { JSONSchema } from "json-schema-to-ts";
-import { IndexVO, AuditVO, IndexKey } from "@hodor/core/db/common/schema";
+import type { JSONSchema } from 'json-schema-to-ts';
+import { IndexVO, AuditVO, IndexKey } from '@hodor/core/db/common/schema';
 
 //----------------- PO ----------------//
 const SwarmDockerConfigBasePO = {
   name: {
-    type: "string",
-    description: "配置名称",
-    examples: ["My Docker Swarm"],
+    type: 'string',
+    description: '配置名称',
+    examples: ['My Docker Swarm'],
     maxLength: 100,
   },
   host: {
-    type: "string",
-    description: "Docker Host 地址",
-    examples: ["https://127.0.0.1:2376"],
+    type: 'string',
+    description: 'Docker Host 地址',
+    examples: ['https://127.0.0.1:2376'],
   },
   apiVersion: {
-    type: "string",
-    description: "Docker API 版本",
-    examples: ["v1.47"],
+    type: 'string',
+    description: 'Docker API 版本',
+    examples: ['v1.47'],
   },
   tlsVerify: {
-    type: "boolean",
-    description: "是否启用 TLS 验证",
+    type: 'boolean',
+    description: '是否启用 TLS 验证',
   },
   caCert: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "CA 证书内容",
+    description: 'CA 证书内容',
   },
   clientCert: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "客户端证书内容",
+    description: '客户端证书内容',
   },
   clientKey: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "客户端私钥",
+    description: '客户端私钥',
   },
   cfMtlsBinding: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "Cloudflare mTLS 证书绑定名称",
+    description: 'Cloudflare mTLS 证书绑定名称',
   },
   isEnabled: {
-    type: "boolean",
-    description: "是否启用",
+    type: 'boolean',
+    description: '是否启用',
   },
   isDefault: {
-    type: "boolean",
-    description: "是否为默认配置",
+    type: 'boolean',
+    description: '是否为默认配置',
   },
   remark: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "备注",
+    description: '备注',
     maxLength: 500,
   },
 } as const satisfies Record<string, JSONSchema>;
@@ -82,11 +82,11 @@ export const SwarmDockerConfigDetailVO = SwarmDockerConfigVO;
 
 //----------------- Required Keys ----------------//
 export const SwarmDockerConfigAddKeys = [
-  "name",
-  "host",
-  "tlsVerify",
-  "isEnabled",
-  "isDefault",
+  'name',
+  'host',
+  'tlsVerify',
+  'isEnabled',
+  'isDefault',
 ] as const;
 
 export const SwarmDockerConfigUpdateKeys = [...IndexKey] as const;
@@ -96,25 +96,23 @@ export const SwarmDockerConfigDeleteKeys = [...IndexKey] as const;
 export const SwarmDockerConfigGetKeys = [...IndexKey] as const;
 
 export const SwarmDockerConfigDetailKeys = [
-  "id",
-  "name",
-  "host",
-  "tlsVerify",
-  "isEnabled",
-  "isDefault",
-  "creatorId",
-  "createTimeUtc",
+  'id',
+  'name',
+  'host',
+  'tlsVerify',
+  'isEnabled',
+  'isDefault',
+  'creatorId',
+  'createTimeUtc',
 ] as const;
 
-export const SwarmDockerConfigListKeys = [
-  ...SwarmDockerConfigDetailKeys,
-] as const;
+export const SwarmDockerConfigListKeys = [...SwarmDockerConfigDetailKeys] as const;
 
 // 可排序字段
 export const SwarmDockerConfigSortableKeys = [
-  "id",
-  "name",
-  "isEnabled",
-  "isDefault",
-  "createTimeUtc",
+  'id',
+  'name',
+  'isEnabled',
+  'isDefault',
+  'createTimeUtc',
 ] as const;

@@ -2,8 +2,8 @@ import type {
   TotpAttemptCoordinator,
   TotpAttemptInput,
   TotpAttemptResult,
-} from "../application/ports.js";
-import { findMatchingTotpStep } from "../domain/totp-gate.js";
+} from '../application/ports.js';
+import { findMatchingTotpStep } from '../domain/totp-gate.js';
 
 interface GateState {
   readonly attemptCounts: Map<string, number>;
@@ -22,7 +22,7 @@ export class InMemoryTotpAttemptCoordinator implements TotpAttemptCoordinator {
 
     const bucket = Math.floor(input.nowMs / input.windowMs);
     for (const key of gate.attemptCounts.keys()) {
-      const storedBucket = Number(key.slice(key.lastIndexOf(":") + 1));
+      const storedBucket = Number(key.slice(key.lastIndexOf(':') + 1));
       if (storedBucket < bucket - 1) gate.attemptCounts.delete(key);
     }
     for (const [step, consumedAtMs] of gate.consumedSteps) {
@@ -36,22 +36,19 @@ export class InMemoryTotpAttemptCoordinator implements TotpAttemptCoordinator {
     const clientCount = gate.attemptCounts.get(clientBucketKey) ?? 0;
     const globalCount = gate.attemptCounts.get(globalBucketKey) ?? 0;
     if (clientCount >= input.clientLimit) {
-      return { outcome: "client_rate_limited" };
+      return { outcome: 'client_rate_limited' };
     }
     if (globalCount >= input.globalLimit) {
-      return { outcome: "global_rate_limited" };
+      return { outcome: 'global_rate_limited' };
     }
 
-    const matchedStep = findMatchingTotpStep(
-      input.submittedCode,
-      input.candidates
-    );
+    const matchedStep = findMatchingTotpStep(input.submittedCode, input.candidates);
     if (matchedStep === undefined || gate.consumedSteps.has(matchedStep)) {
       gate.attemptCounts.set(clientBucketKey, clientCount + 1);
       gate.attemptCounts.set(globalBucketKey, globalCount + 1);
-      return { outcome: matchedStep === undefined ? "invalid" : "replayed" };
+      return { outcome: matchedStep === undefined ? 'invalid' : 'replayed' };
     }
     gate.consumedSteps.set(matchedStep, input.nowMs);
-    return { outcome: "accepted", matchedStep };
+    return { outcome: 'accepted', matchedStep };
   }
 }

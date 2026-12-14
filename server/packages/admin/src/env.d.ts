@@ -1,9 +1,9 @@
-declare module "*.sql?raw" {
+declare module '*.sql?raw' {
   const content: string;
   export default content;
 }
 
-declare module "cloudflare:workers" {
+declare module 'cloudflare:workers' {
   const content: Record<string, unknown>;
   export default content;
 }

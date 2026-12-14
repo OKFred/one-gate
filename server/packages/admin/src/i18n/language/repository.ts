@@ -1,15 +1,12 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepositoryImplementation from "./repository.pg";
-import db from "@hodor/core/db/index";
-import { languageTable, type LanguagePOLike } from "./model";
-import { eq, and, or, like, asc, desc, count, ne, SQL } from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepositoryImplementation from './repository.pg';
+import db from '@hodor/core/db/index';
+import { languageTable, type LanguagePOLike } from './model';
+import { eq, and, or, like, asc, desc, count, ne, SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
-function buildWhereCondition(condition?: {
-  keyword?: string;
-  isEnabled?: boolean;
-}) {
+function buildWhereCondition(condition?: { keyword?: string; isEnabled?: boolean }) {
   const { keyword, isEnabled } = condition || {};
   const conditions: SQL<unknown>[] = [];
 
@@ -17,8 +14,8 @@ function buildWhereCondition(condition?: {
     conditions.push(
       or(
         like(languageTable.langCode, `%${keyword}%`),
-        like(languageTable.nativeName, `%${keyword}%`)
-      ) as SQL<unknown>
+        like(languageTable.nativeName, `%${keyword}%`),
+      ) as SQL<unknown>,
     );
   }
   if (hasValue(isEnabled)) {
@@ -37,10 +34,9 @@ export async function findPageAll(params: {
   keyword?: string;
   isEnabled?: boolean;
 }) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findPageAll(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findPageAll(params);
 
-  const { orderBy = "sortOrder", descend = false } = params;
+  const { orderBy = 'sortOrder', descend = false } = params;
   const orderField = languageTable[orderBy] || languageTable.sortOrder;
   const maxLimit = 100_000;
   const rows = await db
@@ -66,15 +62,14 @@ export async function findPage(params: {
   keyword?: string;
   isEnabled?: boolean;
 }) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findPage(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findPage(params);
 
-  const { pageNo, pageSize, orderBy = "sortOrder", descend = false } = params;
+  const { pageNo, pageSize, orderBy = 'sortOrder', descend = false } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField = languageTable[orderBy] || languageTable.sortOrder;
 
   const countResult = await db
-    .select({ total: count(languageTable.id).as("total") })
+    .select({ total: count(languageTable.id).as('total') })
     .from(languageTable)
     .where(buildWhereCondition(params));
   const total = countResult[0]?.total || 0;
@@ -97,11 +92,7 @@ export async function findPage(params: {
 export async function findById(id: number) {
   if (isPostgresBackend()) return postgresRepositoryImplementation.findById(id);
 
-  const rows = await db
-    .select()
-    .from(languageTable)
-    .where(eq(languageTable.id, id))
-    .limit(1);
+  const rows = await db.select().from(languageTable).where(eq(languageTable.id, id)).limit(1);
   return rows[0] || null;
 }
 
@@ -110,8 +101,7 @@ export async function findByLangCode(params: {
   isEnabled?: boolean;
   excludeId?: number;
 }) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findByLangCode(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findByLangCode(params);
 
   const { langCode, isEnabled, excludeId } = params;
   const conditions = [eq(languageTable.langCode, langCode)];
@@ -132,22 +122,17 @@ export async function findByLangCode(params: {
 }
 
 export async function onInsert(data: InferInsertModel<typeof languageTable>) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.onInsert(data);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.onInsert(data);
 
-  const result = await db
-    .insert(languageTable)
-    .values(data)
-    .returning({ id: languageTable.id });
+  const result = await db.insert(languageTable).values(data).returning({ id: languageTable.id });
   return result[0]?.id ?? null;
 }
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof languageTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof languageTable>, 'id'>>,
 ) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.onUpdate(id, data);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.onUpdate(id, data);
 
   const result = await db
     .update(languageTable)

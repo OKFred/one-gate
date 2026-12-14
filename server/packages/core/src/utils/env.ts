@@ -4,8 +4,7 @@
  */
 
 // Initialized with process.env for Node.js compatibility
-let envStore: Record<string, unknown> =
-  typeof process !== "undefined" ? { ...process.env } : {};
+let envStore: Record<string, unknown> = typeof process !== 'undefined' ? { ...process.env } : {};
 
 /**
  * Update the internal environment store.

@@ -20,33 +20,33 @@ import {
   DepartmentBaseVO,
   DepartmentDeleteWithUndoReq,
   DepartmentDeleteWithUndoRes,
-} from "./model";
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import type { UserObj, RequiredKeys } from "@hodor/core/types/app";
+} from './model';
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import type { UserObj, RequiredKeys } from '@hodor/core/types/app';
 import {
   listAllReqBase,
   listReqBase,
   listResponseWrapper,
   orderByWrapper,
-} from "@hodor/core/middleware/encapsulation/common.schema";
-import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { invalidateAuthCache } from "@hodor/core/middleware/auth/cache-invalidation";
-import { can } from "@hodor/core/middleware/auth/permission";
-import { SOFT_DELETE_UNDO_WINDOW_MS } from "@hodor/core/db/soft-delete";
-import type { SoftDeleteUndoReceipt } from "@hodor/core/db/recycle-bin";
+} from '@hodor/core/middleware/encapsulation/common.schema';
+import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { invalidateAuthCache } from '@hodor/core/middleware/auth/cache-invalidation';
+import { can } from '@hodor/core/middleware/auth/permission';
+import { SOFT_DELETE_UNDO_WINDOW_MS } from '@hodor/core/db/soft-delete';
+import type { SoftDeleteUndoReceipt } from '@hodor/core/db/recycle-bin';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError/index";
+} from '@hodor/core/middleware/errorHandler/businessError/index';
 import {
   preventMissingParent,
   preventSelfParent,
   preventCircularParent,
   preventDisable,
-} from "./prevention";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import { departmentRepository } from "./repository";
+} from './prevention';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import { departmentRepository } from './repository';
 
 export {
   getDepartmentNameById,
@@ -58,40 +58,40 @@ export {
   getSiblingDepartments,
   verifyDepartment,
   utils,
-} from "./hierarchy";
+} from './hierarchy';
 export {
   listDeletedDepartments,
   restoreDeletedDepartment,
   undoDeletedDepartment,
   purgeDeletedDepartment,
-} from "./soft-delete";
+} from './soft-delete';
 
 const listAllReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...listAllReqBase,
-    isEnabled: DepartmentVO["isEnabled"],
+    isEnabled: DepartmentVO['isEnabled'],
     orderBy: orderByWrapper<(keyof DepartmentPOLike)[]>(DepartmentSortableKeys),
   },
   required: [],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const listAllRes = {
-  type: "array",
+  type: 'array',
   items: {
-    type: "object",
+    type: 'object',
     properties: {
       ...IndexVO,
       ...DepartmentBaseVO,
       updateTimeUtc: DepartmentVO.updateTimeUtc,
     },
-    required: [...DepartmentGetKeys, "updateTimeUtc"],
+    required: [...DepartmentGetKeys, 'updateTimeUtc'],
     additionalProperties: false,
   },
 } as const satisfies JSONSchema;
 async function onListAll(
   params: FromSchema<typeof listAllReq>,
-  _userObj?: UserObj
+  _userObj?: UserObj,
 ): Promise<FromSchema<typeof listAllRes>> {
   return await departmentRepository.findAll(params);
 }
@@ -99,21 +99,21 @@ const listAllApi = {
   req: listAllReq,
   res: listAllRes,
   pathInfo: {
-    path: "/listAll",
-    method: "post",
-    summary: "获取所有部门（不分页）",
+    path: '/listAll',
+    method: 'post',
+    summary: '获取所有部门（不分页）',
   } as const,
   adapter: bodyUserAdapter,
   service: onListAll,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 const listReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...listReqBase,
-    isEnabled: DepartmentVO["isEnabled"],
-    parentId: { ...{ ...IndexVO.id, description: "父部门ID" } },
+    isEnabled: DepartmentVO['isEnabled'],
+    parentId: { ...{ ...IndexVO.id, description: '父部门ID' } },
     orderBy: orderByWrapper<(keyof DepartmentPOLike)[]>(DepartmentSortableKeys),
   },
   required: [],
@@ -124,14 +124,14 @@ const listRes = {
     {
       ...DepartmentListVO,
     },
-    [...DepartmentListKeys]
+    [...DepartmentListKeys],
   ),
 } as const satisfies JSONSchema;
 async function onList(
   params: FromSchema<typeof listReq>,
-  _userObj?: UserObj
+  _userObj?: UserObj,
 ): Promise<FromSchema<typeof listRes>> {
-  const { orderBy = "id", descend = true, pageNo = 1, pageSize = 10 } = params;
+  const { orderBy = 'id', descend = true, pageNo = 1, pageSize = 10 } = params;
   const finalPageSize = pageSize > 1000 ? 1000 : pageSize;
 
   const { total, list } = await departmentRepository.findPage({
@@ -156,31 +156,29 @@ const listApi = {
   req: listReq,
   res: listRes,
   pathInfo: {
-    path: "/list",
-    method: "post",
-    summary: "获取部门列表",
+    path: '/list',
+    method: 'post',
+    summary: '获取部门列表',
   } as const,
   adapter: bodyUserAdapter,
   service: onList,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 const addReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...DepartmentAddVO,
   } satisfies Partial<Record<keyof DepartmentAddVOLike, JSONSchema>>,
-  required: [
-    ...DepartmentAddKeys,
-  ] as const satisfies RequiredKeys<DepartmentAddVOLike>[],
+  required: [...DepartmentAddKeys] as const satisfies RequiredKeys<DepartmentAddVOLike>[],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const addRes = {
-  ...IndexVO["id"],
+  ...IndexVO['id'],
 } as const satisfies JSONSchema;
 async function onAdd(
   params: FromSchema<typeof addReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof addRes> | null> {
   const { userId: creatorId } = userObj;
   const { name, remark, parentId, isEnabled } = params;
@@ -205,31 +203,29 @@ const addApi = {
   req: addReq,
   res: addRes,
   pathInfo: {
-    path: "/add",
-    method: "post",
-    summary: "添加部门",
+    path: '/add',
+    method: 'post',
+    summary: '添加部门',
   } as const,
   adapter: bodyUserAdapter,
   service: onAdd,
-  permission: { action: "add" },
+  permission: { action: 'add' },
 } satisfies API;
 
 const updateReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...DepartmentUpdateVO,
   },
-  required: [
-    ...DepartmentUpdateKeys,
-  ] as const satisfies RequiredKeys<DepartmentUpdateVOLike>[],
+  required: [...DepartmentUpdateKeys] as const satisfies RequiredKeys<DepartmentUpdateVOLike>[],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const updateRes = {
-  ...IndexVO["id"],
+  ...IndexVO['id'],
 } as const satisfies JSONSchema;
 async function onUpdate(
   params: FromSchema<typeof updateReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof updateRes> | null> {
   const { userId: updaterId } = userObj;
   const { id, ...rest } = params;
@@ -258,31 +254,29 @@ const updateApi = {
   req: updateReq,
   res: updateRes,
   pathInfo: {
-    path: "/update",
-    method: "post",
-    summary: "更新部门",
+    path: '/update',
+    method: 'post',
+    summary: '更新部门',
   } as const,
   adapter: bodyUserAdapter,
   service: onUpdate,
-  permission: { action: "edit" },
+  permission: { action: 'edit' },
 } satisfies API;
 
 const deleteReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...IndexVO,
   },
-  required: [
-    ...DepartmentDeleteKeys,
-  ] as const satisfies RequiredKeys<DepartmentDeleteVOLike>[],
+  required: [...DepartmentDeleteKeys] as const satisfies RequiredKeys<DepartmentDeleteVOLike>[],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const deleteRes = {
-  ...IndexVO["id"],
+  ...IndexVO['id'],
 } as const satisfies JSONSchema;
 async function onDelete(
   params: FromSchema<typeof deleteReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof deleteRes> | null> {
   if (!userObj?.userId) {
     throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
@@ -303,34 +297,33 @@ const deleteApi = {
   req: deleteReq,
   res: deleteRes,
   pathInfo: {
-    path: "/delete",
-    method: "post",
-    summary: "删除部门",
+    path: '/delete',
+    method: 'post',
+    summary: '删除部门',
   } as const,
   adapter: bodyUserAdapter,
   service: onDelete,
-  permission: { action: "delete" },
+  permission: { action: 'delete' },
 } satisfies API;
 
 async function onDeleteWithUndo(
   params: FromSchema<typeof DepartmentDeleteWithUndoReq>,
-  user: UserObj
+  user: UserObj,
 ): Promise<FromSchema<typeof DepartmentDeleteWithUndoRes>> {
   if (!user || !Number.isSafeInteger(user.userId) || user.userId <= 0)
     throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
-  if (!(await can(user, "delete", "admin.system.department")))
+  if (!(await can(user, 'delete', 'admin.system.department')))
     throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
   const deleted = await departmentRepository.onDeleteWithUndo(
     params.id,
     params.expectedUpdateTimeUtc,
-    user.userId
+    user.userId,
   );
   await invalidateAuthCache();
   return {
-    resourceType: "department" as const,
+    resourceType: 'department' as const,
     ...deleted,
-    undoExpiresTimeUtc:
-      deleted.expectedDeletedTimeUtc + SOFT_DELETE_UNDO_WINDOW_MS,
+    undoExpiresTimeUtc: deleted.expectedDeletedTimeUtc + SOFT_DELETE_UNDO_WINDOW_MS,
   } satisfies SoftDeleteUndoReceipt;
 }
 
@@ -338,38 +331,34 @@ const deleteWithUndoApi = {
   req: DepartmentDeleteWithUndoReq,
   res: DepartmentDeleteWithUndoRes,
   pathInfo: {
-    path: "/deleteWithUndo",
-    method: "post",
-    summary: "删除部门并返回短时撤销收据",
+    path: '/deleteWithUndo',
+    method: 'post',
+    summary: '删除部门并返回短时撤销收据',
   },
   adapter: bodyUserAdapter,
   service: onDeleteWithUndo,
-  permission: { action: "delete" },
+  permission: { action: 'delete' },
 } satisfies API;
 
 const getReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...IndexVO,
   },
-  required: [
-    ...DepartmentGetKeys,
-  ] as const satisfies RequiredKeys<DepartmentGetVOLike>[],
+  required: [...DepartmentGetKeys] as const satisfies RequiredKeys<DepartmentGetVOLike>[],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const getRes = {
-  type: "object",
+  type: 'object',
   properties: {
     ...DepartmentVO,
   },
-  required: [
-    ...DepartmentDetailKeys,
-  ] as const satisfies RequiredKeys<DepartmentVOLike>[],
+  required: [...DepartmentDetailKeys] as const satisfies RequiredKeys<DepartmentVOLike>[],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 async function onGet(
   params: FromSchema<typeof getReq>,
-  _userObj?: UserObj
+  _userObj?: UserObj,
 ): Promise<FromSchema<typeof getRes> | null> {
   const { id } = params;
   const row = await departmentRepository.findById(id);
@@ -380,17 +369,17 @@ const getApi = {
   req: getReq,
   res: getRes,
   pathInfo: {
-    path: "/get",
-    method: "post",
-    summary: "获取部门信息",
+    path: '/get',
+    method: 'post',
+    summary: '获取部门信息',
   } as const,
   adapter: bodyUserAdapter,
   service: onGet,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 const treeReq = {
-  type: "object",
+  type: 'object',
   properties: {},
   required: [],
   additionalProperties: false,
@@ -400,29 +389,29 @@ type DepartmentTreeItem = DepartmentVOLike & {
   children: DepartmentTreeItem[];
 };
 const departmentTreeItemSchema: JSONSchema = {
-  type: "object",
+  type: 'object',
   properties: {
     ...DepartmentVO,
     children: {
-      type: "array",
+      type: 'array',
       items: {
         properties: {
           ...DepartmentVO,
-          children: { type: "array" },
+          children: { type: 'array' },
         },
       }, // 递归引用自身
     },
   },
-  required: [...DepartmentDetailKeys, "children"],
+  required: [...DepartmentDetailKeys, 'children'],
   additionalProperties: false,
 };
 const treeRes = {
-  type: "array",
+  type: 'array',
   items: departmentTreeItemSchema,
 } as const satisfies JSONSchema;
 async function onTree(
   _params: FromSchema<typeof treeReq>,
-  _userObj: UserObj
+  _userObj: UserObj,
 ): Promise<DepartmentTreeItem[]> {
   // 获取所有部门
   const allDepartments = await departmentRepository.getTreeData();
@@ -430,7 +419,7 @@ async function onTree(
   // 递归构建树形结构
   function buildDepartmentTree(
     data: typeof allDepartments,
-    parentId: number | null = null
+    parentId: number | null = null,
   ): DepartmentTreeItem[] {
     return data
       .filter((item) => item.parentId === parentId)
@@ -448,13 +437,13 @@ const treeApi = {
   req: treeReq,
   res: treeRes,
   pathInfo: {
-    path: "/tree",
-    method: "post",
-    summary: "获取树形部门列表",
+    path: '/tree',
+    method: 'post',
+    summary: '获取树形部门列表',
   } as const,
   adapter: bodyUserAdapter,
   service: onTree,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 export default {

@@ -1,22 +1,16 @@
-import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import {
-  postgresNowMilliseconds,
-  postgresSafeInteger,
-} from "@hodor/core/db/postgresql/sql";
-import { isPostgresUniqueConflict } from "@hodor/core/db/postgresql/errors";
+import { and, eq, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { postgresNowMilliseconds, postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
+import { isPostgresUniqueConflict } from '@hodor/core/db/postgresql/errors';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
-import type { TenantContext } from "../../tenant/context";
-import { postgresTenantGuard } from "../../tenant/context.pg";
-import { assetTable } from "../schema.pg";
-import { AssetError } from "../errors";
-import { human } from "./shared";
+} from '@hodor/core/middleware/errorHandler/businessError';
+import type { TenantContext } from '../../tenant/context';
+import { postgresTenantGuard } from '../../tenant/context.pg';
+import { assetTable } from '../schema.pg';
+import { AssetError } from '../errors';
+import { human } from './shared';
 
 export function conflict(): never {
   throw new BusinessError(AssetError.STATE_CONFLICT);
@@ -29,8 +23,7 @@ export function readGuard(ctx: TenantContext): SQL {
 
 export function writeGuard(ctx: TenantContext): SQL {
   human(ctx);
-  if (ctx.capability === "read")
-    throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
+  if (ctx.capability === 'read') throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
   return postgresTenantGuard(ctx);
 }
 
@@ -38,10 +31,7 @@ export function version(column: SQLWrapper): SQL<number> {
   return sql<number>`GREATEST(${postgresNowMilliseconds()}, COALESCE(${column}, 0) + 1)`;
 }
 
-export function expectedVersion(
-  column: SQLWrapper,
-  expected: number | null
-): SQL {
+export function expectedVersion(column: SQLWrapper, expected: number | null): SQL {
   return sql`${column} IS NOT DISTINCT FROM ${expected}`;
 }
 
@@ -49,12 +39,7 @@ export function ownerActive(ctx: TenantContext, assetId: number): SQL {
   return sql`EXISTS (SELECT 1 FROM enterprise_asset AS owner WHERE owner.tenant_id = ${ctx.tenantId} AND owner.id = ${assetId} AND owner.status = 'active')`;
 }
 
-export function overlaps(
-  start: number,
-  end: number | null,
-  otherStart: SQL,
-  otherEnd: SQL
-): SQL {
+export function overlaps(start: number, end: number | null, otherStart: SQL, otherEnd: SQL): SQL {
   return sql`(${otherEnd} IS NULL OR ${start}::bigint < ${otherEnd}) AND (${end}::bigint IS NULL OR ${otherStart} < ${end}::bigint)`;
 }
 
@@ -79,21 +64,14 @@ export async function write<T>(operation: () => Promise<T>): Promise<T> {
       try {
         return await operation();
       } catch (error) {
-        if (
-          isPostgresUniqueConflict(
-            error,
-            "enterprise_asset_identifier_verified_unique"
-          )
-        )
+        if (isPostgresUniqueConflict(error, 'enterprise_asset_identifier_verified_unique'))
           throw new BusinessError(AssetError.IDENTIFIER_CONFLICT);
-        if (
-          isPostgresUniqueConflict(error, "enterprise_asset_tenant_code_unique")
-        )
+        if (isPostgresUniqueConflict(error, 'enterprise_asset_tenant_code_unique'))
           throw new BusinessError(AssetError.CODE_CONFLICT);
         throw error;
       }
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -119,7 +97,7 @@ export const publicColumns = {
 export async function assetCas(
   ctx: TenantContext,
   id: number,
-  expected: number | null
+  expected: number | null,
 ): Promise<number> {
   return oneId(
     await getPostgresDb()
@@ -132,11 +110,11 @@ export async function assetCas(
         and(
           eq(assetTable.tenantId, ctx.tenantId),
           eq(assetTable.id, id),
-          eq(assetTable.status, "active"),
+          eq(assetTable.status, 'active'),
           expectedVersion(assetTable.updateTimeUtc, expected),
-          writeGuard(ctx)
-        )
+          writeGuard(ctx),
+        ),
       )
-      .returning({ id: assetTable.id })
+      .returning({ id: assetTable.id }),
   );
 }

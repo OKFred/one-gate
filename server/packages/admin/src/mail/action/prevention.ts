@@ -1,10 +1,10 @@
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError/index.js";
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError/index.js';
 
 /**
  * 邮件操作模块错误码映射
  */
 export const ErrorCodes = {
-  SEND_FAILED: "errorHandler.mail.action.sendFailed",
+  SEND_FAILED: 'errorHandler.mail.action.sendFailed',
 } as const;
 
 /**

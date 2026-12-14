@@ -1,9 +1,5 @@
-import {
-  S3Client,
-  PutObjectCommand,
-  GetObjectCommand,
-} from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type {
   StorageProvider,
   StorageObjectMetadata,
@@ -12,8 +8,8 @@ import type {
   StorageListResult,
   StoragePutBody,
   StoragePutOptions,
-} from "../types";
-import { applyAwsPolyfills } from "../awsPolyfill";
+} from '../types';
+import { applyAwsPolyfills } from '../awsPolyfill';
 
 export interface R2ObjectMetadataLike {
   size: number;
@@ -47,7 +43,7 @@ export interface R2BucketLike {
     options?: {
       httpMetadata?: { contentType?: string };
       customMetadata?: Record<string, string>;
-    }
+    },
   ): Promise<unknown>;
   delete(key: string): Promise<void>;
   head(key: string): Promise<R2ObjectMetadataLike | null>;
@@ -56,18 +52,18 @@ export interface R2BucketLike {
 
 export function isR2BucketLike(value: unknown): value is R2BucketLike {
   return (
-    typeof value === "object" &&
+    typeof value === 'object' &&
     value !== null &&
-    "get" in value &&
-    typeof (value as { get: unknown }).get === "function" &&
-    "put" in value &&
-    typeof (value as { put: unknown }).put === "function" &&
-    "delete" in value &&
-    typeof (value as { delete: unknown }).delete === "function" &&
-    "head" in value &&
-    typeof (value as { head: unknown }).head === "function" &&
-    "list" in value &&
-    typeof (value as { list: unknown }).list === "function"
+    'get' in value &&
+    typeof (value as { get: unknown }).get === 'function' &&
+    'put' in value &&
+    typeof (value as { put: unknown }).put === 'function' &&
+    'delete' in value &&
+    typeof (value as { delete: unknown }).delete === 'function' &&
+    'head' in value &&
+    typeof (value as { head: unknown }).head === 'function' &&
+    'list' in value &&
+    typeof (value as { list: unknown }).list === 'function'
   );
 }
 
@@ -89,7 +85,7 @@ export class R2Provider implements StorageProvider {
   }) {
     applyAwsPolyfills();
     if (!config.bucketBinding) {
-      throw new Error("R2 bucket binding is required for R2Provider");
+      throw new Error('R2 bucket binding is required for R2Provider');
     }
     this.bucket = config.bucketBinding;
     this.bucketName = config.bucketName;
@@ -98,7 +94,7 @@ export class R2Provider implements StorageProvider {
     const endpoint = `https://${config.accountId}.r2.cloudflarestorage.com`;
 
     this.s3Client = new S3Client({
-      region: "auto",
+      region: 'auto',
       endpoint,
       credentials: {
         accessKeyId: config.accessKeyId,
@@ -107,10 +103,7 @@ export class R2Provider implements StorageProvider {
     });
   }
 
-  async getPresignedPutUrl(
-    key: string,
-    options?: PresignedUrlOptions
-  ): Promise<string> {
+  async getPresignedPutUrl(key: string, options?: PresignedUrlOptions): Promise<string> {
     const command = new PutObjectCommand({
       Bucket: this.bucketName,
       Key: key,
@@ -122,10 +115,7 @@ export class R2Provider implements StorageProvider {
     });
   }
 
-  async getPresignedGetUrl(
-    key: string,
-    options?: PresignedUrlOptions
-  ): Promise<string> {
+  async getPresignedGetUrl(key: string, options?: PresignedUrlOptions): Promise<string> {
     const command = new GetObjectCommand({
       Bucket: this.bucketName,
       Key: key,
@@ -140,11 +130,7 @@ export class R2Provider implements StorageProvider {
     return object ? object.body : null;
   }
 
-  async put(
-    key: string,
-    body: StoragePutBody,
-    options?: StoragePutOptions
-  ): Promise<void> {
+  async put(key: string, body: StoragePutBody, options?: StoragePutOptions): Promise<void> {
     await this.bucket.put(key, body, {
       httpMetadata: {
         contentType: options?.contentType,
@@ -183,9 +169,7 @@ export class R2Provider implements StorageProvider {
     }));
     return {
       objects,
-      prefixes: Array.isArray(response.delimitedPrefixes)
-        ? response.delimitedPrefixes
-        : [],
+      prefixes: Array.isArray(response.delimitedPrefixes) ? response.delimitedPrefixes : [],
       cursor: response.cursor,
       isTruncated: response.truncated,
     };

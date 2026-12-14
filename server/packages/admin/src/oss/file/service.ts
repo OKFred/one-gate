@@ -1,19 +1,16 @@
-import { getDefaultConfig, getEnabledConfigByName } from "../config/service";
-import { getStorage } from "@hodor/core/utils/storage";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import { preventStorageInitFailure } from "../config/prevention";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { bodyUserContextAdapter } from "@hodor/core/middleware/encapsulation/adapter";
+import { getDefaultConfig, getEnabledConfigByName } from '../config/service';
+import { getStorage } from '@hodor/core/utils/storage';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import { preventStorageInitFailure } from '../config/prevention';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { bodyUserContextAdapter } from '@hodor/core/middleware/encapsulation/adapter';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
-import type { Context } from "@hodor/core/types/app";
-import type {
-  StorageObjectMetadata,
-  StorageProvider,
-} from "@hodor/core/utils/storage/types";
-import type { FromSchema } from "json-schema-to-ts";
+} from '@hodor/core/middleware/errorHandler/businessError';
+import type { Context } from '@hodor/core/types/app';
+import type { StorageObjectMetadata, StorageProvider } from '@hodor/core/utils/storage/types';
+import type { FromSchema } from 'json-schema-to-ts';
 import {
   listReq,
   listRes,
@@ -29,32 +26,26 @@ import {
   updateRes,
   deleteReq,
   deleteRes,
-} from "./model";
+} from './model';
 
-type CleanValue =
-  | string
-  | number
-  | boolean
-  | null
-  | CleanValue[]
-  | { [key: string]: CleanValue };
+type CleanValue = string | number | boolean | null | CleanValue[] | { [key: string]: CleanValue };
 
 function cleanUndefined<T>(obj: T): CleanValue {
   if (Array.isArray(obj)) {
     return obj.map(cleanUndefined);
   }
-  if (obj !== null && typeof obj === "object") {
+  if (obj !== null && typeof obj === 'object') {
     return Object.fromEntries(
       Object.entries(obj as Record<string, unknown>)
         .filter(([, value]) => value !== undefined)
-        .map(([key, value]) => [key, cleanUndefined(value)])
+        .map(([key, value]) => [key, cleanUndefined(value)]),
     ) as { [key: string]: CleanValue };
   }
   return obj as CleanValue;
 }
 
 function validateSegments(path: string) {
-  if (path.split("/").some((segment) => segment === "..")) {
+  if (path.split('/').some((segment) => segment === '..')) {
     throw new BusinessError(BusinessErrorCode.VALIDATION_FAILED, {
       cause: ["Object key cannot contain '..' path segments"],
     });
@@ -62,29 +53,26 @@ function validateSegments(path: string) {
 }
 
 function normalizeObjectKey(key: string) {
-  const normalized = key.replace(/^\/+/, "").replace(/\/+/g, "/").trim();
+  const normalized = key.replace(/^\/+/, '').replace(/\/+/g, '/').trim();
   validateSegments(normalized);
-  if (!normalized || normalized.endsWith("/")) {
+  if (!normalized || normalized.endsWith('/')) {
     throw new BusinessError(BusinessErrorCode.VALIDATION_FAILED, {
-      cause: ["Object key is required and cannot be a directory prefix"],
+      cause: ['Object key is required and cannot be a directory prefix'],
     });
   }
   return normalized;
 }
 
 function normalizePrefix(prefix?: string) {
-  const normalized = (prefix || "")
-    .replace(/^\/+/, "")
-    .replace(/\/+/g, "/")
-    .trim();
+  const normalized = (prefix || '').replace(/^\/+/, '').replace(/\/+/g, '/').trim();
   validateSegments(normalized);
-  if (!normalized) return "";
-  return normalized.endsWith("/") ? normalized : `${normalized}/`;
+  if (!normalized) return '';
+  return normalized.endsWith('/') ? normalized : `${normalized}/`;
 }
 
 function getNameFromPrefix(prefix: string) {
-  const trimmed = prefix.replace(/\/+$/, "");
-  return trimmed.split("/").pop() || trimmed;
+  const trimmed = prefix.replace(/\/+$/, '');
+  return trimmed.split('/').pop() || trimmed;
 }
 
 function toFileVO(item: StorageObjectMetadata) {
@@ -97,7 +85,7 @@ function toFileVO(item: StorageObjectMetadata) {
 }
 
 export interface ActiveStorageConfig {
-  provider: "s3" | "oss" | "r2" | "cos" | "minio" | "local";
+  provider: 's3' | 'oss' | 'r2' | 'cos' | 'minio' | 'local';
   endpoint?: string;
   region?: string;
   accessKey?: string;
@@ -113,19 +101,12 @@ export async function getActiveStorageConfig(): Promise<ActiveStorageConfig> {
 }
 
 /** 按配置键读取已启用的对象存储配置，不回退到默认配置。 */
-export async function getStorageConfigByKey(
-  configKey: string
-): Promise<ActiveStorageConfig> {
-  return (await getEnabledConfigByName(
-    configKey
-  )) as unknown as ActiveStorageConfig;
+export async function getStorageConfigByKey(configKey: string): Promise<ActiveStorageConfig> {
+  return (await getEnabledConfigByName(configKey)) as unknown as ActiveStorageConfig;
 }
 
 /** 使用已解析的配置创建对象存储驱动。 */
-function createStorage(
-  config: ActiveStorageConfig,
-  env: unknown
-): StorageProvider {
+function createStorage(config: ActiveStorageConfig, env: unknown): StorageProvider {
   preventEmpty(config);
 
   const storage = getStorage(
@@ -133,12 +114,12 @@ function createStorage(
       provider: config.provider,
       endpoint: config.endpoint || undefined,
       region: config.region || undefined,
-      accessKeyId: config.accessKey || "",
-      secretAccessKey: config.secretKey || "",
-      bucket: config.bucket || "",
+      accessKeyId: config.accessKey || '',
+      secretAccessKey: config.secretKey || '',
+      bucket: config.bucket || '',
       accountId: config.accountId || undefined,
     },
-    env
+    env,
   );
 
   preventStorageInitFailure(storage);
@@ -152,7 +133,7 @@ export async function getActiveStorage(env: unknown): Promise<StorageProvider> {
 /** 按配置键创建对象存储驱动，不回退到默认配置。 */
 export async function getStorageByConfigKey(
   env: unknown,
-  configKey: string
+  configKey: string,
 ): Promise<StorageProvider> {
   return createStorage(await getStorageConfigByKey(configKey), env);
 }
@@ -160,7 +141,7 @@ export async function getStorageByConfigKey(
 async function onList(
   params: FromSchema<typeof listReq>,
   _userObj: unknown,
-  c: Context
+  c: Context,
 ): Promise<FromSchema<typeof listRes>> {
   const storage = await getActiveStorage(c.env);
   const result = await storage.list({
@@ -184,25 +165,25 @@ const listApi = {
   req: listReq,
   res: listRes,
   pathInfo: {
-    path: "/list",
-    method: "post",
-    summary: "List files in storage bucket",
+    path: '/list',
+    method: 'post',
+    summary: 'List files in storage bucket',
   },
   adapter: bodyUserContextAdapter,
   service: onList,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 async function onListDirectory(
   params: FromSchema<typeof listDirectoryReq>,
   _userObj: unknown,
-  c: Context
+  c: Context,
 ): Promise<FromSchema<typeof listDirectoryRes>> {
   const storage = await getActiveStorage(c.env);
   const prefix = normalizePrefix(params.prefix);
   const result = await storage.list({
     prefix,
-    delimiter: "/",
+    delimiter: '/',
     limit: params.pageSize || 100,
     cursor: params.cursor,
   });
@@ -217,7 +198,7 @@ async function onListDirectory(
   });
 
   const files = result.objects
-    .filter((item) => item.key !== prefix && !item.key.endsWith("/"))
+    .filter((item) => item.key !== prefix && !item.key.endsWith('/'))
     .map(toFileVO);
 
   return cleanUndefined({
@@ -234,19 +215,19 @@ const listDirectoryApi = {
   req: listDirectoryReq,
   res: listDirectoryRes,
   pathInfo: {
-    path: "/listDirectory",
-    method: "post",
-    summary: "List directories and files under a prefix",
+    path: '/listDirectory',
+    method: 'post',
+    summary: 'List directories and files under a prefix',
   },
   adapter: bodyUserContextAdapter,
   service: onListDirectory,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 async function onListAll(
   params: FromSchema<typeof listAllReq>,
   _userObj: unknown,
-  c: Context
+  c: Context,
 ): Promise<FromSchema<typeof listAllRes>> {
   const storage = await getActiveStorage(c.env);
   const allObjects: StorageObjectMetadata[] = [];
@@ -264,28 +245,26 @@ async function onListAll(
     hasMore = result.isTruncated;
   }
 
-  return cleanUndefined(allObjects.map(toFileVO)) as FromSchema<
-    typeof listAllRes
-  >;
+  return cleanUndefined(allObjects.map(toFileVO)) as FromSchema<typeof listAllRes>;
 }
 
 const listAllApi = {
   req: listAllReq,
   res: listAllRes,
   pathInfo: {
-    path: "/listAll",
-    method: "post",
-    summary: "List all files",
+    path: '/listAll',
+    method: 'post',
+    summary: 'List all files',
   },
   adapter: bodyUserContextAdapter,
   service: onListAll,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 async function onGet(
   params: FromSchema<typeof getReq>,
   _userObj: unknown,
-  c: Context
+  c: Context,
 ): Promise<FromSchema<typeof getRes>> {
   const storage = await getActiveStorage(c.env);
   const key = normalizeObjectKey(params.key);
@@ -309,19 +288,19 @@ const getApi = {
   req: getReq,
   res: getRes,
   pathInfo: {
-    path: "/get",
-    method: "post",
-    summary: "Get file details and download URL",
+    path: '/get',
+    method: 'post',
+    summary: 'Get file details and download URL',
   },
   adapter: bodyUserContextAdapter,
   service: onGet,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 async function onAdd(
   params: FromSchema<typeof addReq>,
   _userObj: unknown,
-  c: Context
+  c: Context,
 ): Promise<FromSchema<typeof addRes>> {
   const storage = await getActiveStorage(c.env);
   const key = normalizeObjectKey(params.key);
@@ -335,16 +314,16 @@ async function onAdd(
 const addApi = {
   req: addReq,
   res: addRes,
-  pathInfo: { path: "/add", method: "post", summary: "Create an upload URL" },
+  pathInfo: { path: '/add', method: 'post', summary: 'Create an upload URL' },
   adapter: bodyUserContextAdapter,
   service: onAdd,
-  permission: { action: "add" },
+  permission: { action: 'add' },
 } satisfies API;
 
 async function onUpdate(
   params: FromSchema<typeof updateReq>,
   userObj: unknown,
-  c: Context
+  c: Context,
 ): Promise<FromSchema<typeof updateRes>> {
   return onAdd(params, userObj, c);
 }
@@ -353,19 +332,19 @@ const updateApi = {
   req: updateReq,
   res: updateRes,
   pathInfo: {
-    path: "/update",
-    method: "post",
-    summary: "Create an overwrite upload URL",
+    path: '/update',
+    method: 'post',
+    summary: 'Create an overwrite upload URL',
   },
   adapter: bodyUserContextAdapter,
   service: onUpdate,
-  permission: { action: "edit" },
+  permission: { action: 'edit' },
 } satisfies API;
 
 async function onDelete(
   params: FromSchema<typeof deleteReq>,
   _userObj: unknown,
-  c: Context
+  c: Context,
 ): Promise<FromSchema<typeof deleteRes>> {
   const storage = await getActiveStorage(c.env);
   const key = normalizeObjectKey(params.key);
@@ -376,10 +355,10 @@ async function onDelete(
 const deleteApi = {
   req: deleteReq,
   res: deleteRes,
-  pathInfo: { path: "/delete", method: "post", summary: "Delete file" },
+  pathInfo: { path: '/delete', method: 'post', summary: 'Delete file' },
   adapter: bodyUserContextAdapter,
   service: onDelete,
-  permission: { action: "delete" },
+  permission: { action: 'delete' },
 } satisfies API;
 
 export const utils = {

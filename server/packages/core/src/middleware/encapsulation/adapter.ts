@@ -1,4 +1,4 @@
-import type { Context, UserObj } from "../../types/app";
+import type { Context, UserObj } from '../../types/app';
 
 /**
  * 快捷适配器：只需要 body
@@ -6,10 +6,10 @@ import type { Context, UserObj } from "../../types/app";
  * @returns 绑定了 Context 的 service 函数
  */
 export function bodyAdapter<TBody, TRes>(
-  handler: (body: TBody) => Promise<TRes>
+  handler: (body: TBody) => Promise<TRes>,
 ): (c: Context) => Promise<TRes> {
   return async (c: Context): Promise<TRes> => {
-    const bodyObj = c.get("bodyObj") as TBody;
+    const bodyObj = c.get('bodyObj') as TBody;
     return await handler(bodyObj);
   };
 }
@@ -20,11 +20,11 @@ export function bodyAdapter<TBody, TRes>(
  * @returns 绑定了 Context 的 service 函数
  */
 export function bodyUserAdapter<TBody, TRes>(
-  handler: (body: TBody, userObj: UserObj) => Promise<TRes>
+  handler: (body: TBody, userObj: UserObj) => Promise<TRes>,
 ): (c: Context) => Promise<TRes> {
   return async (c: Context): Promise<TRes> => {
-    const bodyObj = c.get("bodyObj") as TBody;
-    const userObj = c.get("userObj") as UserObj;
+    const bodyObj = c.get('bodyObj') as TBody;
+    const userObj = c.get('userObj') as UserObj;
     return await handler(bodyObj, userObj);
   };
 }
@@ -35,11 +35,11 @@ export function bodyUserAdapter<TBody, TRes>(
  * @returns 绑定了 Context 的 service 函数
  */
 export function bodyUserContextAdapter<TBody, TRes>(
-  handler: (body: TBody, userObj: UserObj, c: Context) => Promise<TRes>
+  handler: (body: TBody, userObj: UserObj, c: Context) => Promise<TRes>,
 ): (c: Context) => Promise<TRes> {
   return async (c: Context): Promise<TRes> => {
-    const bodyObj = c.get("bodyObj") as TBody;
-    const userObj = c.get("userObj") as UserObj;
+    const bodyObj = c.get('bodyObj') as TBody;
+    const userObj = c.get('userObj') as UserObj;
     return await handler(bodyObj, userObj, c);
   };
 }
@@ -50,16 +50,12 @@ export function bodyUserContextAdapter<TBody, TRes>(
  * @returns 绑定了 Context 的 service 函数
  */
 export function bodyClientInfoAdapter<TBody, TRes>(
-  handler: (
-    body: TBody,
-    clientInfo: { ip: string; userAgent: string }
-  ) => Promise<TRes>
+  handler: (body: TBody, clientInfo: { ip: string; userAgent: string }) => Promise<TRes>,
 ): (c: Context) => Promise<TRes> {
   return async (c: Context): Promise<TRes> => {
-    const bodyObj = c.get("bodyObj") as TBody;
-    const ip =
-      c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "unknown";
-    const userAgent = c.req.header("user-agent") || "unknown";
+    const bodyObj = c.get('bodyObj') as TBody;
+    const ip = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || 'unknown';
+    const userAgent = c.req.header('user-agent') || 'unknown';
     return await handler(bodyObj, { ip, userAgent });
   };
 }
@@ -69,10 +65,9 @@ export function bodyClientInfoAdapter<TBody, TRes>(
  * @param handler 业务逻辑函数，接收 query 参数
  * @returns 绑定了 Context 的 service 函数
  */
-export function queryAdapter<
-  TQuery extends Record<string, string | string[]>,
-  TRes,
->(handler: (query: TQuery) => Promise<TRes>): (c: Context) => Promise<TRes> {
+export function queryAdapter<TQuery extends Record<string, string | string[]>, TRes>(
+  handler: (query: TQuery) => Promise<TRes>,
+): (c: Context) => Promise<TRes> {
   return async (c: Context): Promise<TRes> => {
     const query = c.req.query() as TQuery;
     return await handler(query);
@@ -85,7 +80,7 @@ export function queryAdapter<
  * @returns 绑定了 Context 的 service 函数
  */
 export function rawAdapter<TRes>(
-  handler: (c: Context) => Promise<TRes>
+  handler: (c: Context) => Promise<TRes>,
 ): (c: Context) => Promise<TRes> {
   return async (c: Context): Promise<TRes> => {
     return await handler(c);

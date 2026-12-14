@@ -1,4 +1,4 @@
-import { DOMParser as XMLDOMParser } from "xmldom";
+import { DOMParser as XMLDOMParser } from 'xmldom';
 
 interface PolyfillableGlobal {
   DOMParser?: unknown;

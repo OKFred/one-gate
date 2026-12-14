@@ -1,8 +1,8 @@
-import { sql, type SQL } from "drizzle-orm";
+import { sql, type SQL } from 'drizzle-orm';
 import {
   postgresJsonTextArray,
   postgresJsonArrayIsPositiveIds,
-} from "@hodor/core/db/postgresql/sql";
+} from '@hodor/core/db/postgresql/sql';
 
 export function postgresActiveDepartmentReference(id: number | null): SQL {
   return sql`(${id}::bigint IS NULL OR EXISTS (SELECT 1 FROM system_department AS referenced_department
@@ -10,15 +10,12 @@ export function postgresActiveDepartmentReference(id: number | null): SQL {
 }
 
 export function postgresActiveDepartmentIds(ids: string | null): SQL {
-  return sql`NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(${ids ?? "[]"}::jsonb) AS requested_department(value)
+  return sql`NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(${ids ?? '[]'}::jsonb) AS requested_department(value)
     WHERE NOT EXISTS (SELECT 1 FROM system_department AS referenced_department
       WHERE referenced_department.id = requested_department.value::bigint AND NOT referenced_department.is_deleted))`;
 }
 
-export function postgresDepartmentHasNoReferences(
-  target: SQL,
-  includeDeleted: boolean
-): SQL {
+export function postgresDepartmentHasNoReferences(target: SQL, includeDeleted: boolean): SQL {
   const ids = sql`department_role.custom_dept_ids`;
   const array = postgresJsonTextArray(ids);
   const valid = sql`CASE WHEN pg_input_is_valid(${ids}, 'jsonb')

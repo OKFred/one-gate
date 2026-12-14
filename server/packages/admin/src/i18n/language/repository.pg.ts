@@ -1,18 +1,12 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { languageTable } from "./schema.pg";
-import { type LanguagePOLike } from "./model";
-import { eq, and, or, like, asc, desc, count, ne, SQL } from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { languageTable } from './schema.pg';
+import { type LanguagePOLike } from './model';
+import { eq, and, or, like, asc, desc, count, ne, SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
-function buildWhereCondition(condition?: {
-  keyword?: string;
-  isEnabled?: boolean;
-}) {
+function buildWhereCondition(condition?: { keyword?: string; isEnabled?: boolean }) {
   const { keyword, isEnabled } = condition || {};
   const conditions: SQL<unknown>[] = [];
 
@@ -20,8 +14,8 @@ function buildWhereCondition(condition?: {
     conditions.push(
       or(
         like(languageTable.langCode, `%${keyword}%`),
-        like(languageTable.nativeName, `%${keyword}%`)
-      ) as SQL<unknown>
+        like(languageTable.nativeName, `%${keyword}%`),
+      ) as SQL<unknown>,
     );
   }
   if (hasValue(isEnabled)) {
@@ -43,7 +37,7 @@ export async function findPageAll(params: {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
-      const { orderBy = "sortOrder", descend = false } = params;
+      const { orderBy = 'sortOrder', descend = false } = params;
       const orderField = languageTable[orderBy] || languageTable.sortOrder;
       const maxLimit = 100_000;
       const rows = await db
@@ -60,7 +54,7 @@ export async function findPageAll(params: {
         .limit(maxLimit);
       return rows;
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -75,17 +69,12 @@ export async function findPage(params: {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
-      const {
-        pageNo,
-        pageSize,
-        orderBy = "sortOrder",
-        descend = false,
-      } = params;
+      const { pageNo, pageSize, orderBy = 'sortOrder', descend = false } = params;
       const offset = (pageNo - 1) * pageSize;
       const orderField = languageTable[orderBy] || languageTable.sortOrder;
 
       const countResult = await db
-        .select({ total: count(languageTable.id).as("total") })
+        .select({ total: count(languageTable.id).as('total') })
         .from(languageTable)
         .where(buildWhereCondition(params));
       const total = countResult[0]?.total || 0;
@@ -104,7 +93,7 @@ export async function findPage(params: {
 
       return { total, list };
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -112,14 +101,10 @@ export async function findById(id: number) {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
-      const rows = await db
-        .select()
-        .from(languageTable)
-        .where(eq(languageTable.id, id))
-        .limit(1);
+      const rows = await db.select().from(languageTable).where(eq(languageTable.id, id)).limit(1);
       return rows[0] || null;
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -148,7 +133,7 @@ export async function findByLangCode(params: {
         .limit(1);
       return rows[0] || null;
     },
-    { write: false }
+    { write: false },
   );
 }
 
@@ -162,13 +147,13 @@ export async function onInsert(data: InferInsertModel<typeof languageTable>) {
         .returning({ id: languageTable.id });
       return result[0]?.id ?? null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof languageTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof languageTable>, 'id'>>,
 ) {
   return withPostgresTransaction(
     async () => {
@@ -180,7 +165,7 @@ export async function onUpdate(
         .returning({ id: languageTable.id });
       return result[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -194,6 +179,6 @@ export async function onDelete(id: number) {
         .returning({ id: languageTable.id });
       return result[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }

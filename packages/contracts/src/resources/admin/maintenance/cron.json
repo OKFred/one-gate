@@ -37,7 +37,14 @@
     {
       "name": "id",
       "preset": "id",
-      "in": { "list": true, "detail": true, "add": false, "update": true, "get": true, "listAll": false },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": true,
+        "get": true,
+        "listAll": false
+      },
       "ui": {
         "labelKey": "columns.id",
         "table": { "show": true, "renderer": "text" },
@@ -116,7 +123,14 @@
         "description": "状态 (false: 禁用, true: 启用)"
       },
       "requiredOn": ["add", "list", "detail"],
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": false, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": true,
+        "listAll": false,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "filter.enabledStatus",
         "table": {

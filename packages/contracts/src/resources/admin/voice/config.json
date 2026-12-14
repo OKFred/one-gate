@@ -96,7 +96,12 @@
       "preset": "isEnabled",
       "ui": {
         "labelKey": "common.isEnabled",
-        "table": { "show": true, "width": 90, "titleKey": "common.isEnabled", "renderer": "booleanSwitch" },
+        "table": {
+          "show": true,
+          "width": 90,
+          "titleKey": "common.isEnabled",
+          "renderer": "booleanSwitch"
+        },
         "card": false,
         "filter": false,
         "form": { "labelKey": "common.isEnabled", "defaultValue": true }

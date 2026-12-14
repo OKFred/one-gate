@@ -49,7 +49,14 @@
     {
       "name": "id",
       "preset": "id",
-      "in": { "list": true, "detail": true, "add": false, "update": false, "get": true, "listAll": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": false,
+        "get": true,
+        "listAll": true
+      },
       "ui": {
         "labelKey": "columns.id",
         "table": { "show": true, "renderer": "text" },
@@ -110,7 +117,14 @@
         "description": "发送状态"
       },
       "requiredOn": ["add", "list", "detail", "get"],
-      "in": { "list": true, "detail": true, "add": true, "update": false, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": false,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "columns.status",
         "table": {
@@ -143,7 +157,14 @@
         "description": "邮件模板ID"
       },
       "requiredOn": ["list", "detail", "get"],
-      "in": { "list": true, "detail": true, "add": true, "update": false, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": false,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": { "table": false, "card": false, "filter": false }
     },
     {
@@ -217,13 +238,29 @@
     {
       "name": "startTimeUtc",
       "schema": { "type": "number", "description": "开始时间（UTC毫秒）" },
-      "in": { "list": false, "detail": false, "add": false, "update": false, "get": false, "listAll": false, "listFilter": true },
+      "in": {
+        "list": false,
+        "detail": false,
+        "add": false,
+        "update": false,
+        "get": false,
+        "listAll": false,
+        "listFilter": true
+      },
       "ui": { "table": false, "card": false, "filter": false, "form": false }
     },
     {
       "name": "endTimeUtc",
       "schema": { "type": "number", "description": "结束时间（UTC毫秒）" },
-      "in": { "list": false, "detail": false, "add": false, "update": false, "get": false, "listAll": false, "listFilter": true },
+      "in": {
+        "list": false,
+        "detail": false,
+        "add": false,
+        "update": false,
+        "get": false,
+        "listAll": false,
+        "listFilter": true
+      },
       "ui": { "table": false, "card": false, "filter": false, "form": false }
     }
   ],
@@ -265,7 +302,12 @@
         "titleKey": "log.table.timeInfo",
         "icon": "Schedule",
         "items": [
-          { "field": "createTimeUtc", "labelKey": "columns.createTime", "renderer": "datetime", "fallback": "-" }
+          {
+            "field": "createTimeUtc",
+            "labelKey": "columns.createTime",
+            "renderer": "datetime",
+            "fallback": "-"
+          }
         ]
       },
       {

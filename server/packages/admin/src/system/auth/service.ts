@@ -1,10 +1,10 @@
-import userService, { utils as userUtils } from "../user/service";
-import permissionService from "../permission/service";
-import { registry } from "../../common/registry.js";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import { tokenUtils } from "@hodor/core/utils/token";
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import type { UserObj } from "@hodor/core/types/app";
+import userService, { utils as userUtils } from '../user/service';
+import permissionService from '../permission/service';
+import { registry } from '../../common/registry.js';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import { tokenUtils } from '@hodor/core/utils/token';
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import type { UserObj } from '@hodor/core/types/app';
 import {
   IndexVO,
   UserAddVO,
@@ -12,42 +12,42 @@ import {
   UserLoginResultKeys,
   UserTokenVO,
   UserVO,
-} from "../user/model";
+} from '../user/model';
 import {
   bodyAdapter,
   bodyUserAdapter,
   bodyClientInfoAdapter,
-} from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { preventLoginFailure, preventWrongPassword } from "./prevention";
-import { ssoHttpService } from "./sso/index.js";
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
+} from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { preventLoginFailure, preventWrongPassword } from './prevention';
+import { ssoHttpService } from './sso/index.js';
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
 
 // 普通登录
 const loginReq = {
-  type: "object",
+  type: 'object',
   properties: {
     username: {
-      type: "string",
-      description: "用户名",
-      examples: ["admin"],
+      type: 'string',
+      description: '用户名',
+      examples: ['admin'],
       maxLength: 100,
     },
     password: {
-      type: "string",
-      description: "密码",
-      examples: ["pass"],
+      type: 'string',
+      description: '密码',
+      examples: ['pass'],
       maxLength: 100,
     },
   },
-  required: ["username", "password"] as const,
+  required: ['username', 'password'] as const,
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const loginRes = {
-  type: "object",
+  type: 'object',
   properties: {
     userObj: {
-      type: "object",
+      type: 'object',
       properties: {
         id: UserVO.id,
         username: UserVO.username,
@@ -58,15 +58,15 @@ const loginRes = {
       additionalProperties: false,
     },
   },
-  required: ["userObj"] as const,
+  required: ['userObj'] as const,
   additionalProperties: false,
 } as const satisfies JSONSchema;
 async function onLogin(
   params: FromSchema<typeof loginReq>,
-  clientInfo: { ip: string; userAgent: string }
+  clientInfo: { ip: string; userAgent: string },
 ): Promise<FromSchema<typeof loginRes> | null> {
   const { username, password: base64Password } = params;
-  const plainPassword = Buffer.from(base64Password, "base64").toString("utf-8");
+  const plainPassword = Buffer.from(base64Password, 'base64').toString('utf-8');
   const password = plainPassword;
   const verifyResult = await userUtils.verifyUsernameAndPassword({
     username,
@@ -89,7 +89,7 @@ async function onLogin(
   if (!isPostgresBackend()) {
     try {
       const recentLogsRes = await registry.base.log.sys.list({
-        namespace: "login",
+        namespace: 'login',
         creatorId: id,
         pageSize: 30,
         pageNo: 1,
@@ -102,24 +102,21 @@ async function onLogin(
 
       // 联查用户个人邮件接收偏好
       const userPrefList = await registry.mail.recipient.list({
-        scope: "user",
+        scope: 'user',
         userId: id,
         pageNo: 1,
         pageSize: 1,
       });
       const userPref = userPrefList?.list?.[0];
-      const isRemoteLoginWarnEnabled = userPref
-        ? userPref.remoteLoginWarn
-        : true;
-      const targetEmail =
-        userPref?.email || (userObj as unknown as { email?: string }).email;
+      const isRemoteLoginWarnEnabled = userPref ? userPref.remoteLoginWarn : true;
+      const targetEmail = userPref?.email || (userObj as unknown as { email?: string }).email;
 
       if (isNewIp && isRemoteLoginWarnEnabled && targetEmail) {
         // 触发异地登录安全警告邮件（异步发送，无阻塞）
         registry.mail
           .send({
-            templateName: "SYS_REMOTE_LOGIN_WARN",
-            scope: "sys",
+            templateName: 'SYS_REMOTE_LOGIN_WARN',
+            scope: 'sys',
             receiverArr: [{ name: username, address: targetEmail as string }],
             templateParams: {
               username,
@@ -129,21 +126,16 @@ async function onLogin(
             },
           })
           .catch((err: unknown) => {
-            console.error("[Remote Login Mail Alert Error]", err);
+            console.error('[Remote Login Mail Alert Error]', err);
           });
       }
     } catch (err) {
-      console.error("[Remote IP Detection Failed]", err);
+      console.error('[Remote IP Detection Failed]', err);
     }
   }
 
   // 记录登录审计
-  await registry.maintenance.recordLogin(
-    id,
-    clientInfo.ip,
-    clientInfo.userAgent,
-    username
-  );
+  await registry.maintenance.recordLogin(id, clientInfo.ip, clientInfo.userAgent, username);
 
   return {
     userObj: {
@@ -159,9 +151,9 @@ const loginApi = {
   req: loginReq,
   res: loginRes,
   pathInfo: {
-    path: "/login",
-    method: "post",
-    summary: "用户登录",
+    path: '/login',
+    method: 'post',
+    summary: '用户登录',
   } as const,
   adapter: bodyClientInfoAdapter,
   service: onLogin,
@@ -169,24 +161,24 @@ const loginApi = {
 
 // 刷新token
 const refreshTokenReq = {
-  type: "object",
+  type: 'object',
   properties: {},
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const refreshTokenRes = {
-  type: "object",
+  type: 'object',
   properties: {
     token: {
       ...UserTokenVO.token,
-      description: "新的token",
+      description: '新的token',
     },
   },
-  required: ["token"] as const,
+  required: ['token'] as const,
   additionalProperties: false,
 } as const satisfies JSONSchema;
 async function onRefreshToken(
   params: FromSchema<typeof refreshTokenReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof refreshTokenRes> | null> {
   const { token } = userObj;
   const newToken = tokenUtils.refreshToken(token);
@@ -196,9 +188,9 @@ const refreshTokenApi = {
   req: refreshTokenReq,
   res: refreshTokenRes,
   pathInfo: {
-    path: "/refresh",
-    method: "post",
-    summary: "刷新token",
+    path: '/refresh',
+    method: 'post',
+    summary: '刷新token',
   } as const,
   adapter: bodyAdapter,
   service: onRefreshToken,
@@ -207,16 +199,16 @@ const refreshTokenApi = {
 
 // 检查token有效性
 const checkTokenReq = {
-  type: "object",
+  type: 'object',
   properties: {},
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const checkTokenRes = {
-  type: "boolean",
+  type: 'boolean',
 } as const satisfies JSONSchema;
 async function onCheckToken(
   params: FromSchema<typeof checkTokenReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof checkTokenRes> | null> {
   return !!userObj;
 }
@@ -224,9 +216,9 @@ const checkTokenApi = {
   req: checkTokenReq,
   res: checkTokenRes,
   pathInfo: {
-    path: "/check",
-    method: "post",
-    summary: "检查token有效性",
+    path: '/check',
+    method: 'post',
+    summary: '检查token有效性',
   } as const,
   adapter: bodyUserAdapter,
   service: onCheckToken,
@@ -235,31 +227,30 @@ const checkTokenApi = {
 
 // 获取当前用户信息
 const profileReq = {
-  type: "object",
+  type: 'object',
   properties: {},
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const profileRes = {
-  type: "object",
+  type: 'object',
   properties: {
     userObj: {
-      type: "object",
+      type: 'object',
       properties: UserVO,
       required: [...UserDetailKeys] as const,
       additionalProperties: false,
     },
   },
-  required: ["userObj"] as const,
+  required: ['userObj'] as const,
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 async function onProfile(
   _params: FromSchema<typeof profileReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof profileRes>> {
   const { userId } = userObj;
-  const userDataObj =
-    userObj.profile ?? (await userService.get.service({ id: userId }));
+  const userDataObj = userObj.profile ?? (await userService.get.service({ id: userId }));
   preventEmpty(userDataObj);
 
   return {
@@ -270,9 +261,9 @@ const profileApi = {
   req: profileReq,
   res: profileRes,
   pathInfo: {
-    path: "/profile",
-    method: "post",
-    summary: "获取当前用户信息",
+    path: '/profile',
+    method: 'post',
+    summary: '获取当前用户信息',
   } as const,
   adapter: bodyUserAdapter,
   service: onProfile,
@@ -280,7 +271,7 @@ const profileApi = {
 } satisfies API;
 
 const updateProfileReq = {
-  type: "object",
+  type: 'object',
   properties: {
     /* 当前仅支持更新用户国家/地区，以及备注 */
     regionObj: UserVO.regionObj,
@@ -290,11 +281,11 @@ const updateProfileReq = {
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const updateProfileRes = {
-  ...IndexVO["id"],
+  ...IndexVO['id'],
 } as const satisfies JSONSchema;
 async function onUpdateProfile(
   params: FromSchema<typeof updateProfileReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof updateProfileRes> | null> {
   const { userId: id } = userObj;
   const { regionObj, remark } = params;
@@ -302,7 +293,7 @@ async function onUpdateProfile(
   if (regionId) await registry.i18n.verifyRegion(regionId);
   const res = await userUtils.updateUserInfo(
     { id, regionObj, remark: remark ?? undefined },
-    userObj
+    userObj,
   );
   return res;
 }
@@ -310,9 +301,9 @@ const updateProfileApi = {
   req: updateProfileReq,
   res: updateProfileRes,
   pathInfo: {
-    path: "/updateProfile",
-    method: "post",
-    summary: "更新当前用户信息",
+    path: '/updateProfile',
+    method: 'post',
+    summary: '更新当前用户信息',
   } as const,
   adapter: bodyUserAdapter,
   service: onUpdateProfile,
@@ -324,19 +315,19 @@ const updateProfileApi = {
 2️⃣ 审计 & 合规视角：语言 ≠ 用户资料
 3️⃣ 频率 & 调用来源完全不一样 */
 const updateLangCodeReq = {
-  type: "object",
+  type: 'object',
   properties: {
     langCode: UserVO.langCode,
   },
-  required: ["langCode"] as const,
+  required: ['langCode'] as const,
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const updateLangCodeRes = {
-  ...IndexVO["id"],
+  ...IndexVO['id'],
 } as const satisfies JSONSchema;
 async function onUpdateLangCode(
   params: FromSchema<typeof updateLangCodeReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof updateLangCodeRes> | null> {
   const { userId: id } = userObj;
   const { langCode } = params;
@@ -347,9 +338,9 @@ const updateLangCodeApi = {
   req: updateLangCodeReq,
   res: updateLangCodeRes,
   pathInfo: {
-    path: "/updateLangCode",
-    method: "post",
-    summary: "更新用户语言",
+    path: '/updateLangCode',
+    method: 'post',
+    summary: '更新用户语言',
   } as const,
   adapter: bodyUserAdapter,
   service: onUpdateLangCode,
@@ -358,27 +349,24 @@ const updateLangCodeApi = {
 
 // 更新用户密码
 const updatePasswordReq = {
-  type: "object",
+  type: 'object',
   properties: {
-    oldPassword: { ...UserAddVO.password, description: "旧密码" },
-    newPassword: { ...UserAddVO.password, description: "新密码" },
+    oldPassword: { ...UserAddVO.password, description: '旧密码' },
+    newPassword: { ...UserAddVO.password, description: '新密码' },
   },
-  required: ["oldPassword", "newPassword"] as const,
+  required: ['oldPassword', 'newPassword'] as const,
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const updatePasswordRes = {
-  ...IndexVO["id"],
+  ...IndexVO['id'],
 } as const satisfies JSONSchema;
 async function onUpdatePassword(
   params: FromSchema<typeof updatePasswordReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof updatePasswordRes> | null> {
   const { userId: id, username } = userObj;
-  const { oldPassword: oldBase64Password, newPassword: newBase64Password } =
-    params;
-  const oldPlainPassword = Buffer.from(oldBase64Password, "base64").toString(
-    "utf-8"
-  );
+  const { oldPassword: oldBase64Password, newPassword: newBase64Password } = params;
+  const oldPlainPassword = Buffer.from(oldBase64Password, 'base64').toString('utf-8');
   const verifyResult = await userUtils.verifyUsernameAndPassword({
     username,
     password: oldPlainPassword,
@@ -387,19 +375,16 @@ async function onUpdatePassword(
   // 前置校验
   preventWrongPassword(verifyResult.valid);
   const newHashedPassword = await userUtils.convertPassword(newBase64Password);
-  const res = await userUtils.updatePassword(
-    { id, newHashedPassword },
-    userObj
-  );
+  const res = await userUtils.updatePassword({ id, newHashedPassword }, userObj);
   return res;
 }
 const updatePasswordApi = {
   req: updatePasswordReq,
   res: updatePasswordRes,
   pathInfo: {
-    path: "/updatePassword",
-    method: "post",
-    summary: "更新用户密码",
+    path: '/updatePassword',
+    method: 'post',
+    summary: '更新用户密码',
   } as const,
   adapter: bodyUserAdapter,
   service: onUpdatePassword,
@@ -408,26 +393,26 @@ const updatePasswordApi = {
 
 // 获取按钮权限
 const getButtonPermissionReq = {
-  type: "object",
+  type: 'object',
   properties: {},
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const getButtonPermissionRes = {
-  type: "object",
+  type: 'object',
   properties: {
     permissions: {
-      type: "array",
+      type: 'array',
       items: {
         ...permissionService.get.res,
       },
     },
   },
-  required: ["permissions"] as const,
+  required: ['permissions'] as const,
   additionalProperties: false,
 } as const satisfies JSONSchema;
 async function onGetButtonPermission(
   params: FromSchema<typeof getButtonPermissionReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof getButtonPermissionRes> | null> {
   // 必须手动触发加载，因为该接口本身不走 RBAC 校验
   await userObj.ensureLoaded();
@@ -443,9 +428,9 @@ const getButtonPermissionApi = {
   req: getButtonPermissionReq,
   res: getButtonPermissionRes,
   pathInfo: {
-    path: "/getButtonPermission",
-    method: "post",
-    summary: "获取按钮权限",
+    path: '/getButtonPermission',
+    method: 'post',
+    summary: '获取按钮权限',
   } as const,
   permission: false,
   adapter: bodyUserAdapter,

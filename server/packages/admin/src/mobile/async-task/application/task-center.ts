@@ -5,28 +5,25 @@ import {
   type DeviceTaskDispatchMessage,
   type DeviceTaskResultPayload,
   type MobileTaskPriority,
-} from "../domain/task.js";
+} from '../domain/task.js';
 import {
   DeviceTaskRuleViolation,
   normalizeResultGraceMs,
   prepareTrustedTask,
   validateDeviceClientId,
   type TrustedScriptId,
-} from "../domain/trusted-script.js";
+} from '../domain/trusted-script.js';
 import {
   IPHONE_PREFLIGHT_SCRIPT,
   IPHONE_PREVIEW_SCRIPT,
   IPhoneTaskDispatchError,
   isIPhoneTask,
   requireIPhoneTaskCallback,
-} from "../domain/iphone-task.js";
-import { sanitizeIPhonePreflightResult } from "../domain/iphone-preflight.js";
-import {
-  parseIPhonePreviewParams,
-  sanitizeIPhonePreviewResult,
-} from "../domain/iphone-preview.js";
-import { TASK_RUNTIME_TTL_MS } from "../runtime/domain.js";
-import { DeviceTaskApplicationError } from "./error.js";
+} from '../domain/iphone-task.js';
+import { sanitizeIPhonePreflightResult } from '../domain/iphone-preflight.js';
+import { parseIPhonePreviewParams, sanitizeIPhonePreviewResult } from '../domain/iphone-preview.js';
+import { TASK_RUNTIME_TTL_MS } from '../runtime/domain.js';
+import { DeviceTaskApplicationError } from './error.js';
 import type {
   Clock,
   DeviceReader,
@@ -39,8 +36,8 @@ import type {
   DeviceTaskSettings,
   DeviceTaskRecord,
   IdGenerator,
-} from "./ports.js";
-import { DeviceTaskResultHandlerRegistry } from "./result-handler-registry.js";
+} from './ports.js';
+import { DeviceTaskResultHandlerRegistry } from './result-handler-registry.js';
 
 /** 创建可信手机脚本任务所需参数。 */
 export interface DispatchTrustedTaskParams {
@@ -57,7 +54,7 @@ export interface DispatchTrustedTaskParams {
 /** 可信任务下发结果。 */
 export interface DispatchTrustedTaskResult {
   taskId: string;
-  status: "PENDING";
+  status: 'PENDING';
   traceId: string;
   expiresAtUtc: number;
 }
@@ -65,7 +62,7 @@ export interface DispatchTrustedTaskResult {
 /** 旧手机客户端回调参数。 */
 export interface LegacyDeviceTaskResult {
   taskId: string;
-  status: "SUCCESS" | "FAILURE" | "PROGRESS";
+  status: 'SUCCESS' | 'FAILURE' | 'PROGRESS';
   message?: string;
 }
 
@@ -92,10 +89,7 @@ export class DeviceTaskCenter {
   constructor(private readonly dependencies: DeviceTaskCenterDependencies) {}
 
   /** 注册或替换一个可信脚本结果后处理器。 */
-  registerResultHandler(
-    scriptId: TrustedScriptId,
-    handler: DeviceTaskResultHandler
-  ): void {
+  registerResultHandler(scriptId: TrustedScriptId, handler: DeviceTaskResultHandler): void {
     this.dependencies.resultHandlers.register(scriptId, handler);
   }
 
@@ -112,33 +106,23 @@ export class DeviceTaskCenter {
   /** 创建数据库任务并发布到单台设备的隔离 Topic。 */
   async dispatchTrustedTask(
     input: DispatchTrustedTaskParams,
-    actor: DeviceTaskActor
+    actor: DeviceTaskActor,
   ): Promise<DispatchTrustedTaskResult> {
     try {
       validateDeviceClientId(input.clientId);
       const { scriptId } = input;
       const iPhoneTask = isIPhoneTask(scriptId);
       const preview =
-        scriptId === IPHONE_PREVIEW_SCRIPT
-          ? parseIPhonePreviewParams(input.params)
-          : null;
+        scriptId === IPHONE_PREVIEW_SCRIPT ? parseIPhonePreviewParams(input.params) : null;
       if (scriptId === IPHONE_PREVIEW_SCRIPT && !preview) {
-        throw new IPhoneTaskDispatchError(scriptId, "INVALID_REQUEST");
+        throw new IPhoneTaskDispatchError(scriptId, 'INVALID_REQUEST');
       }
-      if (
-        preview &&
-        (await this.dependencies.repository.getByTaskId(preview.previewId))
-      ) {
-        throw new IPhoneTaskDispatchError(
-          IPHONE_PREVIEW_SCRIPT,
-          "ALREADY_REQUESTED"
-        );
+      if (preview && (await this.dependencies.repository.getByTaskId(preview.previewId))) {
+        throw new IPhoneTaskDispatchError(IPHONE_PREVIEW_SCRIPT, 'ALREADY_REQUESTED');
       }
-      const device = await this.dependencies.devices.getByClientId(
-        input.clientId
-      );
+      const device = await this.dependencies.devices.getByClientId(input.clientId);
       if (iPhoneTask && (!device?.isEnabled || !device.isOnline)) {
-        throw new IPhoneTaskDispatchError(scriptId, "DEVICE_UNAVAILABLE");
+        throw new IPhoneTaskDispatchError(scriptId, 'DEVICE_UNAVAILABLE');
       }
       if (!device) {
         throw new DeviceTaskApplicationError(`设备不存在: ${input.clientId}`);
@@ -161,16 +145,13 @@ export class DeviceTaskCenter {
         iPhoneTask &&
         !device.trustedScripts.some(
           ({ scriptId: advertisedId, version }) =>
-            advertisedId === scriptId && version === prepared.definition.version
+            advertisedId === scriptId && version === prepared.definition.version,
         )
       ) {
-        throw new IPhoneTaskDispatchError(scriptId, "CAPABILITY_MISSING");
+        throw new IPhoneTaskDispatchError(scriptId, 'CAPABILITY_MISSING');
       }
       const callbackUrl = iPhoneTask
-        ? requireIPhoneTaskCallback(
-            scriptId,
-            this.dependencies.settings.getCallbackUrl()
-          )
+        ? requireIPhoneTaskCallback(scriptId, this.dependencies.settings.getCallbackUrl())
         : prepared.callbackUrl;
       const receivedTimeUtc = iPhoneTask
         ? await this.dependencies.getRuntimeReceivedTimeUtc(input.clientId)
@@ -182,7 +163,7 @@ export class DeviceTaskCenter {
           receivedTimeUtc > createdAt ||
           createdAt - receivedTimeUtc > TASK_RUNTIME_TTL_MS)
       ) {
-        throw new IPhoneTaskDispatchError(scriptId, "RUNTIME_STALE");
+        throw new IPhoneTaskDispatchError(scriptId, 'RUNTIME_STALE');
       }
       const taskId = preview?.previewId ?? this.dependencies.ids.next();
       const traceId = this.dependencies.ids.next();
@@ -191,7 +172,7 @@ export class DeviceTaskCenter {
       const addedId = await this.dependencies.repository.add({
         taskId,
         clientId: input.clientId,
-        cat: "autojs6-v2",
+        cat: 'autojs6-v2',
         script: scriptId,
         protocolVersion: AUTOJS6_PROTOCOL_VERSION,
         scriptId,
@@ -202,7 +183,7 @@ export class DeviceTaskCenter {
         priority: prepared.priority,
         preemptRunning: prepared.preemptRunning,
         preemptedByTaskId: null,
-        status: "PENDING",
+        status: 'PENDING',
         resultMessage: null,
         resultCode: null,
         resultDataJson: null,
@@ -213,10 +194,7 @@ export class DeviceTaskCenter {
         creatorId: actor.id,
       });
       if (preview && addedId === undefined) {
-        throw new IPhoneTaskDispatchError(
-          IPHONE_PREVIEW_SCRIPT,
-          "ALREADY_REQUESTED"
-        );
+        throw new IPhoneTaskDispatchError(IPHONE_PREVIEW_SCRIPT, 'ALREADY_REQUESTED');
       }
 
       const message: DeviceTaskDispatchMessage = {
@@ -240,30 +218,22 @@ export class DeviceTaskCenter {
       } catch (error) {
         if (iPhoneTask) {
           // The device may already have received a command whose publish acknowledgement was lost.
-          throw new IPhoneTaskDispatchError(
-            scriptId,
-            "DISPATCH_OUTCOME_UNKNOWN"
-          );
+          throw new IPhoneTaskDispatchError(scriptId, 'DISPATCH_OUTCOME_UNKNOWN');
         }
-        await this.dependencies.repository.completeByTaskId(
-          taskId,
-          input.clientId,
-          {
-            status: "FAILURE",
-            resultCode: "MQTT_PUBLISH_FAILED",
-            resultMessage:
-              error instanceof Error ? error.message : String(error),
-            resultDataJson: null,
-            startedAtUtc: null,
-            preemptedByTaskId: null,
-            finishedAtUtc: this.dependencies.clock.now(),
-            updaterId: actor.id,
-          }
-        );
+        await this.dependencies.repository.completeByTaskId(taskId, input.clientId, {
+          status: 'FAILURE',
+          resultCode: 'MQTT_PUBLISH_FAILED',
+          resultMessage: error instanceof Error ? error.message : String(error),
+          resultDataJson: null,
+          startedAtUtc: null,
+          preemptedByTaskId: null,
+          finishedAtUtc: this.dependencies.clock.now(),
+          updaterId: actor.id,
+        });
         throw error;
       }
 
-      return { taskId, status: "PENDING", traceId, expiresAtUtc };
+      return { taskId, status: 'PENDING', traceId, expiresAtUtc };
     } catch (error) {
       if (error instanceof DeviceTaskRuleViolation) {
         throw new DeviceTaskApplicationError(error.message);
@@ -273,9 +243,7 @@ export class DeviceTaskCenter {
   }
 
   /** 幂等保存一条设备任务终态结果。 */
-  async handleDeviceTaskResult(
-    result: DeviceTaskResultPayload
-  ): Promise<boolean> {
+  async handleDeviceTaskResult(result: DeviceTaskResultPayload): Promise<boolean> {
     const task = await this.dependencies.repository.getByTaskId(result.taskId);
     if (!task) return false;
     return this.persistResult(task, result);
@@ -283,7 +251,7 @@ export class DeviceTaskCenter {
 
   private async persistResult(
     task: DeviceTaskRecord,
-    result: DeviceTaskResultPayload
+    result: DeviceTaskResultPayload,
   ): Promise<boolean> {
     let projected = result;
     if (task.scriptId === IPHONE_PREFLIGHT_SCRIPT) {
@@ -293,20 +261,18 @@ export class DeviceTaskCenter {
     }
     const completion = DeviceTask.rehydrate(task).complete(
       projected,
-      this.dependencies.clock.now()
+      this.dependencies.clock.now(),
     );
     if (!completion) return false;
     return this.dependencies.repository.completeByTaskId(
       result.taskId,
       result.deviceId,
-      completion
+      completion,
     );
   }
 
   /** 执行领域后处理并幂等保存设备结果。 */
-  async processIncomingDeviceTaskResult(
-    result: DeviceTaskResultPayload
-  ): Promise<boolean> {
+  async processIncomingDeviceTaskResult(result: DeviceTaskResultPayload): Promise<boolean> {
     const task = await this.dependencies.repository.getByTaskId(result.taskId);
     if (!task || !DeviceTask.rehydrate(task).canAcceptResult(result)) {
       return false;
@@ -317,9 +283,9 @@ export class DeviceTaskCenter {
     if (!isResultPayloadWithinLimit(result)) {
       resultToPersist = {
         ...result,
-        status: "FAILURE",
-        code: "RESULT_TOO_LARGE",
-        message: "设备任务结果超过 1048576 字节",
+        status: 'FAILURE',
+        code: 'RESULT_TOO_LARGE',
+        message: '设备任务结果超过 1048576 字节',
         data: null,
       };
     } else {
@@ -328,8 +294,8 @@ export class DeviceTaskCenter {
       } catch (error) {
         resultToPersist = {
           ...result,
-          status: "FAILURE",
-          code: "SERVER_RESULT_PROCESSING_FAILED",
+          status: 'FAILURE',
+          code: 'SERVER_RESULT_PROCESSING_FAILED',
           message: error instanceof Error ? error.message : String(error),
         };
       }
@@ -340,15 +306,15 @@ export class DeviceTaskCenter {
 
   /** 兼容旧手机客户端的设备任务结果写入。 */
   async completeLegacyDeviceTask(
-    result: LegacyDeviceTaskResult
+    result: LegacyDeviceTaskResult,
   ): Promise<LegacyDeviceTaskCompletion> {
     const task = await this.dependencies.repository.getByTaskId(result.taskId);
-    if (!task) throw new DeviceTaskApplicationError("Task not found");
+    if (!task) throw new DeviceTaskApplicationError('Task not found');
     if (isIPhoneTask(task.scriptId)) return { completed: false, task };
-    if (task.status !== "PENDING" && result.status !== "PROGRESS") {
+    if (task.status !== 'PENDING' && result.status !== 'PROGRESS') {
       return { completed: false, task };
     }
-    if (result.status === "PROGRESS") {
+    if (result.status === 'PROGRESS') {
       return { completed: false, task };
     }
     await this.dependencies.repository.updateLegacyResult(result.taskId, {
@@ -361,13 +327,8 @@ export class DeviceTaskCenter {
 
   /** 将已超过服务端等待时间的任务统一置为超时。 */
   timeoutExpiredDeviceTasks(): Promise<number> {
-    const resultGraceMs = normalizeResultGraceMs(
-      this.dependencies.settings.getResultGraceMs()
-    );
+    const resultGraceMs = normalizeResultGraceMs(this.dependencies.settings.getResultGraceMs());
     const now = this.dependencies.clock.now();
-    return this.dependencies.repository.timeoutPendingTasks(
-      now - resultGraceMs,
-      now
-    );
+    return this.dependencies.repository.timeoutPendingTasks(now - resultGraceMs, now);
   }
 }

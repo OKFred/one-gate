@@ -4,33 +4,31 @@ import {
   ComplianceArchiveListKeys,
   ComplianceArchiveSortableKeys,
   type ComplianceArchivePOLike,
-} from "./model";
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import type { RequiredKeys } from "@hodor/core/types/app";
+} from './model';
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import type { RequiredKeys } from '@hodor/core/types/app';
 import {
   listReqBase,
   listResponseWrapper,
   orderByWrapper,
-} from "@hodor/core/middleware/encapsulation/common.schema";
-import { bodyAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import * as complianceRepository from "./repository";
+} from '@hodor/core/middleware/encapsulation/common.schema';
+import { bodyAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import * as complianceRepository from './repository';
 
 const listReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...listReqBase,
     keyword: {
-      type: "string",
-      description: "关键字搜索（主键）",
+      type: 'string',
+      description: '关键字搜索（主键）',
     },
-    sourceTable: ComplianceArchiveVO["sourceTable"],
-    deleteReason: ComplianceArchiveVO["deleteReason"],
-    deleteType: ComplianceArchiveVO["deleteType"],
-    restorable: ComplianceArchiveVO["restorable"],
-    orderBy: orderByWrapper<(keyof ComplianceArchivePOLike)[]>(
-      ComplianceArchiveSortableKeys
-    ),
+    sourceTable: ComplianceArchiveVO['sourceTable'],
+    deleteReason: ComplianceArchiveVO['deleteReason'],
+    deleteType: ComplianceArchiveVO['deleteType'],
+    restorable: ComplianceArchiveVO['restorable'],
+    orderBy: orderByWrapper<(keyof ComplianceArchivePOLike)[]>(ComplianceArchiveSortableKeys),
   },
   required: [],
   additionalProperties: false,
@@ -41,13 +39,11 @@ const listRes = {
     {
       ...ComplianceArchiveListVO,
     },
-    [...ComplianceArchiveListKeys]
+    [...ComplianceArchiveListKeys],
   ),
 } as const satisfies JSONSchema;
 
-async function onList(
-  params: FromSchema<typeof listReq>
-): Promise<FromSchema<typeof listRes>> {
+async function onList(params: FromSchema<typeof listReq>): Promise<FromSchema<typeof listRes>> {
   const { pageNo = 1, pageSize = 10 } = params;
   const maxPageSize = 1000;
   const finalPageSize = pageSize > maxPageSize ? maxPageSize : pageSize;
@@ -74,13 +70,13 @@ const _listApi = {
   req: listReq,
   res: listRes,
   pathInfo: {
-    path: "/list",
-    method: "post",
-    summary: "获取合规归档记录列表",
+    path: '/list',
+    method: 'post',
+    summary: '获取合规归档记录列表',
   } as const,
   adapter: bodyAdapter,
   service: onList,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 /**
@@ -91,25 +87,25 @@ const _listApi = {
  */
 export async function exportDeletionRecord(
   data: {
-    sourceSystem?: string | "self";
-    sourceDatabase?: string | "self";
+    sourceSystem?: string | 'self';
+    sourceDatabase?: string | 'self';
     sourceTable: string;
-    sourcePrimaryKey: string | "id";
-    deleteReason?: string | "personal_data" | "system";
-    deleteType?: string | "anonymize" | "purge";
+    sourcePrimaryKey: string | 'id';
+    deleteReason?: string | 'personal_data' | 'system';
+    deleteType?: string | 'anonymize' | 'purge';
     recordSnapshot?: string;
     remark?: string;
     restorable?: boolean;
     restoreUntilTimeUtc?: number;
-    complianceNote?: string | "(EU) 2016/679" | "(CN) PIPL 2021";
+    complianceNote?: string | '(EU) 2016/679' | '(CN) PIPL 2021';
   },
-  creatorId: number
+  creatorId: number,
 ): Promise<number | null> {
   const insertData = {
-    sourceSystem: data.sourceSystem || "self",
-    sourceDatabase: data.sourceDatabase || "self",
+    sourceSystem: data.sourceSystem || 'self',
+    sourceDatabase: data.sourceDatabase || 'self',
     sourceTable: data.sourceTable,
-    sourcePrimaryKey: data.sourcePrimaryKey || "id",
+    sourcePrimaryKey: data.sourcePrimaryKey || 'id',
     deleteReason: data.deleteReason || null,
     deleteType: data.deleteType || null,
     recordSnapshot: data.recordSnapshot || null,

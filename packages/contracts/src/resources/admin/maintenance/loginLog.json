@@ -38,7 +38,14 @@
     {
       "name": "id",
       "preset": "id",
-      "in": { "list": true, "detail": true, "add": false, "update": false, "get": false, "listAll": false },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": false,
+        "get": false,
+        "listAll": false
+      },
       "ui": {
         "labelKey": "columns.id",
         "table": { "show": true, "renderer": "text" },
@@ -113,7 +120,11 @@
       "ui": {
         "labelKey": "maintenance.loginLog.column.userAgent",
         "table": { "show": true, "ellipsis": true, "maxWidth": 300, "fallback": "-" },
-        "card": { "role": "content", "labelKey": "maintenance.loginLog.column.userAgent", "fallback": "-" }
+        "card": {
+          "role": "content",
+          "labelKey": "maintenance.loginLog.column.userAgent",
+          "fallback": "-"
+        }
       }
     },
     {

@@ -1,18 +1,11 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { voiceSessionLogTable } from "./schema.pg.js";
-import { desc, eq, count, and, type SQL } from "drizzle-orm";
-import type { InferInsertModel, InferSelectModel } from "drizzle-orm";
+import { voiceSessionLogTable } from './schema.pg.js';
+import { desc, eq, count, and, type SQL } from 'drizzle-orm';
+import type { InferInsertModel, InferSelectModel } from 'drizzle-orm';
 
-export type VoiceSessionLogInsert = InferInsertModel<
-  typeof voiceSessionLogTable
->;
-export type VoiceSessionLogSelect = InferSelectModel<
-  typeof voiceSessionLogTable
->;
+export type VoiceSessionLogInsert = InferInsertModel<typeof voiceSessionLogTable>;
+export type VoiceSessionLogSelect = InferSelectModel<typeof voiceSessionLogTable>;
 
 /**
  * 插入新通话会话日志记录
@@ -20,9 +13,7 @@ export type VoiceSessionLogSelect = InferSelectModel<
  * @param data 会话日志字段（不含 id、createTimeUtc）
  * @returns 新插入记录的 id
  */
-export async function insertSessionLog(
-  data: VoiceSessionLogInsert
-): Promise<number> {
+export async function insertSessionLog(data: VoiceSessionLogInsert): Promise<number> {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
@@ -33,7 +24,7 @@ export async function insertSessionLog(
         .returning({ id: voiceSessionLogTable.id });
       return result[0]!.id;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -44,7 +35,7 @@ export async function insertSessionLog(
  * @returns 会话日志记录，不存在则返回 undefined
  */
 export async function findSessionByMeetingId(
-  meetingId: string
+  meetingId: string,
 ): Promise<VoiceSessionLogSelect | undefined> {
   return withPostgresTransaction(async () => {
     const db = getPostgresDb();
@@ -70,7 +61,7 @@ export async function updateSessionLog(
     status?: string;
     endTimeUtc?: number;
     updateTimeUtc?: number;
-  }
+  },
 ): Promise<void> {
   return withPostgresTransaction(
     async () => {
@@ -81,7 +72,7 @@ export async function updateSessionLog(
         .set(fields)
         .where(eq(voiceSessionLogTable.meetingId, meetingId));
     },
-    { write: true }
+    { write: true },
   );
 }
 

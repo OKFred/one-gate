@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest';
 import {
   extractLatestTreasury30YearYield,
   formatCronNotification,
   parseCronParameters,
-} from "./notification.js";
+} from './notification.js';
 
 const treasuryXml = `
 <QR_BC_CM>
@@ -17,38 +17,38 @@ const treasuryXml = `
   </G_NEW_DATE>
 </QR_BC_CM>`;
 
-describe("Cron notification", () => {
-  it("keeps legacy request parameters compatible", () => {
+describe('Cron notification', () => {
+  it('keeps legacy request parameters compatible', () => {
     expect(parseCronParameters('{"query":{"id":1}}')).toEqual({
       request: { query: { id: 1 } },
     });
   });
 
-  it("separates request and notification parameters", () => {
+  it('separates request and notification parameters', () => {
     expect(
       parseCronParameters(
-        '{"request":{"query":{"id":1}},"notification":{"webhookSource":"feishu","formatter":"treasury_30y_yield"}}'
-      )
+        '{"request":{"query":{"id":1}},"notification":{"webhookSource":"feishu","formatter":"treasury_30y_yield"}}',
+      ),
     ).toEqual({
       request: { query: { id: 1 } },
       notification: {
-        webhookSource: "feishu",
-        formatter: "treasury_30y_yield",
+        webhookSource: 'feishu',
+        formatter: 'treasury_30y_yield',
       },
     });
   });
 
-  it("extracts the latest 30-year Treasury yield", () => {
+  it('extracts the latest 30-year Treasury yield', () => {
     expect(extractLatestTreasury30YearYield(treasuryXml)).toEqual({
-      date: "2026-08-21",
-      yieldPercent: "5.27",
+      date: '2026-08-21',
+      yieldPercent: '5.27',
     });
     expect(
-      formatCronNotification("job", treasuryXml, {
-        webhookSource: "feishu",
-        formatter: "treasury_30y_yield",
-        title: "30年期美债收益率",
-      })
-    ).toContain("收益率：5.27%");
+      formatCronNotification('job', treasuryXml, {
+        webhookSource: 'feishu',
+        formatter: 'treasury_30y_yield',
+        title: '30年期美债收益率',
+      }),
+    ).toContain('收益率：5.27%');
   });
 });

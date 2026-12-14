@@ -1,11 +1,10 @@
-import process from "process";
-import fs from "fs";
-import path from "path";
-import { parse } from "@babel/parser";
-import traverse from "@babel/traverse";
+import process from 'process';
+import fs from 'fs';
+import path from 'path';
+import { parse } from '@babel/parser';
+import traverse from '@babel/traverse';
 
-const traverseFunc =
-  (traverse as unknown as { default?: typeof traverse }).default ?? traverse;
+const traverseFunc = (traverse as unknown as { default?: typeof traverse }).default ?? traverse;
 
 interface DependencyGraph {
   [filePath: string]: {
@@ -27,8 +26,8 @@ function analyzeImports(code: string, filePath: string) {
 
   try {
     const ast = parse(code, {
-      sourceType: "module",
-      plugins: ["typescript", "jsx"],
+      sourceType: 'module',
+      plugins: ['typescript', 'jsx'],
     });
 
     traverseFunc(ast, {
@@ -42,41 +41,37 @@ function analyzeImports(code: string, filePath: string) {
         const { callee, arguments: args } = nodePath.node;
 
         // import() 动态导入
-        if (callee.type === "Import" && args.length > 0) {
+        if (callee.type === 'Import' && args.length > 0) {
           const arg = args[0];
 
-          if (arg.type === "StringLiteral") {
+          if (arg.type === 'StringLiteral') {
             // import('./path') - 字符串字面量
             result.dynamic.push(arg.value);
-          } else if (arg.type === "TemplateLiteral") {
+          } else if (arg.type === 'TemplateLiteral') {
             // import(`./path/${variable}`) - 模板字符串
             const quasi = arg.quasis[0]?.value.cooked;
             if (quasi) {
               result.computed.push(`template:${quasi}*`);
             }
-          } else if (arg.type === "MemberExpression") {
+          } else if (arg.type === 'MemberExpression') {
             // import(pathToFileURL(route.indexFilePath).href)
-            result.computed.push("runtime:pathToFileURL");
-          } else if (arg.type === "CallExpression") {
+            result.computed.push('runtime:pathToFileURL');
+          } else if (arg.type === 'CallExpression') {
             // 其他函数调用
-            result.computed.push("runtime:function-call");
+            result.computed.push('runtime:function-call');
           } else {
             // 其他复杂表达式
-            result.computed.push("runtime:expression");
+            result.computed.push('runtime:expression');
           }
         }
 
         // require()
-        if (
-          callee.type === "Identifier" &&
-          callee.name === "require" &&
-          args.length > 0
-        ) {
+        if (callee.type === 'Identifier' && callee.name === 'require' && args.length > 0) {
           const arg = args[0];
-          if (arg.type === "StringLiteral") {
+          if (arg.type === 'StringLiteral') {
             result.static.push(arg.value);
           } else {
-            result.computed.push("require:computed");
+            result.computed.push('require:computed');
           }
         }
       },
@@ -89,12 +84,12 @@ function analyzeImports(code: string, filePath: string) {
 }
 
 function shouldAnalyzeFile(filePath: string): boolean {
-  const normalized = filePath.replace(/\\/g, "/");
-  if (normalized.startsWith("src/api/")) {
-    if (normalized.startsWith("src/api/system/auth/")) {
+  const normalized = filePath.replace(/\\/g, '/');
+  if (normalized.startsWith('src/api/')) {
+    if (normalized.startsWith('src/api/system/auth/')) {
       return true;
     }
-    const parts = normalized.split("/");
+    const parts = normalized.split('/');
     const dirParts = parts.slice(0, -1);
     if (dirParts.length > 3) {
       return false;
@@ -106,7 +101,7 @@ function shouldAnalyzeFile(filePath: string): boolean {
 function resolveImportPath(
   importPath: string,
   currentFilePath: string,
-  projectRoot: string
+  projectRoot: string,
 ): string | null {
   const cacheKey = `${currentFilePath}:${importPath}`;
   if (pathCache.has(cacheKey)) return pathCache.get(cacheKey)!;
@@ -114,9 +109,9 @@ function resolveImportPath(
   let resolvedPath: string;
 
   // 处理路径别名 @/ -> src/
-  if (importPath.startsWith("@/")) {
-    resolvedPath = path.resolve(projectRoot, "src", importPath.substring(2));
-  } else if (importPath.startsWith(".") || importPath.startsWith("/")) {
+  if (importPath.startsWith('@/')) {
+    resolvedPath = path.resolve(projectRoot, 'src', importPath.substring(2));
+  } else if (importPath.startsWith('.') || importPath.startsWith('/')) {
     // 相对路径
     const currentDir = path.dirname(currentFilePath);
     resolvedPath = path.resolve(currentDir, importPath);
@@ -126,19 +121,19 @@ function resolveImportPath(
     return null;
   }
 
-  const extensions = [".ts", ".tsx", ".js", ".jsx", "/index.ts", "/index.js"];
+  const extensions = ['.ts', '.tsx', '.js', '.jsx', '/index.ts', '/index.js'];
 
   for (const ext of extensions) {
     const testPath = resolvedPath + ext;
     if (fs.existsSync(testPath)) {
-      const result = path.relative(projectRoot, testPath).replace(/\\/g, "/");
+      const result = path.relative(projectRoot, testPath).replace(/\\/g, '/');
       pathCache.set(cacheKey, result);
       return result;
     }
   }
 
   if (fs.existsSync(resolvedPath)) {
-    const result = path.relative(projectRoot, resolvedPath).replace(/\\/g, "/");
+    const result = path.relative(projectRoot, resolvedPath).replace(/\\/g, '/');
     pathCache.set(cacheKey, result);
     return result;
   }
@@ -147,10 +142,7 @@ function resolveImportPath(
   return null;
 }
 
-function analyzeDependencies(
-  entryFiles: string[],
-  projectRoot: string
-): DependencyGraph {
+function analyzeDependencies(entryFiles: string[], projectRoot: string): DependencyGraph {
   const graph: DependencyGraph = {};
   const visited = new Set<string>();
 
@@ -170,7 +162,7 @@ function analyzeDependencies(
       return;
     }
 
-    const code = fs.readFileSync(absolutePath, "utf-8");
+    const code = fs.readFileSync(absolutePath, 'utf-8');
     const imports = analyzeImports(code, filePath);
 
     // 解析所有导入路径为实际文件路径
@@ -197,11 +189,9 @@ function analyzeDependencies(
 
     // 对于 computed 导入，尝试启发式分析
     for (const computed of imports.computed) {
-      if (computed.startsWith("template:")) {
-        const pattern = computed.replace("template:", "").replace("*", "");
-        const dir = path.dirname(
-          path.resolve(path.dirname(absolutePath), pattern)
-        );
+      if (computed.startsWith('template:')) {
+        const pattern = computed.replace('template:', '').replace('*', '');
+        const dir = path.dirname(path.resolve(path.dirname(absolutePath), pattern));
         if (fs.existsSync(dir)) {
           const possibleFiles = findPossibleImports(dir, projectRoot);
           possibleFiles.forEach((file) => analyzeFile(file));
@@ -224,14 +214,14 @@ function findPossibleImports(dir: string, projectRoot: string): string[] {
     const stat = fs.statSync(fullPath);
 
     if (stat.isDirectory()) {
-      const indexPath = path.join(fullPath, "index.ts");
+      const indexPath = path.join(fullPath, 'index.ts');
       if (fs.existsSync(indexPath)) {
         const relativePath = path.relative(projectRoot, indexPath);
-        files.push(relativePath.replace(/\\/g, "/"));
+        files.push(relativePath.replace(/\\/g, '/'));
       }
     } else if (item.match(/\.(ts|js|tsx|jsx)$/)) {
       const relativePath = path.relative(projectRoot, fullPath);
-      files.push(relativePath.replace(/\\/g, "/"));
+      files.push(relativePath.replace(/\\/g, '/'));
     }
   }
 
@@ -239,35 +229,35 @@ function findPossibleImports(dir: string, projectRoot: string): string[] {
 }
 
 function sanitizeId(str: string): string {
-  return str.replace(/[/\\.@:-]/g, "_");
+  return str.replace(/[/\\.@:-]/g, '_');
 }
 
 export default function main() {
   const projectRoot = process.cwd();
   // 支持多个入口点
-  const entryFiles = ["src/node.ts" /* , "src/worker.ts" */].filter((f) =>
-    fs.existsSync(path.resolve(projectRoot, f))
+  const entryFiles = ['src/node.ts' /* , "src/worker.ts" */].filter((f) =>
+    fs.existsSync(path.resolve(projectRoot, f)),
   );
 
-  console.log(`Analyzing entry points: ${entryFiles.join(", ")}`);
+  console.log(`Analyzing entry points: ${entryFiles.join(', ')}`);
   const graph = analyzeDependencies(entryFiles, projectRoot);
 
-  console.log("=== Analysis Summary ===");
+  console.log('=== Analysis Summary ===');
   console.log(`Total files analyzed: ${Object.keys(graph).length}`);
 
   function getCollapsedNode(filePath: string): string {
-    const normalized = filePath.replace(/\\/g, "/");
-    if (normalized.startsWith("src/api/")) {
-      const parts = normalized.split("/");
+    const normalized = filePath.replace(/\\/g, '/');
+    if (normalized.startsWith('src/api/')) {
+      const parts = normalized.split('/');
       if (parts.length > 3) {
-        if (parts[2] === "system" && parts[3] === "auth") {
+        if (parts[2] === 'system' && parts[3] === 'auth') {
           return `src/api/system/auth`;
         }
         return `src/api/${parts[2]}`;
       }
     }
-    const dir = path.dirname(filePath).replace(/\\/g, "/");
-    if (dir === "." || dir === "src" || dir === "") {
+    const dir = path.dirname(filePath).replace(/\\/g, '/');
+    if (dir === '.' || dir === 'src' || dir === '') {
       return filePath;
     }
     return dir;
@@ -288,11 +278,7 @@ export default function main() {
       return true;
     }
 
-    private hasPath(
-      start: string,
-      target: string,
-      visited: Set<string> = new Set()
-    ): boolean {
+    private hasPath(start: string, target: string, visited: Set<string> = new Set()): boolean {
       if (start === target) return true;
       visited.add(start);
       const neighbors = this.adjacencyList.get(start);
@@ -313,7 +299,7 @@ export default function main() {
     if (isDetailed) {
       const groups: { [dir: string]: string[] } = {};
       for (const file of Object.keys(graph)) {
-        const dir = path.dirname(file).replace(/\\/g, "/");
+        const dir = path.dirname(file).replace(/\\/g, '/');
         if (!groups[dir]) groups[dir] = [];
         groups[dir].push(file);
       }
@@ -327,7 +313,7 @@ graph LR
 `;
 
       for (const [dir, files] of Object.entries(groups)) {
-        if (dir === "." || dir === "") {
+        if (dir === '.' || dir === '') {
           for (const file of files) {
             const fileId = sanitizeId(file);
             mermaidContent += `  ${fileId}["${file}"]\n`;
@@ -363,21 +349,20 @@ graph LR
 
         if (deps.computed.length > 0) {
           for (const computed of deps.computed) {
-            const label = computed.replace(/:/g, " ");
+            const label = computed.replace(/:/g, ' ');
             mermaidContent += `  ${fileId} -.->|"${label}"| COMPUTED[Runtime Computed]\n`;
           }
         }
       }
 
+      mermaidContent += '\n  classDef entry fill:#2d5,stroke:#333,stroke-width:4px\n';
       mermaidContent +=
-        "\n  classDef entry fill:#2d5,stroke:#333,stroke-width:4px\n";
-      mermaidContent +=
-        "  classDef computed fill:#f96,stroke:#333,stroke-width:2px,stroke-dasharray: 5 5\n";
+        '  classDef computed fill:#f96,stroke:#333,stroke-width:2px,stroke-dasharray: 5 5\n';
 
       entryFiles.forEach((f) => {
         mermaidContent += `  class ${sanitizeId(f)} entry\n`;
       });
-      mermaidContent += "  class COMPUTED computed\n";
+      mermaidContent += '  class COMPUTED computed\n';
 
       return mermaidContent;
     } else {
@@ -424,7 +409,7 @@ graph LR
 
       const groups: { [parentDir: string]: string[] } = {};
       for (const node of Object.keys(collapsedNodes)) {
-        const parentDir = path.dirname(node).replace(/\\/g, "/");
+        const parentDir = path.dirname(node).replace(/\\/g, '/');
         if (!groups[parentDir]) groups[parentDir] = [];
         groups[parentDir].push(node);
       }
@@ -438,7 +423,7 @@ graph LR
 `;
 
       for (const [parentDir, nodes] of Object.entries(groups)) {
-        if (parentDir === "." || parentDir === "") {
+        if (parentDir === '.' || parentDir === '') {
           for (const node of nodes) {
             const nodeId = sanitizeId(node);
             const info = collapsedNodes[node];
@@ -476,22 +461,21 @@ graph LR
 
         if (info.computed.size > 0) {
           for (const computed of info.computed) {
-            const label = computed.replace(/:/g, " ");
+            const label = computed.replace(/:/g, ' ');
             mermaidContent += `  ${nodeId} -.->|"${label}"| COMPUTED[Runtime Computed]\n`;
           }
         }
       }
 
+      mermaidContent += '\n  classDef entry fill:#2d5,stroke:#333,stroke-width:4px\n';
       mermaidContent +=
-        "\n  classDef entry fill:#2d5,stroke:#333,stroke-width:4px\n";
-      mermaidContent +=
-        "  classDef computed fill:#f96,stroke:#333,stroke-width:2px,stroke-dasharray: 5 5\n";
+        '  classDef computed fill:#f96,stroke:#333,stroke-width:2px,stroke-dasharray: 5 5\n';
 
       entryFiles.forEach((f) => {
         const collapsedEntry = getCollapsedNode(f);
         mermaidContent += `  class ${sanitizeId(collapsedEntry)} entry\n`;
       });
-      mermaidContent += "  class COMPUTED computed\n";
+      mermaidContent += '  class COMPUTED computed\n';
 
       return mermaidContent;
     }
@@ -499,9 +483,9 @@ graph LR
 
   function updateReadme(readmePath: string, mermaidCode: string) {
     if (!fs.existsSync(readmePath)) return;
-    let content = fs.readFileSync(readmePath, "utf-8");
-    const startMarker = "<!-- DEPENDENCY_GRAPH_START -->";
-    const endMarker = "<!-- DEPENDENCY_GRAPH_END -->";
+    let content = fs.readFileSync(readmePath, 'utf-8');
+    const startMarker = '<!-- DEPENDENCY_GRAPH_START -->';
+    const endMarker = '<!-- DEPENDENCY_GRAPH_END -->';
     const startIndex = content.indexOf(startMarker);
     const endIndex = content.indexOf(endMarker);
 
@@ -510,15 +494,15 @@ graph LR
       const after = content.substring(endIndex);
       const newGraph = `\n\`\`\`mermaid\n${mermaidCode}\`\`\`\n`;
       content = before + newGraph + after;
-      fs.writeFileSync(readmePath, content, "utf-8");
+      fs.writeFileSync(readmePath, content, 'utf-8');
       console.log(`✅ Embedded dependency graph into: ${readmePath}`);
     }
   }
 
   const compactContent = generateMermaid(false);
 
-  updateReadme("./README.md", compactContent);
-  updateReadme("./README_zh_CN.md", compactContent);
+  updateReadme('./README.md', compactContent);
+  updateReadme('./README_zh_CN.md', compactContent);
 }
 
 main();

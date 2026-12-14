@@ -1,43 +1,41 @@
 import {
   BusinessError,
   BusinessErrorCode,
-} from "../middleware/errorHandler/businessError/index.js";
+} from '../middleware/errorHandler/businessError/index.js';
 
 // 常见私有/保留 IPv4 CIDR 网段
 const PRIVATE_IPV4_CIDRS = [
-  "0.0.0.0/8", // Current Network / Broadcast
-  "10.0.0.0/8", // Class A Private
-  "100.64.0.0/10", // Carrier-grade NAT
-  "127.0.0.0/8", // Loopback
-  "169.254.0.0/16", // Link-Local / Cloud Metadata (169.254.169.254)
-  "172.16.0.0/12", // Class B Private
-  "192.0.0.0/24", // IETF Protocol Assignments
-  "192.0.2.0/24", // TEST-NET-1
-  "192.168.0.0/16", // Class C Private
-  "198.51.100.0/24", // TEST-NET-2
-  "203.0.113.0/24", // TEST-NET-3
-  "224.0.0.0/4", // Multicast
-  "240.0.0.0/4", // Reserved for Future Use
+  '0.0.0.0/8', // Current Network / Broadcast
+  '10.0.0.0/8', // Class A Private
+  '100.64.0.0/10', // Carrier-grade NAT
+  '127.0.0.0/8', // Loopback
+  '169.254.0.0/16', // Link-Local / Cloud Metadata (169.254.169.254)
+  '172.16.0.0/12', // Class B Private
+  '192.0.0.0/24', // IETF Protocol Assignments
+  '192.0.2.0/24', // TEST-NET-1
+  '192.168.0.0/16', // Class C Private
+  '198.51.100.0/24', // TEST-NET-2
+  '203.0.113.0/24', // TEST-NET-3
+  '224.0.0.0/4', // Multicast
+  '240.0.0.0/4', // Reserved for Future Use
 ];
 
 /**
  * 将 IPv4 字符串转为 32 位无符号整数
  */
 function ip4ToInt(ip: string): number {
-  const parts = ip.split(".").map(Number);
+  const parts = ip.split('.').map(Number);
   if (parts.length !== 4 || parts.some((p) => isNaN(p) || p < 0 || p > 255)) {
     return -1;
   }
-  return (
-    ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0
-  );
+  return ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
 }
 
 /**
  * 使用 CIDR 掩码精准计算 IPv4 是否落在指定网段
  */
 function isIp4InCidr(ipInt: number, cidr: string): boolean {
-  const [subnetStr, bitsStr] = cidr.split("/");
+  const [subnetStr, bitsStr] = cidr.split('/');
   const bits = parseInt(bitsStr, 10);
   const subnetInt = ip4ToInt(subnetStr);
   if (subnetInt === -1 || isNaN(bits) || bits < 0 || bits > 32) return false;
@@ -63,10 +61,10 @@ export function isPrivateIp(ip: string): boolean {
 
   // 特殊保留 Host
   if (
-    cleanIp === "localhost" ||
-    cleanIp === "0.0.0.0" ||
-    cleanIp === "127.0.0.1" ||
-    cleanIp === "::1"
+    cleanIp === 'localhost' ||
+    cleanIp === '0.0.0.0' ||
+    cleanIp === '127.0.0.1' ||
+    cleanIp === '::1'
   ) {
     return true;
   }
@@ -79,13 +77,13 @@ export function isPrivateIp(ip: string): boolean {
 
   // 2. IPv6 保留网段判断 (::1 环回、fc00::/7 私网、fe80::/10 链路本地)
   if (
-    cleanIp === "::1" ||
-    cleanIp.startsWith("fc") ||
-    cleanIp.startsWith("fd") ||
-    cleanIp.startsWith("fe8") ||
-    cleanIp.startsWith("fe9") ||
-    cleanIp.startsWith("fea") ||
-    cleanIp.startsWith("feb")
+    cleanIp === '::1' ||
+    cleanIp.startsWith('fc') ||
+    cleanIp.startsWith('fd') ||
+    cleanIp.startsWith('fe8') ||
+    cleanIp.startsWith('fe9') ||
+    cleanIp.startsWith('fea') ||
+    cleanIp.startsWith('feb')
   ) {
     return true;
   }
@@ -100,7 +98,7 @@ function toCleanHeaders(headersInit?: HeadersInit): Headers {
   const headers = new Headers();
   if (!headersInit) return headers;
 
-  if (typeof (headersInit as Headers).forEach === "function") {
+  if (typeof (headersInit as Headers).forEach === 'function') {
     (headersInit as Headers).forEach((val, key) => {
       try {
         headers.append(key, String(val));
@@ -116,10 +114,10 @@ function toCleanHeaders(headersInit?: HeadersInit): Headers {
       if (Array.isArray(item) && item.length >= 2) {
         const [k, v] = item;
         if (
-          typeof k === "string" &&
-          typeof v === "string" &&
-          !v.includes("\n") &&
-          !v.includes("\r")
+          typeof k === 'string' &&
+          typeof v === 'string' &&
+          !v.includes('\n') &&
+          !v.includes('\r')
         ) {
           try {
             headers.append(k, v);
@@ -132,16 +130,14 @@ function toCleanHeaders(headersInit?: HeadersInit): Headers {
     return headers;
   }
 
-  if (typeof headersInit === "object") {
+  if (typeof headersInit === 'object') {
     for (const [k, v] of Object.entries(headersInit)) {
       if (
-        typeof k === "string" &&
-        (typeof v === "string" ||
-          typeof v === "number" ||
-          typeof v === "boolean")
+        typeof k === 'string' &&
+        (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
       ) {
         const strVal = String(v);
-        if (!strVal.includes("\n") && !strVal.includes("\r")) {
+        if (!strVal.includes('\n') && !strVal.includes('\r')) {
           try {
             headers.append(k, strVal);
           } catch {
@@ -169,17 +165,17 @@ function headersToRecord(headersInit?: HeadersInit): Record<string, string> {
 }
 
 const SENSITIVE_FIELD_NAMES = [
-  "authorization",
-  "cookie",
-  "setcookie",
-  "code",
-  "state",
-  "token",
-  "secret",
-  "password",
-  "passwd",
-  "mobile",
-  "phone",
+  'authorization',
+  'cookie',
+  'setcookie',
+  'code',
+  'state',
+  'token',
+  'secret',
+  'password',
+  'passwd',
+  'mobile',
+  'phone',
 ] as const;
 const SENSITIVE_STRING_PATTERNS = [
   /\bBearer\s+[^\s]+/gi,
@@ -187,17 +183,17 @@ const SENSITIVE_STRING_PATTERNS = [
   /\bgh[opusr]_[A-Za-z0-9_]+/g,
   /\b1[3-9]\d{9}\b/g,
 ] as const;
-const REDACTED_VALUE = "[REDACTED]";
+const REDACTED_VALUE = '[REDACTED]';
 
 function isSensitiveField(key: string): boolean {
-  const normalized = key.toLowerCase().replaceAll("-", "").replaceAll("_", "");
+  const normalized = key.toLowerCase().replaceAll('-', '').replaceAll('_', '');
   return SENSITIVE_FIELD_NAMES.some((name) => normalized.includes(name));
 }
 
 function redactString(value: string): string {
   return SENSITIVE_STRING_PATTERNS.reduce(
     (result, pattern) => result.replace(pattern, REDACTED_VALUE),
-    value
+    value,
   );
 }
 
@@ -212,12 +208,12 @@ function redactTextPayload(value: string): string {
 function redactAuditValue(
   value: unknown,
   depth = 0,
-  seen: WeakSet<object> = new WeakSet<object>()
+  seen: WeakSet<object> = new WeakSet<object>(),
 ): unknown {
-  if (depth > 8) return "[TRUNCATED]";
-  if (typeof value === "string") return redactString(value);
-  if (value === null || typeof value !== "object") return value;
-  if (seen.has(value)) return "[CIRCULAR]";
+  if (depth > 8) return '[TRUNCATED]';
+  if (typeof value === 'string') return redactString(value);
+  if (value === null || typeof value !== 'object') return value;
+  if (seen.has(value)) return '[CIRCULAR]';
   seen.add(value);
 
   if (Array.isArray(value)) {
@@ -226,21 +222,17 @@ function redactAuditValue(
 
   const result: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
-    result[key] = isSensitiveField(key)
-      ? REDACTED_VALUE
-      : redactAuditValue(item, depth + 1, seen);
+    result[key] = isSensitiveField(key) ? REDACTED_VALUE : redactAuditValue(item, depth + 1, seen);
   }
   return result;
 }
 
-function redactHeaders(
-  headers: Record<string, string>
-): Record<string, string> {
+function redactHeaders(headers: Record<string, string>): Record<string, string> {
   return Object.fromEntries(
     Object.entries(headers).map(([key, value]) => [
       key,
       isSensitiveField(key) ? REDACTED_VALUE : redactString(value),
-    ])
+    ]),
   );
 }
 
@@ -269,7 +261,7 @@ export async function resolveDomainIps(hostname: string): Promise<string[]> {
 
   // 1. 尝试使用 node:dns/promises (Node 环境或 Cloudflare Workers nodejs_compat)
   try {
-    const dns = await import("node:dns/promises");
+    const dns = await import('node:dns/promises');
     const records = await dns.lookup(hostname, { all: true });
     records.forEach((r) => ips.push(r.address));
   } catch {
@@ -280,18 +272,18 @@ export async function resolveDomainIps(hostname: string): Promise<string[]> {
   if (ips.length === 0) {
     // 对于本地/测试虚拟域名 (如 .local, .mock, mock.com 等)，直接打标虚拟公网 IP，避免触发 DoH 和干扰测试 mock
     if (
-      hostname.endsWith(".local") ||
-      hostname.endsWith(".mock") ||
-      hostname.includes("mock.com") ||
-      hostname === "api.local"
+      hostname.endsWith('.local') ||
+      hostname.endsWith('.mock') ||
+      hostname.includes('mock.com') ||
+      hostname === 'api.local'
     ) {
-      return ["93.184.216.34"];
+      return ['93.184.216.34'];
     }
 
     try {
       const dohRes = await fetch(
         `https://1.1.1.1/dns-query?name=${encodeURIComponent(hostname)}&type=A`,
-        { headers: { accept: "application/dns-json" } }
+        { headers: { accept: 'application/dns-json' } },
       );
       if (dohRes.ok) {
         const dohData = (await dohRes.json()) as {
@@ -317,7 +309,7 @@ export interface SafeFetchOptions extends RequestInit {
   creatorId?: number;
   tenantId?: number;
   remark?: string;
-  auditMode?: "standard" | "metadata-only";
+  auditMode?: 'standard' | 'metadata-only';
   auditProvider?: string;
   logHandler?: (logData: {
     tenantId?: number;
@@ -345,53 +337,49 @@ export interface SafeFetchOptions extends RequestInit {
  */
 export async function safeFetch(
   url: string | URL,
-  options: SafeFetchOptions = {}
+  options: SafeFetchOptions = {},
 ): Promise<Response> {
-  const urlStr = typeof url === "string" ? url : url.toString();
+  const urlStr = typeof url === 'string' ? url : url.toString();
   const parsedUrl = new URL(urlStr);
-  const auditMode = options.auditMode ?? "standard";
+  const auditMode = options.auditMode ?? 'standard';
   const safeUrl = redactUrl(parsedUrl);
 
   // 1. 协议拦截
-  if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
     throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED, {
       message: `Restricted protocol: ${parsedUrl.protocol}`,
     });
   }
 
   const hostname = parsedUrl.hostname;
-  const protocol = parsedUrl.protocol.replace(":", "");
+  const protocol = parsedUrl.protocol.replace(':', '');
   const host = parsedUrl.host;
   const path = parsedUrl.pathname;
-  const query = auditMode === "metadata-only" ? undefined : safeUrl.query;
-  const method = (options.method || "GET").toUpperCase();
+  const query = auditMode === 'metadata-only' ? undefined : safeUrl.query;
+  const method = (options.method || 'GET').toUpperCase();
   const startTime = Date.now();
-  const namespace = options.namespace || "http.outbound";
+  const namespace = options.namespace || 'http.outbound';
   const tenantId = options.tenantId;
   const creatorId = options.creatorId || 0;
   const remark =
-    auditMode === "metadata-only" && options.auditProvider
+    auditMode === 'metadata-only' && options.auditProvider
       ? `oauth:${options.auditProvider}`
       : options.remark;
 
   const requestHeaders =
-    auditMode === "metadata-only"
-      ? undefined
-      : redactHeaders(headersToRecord(options.headers));
+    auditMode === 'metadata-only' ? undefined : redactHeaders(headersToRecord(options.headers));
 
   let requestBody: unknown = null;
   if (options.body) {
     try {
       const parsedBody =
-        typeof options.body === "string"
-          ? JSON.parse(options.body)
-          : String(options.body);
+        typeof options.body === 'string' ? JSON.parse(options.body) : String(options.body);
       requestBody = redactAuditValue(parsedBody);
     } catch {
       requestBody = redactString(String(options.body));
     }
   }
-  if (auditMode === "metadata-only") requestBody = undefined;
+  if (auditMode === 'metadata-only') requestBody = undefined;
 
   const recordLog = (logItem: {
     responseStatus?: number;
@@ -405,10 +393,7 @@ export async function safeFetch(
           tenantId,
           namespace,
           method,
-          url:
-            auditMode === "metadata-only"
-              ? `${parsedUrl.origin}${path}`
-              : safeUrl.url,
+          url: auditMode === 'metadata-only' ? `${parsedUrl.origin}${path}` : safeUrl.url,
           protocol,
           host,
           path,
@@ -416,12 +401,9 @@ export async function safeFetch(
           requestHeaders,
           requestBody,
           responseStatus: logItem.responseStatus,
-          responseHeaders:
-            auditMode === "metadata-only" ? undefined : logItem.responseHeaders,
+          responseHeaders: auditMode === 'metadata-only' ? undefined : logItem.responseHeaders,
           responseBody:
-            auditMode === "metadata-only"
-              ? undefined
-              : redactAuditValue(logItem.responseBody),
+            auditMode === 'metadata-only' ? undefined : redactAuditValue(logItem.responseBody),
           durationMs: Date.now() - startTime,
           errorMessage: logItem.errorMessage,
           creatorId,
@@ -437,7 +419,7 @@ export async function safeFetch(
 
   if (isBlocked) {
     const errorMsg = `SSRF Intercepted: Destination ${hostname} resolved to private/internal IP (${resolvedIps.join(
-      ", "
+      ', ',
     )})`;
     recordLog({
       responseStatus: 403,
@@ -454,8 +436,8 @@ export async function safeFetch(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   const headers = toCleanHeaders(options.headers);
-  if (!headers.has("User-Agent")) {
-    headers.set("User-Agent", "OkFred-Node-Server/1.0");
+  if (!headers.has('User-Agent')) {
+    headers.set('User-Agent', 'OkFred-Node-Server/1.0');
   }
 
   const {
@@ -480,7 +462,7 @@ export async function safeFetch(
     clearTimeout(timer);
 
     const responseHeaders = redactHeaders(headersToRecord(response.headers));
-    if (typeof response.clone === "function") {
+    if (typeof response.clone === 'function') {
       const clonedRes = response.clone();
       clonedRes
         .text()
@@ -509,8 +491,8 @@ export async function safeFetch(
   } catch (err: unknown) {
     clearTimeout(timer);
     const errorMsg =
-      auditMode === "metadata-only"
-        ? "OAuth outbound request failed"
+      auditMode === 'metadata-only'
+        ? 'OAuth outbound request failed'
         : redactString(err instanceof Error ? err.message : String(err));
     recordLog({
       responseStatus: 504,
@@ -525,14 +507,14 @@ export async function safeFetch(
  */
 export async function safeFetchJson<T = unknown>(
   url: string | URL,
-  options: SafeFetchOptions = {}
+  options: SafeFetchOptions = {},
 ): Promise<T> {
   const response = await safeFetch(url, options);
   if (!response.ok) {
     const text = await response.text();
     throw new BusinessError(BusinessErrorCode.INVALID_PARAMS, {
       message:
-        options.auditMode === "metadata-only"
+        options.auditMode === 'metadata-only'
           ? `HTTP Error ${response.status}: ${response.statusText}`
           : `HTTP Error ${response.status}: ${redactTextPayload(text) || response.statusText}`,
     });
@@ -545,14 +527,14 @@ export async function safeFetchJson<T = unknown>(
  */
 export async function safeFetchText(
   url: string | URL,
-  options: SafeFetchOptions = {}
+  options: SafeFetchOptions = {},
 ): Promise<string> {
   const response = await safeFetch(url, options);
   if (!response.ok) {
     const text = await response.text();
     throw new BusinessError(BusinessErrorCode.INVALID_PARAMS, {
       message:
-        options.auditMode === "metadata-only"
+        options.auditMode === 'metadata-only'
           ? `HTTP Error ${response.status}: ${response.statusText}`
           : `HTTP Error ${response.status}: ${redactTextPayload(text) || response.statusText}`,
     });

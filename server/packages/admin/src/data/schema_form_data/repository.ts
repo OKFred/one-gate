@@ -1,18 +1,10 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import db from "@hodor/core/db/index";
-import { schemaFormDataTable, type SchemaFormDataPOLike } from "./model";
-import { schemaFormTable } from "../schema_form/model";
-import {
-  asc,
-  count,
-  desc,
-  eq,
-  and,
-  type SQL,
-  type InferInsertModel,
-} from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import db from '@hodor/core/db/index';
+import { schemaFormDataTable, type SchemaFormDataPOLike } from './model';
+import { schemaFormTable } from '../schema_form/model';
+import { asc, count, desc, eq, and, type SQL, type InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
 export const buildWhereCondition = (condition?: {
   id?: number;
@@ -49,23 +41,14 @@ export class SchemaFormDataRepository {
     pageSize: number;
   }) {
     if (isPostgresBackend())
-      return postgresRepository.postgresSchemaFormDataRepository.findPage(
-        params
-      );
+      return postgresRepository.postgresSchemaFormDataRepository.findPage(params);
 
-    const {
-      formCode,
-      businessId,
-      orderBy = "id",
-      descend = true,
-      pageNo,
-      pageSize,
-    } = params;
+    const { formCode, businessId, orderBy = 'id', descend = true, pageNo, pageSize } = params;
     const offset = (pageNo - 1) * pageSize;
     const orderField = schemaFormDataTable[orderBy] || schemaFormDataTable.id;
 
     const countResult = await db
-      .select({ total: count(schemaFormDataTable.id).as("total") })
+      .select({ total: count(schemaFormDataTable.id).as('total') })
       .from(schemaFormDataTable)
       .where(buildWhereCondition({ formCode, businessId }));
     const total = countResult[0]?.total || 0;
@@ -99,12 +82,12 @@ export class SchemaFormDataRepository {
 
   async findByFormCodeAndBusinessId(
     formCode: string,
-    businessId: number
+    businessId: number,
   ): Promise<SchemaFormDataPOLike | null> {
     if (isPostgresBackend())
       return postgresRepository.postgresSchemaFormDataRepository.findByFormCodeAndBusinessId(
         formCode,
-        businessId
+        businessId,
       );
 
     const rows = await db
@@ -113,30 +96,21 @@ export class SchemaFormDataRepository {
       .where(
         and(
           eq(schemaFormDataTable.formCode, formCode),
-          eq(schemaFormDataTable.businessId, businessId)
-        )
+          eq(schemaFormDataTable.businessId, businessId),
+        ),
       )
       .limit(1);
     return rows[0] || null;
   }
 
-  async findFormConfig(
-    formCode: string
-  ): Promise<{ schemaData: string } | null> {
+  async findFormConfig(formCode: string): Promise<{ schemaData: string } | null> {
     if (isPostgresBackend())
-      return postgresRepository.postgresSchemaFormDataRepository.findFormConfig(
-        formCode
-      );
+      return postgresRepository.postgresSchemaFormDataRepository.findFormConfig(formCode);
 
     const formConfigs = await db
       .select({ schemaData: schemaFormTable.schemaData })
       .from(schemaFormTable)
-      .where(
-        and(
-          eq(schemaFormTable.code, formCode),
-          eq(schemaFormTable.isEnabled, true)
-        )
-      )
+      .where(and(eq(schemaFormTable.code, formCode), eq(schemaFormTable.isEnabled, true)))
       .limit(1);
     return formConfigs[0] || null;
   }
@@ -144,8 +118,8 @@ export class SchemaFormDataRepository {
   async onInsert(
     data: Omit<
       InferInsertModel<typeof schemaFormDataTable>,
-      "id" | "createTimeUtc" | "updateTimeUtc"
-    >
+      'id' | 'createTimeUtc' | 'updateTimeUtc'
+    >,
   ): Promise<number> {
     if (isPostgresBackend())
       return postgresRepository.postgresSchemaFormDataRepository.onInsert(data);
@@ -163,17 +137,11 @@ export class SchemaFormDataRepository {
   async onUpdate(
     id: number,
     data: Partial<
-      Omit<
-        InferInsertModel<typeof schemaFormDataTable>,
-        "id" | "createTimeUtc" | "updateTimeUtc"
-      >
-    >
+      Omit<InferInsertModel<typeof schemaFormDataTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>
+    >,
   ): Promise<number> {
     if (isPostgresBackend())
-      return postgresRepository.postgresSchemaFormDataRepository.onUpdate(
-        id,
-        data
-      );
+      return postgresRepository.postgresSchemaFormDataRepository.onUpdate(id, data);
 
     const res = await db
       .update(schemaFormDataTable)

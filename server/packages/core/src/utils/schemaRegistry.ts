@@ -19,9 +19,7 @@ export function registerSchema(name: string, schema: object): void {
 /**
  * 按名称批量获取 schema
  */
-export function getSchemas(
-  names: string[]
-): Record<string, object | undefined> {
+export function getSchemas(names: string[]): Record<string, object | undefined> {
   const result: Record<string, object | undefined> = {};
   for (const name of names) {
     result[name] = schemaStore.get(name);
@@ -77,7 +75,7 @@ export function getVersionHash(): string {
   if (cachedVersionHash) return cachedVersionHash;
 
   const keys = Array.from(schemaStore.keys()).sort();
-  let combined = "";
+  let combined = '';
   for (const key of keys) {
     combined += key + JSON.stringify(schemaStore.get(key));
   }

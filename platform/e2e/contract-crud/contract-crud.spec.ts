@@ -51,10 +51,7 @@ function attachRuntimeErrorCollectors(page: Page) {
   };
 }
 
-async function installContractCrudFixture(
-  page: Page,
-  options: ContractCrudFixtureOptions = {},
-) {
+async function installContractCrudFixture(page: Page, options: ContractCrudFixtureOptions = {}) {
   const base = await installRecycleBinFixture(page, {
     permissions: [
       'admin.ai.config:read',
@@ -317,7 +314,9 @@ test('switching uncached pure-JSON contract routes clears previous rows immediat
   await expect(page.getByText('Fixture AI Primary', { exact: true })).toHaveCount(0);
 
   webhookGate.release();
-  await expect(page.getByText('https://hooks.example.test/feishu-1', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('https://hooks.example.test/feishu-1', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText('feishu', { exact: true })).toBeVisible();
   await expect(page.getByText('Fixture AI Primary', { exact: true })).toHaveCount(0);
 
@@ -336,7 +335,9 @@ test('webhook contract form enforces password autofill guard, regex pattern, and
   const fixture = await installContractCrudFixture(page);
 
   await page.goto('/#/admin/base/webhook_config');
-  await expect(page.getByText('https://hooks.example.test/feishu-1', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('https://hooks.example.test/feishu-1', { exact: true }),
+  ).toBeVisible();
 
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   const dialog = page.getByRole('dialog');

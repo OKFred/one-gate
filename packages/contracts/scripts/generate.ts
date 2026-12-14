@@ -91,11 +91,15 @@ async function main(): Promise<void> {
       const msg = validation.errors
         .map((e) => `${e.instanceLocation || '/'}: ${e.error}`)
         .join('\n  ');
-      throw new Error(`Contract schema validation failed for ${toPosix(relFromResources)}:\n  ${msg}`);
+      throw new Error(
+        `Contract schema validation failed for ${toPosix(relFromResources)}:\n  ${msg}`,
+      );
     }
 
     if (seenResources.has(contract.resource)) {
-      throw new Error(`Duplicate resource identifier "${contract.resource}" in ${toPosix(relFromResources)}`);
+      throw new Error(
+        `Duplicate resource identifier "${contract.resource}" in ${toPosix(relFromResources)}`,
+      );
     }
     seenResources.add(contract.resource);
 

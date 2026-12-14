@@ -6,12 +6,12 @@ export interface TikTokTaskActor {
 }
 
 /** TikTok 任务调度优先级。 */
-export type TikTokTaskPriority = "LOW" | "NORMAL" | "HIGH";
+export type TikTokTaskPriority = 'LOW' | 'NORMAL' | 'HIGH';
 
 /** 下发到通用设备任务中心的命令。 */
 export interface TikTokDeviceTaskCommand {
   clientId: string;
-  scriptId: "tiktok.post";
+  scriptId: 'tiktok.post';
   params: Record<string, unknown>;
   timeoutMs: number;
   remark?: string | null;
@@ -23,7 +23,7 @@ export interface TikTokDeviceTaskCommand {
 /** 通用设备任务中心返回的受理结果。 */
 export interface TikTokDeviceTaskDispatchResult {
   taskId: string;
-  status: "PENDING";
+  status: 'PENDING';
   traceId: string;
   expiresAtUtc: number;
 }
@@ -32,7 +32,7 @@ export interface TikTokDeviceTaskDispatchResult {
 export interface TikTokDeviceTaskDispatcher {
   dispatch(
     command: TikTokDeviceTaskCommand,
-    actor: TikTokTaskActor
+    actor: TikTokTaskActor,
   ): Promise<TikTokDeviceTaskDispatchResult>;
 }
 

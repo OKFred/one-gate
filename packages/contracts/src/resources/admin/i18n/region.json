@@ -55,7 +55,14 @@
     {
       "name": "id",
       "preset": "id",
-      "in": { "list": true, "detail": true, "add": false, "update": true, "get": true, "listAll": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": true,
+        "get": true,
+        "listAll": true
+      },
       "ui": {
         "labelKey": "columns.id",
         "table": { "show": true, "renderer": "text" },
@@ -96,7 +103,12 @@
       "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true },
       "ui": {
         "labelKey": "region.table.alpha2Code",
-        "table": { "show": true, "renderer": "enumChip", "color": "primary", "variant": "outlined" },
+        "table": {
+          "show": true,
+          "renderer": "enumChip",
+          "color": "primary",
+          "variant": "outlined"
+        },
         "card": { "role": "title", "template": "${alpha2Code}" },
         "form": {
           "show": true,
@@ -121,7 +133,12 @@
       "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true },
       "ui": {
         "labelKey": "region.table.alpha3Code",
-        "table": { "show": true, "renderer": "enumChip", "color": "secondary", "variant": "outlined" },
+        "table": {
+          "show": true,
+          "renderer": "enumChip",
+          "color": "secondary",
+          "variant": "outlined"
+        },
         "card": { "role": "content", "labelKey": "region.table.alpha3Code" },
         "form": {
           "show": true,
@@ -203,7 +220,14 @@
     {
       "name": "isEnabled",
       "preset": "isEnabled",
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": true,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "filter.enabledStatus",
         "table": {
@@ -216,8 +240,19 @@
           "variant": "outlined"
         },
         "card": { "role": "tag" },
-        "filter": { "show": true, "type": "select", "labelKey": "status.enabled", "includeAllOption": true },
-        "form": { "show": true, "widget": "switch", "labelKey": "status.enabled", "span": 6, "defaultValue": true }
+        "filter": {
+          "show": true,
+          "type": "select",
+          "labelKey": "status.enabled",
+          "includeAllOption": true
+        },
+        "form": {
+          "show": true,
+          "widget": "switch",
+          "labelKey": "status.enabled",
+          "span": 6,
+          "defaultValue": true
+        }
       }
     },
     {

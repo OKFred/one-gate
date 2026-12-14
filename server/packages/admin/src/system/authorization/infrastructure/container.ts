@@ -1,15 +1,15 @@
-import { getEnv } from "@hodor/core/utils/env";
-import { AuthorizationCenter } from "../application/authorization-center.js";
+import { getEnv } from '@hodor/core/utils/env';
+import { AuthorizationCenter } from '../application/authorization-center.js';
 import type {
   AuthorizationShadowLogPort,
   AuthorizationShadowObservation,
-} from "../application/ports.js";
-import { webCryptoAuthorizationCipher } from "./crypto.js";
+} from '../application/ports.js';
+import { webCryptoAuthorizationCipher } from './crypto.js';
 import {
   createOneAuthorizationGateway,
   type AuthorizationOutboundLogEvent,
-} from "./one-authorization-gateway.js";
-import { drizzleAuthorizationConnectionRepository } from "./repository.js";
+} from './one-authorization-gateway.js';
+import { drizzleAuthorizationConnectionRepository } from './repository.js';
 
 export interface CreateAuthorizationCenterOptions {
   readonly fetch?: typeof globalThis.fetch;
@@ -27,19 +27,16 @@ function defaultShadowLog(observation: AuthorizationShadowObservation): void {
     JSON.stringify({
       timestamp: new Date().toISOString(),
       level:
-        observation.comparison === "match" &&
-        observation.outcome === "evaluated"
-          ? "info"
-          : "warn",
-      service: "hodor-server",
-      event: "authorization.shadow.completed",
+        observation.comparison === 'match' && observation.outcome === 'evaluated' ? 'info' : 'warn',
+      service: 'hodor-server',
+      event: 'authorization.shadow.completed',
       ...observation,
-    })
+    }),
   );
 }
 
 export function createAuthorizationCenter(
-  options: CreateAuthorizationCenterOptions = {}
+  options: CreateAuthorizationCenterOptions = {},
 ): AuthorizationCenter {
   return new AuthorizationCenter({
     repository: drizzleAuthorizationConnectionRepository,
@@ -50,8 +47,7 @@ export function createAuthorizationCenter(
     }),
     clock: { now: () => Date.now() },
     shadowLog: options.shadowLog ?? { record: defaultShadowLog },
-    allowInsecureLocalhost:
-      options.allowInsecureLocalhost ?? getEnv("NODE_ENV") !== "production",
+    allowInsecureLocalhost: options.allowInsecureLocalhost ?? getEnv('NODE_ENV') !== 'production',
   });
 }
 

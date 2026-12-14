@@ -1,32 +1,26 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 import {
   SOFT_DELETE_RETENTION_MS,
   SOFT_DELETE_BATCH_SIZE,
   type SoftDeleteCleanupInput,
   type SoftDeleteCleanupResult,
-} from "@hodor/core/db/soft-delete";
-import { and, asc, count, eq, inArray, lte, min } from "drizzle-orm";
-import { complianceArchiveTable as archive } from "./schema.pg";
+} from '@hodor/core/db/soft-delete';
+import { and, asc, count, eq, inArray, lte, min } from 'drizzle-orm';
+import { complianceArchiveTable as archive } from './schema.pg';
 
 export async function purgeExpiredDepartmentArchives(
-  input: SoftDeleteCleanupInput
+  input: SoftDeleteCleanupInput,
 ): Promise<SoftDeleteCleanupResult> {
   return withPostgresTransaction(
     async () => {
       const db = getPostgresDb();
       const cutoff = input.now - SOFT_DELETE_RETENTION_MS;
-      const batchSize = Math.max(
-        1,
-        Math.min(SOFT_DELETE_BATCH_SIZE, Math.floor(input.batchSize))
-      );
+      const batchSize = Math.max(1, Math.min(SOFT_DELETE_BATCH_SIZE, Math.floor(input.batchSize)));
       const eligible = and(
-        eq(archive.sourceSystem, "self"),
-        eq(archive.sourceDatabase, "self"),
-        inArray(archive.sourceTable, ["department", "system_department"]),
-        lte(archive.createTimeUtc, cutoff)
+        eq(archive.sourceSystem, 'self'),
+        eq(archive.sourceDatabase, 'self'),
+        inArray(archive.sourceTable, ['department', 'system_department']),
+        lte(archive.createTimeUtc, cutoff),
       );
       const candidates = db
         .select({ id: archive.id })
@@ -54,6 +48,6 @@ export async function purgeExpiredDepartmentArchives(
             : remaining.oldestExpiredTimeUtc + SOFT_DELETE_RETENTION_MS,
       };
     },
-    { write: true }
+    { write: true },
   );
 }

@@ -1,22 +1,17 @@
-import { postgresSafeInteger } from "@hodor/core/db/postgresql/sql";
-import { postgresNowMilliseconds } from "@hodor/core/db/postgresql/sql";
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import { eq, like, and, desc, sql } from "drizzle-orm";
+import { postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
+import { postgresNowMilliseconds } from '@hodor/core/db/postgresql/sql';
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { eq, like, and, desc, sql } from 'drizzle-orm';
 
-import { mobileAppVersionTable } from "./schema.pg";
+import { mobileAppVersionTable } from './schema.pg';
 import {
   type MobileAppVersionAddVOLike,
   type MobileAppVersionUpdateVOLike,
   type MobileAppVersionPOLike,
-} from "./model";
+} from './model';
 
 export class MobileAppVersionRepository {
-  async add(
-    data: MobileAppVersionAddVOLike & { creatorId: number }
-  ): Promise<number> {
+  async add(data: MobileAppVersionAddVOLike & { creatorId: number }): Promise<number> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
@@ -27,13 +22,11 @@ export class MobileAppVersionRepository {
           .returning({ id: mobileAppVersionTable.id });
         return result.id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
-  async update(
-    data: MobileAppVersionUpdateVOLike & { updaterId: number }
-  ): Promise<void> {
+  async update(data: MobileAppVersionUpdateVOLike & { updaterId: number }): Promise<void> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
@@ -46,7 +39,7 @@ export class MobileAppVersionRepository {
           })
           .where(eq(mobileAppVersionTable.id, data.id));
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -55,11 +48,9 @@ export class MobileAppVersionRepository {
       async () => {
         const db = getPostgresDb();
 
-        await db
-          .delete(mobileAppVersionTable)
-          .where(eq(mobileAppVersionTable.id, id));
+        await db.delete(mobileAppVersionTable).where(eq(mobileAppVersionTable.id, id));
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -77,7 +68,7 @@ export class MobileAppVersionRepository {
 
   async getByAppIdAndVersionCode(
     appId: number,
-    versionCode: number
+    versionCode: number,
   ): Promise<MobileAppVersionPOLike | undefined> {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
@@ -88,8 +79,8 @@ export class MobileAppVersionRepository {
         .where(
           and(
             eq(mobileAppVersionTable.appId, appId),
-            eq(mobileAppVersionTable.versionCode, versionCode)
-          )
+            eq(mobileAppVersionTable.versionCode, versionCode),
+          ),
         );
       return result;
     }, {});
@@ -107,21 +98,16 @@ export class MobileAppVersionRepository {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
 
-      const { pageNo, pageSize, appId, keyword, isEnabled, orderBy, descend } =
-        params;
+      const { pageNo, pageSize, appId, keyword, isEnabled, orderBy, descend } = params;
       const conditions = [];
 
       if (keyword) {
-        conditions.push(
-          like(mobileAppVersionTable.versionName, `%${keyword}%`)
-        );
+        conditions.push(like(mobileAppVersionTable.versionName, `%${keyword}%`));
       }
       const whereCondition = and(
         conditions.length > 0 ? sql`(${conditions[0]})` : undefined,
-        isEnabled !== undefined
-          ? eq(mobileAppVersionTable.isEnabled, isEnabled)
-          : undefined,
-        appId !== undefined ? eq(mobileAppVersionTable.appId, appId) : undefined
+        isEnabled !== undefined ? eq(mobileAppVersionTable.isEnabled, isEnabled) : undefined,
+        appId !== undefined ? eq(mobileAppVersionTable.appId, appId) : undefined,
       );
 
       const [{ count }] = await db
@@ -129,17 +115,11 @@ export class MobileAppVersionRepository {
         .from(mobileAppVersionTable)
         .where(whereCondition);
 
-      let query = db
-        .select()
-        .from(mobileAppVersionTable)
-        .where(whereCondition)
-        .$dynamic();
+      let query = db.select().from(mobileAppVersionTable).where(whereCondition).$dynamic();
 
       if (orderBy) {
         query = query.orderBy(
-          descend
-            ? desc(mobileAppVersionTable[orderBy])
-            : mobileAppVersionTable[orderBy]
+          descend ? desc(mobileAppVersionTable[orderBy]) : mobileAppVersionTable[orderBy],
         );
       } else {
         query = query.orderBy(desc(mobileAppVersionTable.versionCode));
@@ -161,5 +141,4 @@ export class MobileAppVersionRepository {
 
 export const mobileAppVersionRepo = new MobileAppVersionRepository();
 
-export const postgresMobileAppVersionRepository =
-  new MobileAppVersionRepository();
+export const postgresMobileAppVersionRepository = new MobileAppVersionRepository();

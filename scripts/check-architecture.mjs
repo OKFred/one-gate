@@ -102,8 +102,7 @@ function checkDrizzleDefaults(errors) {
   const schemaFiles = walkFiles(
     path.join(REPO_ROOT, 'server'),
     (rel, name) =>
-      !isTestOrDts(rel) &&
-      (name === 'model.ts' || name === 'schema.ts' || name === 'schema.pg.ts'),
+      !isTestOrDts(rel) && (name === 'model.ts' || name === 'schema.ts' || name === 'schema.pg.ts'),
   );
   const nonTimestampDefaultRe = /\.default\((?!getCurrentTimestampUtcSql|pgTimestampUtcSql)/;
 
@@ -125,9 +124,7 @@ function checkPostOnlyEndpoints(errors) {
   const serviceFiles = walkFiles(
     path.join(REPO_ROOT, 'server/packages'),
     (rel, name) =>
-      name === 'service.ts' &&
-      !isTestOrDts(rel) &&
-      /^server\/packages\/[^/]+\/src\//.test(rel),
+      name === 'service.ts' && !isTestOrDts(rel) && /^server\/packages\/[^/]+\/src\//.test(rel),
   );
   const pathInfoMethodRe = /pathInfo\s*:\s*\{[^}]*\bmethod\s*:\s*["'`]([a-zA-Z]+)["'`]/gs;
 
@@ -138,9 +135,7 @@ function checkPostOnlyEndpoints(errors) {
       const method = m[1].toLowerCase();
       if (method !== 'post') {
         const lineNo = content.slice(0, m.index).split('\n').length;
-        errors.push(
-          `[post-only] ${rel}:${lineNo}: API endpoint method "${m[1]}" must be "post"`,
-        );
+        errors.push(`[post-only] ${rel}:${lineNo}: API endpoint method "${m[1]}" must be "post"`);
       }
     }
   }
@@ -179,7 +174,10 @@ function checkAnyRatchet(errors, notices) {
   const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
 
   const sourceFiles = ['packages/contracts/src', 'platform', 'server'].flatMap((dir) =>
-    walkFiles(path.join(REPO_ROOT, dir), (rel, name) => /\.(ts|tsx)$/.test(name) && !isTestOrDts(rel)),
+    walkFiles(
+      path.join(REPO_ROOT, dir),
+      (rel, name) => /\.(ts|tsx)$/.test(name) && !isTestOrDts(rel),
+    ),
   );
   const seen = new Set();
 
@@ -214,7 +212,9 @@ function checkRetiredArtifacts(errors) {
   const retiredPaths = ['platform/vite.config.ts'];
   for (const rel of retiredPaths) {
     if (fs.existsSync(path.join(REPO_ROOT, rel))) {
-      errors.push(`[retired-artifact] ${rel} was retired after monorepo migration and must not exist`);
+      errors.push(
+        `[retired-artifact] ${rel} was retired after monorepo migration and must not exist`,
+      );
     }
   }
 }
@@ -235,11 +235,15 @@ function main() {
   }
 
   if (errors.length > 0) {
-    console.error(`\n❌ Architecture & guardrail check failed (${errors.length} issue(s)):\n  ${errors.join('\n  ')}`);
+    console.error(
+      `\n❌ Architecture & guardrail check failed (${errors.length} issue(s)):\n  ${errors.join('\n  ')}`,
+    );
     process.exit(1);
   }
 
-  console.log('✅ Architecture guardrails passed (cross-pkg, Drizzle defaults, POST-only, i18n/dayjs, any ratchet, retired files).');
+  console.log(
+    '✅ Architecture guardrails passed (cross-pkg, Drizzle defaults, POST-only, i18n/dayjs, any ratchet, retired files).',
+  );
 }
 
 main();

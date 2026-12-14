@@ -1,30 +1,15 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import db from "@hodor/core/db/index";
-import { mailAccountTable, type MailAccountPOLike } from "./model";
-import {
-  eq,
-  and,
-  or,
-  like,
-  asc,
-  desc,
-  count,
-  inArray,
-  type SQL,
-} from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import db from '@hodor/core/db/index';
+import { mailAccountTable, type MailAccountPOLike } from './model';
+import { eq, and, or, like, asc, desc, count, inArray, type SQL } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
-function buildWhereCondition(condition?: {
-  keyword?: string;
-  isEnabled?: boolean;
-}) {
+function buildWhereCondition(condition?: { keyword?: string; isEnabled?: boolean }) {
   const { keyword, isEnabled } = condition || {};
   const conditions: SQL<unknown>[] = [];
   if (hasValue(keyword)) {
-    conditions.push(
-      or(like(mailAccountTable.mailAddress, `%${keyword}%`)) as SQL<unknown>
-    );
+    conditions.push(or(like(mailAccountTable.mailAddress, `%${keyword}%`)) as SQL<unknown>);
   }
   if (isEnabled !== undefined) {
     conditions.push(eq(mailAccountTable.isEnabled, isEnabled));
@@ -44,7 +29,7 @@ export async function findPageAll(params: {
 }) {
   if (isPostgresBackend()) return postgresRepository.findPageAll(params);
 
-  const { orderBy = "id", descend = true } = params;
+  const { orderBy = 'id', descend = true } = params;
   const orderField = mailAccountTable[orderBy] || mailAccountTable.id;
   const maxLimit = 10000;
   const rows = await db
@@ -76,13 +61,13 @@ export async function findPage(params: {
 }) {
   if (isPostgresBackend()) return postgresRepository.findPage(params);
 
-  const { pageNo, pageSize, orderBy = "id", descend = true } = params;
+  const { pageNo, pageSize, orderBy = 'id', descend = true } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField = mailAccountTable[orderBy] || mailAccountTable.id;
   const where = buildWhereCondition(params);
 
   const countResult = await db
-    .select({ total: count(mailAccountTable.id).as("total") })
+    .select({ total: count(mailAccountTable.id).as('total') })
     .from(mailAccountTable)
     .where(where);
   const total = countResult[0]?.total || 0;
@@ -105,11 +90,7 @@ export async function findPage(params: {
 export async function findById(id: number) {
   if (isPostgresBackend()) return postgresRepository.findById(id);
 
-  const rows = await db
-    .select()
-    .from(mailAccountTable)
-    .where(eq(mailAccountTable.id, id))
-    .limit(1);
+  const rows = await db.select().from(mailAccountTable).where(eq(mailAccountTable.id, id)).limit(1);
   return rows[0] || null;
 }
 
@@ -127,11 +108,9 @@ export async function getMailAccountsByIds(ids: number[]) {
   return rows;
 }
 
-import type { InferInsertModel } from "drizzle-orm";
+import type { InferInsertModel } from 'drizzle-orm';
 
-export async function onInsert(
-  data: InferInsertModel<typeof mailAccountTable>
-) {
+export async function onInsert(data: InferInsertModel<typeof mailAccountTable>) {
   if (isPostgresBackend()) return postgresRepository.onInsert(data);
 
   const result = await db
@@ -143,7 +122,7 @@ export async function onInsert(
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof mailAccountTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof mailAccountTable>, 'id'>>,
 ) {
   if (isPostgresBackend()) return postgresRepository.onUpdate(id, data);
 

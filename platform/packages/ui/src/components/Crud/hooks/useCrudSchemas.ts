@@ -57,7 +57,11 @@ export function useCrudSchemas({
   const hasEditId = editId !== null && editId !== undefined;
   const usingFallbackSchema =
     hasRenderForm &&
-    (hasEditId ? (updateSchema ? updateUsesFallbackSchema : addUsesFallbackSchema) : addUsesFallbackSchema);
+    (hasEditId
+      ? updateSchema
+        ? updateUsesFallbackSchema
+        : addUsesFallbackSchema
+      : addUsesFallbackSchema);
   const activeDialogSchema = hasEditId ? resolvedUpdateSchema || resolvedSchema : resolvedSchema;
 
   const { fieldErrors, handleFormError, clearErrors, setFieldErrors, clearFieldError, rootSchema } =

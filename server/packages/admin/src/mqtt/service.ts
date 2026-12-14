@@ -1,10 +1,10 @@
-import mqtt from "mqtt";
-import type { FromSchema } from "json-schema-to-ts";
-import { bodyAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError/index";
-import baseLogService from "../base/log/service.js";
-import * as baseSysConfigRepository from "../base/sys_config/repository.js";
+import mqtt from 'mqtt';
+import type { FromSchema } from 'json-schema-to-ts';
+import { bodyAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError/index';
+import baseLogService from '../base/log/service.js';
+import * as baseSysConfigRepository from '../base/sys_config/repository.js';
 import {
   MqttPublishReqSchema,
   MqttPublishResSchema,
@@ -15,11 +15,8 @@ import {
   MqttTestConnectionReqSchema,
   MqttTestConnectionResSchema,
   type MqttBizLogItem,
-} from "./model.js";
-import {
-  getMqttConnectionInfo,
-  type MqttConnectionCredentials,
-} from "./driver.js";
+} from './model.js';
+import { getMqttConnectionInfo, type MqttConnectionCredentials } from './driver.js';
 
 /** MQTT 发布日志所需的最小操作者信息。 */
 interface MqttAuditActor {
@@ -33,15 +30,14 @@ interface MqttAuditActor {
  * @returns 计算后的 MQTT 连接凭证对象
  */
 export async function getActiveCredentials(): Promise<MqttConnectionCredentials> {
-  const primaryConfig =
-    await baseSysConfigRepository.findPrimaryByNamespace("mqtt");
+  const primaryConfig = await baseSysConfigRepository.findPrimaryByNamespace('mqtt');
 
   let rawConfig: unknown = {};
   if (primaryConfig && primaryConfig.configValue) {
     rawConfig = primaryConfig.configValue;
   } else {
     // 降级使用第一个存在的配置，或者默认 EMQX 配置
-    const configs = await baseSysConfigRepository.findByNamespace("mqtt");
+    const configs = await baseSysConfigRepository.findByNamespace('mqtt');
     if (configs.length > 0 && configs[0].configValue) {
       rawConfig = configs[0].configValue;
     }
@@ -61,32 +57,22 @@ async function connectMqttWithFallback(
     timeoutMs?: number;
     clientIdPrefix?: string;
     requireTls?: boolean;
-  }
+  },
 ): Promise<mqtt.MqttClient> {
-  const {
-    connectTimeout = 4000,
-    timeoutMs = 5000,
-    clientIdPrefix = "",
-    requireTls = false,
-  } = opts;
-  const clientId = `${credentials.clientId}_${clientIdPrefix}${Date.now().toString(36)}${requireTls ? `_${crypto.randomUUID()}` : ""}`;
+  const { connectTimeout = 4000, timeoutMs = 5000, clientIdPrefix = '', requireTls = false } = opts;
+  const clientId = `${credentials.clientId}_${clientIdPrefix}${Date.now().toString(36)}${requireTls ? `_${crypto.randomUUID()}` : ''}`;
 
   const urlsToTry: string[] = [];
-  if (
-    credentials.brokerUrl.startsWith("mqtts://") ||
-    credentials.brokerUrl.startsWith("mqtt://")
-  ) {
+  if (credentials.brokerUrl.startsWith('mqtts://') || credentials.brokerUrl.startsWith('mqtt://')) {
     try {
       const parsed = new URL(
-        credentials.brokerUrl
-          .replace("mqtts://", "https://")
-          .replace("mqtt://", "http://")
+        credentials.brokerUrl.replace('mqtts://', 'https://').replace('mqtt://', 'http://'),
       );
       // 在 Worker/Edge 环境下优先尝试 WSS (8084 / 443)，最后回退到原生 TCP mqtts (8883)
       urlsToTry.push(
         `wss://${parsed.hostname}:8084/mqtt`,
         `wss://${parsed.hostname}:443/mqtt`,
-        credentials.brokerUrl
+        credentials.brokerUrl,
       );
     } catch {
       urlsToTry.push(credentials.brokerUrl);
@@ -97,9 +83,7 @@ async function connectMqttWithFallback(
 
   let lastError: unknown;
   const candidates = requireTls
-    ? urlsToTry.filter(
-        (url) => url.startsWith("wss://") || url.startsWith("mqtts://")
-      )
+    ? urlsToTry.filter((url) => url.startsWith('wss://') || url.startsWith('mqtts://'))
     : urlsToTry;
   for (const brokerUrl of candidates) {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -108,7 +92,7 @@ async function connectMqttWithFallback(
       const timeoutPromise = new Promise<never>((_, reject) => {
         timer = setTimeout(
           () => reject(new Error(`MQTT 连接超时(${timeoutMs / 1000}s)`)),
-          timeoutMs
+          timeoutMs,
         );
       });
 
@@ -131,15 +115,13 @@ async function connectMqttWithFallback(
     } catch (err) {
       if (timer) clearTimeout(timer);
       if (requireTls && connection) {
-        void connection
-          .then((client) => client.end(true))
-          .catch(() => undefined);
+        void connection.then((client) => client.end(true)).catch(() => undefined);
       }
       lastError = err;
     }
   }
 
-  throw lastError || new Error("MQTT 连接失败");
+  throw lastError || new Error('MQTT 连接失败');
 }
 
 /**
@@ -160,36 +142,29 @@ export async function publishDeviceManagementCommand(input: {
   const credentials = await getActiveCredentials();
   let client: mqtt.MqttClient | null = null;
   let publishTimer: ReturnType<typeof setTimeout> | null = null;
-  let errorMessage = "";
+  let errorMessage = '';
   try {
     client = await connectMqttWithFallback(credentials, {
       connectTimeout: 7000,
       timeoutMs: 8000,
-      clientIdPrefix: "ops_",
+      clientIdPrefix: 'ops_',
       requireTls: input.requireTls,
     });
-    const publishing = client.publishAsync(
-      input.topic,
-      JSON.stringify(input.payload),
-      {
-        qos: 1,
-        retain: false,
-      }
-    );
+    const publishing = client.publishAsync(input.topic, JSON.stringify(input.payload), {
+      qos: 1,
+      retain: false,
+    });
     await (input.requireTls
       ? Promise.race([
           publishing,
           new Promise<never>((_, reject) => {
-            publishTimer = setTimeout(
-              () => reject(new Error("MQTT PUBACK timeout")),
-              8000
-            );
+            publishTimer = setTimeout(() => reject(new Error('MQTT PUBACK timeout')), 8000);
           }),
         ])
       : publishing);
   } catch (error) {
     errorMessage = input.requireTls
-      ? "SECURE_DEVICE_COMMAND_TRANSPORT_FAILED"
+      ? 'SECURE_DEVICE_COMMAND_TRANSPORT_FAILED'
       : error instanceof Error
         ? error.message
         : String(error);
@@ -199,9 +174,9 @@ export async function publishDeviceManagementCommand(input: {
     client?.end(true);
     await baseLogService.biz
       .add({
-        namespace: "mqtt",
+        namespace: 'mqtt',
         status: !errorMessage,
-        payloadType: "json",
+        payloadType: 'json',
         remark: errorMessage
           ? `设备运维命令发布失败: ${errorMessage}`
           : `设备运维命令已发布: ${input.topic}`,
@@ -212,16 +187,14 @@ export async function publishDeviceManagementCommand(input: {
           topic: input.topic,
           qos: 1,
           retain: false,
-          direction: "OUT",
+          direction: 'OUT',
           sessionId: input.sessionId,
           clientId: input.clientId,
           commandType: input.commandType,
-          payload: "[REDACTED_DEVICE_MANAGEMENT_COMMAND]",
+          payload: '[REDACTED_DEVICE_MANAGEMENT_COMMAND]',
         },
       })
-      .catch((error) =>
-        console.error("[MQTT Ops] Failed to record metadata audit", error)
-      );
+      .catch((error) => console.error('[MQTT Ops] Failed to record metadata audit', error));
   }
   return { traceId };
 }
@@ -235,7 +208,7 @@ export async function publishDeviceManagementCommand(input: {
  */
 async function onPublish(
   params: FromSchema<typeof MqttPublishReqSchema>,
-  userObj?: MqttAuditActor
+  userObj?: MqttAuditActor,
 ) {
   const qos = (params.qos ?? 0) as 0 | 1 | 2;
   const retain = params.retain ?? false;
@@ -245,14 +218,14 @@ async function onPublish(
   const credentials = await getActiveCredentials();
 
   let publishSuccess = false;
-  let errorMsg = "";
+  let errorMsg = '';
   let client: mqtt.MqttClient | null = null;
 
   try {
     client = await connectMqttWithFallback(credentials, {
       connectTimeout: 7000,
       timeoutMs: 8000,
-      clientIdPrefix: "pub_",
+      clientIdPrefix: 'pub_',
     });
 
     await client.publishAsync(params.topic, params.payload, {
@@ -275,27 +248,27 @@ async function onPublish(
   // 记录审计与业务日志
   try {
     await baseLogService.biz.add({
-      namespace: "mqtt",
+      namespace: 'mqtt',
       status: publishSuccess,
-      payloadType: "json",
+      payloadType: 'json',
       remark: publishSuccess
         ? `MQTT 消息发布成功: ${params.topic}`
         : `MQTT 消息发布失败: ${errorMsg}`,
       creatorId: userObj?.userId || 0,
-      creatorName: userObj?.username || "System",
+      creatorName: userObj?.username || 'System',
       logValue: {
         traceId,
         topic: params.topic,
         payload: params.payload,
         qos,
         retain,
-        direction: "OUT",
+        direction: 'OUT',
         remark: params.remark ?? null,
         error: publishSuccess ? null : errorMsg,
       },
     });
   } catch (logErr) {
-    console.error("[MQTT Publish] Failed to record log:", logErr);
+    console.error('[MQTT Publish] Failed to record log:', logErr);
   }
 
   if (!publishSuccess) {
@@ -314,13 +287,13 @@ export const publishApi = {
   req: MqttPublishReqSchema,
   res: MqttPublishResSchema,
   pathInfo: {
-    path: "/publish",
-    method: "post",
-    summary: "发布 MQTT 消息",
+    path: '/publish',
+    method: 'post',
+    summary: '发布 MQTT 消息',
   },
   adapter: bodyAdapter,
   service: onPublish,
-  permission: { action: "write" },
+  permission: { action: 'write' },
 } satisfies API;
 
 /**
@@ -329,16 +302,14 @@ export const publishApi = {
  * @param params MQTT 配置选项
  * @returns 包含成功状态与提示信息的结果
  */
-async function onTestConnection(
-  params: FromSchema<typeof MqttTestConnectionReqSchema>
-) {
+async function onTestConnection(params: FromSchema<typeof MqttTestConnectionReqSchema>) {
   let credentials: MqttConnectionCredentials;
   if (params.host) {
     credentials = getMqttConnectionInfo(params);
   } else if (params.id) {
     const sysCfg = await baseSysConfigRepository.findById(params.id as number);
     if (!sysCfg || !sysCfg.configValue) {
-      throw new BusinessError("未找到指定的 MQTT 配置");
+      throw new BusinessError('未找到指定的 MQTT 配置');
     }
     credentials = getMqttConnectionInfo(sysCfg.configValue);
   } else {
@@ -350,7 +321,7 @@ async function onTestConnection(
     client = await connectMqttWithFallback(credentials, {
       connectTimeout: 7000,
       timeoutMs: 8000,
-      clientIdPrefix: "test_",
+      clientIdPrefix: 'test_',
     });
 
     return {
@@ -378,13 +349,13 @@ export const testConnectionApi = {
   req: MqttTestConnectionReqSchema,
   res: MqttTestConnectionResSchema,
   pathInfo: {
-    path: "/testConnection",
-    method: "post",
-    summary: "测试 MQTT 连通性",
+    path: '/testConnection',
+    method: 'post',
+    summary: '测试 MQTT 连通性',
   },
   adapter: bodyAdapter,
   service: onTestConnection,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 /**
@@ -403,13 +374,13 @@ export const getCredentialsApi = {
   req: MqttCredentialsReqSchema,
   res: MqttCredentialsResSchema,
   pathInfo: {
-    path: "/credentials",
-    method: "post",
-    summary: "获取 MQTT 计算后的动态签名与连接凭证",
+    path: '/credentials',
+    method: 'post',
+    summary: '获取 MQTT 计算后的动态签名与连接凭证',
   },
   adapter: bodyAdapter,
   service: onGetCredentials,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 /**
@@ -433,7 +404,7 @@ async function onListLogs(params: FromSchema<typeof MqttLogQueryReqSchema>) {
   }
 
   const result = await baseLogService.biz.list({
-    namespace: "mqtt",
+    namespace: 'mqtt',
     pageNo,
     pageSize,
     descend: true,
@@ -459,13 +430,13 @@ export const listLogsApi = {
   req: MqttLogQueryReqSchema,
   res: MqttLogListResSchema,
   pathInfo: {
-    path: "/logs",
-    method: "post",
-    summary: "查询 MQTT 历史消息日志",
+    path: '/logs',
+    method: 'post',
+    summary: '查询 MQTT 历史消息日志',
   },
   adapter: bodyAdapter,
   service: onListLogs,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 const service = {

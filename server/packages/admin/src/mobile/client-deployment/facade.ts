@@ -2,31 +2,27 @@ import {
   canApplyDeploymentEvent,
   isStaleDeploymentPhase,
   type DeviceDeploymentEvent,
-} from "./domain/deployment.js";
-import { clientDeploymentRepository } from "./repository.js";
+} from './domain/deployment.js';
+import { clientDeploymentRepository } from './repository.js';
 
-export type DeploymentEventProcessResult = "APPLIED" | "DUPLICATE" | "REJECTED";
+export type DeploymentEventProcessResult = 'APPLIED' | 'DUPLICATE' | 'REJECTED';
 
 /** 处理手机通过独立 MQTT 管理主题上报的部署阶段。 */
 export async function processIncomingDeploymentEvent(
-  event: DeviceDeploymentEvent
+  event: DeviceDeploymentEvent,
 ): Promise<DeploymentEventProcessResult> {
-  const current = await clientDeploymentRepository.getDeployment(
-    event.deploymentId
-  );
-  if (!current) return "REJECTED";
+  const current = await clientDeploymentRepository.getDeployment(event.deploymentId);
+  if (!current) return 'REJECTED';
   const identityMatches =
     current.deploymentId === event.deploymentId &&
     current.clientId === event.deviceId &&
     current.releaseVersion === event.releaseVersion &&
     current.environment === event.environment &&
     current.environmentRevision === event.environmentRevision;
-  if (!identityMatches) return "REJECTED";
-  if (current.phase === event.phase) return "DUPLICATE";
-  if (
-    isStaleDeploymentPhase(current.phase, event.phase, current.activationMode)
-  ) {
-    return "DUPLICATE";
+  if (!identityMatches) return 'REJECTED';
+  if (current.phase === event.phase) return 'DUPLICATE';
+  if (isStaleDeploymentPhase(current.phase, event.phase, current.activationMode)) {
+    return 'DUPLICATE';
   }
   if (
     !canApplyDeploymentEvent(current.phase, event, {
@@ -37,11 +33,11 @@ export async function processIncomingDeploymentEvent(
       environmentRevision: current.environmentRevision,
     })
   ) {
-    return "REJECTED";
+    return 'REJECTED';
   }
   return (await clientDeploymentRepository.applyDeploymentEvent(current, event))
-    ? "APPLIED"
-    : "DUPLICATE";
+    ? 'APPLIED'
+    : 'DUPLICATE';
 }
 
 /** 定时终结服务端已过期但设备未完成的部署。 */

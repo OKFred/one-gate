@@ -21,7 +21,15 @@
   },
   "filters": {
     "keyword": { "enabled": false },
-    "sortableFields": ["id", "clientId", "appId", "installedVersionCode", "installStatus", "lastSyncTimeUtc", "createTimeUtc"],
+    "sortableFields": [
+      "id",
+      "clientId",
+      "appId",
+      "installedVersionCode",
+      "installStatus",
+      "lastSyncTimeUtc",
+      "createTimeUtc"
+    ],
     "showSortControls": false,
     "defaultSort": {
       "orderBy": "id",
@@ -32,7 +40,14 @@
     {
       "name": "id",
       "preset": "id",
-      "in": { "list": true, "detail": true, "add": false, "update": false, "get": false, "listAll": false },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": false,
+        "update": false,
+        "get": false,
+        "listAll": false
+      },
       "ui": {
         "labelKey": "columns.id",
         "table": { "show": true, "renderer": "text" },

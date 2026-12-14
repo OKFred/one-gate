@@ -1,7 +1,7 @@
-import { sqliteTable, integer } from "drizzle-orm/sqlite-core";
-import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
-import type { JSONSchema } from "json-schema-to-ts";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
+import { sqliteTable, integer } from 'drizzle-orm/sqlite-core';
+import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
+import type { JSONSchema } from 'json-schema-to-ts';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
   IndexPO,
   IndexVO,
@@ -12,19 +12,19 @@ import {
   type IndexKeyLike,
   type AuditAddOmitKeyLike,
   type AuditUpdateOmitKeyLike,
-} from "@hodor/core/db/common/schema";
-import { type RequiredKeys } from "@hodor/core/types/app";
+} from '@hodor/core/db/common/schema';
+import { type RequiredKeys } from '@hodor/core/types/app';
 
 //----------------- PO ----------------//
 const RolePermissionBasePO = {
   roleId: {
-    type: "number",
-    description: "角色ID",
+    type: 'number',
+    description: '角色ID',
     minimum: 1,
   },
   permissionId: {
-    type: "number",
-    description: "权限ID",
+    type: 'number',
+    description: '权限ID',
     minimum: 1,
   },
 } as const satisfies Partial<Record<keyof RolePermissionPOLike, JSONSchema>>;
@@ -37,10 +37,7 @@ const _RolePermissionPO = {
 
 export type RolePermissionPOLike = InferSelectModel<typeof rolePermissionTable>;
 type RolePermissionSelectPOLike = InferInsertModel<typeof rolePermissionTable>;
-type RolePermissionAddPOLike = Omit<
-  RolePermissionPOLike,
-  IndexKeyLike | AuditAddOmitKeyLike
->;
+type RolePermissionAddPOLike = Omit<RolePermissionPOLike, IndexKeyLike | AuditAddOmitKeyLike>;
 type RolePermissionUpdatePOLike = Partial<
   Omit<RolePermissionSelectPOLike, IndexKeyLike | AuditUpdateOmitKeyLike>
 > &
@@ -64,21 +61,15 @@ export const RolePermissionUpdateVO = {
 } as const satisfies Partial<Record<keyof RolePermissionVOLike, JSONSchema>>;
 
 export type RolePermissionVOLike = RolePermissionPOLike;
-export type RolePermissionAddVOLike = Omit<
-  RolePermissionAddPOLike,
-  "creatorId"
->;
+export type RolePermissionAddVOLike = Omit<RolePermissionAddPOLike, 'creatorId'>;
 export type RolePermissionUpdateVOLike = RolePermissionUpdatePOLike;
-export type RolePermissionDeleteVOLike = Pick<
-  RolePermissionVOLike,
-  IndexKeyLike
->;
+export type RolePermissionDeleteVOLike = Pick<RolePermissionVOLike, IndexKeyLike>;
 export type RolePermissionGetVOLike = Pick<RolePermissionVOLike, IndexKeyLike>;
 
 //----------------- Required Keys ----------------//
 export const RolePermissionAddKeys = [
-  "roleId",
-  "permissionId",
+  'roleId',
+  'permissionId',
 ] as const satisfies RequiredKeys<RolePermissionAddVOLike>[];
 export const RolePermissionUpdateKeys = [
   ...IndexKey,
@@ -99,22 +90,20 @@ export const RolePermissionDetailKeys = RolePermissionBaseKeys;
 
 // 可排序字段
 export const RolePermissionSortableKeys = [
-  "id",
-  "roleId",
-  "permissionId",
-  "createTimeUtc",
+  'id',
+  'roleId',
+  'permissionId',
+  'createTimeUtc',
 ] as const satisfies RequiredKeys<RolePermissionPOLike>[];
 
-export const rolePermissionTable = sqliteTable("system_role_permission", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  roleId: integer("role_id").notNull(),
-  permissionId: integer("permission_id").notNull(),
-  creatorId: integer("creator_id").notNull(),
-  updaterId: integer("updater_id"),
-  createTimeUtc: integer("create_time_utc")
-    .notNull()
-    .default(getCurrentTimestampUtcSql()),
-  updateTimeUtc: integer("update_time_utc"),
+export const rolePermissionTable = sqliteTable('system_role_permission', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  roleId: integer('role_id').notNull(),
+  permissionId: integer('permission_id').notNull(),
+  creatorId: integer('creator_id').notNull(),
+  updaterId: integer('updater_id'),
+  createTimeUtc: integer('create_time_utc').notNull().default(getCurrentTimestampUtcSql()),
+  updateTimeUtc: integer('update_time_utc'),
 });
 
 export default rolePermissionTable;

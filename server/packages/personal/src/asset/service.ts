@@ -1,11 +1,11 @@
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
-import type { UserObj } from "@hodor/core/types/app";
-import { registry as enterprise } from "@hodor/enterprise/common/registry";
+} from '@hodor/core/middleware/errorHandler/businessError';
+import type { UserObj } from '@hodor/core/types/app';
+import { registry as enterprise } from '@hodor/enterprise/common/registry';
 import {
   AssetOverviewRequestSchema,
   AssetOverviewResponseSchema,
@@ -15,14 +15,14 @@ import {
   type AssetOverviewRequest,
   type AssetPlaceRequest,
   type AssetPlacement,
-} from "./model";
-import { getPlacementRepository } from "./repository";
-import { PersonalAssetError, personalAssetError } from "./errors";
+} from './model';
+import { getPlacementRepository } from './repository';
+import { PersonalAssetError, personalAssetError } from './errors';
 
 function ownerId(user: UserObj | undefined): number {
   if (!user) throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
   if (
-    user.principal?.kind !== "user" ||
+    user.principal?.kind !== 'user' ||
     user.principal.userId !== user.userId ||
     !Number.isSafeInteger(user.principal.userId) ||
     user.principal.userId <= 0
@@ -33,22 +33,15 @@ function ownerId(user: UserObj | undefined): number {
 
 export async function overviewPersonalAssets(
   params: AssetOverviewRequest,
-  user: UserObj
+  user: UserObj,
 ): Promise<AssetOverview> {
   const owner = ownerId(user);
   const asOfUtc = Date.now();
-  const assets = await enterprise.assetProjection.list(
-    params.tenantId,
-    user,
-    asOfUtc
-  );
-  const placements = await getPlacementRepository().list(
-    owner,
-    params.tenantId
-  );
+  const assets = await enterprise.assetProjection.list(params.tenantId, user, asOfUtc);
+  const placements = await getPlacementRepository().list(owner, params.tenantId);
   return {
     asOfUtc,
-    presenceSource: "unconfigured",
+    presenceSource: 'unconfigured',
     assets: assets.map((asset) => ({
       assetId: asset.assetId,
       name: asset.name,
@@ -62,8 +55,8 @@ export async function overviewPersonalAssets(
         updateTimeUtc: null,
       },
       presence: {
-        status: "unknown",
-        basis: "not_connected",
+        status: 'unknown',
+        basis: 'not_connected',
         lastHeartbeatTimeUtc: null,
         observedTimeUtc: null,
         expiresTimeUtc: null,
@@ -74,13 +67,13 @@ export async function overviewPersonalAssets(
 
 export async function placePersonalAsset(
   params: AssetPlaceRequest,
-  user: UserObj
+  user: UserObj,
 ): Promise<AssetPlacement> {
   const owner = ownerId(user);
   const validLocation =
     (params.site === null && params.floor === null) ||
-    (params.site === "OpenLife" && params.floor === 1) ||
-    (params.site === "OpenMind" &&
+    (params.site === 'OpenLife' && params.floor === 1) ||
+    (params.site === 'OpenMind' &&
       params.floor !== null &&
       Number.isInteger(params.floor) &&
       params.floor >= 1 &&
@@ -94,20 +87,12 @@ export async function placePersonalAsset(
   )
     throw personalAssetError(PersonalAssetError.INVALID_PLACEMENT);
   const input = { ...params, assetId: params.assetId.toLowerCase() };
-  await enterprise.assetProjection.assertReadable(
-    input.tenantId,
-    input.assetId,
-    user
-  );
+  await enterprise.assetProjection.assertReadable(input.tenantId, input.assetId, user);
   const placement = await getPlacementRepository().place(
     owner,
     input,
-    enterprise.assetProjection.readableAssetSql(
-      input.tenantId,
-      input.assetId,
-      user
-    ),
-    Date.now()
+    enterprise.assetProjection.readableAssetSql(input.tenantId, input.assetId, user),
+    Date.now(),
   );
   if (!placement) throw personalAssetError(PersonalAssetError.STATE_CONFLICT);
   return placement;
@@ -118,24 +103,24 @@ export default {
     req: AssetOverviewRequestSchema,
     res: AssetOverviewResponseSchema,
     pathInfo: {
-      path: "/overview",
-      method: "post",
-      summary: "Read private asset spaces",
+      path: '/overview',
+      method: 'post',
+      summary: 'Read private asset spaces',
     },
     adapter: bodyUserAdapter,
-    permission: { action: "read" },
+    permission: { action: 'read' },
     service: overviewPersonalAssets,
   },
   place: {
     req: AssetPlaceRequestSchema,
     res: PlacementResponseSchema,
     pathInfo: {
-      path: "/place",
-      method: "post",
-      summary: "Place an asset in a private space",
+      path: '/place',
+      method: 'post',
+      summary: 'Place an asset in a private space',
     },
     adapter: bodyUserAdapter,
-    permission: { action: "update" },
+    permission: { action: 'update' },
     service: placePersonalAsset,
   },
 } satisfies Record<string, API>;

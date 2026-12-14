@@ -1,22 +1,16 @@
-import type { FromSchema } from "json-schema-to-ts";
-import { adminBaseWebhookConfigBackendSchemas } from "@hodor/contracts/resources";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import type { UserObj } from "@hodor/core/types/app";
-import { bodyAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import {
-  buildPagedListResult,
-  createCrudApis,
-} from "@hodor/core/middleware/encapsulation/crud";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
+import type { FromSchema } from 'json-schema-to-ts';
+import { adminBaseWebhookConfigBackendSchemas } from '@hodor/contracts/resources';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import type { UserObj } from '@hodor/core/types/app';
+import { bodyAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError/index";
-import * as repository from "./repository.js";
-import {
-  isPostgresBackend,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+} from '@hodor/core/middleware/errorHandler/businessError/index';
+import * as repository from './repository.js';
+import { isPostgresBackend, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
 const S = adminBaseWebhookConfigBackendSchemas;
 
@@ -27,11 +21,11 @@ function normalizeSource(source: string): string {
 function validateWebhookUrl(value: string): string {
   try {
     const url = new URL(value.trim());
-    if (url.protocol !== "https:") throw new Error("protocol");
+    if (url.protocol !== 'https:') throw new Error('protocol');
     return url.toString();
   } catch {
     throw new BusinessError(BusinessErrorCode.INVALID_PARAMS, {
-      message: "Webhook URL 必须是有效的 HTTPS 地址",
+      message: 'Webhook URL 必须是有效的 HTTPS 地址',
     });
   }
 }
@@ -42,7 +36,7 @@ export function maskWebhookUrl(value: string): string {
     const suffix = url.pathname.slice(-6);
     return `${url.origin}/***${suffix}`;
   } catch {
-    return "***";
+    return '***';
   }
 }
 
@@ -59,7 +53,7 @@ async function onList(params: FromSchema<typeof S.listReq>) {
     list.map((item) => ({ ...item, url: maskWebhookUrl(item.url) })),
     total,
     pageNo,
-    pageSize
+    pageSize,
   );
 }
 
@@ -74,26 +68,16 @@ async function onAdd(params: FromSchema<typeof S.addReq>, userObj: UserObj) {
       creatorId: userObj.userId,
     });
   };
-  return isPostgresBackend()
-    ? withPostgresTransaction(save, { write: true })
-    : save();
+  return isPostgresBackend() ? withPostgresTransaction(save, { write: true }) : save();
 }
 
-async function onUpdate(
-  params: FromSchema<typeof S.updateReq>,
-  userObj: UserObj
-) {
+async function onUpdate(params: FromSchema<typeof S.updateReq>, userObj: UserObj) {
   const save = async () => {
     const existing = await repository.findById(params.id);
     preventEmpty(existing);
-    const source = params.source
-      ? normalizeSource(params.source)
-      : existing.source;
+    const source = params.source ? normalizeSource(params.source) : existing.source;
     const targetIsPrimary = params.isPrimary ?? existing.isPrimary;
-    if (
-      targetIsPrimary &&
-      (params.isPrimary === true || source !== existing.source)
-    ) {
+    if (targetIsPrimary && (params.isPrimary === true || source !== existing.source)) {
       await repository.resetPrimaryFlags(source, params.id);
     }
     const { id, ...rest } = params;
@@ -107,9 +91,7 @@ async function onUpdate(
     preventEmpty(row);
     return row.id;
   };
-  return isPostgresBackend()
-    ? withPostgresTransaction(save, { write: true })
-    : save();
+  return isPostgresBackend() ? withPostgresTransaction(save, { write: true }) : save();
 }
 
 async function onDetail(params: FromSchema<typeof S.getReq>) {
@@ -122,13 +104,13 @@ const detailApi = {
   req: S.getReq,
   res: S.getRes,
   pathInfo: {
-    path: "/detail",
-    method: "post",
-    summary: "获取 Webhook 配置详情",
+    path: '/detail',
+    method: 'post',
+    summary: '获取 Webhook 配置详情',
   },
   adapter: bodyAdapter,
   service: onDetail,
-  permission: { action: "edit" },
+  permission: { action: 'edit' },
 } satisfies API;
 
 async function onDelete(params: FromSchema<typeof S.deleteReq>) {
@@ -138,9 +120,9 @@ async function onDelete(params: FromSchema<typeof S.deleteReq>) {
 }
 
 export default createCrudApis(S, {
-  list: { handler: onList, summary: "分页获取 Webhook 配置" },
-  add: { handler: onAdd, summary: "添加 Webhook 配置" },
-  update: { handler: onUpdate, summary: "更新 Webhook 配置" },
-  delete: { handler: onDelete, summary: "删除 Webhook 配置" },
+  list: { handler: onList, summary: '分页获取 Webhook 配置' },
+  add: { handler: onAdd, summary: '添加 Webhook 配置' },
+  update: { handler: onUpdate, summary: '更新 Webhook 配置' },
+  delete: { handler: onDelete, summary: '删除 Webhook 配置' },
   extra: { detail: detailApi },
 });

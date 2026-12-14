@@ -1,29 +1,26 @@
-import { MOBILE_TASK_PRIORITIES, type MobileTaskPriority } from "./task.js";
-import { normalizeNetworkRoutingConfig } from "../../network-routing/domain.js";
+import { MOBILE_TASK_PRIORITIES, type MobileTaskPriority } from './task.js';
+import { normalizeNetworkRoutingConfig } from '../../network-routing/domain.js';
 import {
   IPHONE_PREFLIGHT_SCRIPT,
   IPHONE_PREVIEW_SCRIPT,
   IPhoneTaskDispatchError,
   isIPhoneTask,
-} from "./iphone-task.js";
-import { IPHONE_PREFLIGHT_TIMEOUT_MS } from "./iphone-preflight.js";
-import {
-  IPHONE_PREVIEW_TIMEOUT_MS,
-  parseIPhonePreviewParams,
-} from "./iphone-preview.js";
+} from './iphone-task.js';
+import { IPHONE_PREFLIGHT_TIMEOUT_MS } from './iphone-preflight.js';
+import { IPHONE_PREVIEW_TIMEOUT_MS, parseIPhonePreviewParams } from './iphone-preview.js';
 
 /** 服务端与手机客户端共同支持的可信脚本标识。 */
 export const MOBILE_TRUSTED_SCRIPT_IDS = [
-  "device.apps.list",
-  "app.install",
-  "app.version.check",
-  "app.update.store",
-  "app.update.zip",
-  "file.download",
-  "tiktok.post",
-  "device.network.switch",
-  "device.network.routing.apply",
-  "device.network.routing.disable",
+  'device.apps.list',
+  'app.install',
+  'app.version.check',
+  'app.update.store',
+  'app.update.zip',
+  'file.download',
+  'tiktok.post',
+  'device.network.switch',
+  'device.network.routing.apply',
+  'device.network.routing.disable',
   IPHONE_PREFLIGHT_SCRIPT,
   IPHONE_PREVIEW_SCRIPT,
 ] as const;
@@ -43,52 +40,52 @@ export interface TrustedScriptDefinition {
 
 /** 服务端允许调度的手机可信脚本目录。 */
 export const TRUSTED_SCRIPT_CATALOG = {
-  "device.apps.list": {
+  'device.apps.list': {
     version: 1,
     defaultTimeoutMs: 120_000,
     maxTimeoutMs: 300_000,
   },
-  "app.install": {
+  'app.install': {
     version: 1,
     defaultTimeoutMs: 300_000,
     maxTimeoutMs: 900_000,
   },
-  "app.version.check": {
+  'app.version.check': {
     version: 1,
     defaultTimeoutMs: 60_000,
     maxTimeoutMs: 120_000,
   },
-  "app.update.store": {
+  'app.update.store': {
     version: 1,
     defaultTimeoutMs: 120_000,
     maxTimeoutMs: 300_000,
   },
-  "app.update.zip": {
+  'app.update.zip': {
     version: 1,
     defaultTimeoutMs: 600_000,
     maxTimeoutMs: 900_000,
   },
-  "file.download": {
+  'file.download': {
     version: 1,
     defaultTimeoutMs: 300_000,
     maxTimeoutMs: 900_000,
   },
-  "tiktok.post": {
+  'tiktok.post': {
     version: 1,
     defaultTimeoutMs: 420_000,
     maxTimeoutMs: 900_000,
   },
-  "device.network.switch": {
+  'device.network.switch': {
     version: 1,
     defaultTimeoutMs: 60_000,
     maxTimeoutMs: 150_000,
   },
-  "device.network.routing.apply": {
+  'device.network.routing.apply': {
     version: 1,
     defaultTimeoutMs: 120_000,
     maxTimeoutMs: 300_000,
   },
-  "device.network.routing.disable": {
+  'device.network.routing.disable': {
     version: 1,
     defaultTimeoutMs: 60_000,
     maxTimeoutMs: 120_000,
@@ -109,7 +106,7 @@ export const TRUSTED_SCRIPT_CATALOG = {
 export class DeviceTaskRuleViolation extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "DeviceTaskRuleViolation";
+    this.name = 'DeviceTaskRuleViolation';
   }
 }
 
@@ -126,14 +123,14 @@ export interface PreparedTrustedTask {
 /** 校验 MQTT Topic 使用的设备标识。 */
 export function validateDeviceClientId(clientId: string): void {
   if (!/^[A-Za-z0-9._:-]{1,100}$/.test(clientId)) {
-    throw new DeviceTaskRuleViolation("设备标识包含 MQTT Topic 不支持的字符");
+    throw new DeviceTaskRuleViolation('设备标识包含 MQTT Topic 不支持的字符');
   }
 }
 
 /** 对具有安全边界的脚本参数执行服务端前置校验。 */
 export function validateTrustedScriptParams(
   scriptId: TrustedScriptId,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
 ): void {
   if (
     scriptId === IPHONE_PREFLIGHT_SCRIPT &&
@@ -141,17 +138,15 @@ export function validateTrustedScriptParams(
       Object.getPrototypeOf(params) !== Object.prototype ||
       Reflect.ownKeys(params).length > 0)
   ) {
-    throw new IPhoneTaskDispatchError(scriptId, "INVALID_REQUEST");
+    throw new IPhoneTaskDispatchError(scriptId, 'INVALID_REQUEST');
   }
   if (scriptId === IPHONE_PREVIEW_SCRIPT && !parseIPhonePreviewParams(params)) {
-    throw new IPhoneTaskDispatchError(scriptId, "INVALID_REQUEST");
+    throw new IPhoneTaskDispatchError(scriptId, 'INVALID_REQUEST');
   }
   const requireString = (key: string): string => {
     const value = params[key];
-    if (typeof value !== "string" || !value.trim()) {
-      throw new DeviceTaskRuleViolation(
-        `${scriptId} 必须提供字符串参数 ${key}`
-      );
+    if (typeof value !== 'string' || !value.trim()) {
+      throw new DeviceTaskRuleViolation(`${scriptId} 必须提供字符串参数 ${key}`);
     }
     return value;
   };
@@ -163,91 +158,71 @@ export function validateTrustedScriptParams(
     }
   };
 
-  if (scriptId === "app.install" || scriptId === "app.update.zip") {
-    const downloadUrl = requireUrl("downloadUrl");
-    if (downloadUrl.protocol !== "https:") {
+  if (scriptId === 'app.install' || scriptId === 'app.update.zip') {
+    const downloadUrl = requireUrl('downloadUrl');
+    if (downloadUrl.protocol !== 'https:') {
       throw new DeviceTaskRuleViolation(`${scriptId} 仅允许 HTTPS 下载地址`);
     }
   }
-  if (scriptId === "device.apps.list") {
+  if (scriptId === 'device.apps.list') {
     const appType = params.type;
-    if (
-      appType !== undefined &&
-      appType !== "all" &&
-      appType !== "third" &&
-      appType !== "system"
-    ) {
-      throw new DeviceTaskRuleViolation(
-        "device.apps.list 的 type 仅支持 all/third/system"
-      );
+    if (appType !== undefined && appType !== 'all' && appType !== 'third' && appType !== 'system') {
+      throw new DeviceTaskRuleViolation('device.apps.list 的 type 仅支持 all/third/system');
     }
   }
-  if (scriptId === "file.download") {
-    const downloadUrl = requireUrl("downloadUrl");
-    if (downloadUrl.protocol !== "https:" && downloadUrl.protocol !== "http:") {
-      throw new DeviceTaskRuleViolation(
-        "file.download 仅允许 HTTP/HTTPS 下载地址"
-      );
+  if (scriptId === 'file.download') {
+    const downloadUrl = requireUrl('downloadUrl');
+    if (downloadUrl.protocol !== 'https:' && downloadUrl.protocol !== 'http:') {
+      throw new DeviceTaskRuleViolation('file.download 仅允许 HTTP/HTTPS 下载地址');
     }
-    if (!requireString("targetPath").startsWith("/sdcard/")) {
-      throw new DeviceTaskRuleViolation(
-        "file.download 的 targetPath 必须位于 /sdcard/"
-      );
+    if (!requireString('targetPath').startsWith('/sdcard/')) {
+      throw new DeviceTaskRuleViolation('file.download 的 targetPath 必须位于 /sdcard/');
     }
   }
-  if (scriptId === "app.update.store") {
-    const packageName = requireString("packageName");
+  if (scriptId === 'app.update.store') {
+    const packageName = requireString('packageName');
     const storePackage = params.storePackage;
     if (
       !/^[A-Za-z0-9._]+$/.test(packageName) ||
-      (typeof storePackage === "string" &&
+      (typeof storePackage === 'string' &&
         storePackage.length > 0 &&
         !/^[A-Za-z0-9._]+$/.test(storePackage))
     ) {
-      throw new DeviceTaskRuleViolation("应用包名格式无效");
+      throw new DeviceTaskRuleViolation('应用包名格式无效');
     }
   }
-  if (scriptId === "device.network.switch") {
-    const target = requireString("target").toLowerCase();
-    if (target !== "wifi" && target !== "ethernet" && target !== "carrier") {
+  if (scriptId === 'device.network.switch') {
+    const target = requireString('target').toLowerCase();
+    if (target !== 'wifi' && target !== 'ethernet' && target !== 'carrier') {
       throw new DeviceTaskRuleViolation(
-        "device.network.switch 的 target 仅支持 wifi/ethernet/carrier"
+        'device.network.switch 的 target 仅支持 wifi/ethernet/carrier',
       );
     }
     const detectionTimeoutMs = params.timeoutMs;
     if (
       detectionTimeoutMs !== undefined &&
-      (typeof detectionTimeoutMs !== "number" ||
+      (typeof detectionTimeoutMs !== 'number' ||
         !Number.isFinite(detectionTimeoutMs) ||
         detectionTimeoutMs < 1000 ||
         detectionTimeoutMs > 120_000)
     ) {
-      throw new DeviceTaskRuleViolation(
-        "device.network.switch 的 timeoutMs 必须介于1000到120000"
-      );
+      throw new DeviceTaskRuleViolation('device.network.switch 的 timeoutMs 必须介于1000到120000');
     }
   }
-  if (scriptId === "device.network.routing.apply") {
+  if (scriptId === 'device.network.routing.apply') {
     if (!Number.isInteger(params.generation) || Number(params.generation) < 1) {
-      throw new DeviceTaskRuleViolation(
-        "network routing generation 必须是正整数"
-      );
+      throw new DeviceTaskRuleViolation('network routing generation 必须是正整数');
+    }
+    if (!Number.isInteger(params.policyRevision) || Number(params.policyRevision) < 1) {
+      throw new DeviceTaskRuleViolation('network routing policyRevision 必须是正整数');
     }
     if (
-      !Number.isInteger(params.policyRevision) ||
-      Number(params.policyRevision) < 1
+      params.internetTarget !== 'default' &&
+      params.internetTarget !== 'wifi' &&
+      params.internetTarget !== 'carrier'
     ) {
       throw new DeviceTaskRuleViolation(
-        "network routing policyRevision 必须是正整数"
-      );
-    }
-    if (
-      params.internetTarget !== "default" &&
-      params.internetTarget !== "wifi" &&
-      params.internetTarget !== "carrier"
-    ) {
-      throw new DeviceTaskRuleViolation(
-        "network routing internetTarget 仅支持 default/wifi/carrier"
+        'network routing internetTarget 仅支持 default/wifi/carrier',
       );
     }
     try {
@@ -259,36 +234,31 @@ export function validateTrustedScriptParams(
       });
     } catch (error) {
       throw new DeviceTaskRuleViolation(
-        error instanceof Error ? error.message : "network routing 参数无效"
+        error instanceof Error ? error.message : 'network routing 参数无效',
       );
     }
   }
   if (
-    scriptId === "device.network.routing.disable" &&
+    scriptId === 'device.network.routing.disable' &&
     (!Number.isInteger(params.generation) || Number(params.generation) < 1)
   ) {
-    throw new DeviceTaskRuleViolation(
-      "network routing generation 必须是正整数"
-    );
+    throw new DeviceTaskRuleViolation('network routing generation 必须是正整数');
   }
 }
 
 /** 返回脚本未显式指定时的调度优先级。 */
-export function defaultTaskPriority(
-  scriptId: TrustedScriptId
-): MobileTaskPriority {
-  if (isIPhoneTask(scriptId)) return "LOW";
-  return scriptId === "device.network.switch" ||
-    scriptId.startsWith("device.network.routing.")
-    ? "HIGH"
-    : "NORMAL";
+export function defaultTaskPriority(scriptId: TrustedScriptId): MobileTaskPriority {
+  if (isIPhoneTask(scriptId)) return 'LOW';
+  return scriptId === 'device.network.switch' || scriptId.startsWith('device.network.routing.')
+    ? 'HIGH'
+    : 'NORMAL';
 }
 
 /** 计算受脚本策略约束的设备执行超时。 */
 export function calculateTaskTimeoutMs(
   scriptId: TrustedScriptId,
   params: Record<string, unknown>,
-  requestedTimeoutMs?: number
+  requestedTimeoutMs?: number,
 ): number {
   const definition = TRUSTED_SCRIPT_CATALOG[scriptId];
   if (
@@ -296,30 +266,21 @@ export function calculateTaskTimeoutMs(
     requestedTimeoutMs !== undefined &&
     requestedTimeoutMs !== definition.defaultTimeoutMs
   ) {
-    throw new IPhoneTaskDispatchError(scriptId, "INVALID_REQUEST");
+    throw new IPhoneTaskDispatchError(scriptId, 'INVALID_REQUEST');
   }
-  if (
-    requestedTimeoutMs !== undefined &&
-    !Number.isFinite(requestedTimeoutMs)
-  ) {
-    throw new DeviceTaskRuleViolation("任务超时必须是有限数值");
+  if (requestedTimeoutMs !== undefined && !Number.isFinite(requestedTimeoutMs)) {
+    throw new DeviceTaskRuleViolation('任务超时必须是有限数值');
   }
   const requested = Math.max(
     1000,
-    Math.min(
-      requestedTimeoutMs ?? definition.defaultTimeoutMs,
-      definition.maxTimeoutMs
-    )
+    Math.min(requestedTimeoutMs ?? definition.defaultTimeoutMs, definition.maxTimeoutMs),
   );
   const detectionTimeoutMs =
-    scriptId === "device.network.switch" && typeof params.timeoutMs === "number"
+    scriptId === 'device.network.switch' && typeof params.timeoutMs === 'number'
       ? params.timeoutMs
       : 20_000;
-  return scriptId === "device.network.switch"
-    ? Math.min(
-        definition.maxTimeoutMs,
-        Math.max(requested, detectionTimeoutMs + 20_000)
-      )
+  return scriptId === 'device.network.switch'
+    ? Math.min(definition.maxTimeoutMs, Math.max(requested, detectionTimeoutMs + 20_000))
     : requested;
 }
 
@@ -337,24 +298,23 @@ export function prepareTrustedTask(input: {
   const priority = input.priority ?? defaultTaskPriority(input.scriptId);
   if (
     isIPhoneTask(input.scriptId) &&
-    (priority !== "LOW" ||
-      (input.preemptRunning !== undefined && input.preemptRunning !== false))
+    (priority !== 'LOW' || (input.preemptRunning !== undefined && input.preemptRunning !== false))
   ) {
-    throw new IPhoneTaskDispatchError(input.scriptId, "INVALID_REQUEST");
+    throw new IPhoneTaskDispatchError(input.scriptId, 'INVALID_REQUEST');
   }
   if (!MOBILE_TASK_PRIORITIES.includes(priority)) {
-    throw new DeviceTaskRuleViolation("任务优先级仅支持 LOW/NORMAL/HIGH");
+    throw new DeviceTaskRuleViolation('任务优先级仅支持 LOW/NORMAL/HIGH');
   }
   const paramsJson = JSON.stringify(input.params);
   if (new TextEncoder().encode(paramsJson).byteLength > 65_536) {
-    throw new DeviceTaskRuleViolation("任务参数不能超过 65536 字节");
+    throw new DeviceTaskRuleViolation('任务参数不能超过 65536 字节');
   }
 
   let callbackUrl: string | undefined;
   if (input.callbackUrl) {
     const parsedCallbackUrl = new URL(input.callbackUrl);
-    if (parsedCallbackUrl.protocol !== "https:") {
-      throw new DeviceTaskRuleViolation("任务回调地址仅支持 HTTPS");
+    if (parsedCallbackUrl.protocol !== 'https:') {
+      throw new DeviceTaskRuleViolation('任务回调地址仅支持 HTTPS');
     }
     callbackUrl = parsedCallbackUrl.toString();
   }
@@ -364,11 +324,7 @@ export function prepareTrustedTask(input: {
     paramsJson,
     priority,
     preemptRunning: input.preemptRunning ?? false,
-    timeoutMs: calculateTaskTimeoutMs(
-      input.scriptId,
-      input.params,
-      input.timeoutMs
-    ),
+    timeoutMs: calculateTaskTimeoutMs(input.scriptId, input.params, input.timeoutMs),
     ...(callbackUrl ? { callbackUrl } : {}),
   };
 }

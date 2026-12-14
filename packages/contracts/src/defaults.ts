@@ -47,7 +47,9 @@ export function deriveAppFromResource(resource: string): AppScope {
   if (first === 'admin' || first === 'enterprise' || first === 'personal') {
     return first;
   }
-  throw new Error(`Invalid resource "${resource}": must begin with admin/, enterprise/, or personal/`);
+  throw new Error(
+    `Invalid resource "${resource}": must begin with admin/, enterprise/, or personal/`,
+  );
 }
 
 export function derivePermissionNamespace(resource: string): string {
@@ -325,7 +327,9 @@ export function resolveContractFields(contract: CrudResourceContract): ResolvedF
       name: 'id',
       preset: 'id',
       requiredOn:
-        contract.idInListRequired === false ? ['update', 'detail', 'get'] : ['update', 'list', 'detail', 'get'],
+        contract.idInListRequired === false
+          ? ['update', 'detail', 'get']
+          : ['update', 'list', 'detail', 'get'],
       ui: {
         table: showId ? { show: true, renderer: 'text' } : false,
         card: showId ? { role: 'subtitle', labelKey: 'columns.id' } : false,

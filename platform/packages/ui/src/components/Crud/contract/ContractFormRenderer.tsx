@@ -1,4 +1,10 @@
-import { useState, type ChangeEvent, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import {
+  useState,
+  type ChangeEvent,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from 'react';
 import { Divider, Grid, IconButton, InputAdornment, Stack } from '@mui/material';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import type { ProjectedFormField } from '@hodor/contracts/frontend';

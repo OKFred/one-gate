@@ -1,80 +1,43 @@
-import db from "@hodor/core/db/index";
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import {
-  and,
-  asc,
-  eq,
-  gt,
-  gte,
-  isNotNull,
-  isNull,
-  lt,
-  lte,
-  or,
-  sql,
-} from "drizzle-orm";
+import db from '@hodor/core/db/index';
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import { and, asc, eq, gt, gte, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import {
   calendarEventTable as table,
   type CalendarEditable,
   type CalendarEventInsert,
   type CalendarEventRecord,
-} from "./model";
-import { postgresCalendarRepository } from "./repository.pg";
+} from './model';
+import { postgresCalendarRepository } from './repository.pg';
 
 export interface CalendarRepository {
   find(owner: number, id: string): Promise<CalendarEventRecord | null>;
-  findRequest(
-    owner: number,
-    requestKey: string
-  ): Promise<CalendarEventRecord | null>;
+  findRequest(owner: number, requestKey: string): Promise<CalendarEventRecord | null>;
   insert(data: CalendarEventInsert): Promise<CalendarEventRecord | null>;
-  list(
-    owner: number,
-    from: number,
-    to: number,
-    limit: number
-  ): Promise<CalendarEventRecord[]>;
-  upcoming(
-    owner: number,
-    now: number,
-    limit: number
-  ): Promise<CalendarEventRecord[]>;
-  due(
-    owner: number,
-    now: number,
-    limit: number
-  ): Promise<CalendarEventRecord[]>;
+  list(owner: number, from: number, to: number, limit: number): Promise<CalendarEventRecord[]>;
+  upcoming(owner: number, now: number, limit: number): Promise<CalendarEventRecord[]>;
+  due(owner: number, now: number, limit: number): Promise<CalendarEventRecord[]>;
   nextReminder(owner: number, now: number): Promise<number | null>;
   update(
     owner: number,
     id: string,
     version: number,
     data: CalendarEditable,
-    now: number
+    now: number,
   ): Promise<CalendarEventRecord | null>;
-  cancel(
-    owner: number,
-    id: string,
-    version: number,
-    now: number
-  ): Promise<string | null>;
+  cancel(owner: number, id: string, version: number, now: number): Promise<string | null>;
   ack(
     owner: number,
     id: string,
     version: number,
     reminder: number,
-    now: number
+    now: number,
   ): Promise<CalendarEventRecord | null>;
 }
 
 const owned = (owner: number) => eq(table.ownerUserId, owner);
-const active = (owner: number) => and(owned(owner), eq(table.status, "active"));
+const active = (owner: number) => and(owned(owner), eq(table.status, 'active'));
 const unacknowledged = (owner: number) =>
-  and(
-    active(owner),
-    isNotNull(table.reminderTimeUtc),
-    isNull(table.reminderAcknowledgedTimeUtc)
-  );
+  and(active(owner), isNotNull(table.reminderTimeUtc), isNull(table.reminderAcknowledgedTimeUtc));
 
 export const sqliteCalendarRepository: CalendarRepository = {
   async find(owner, id) {
@@ -120,8 +83,8 @@ export const sqliteCalendarRepository: CalendarRepository = {
         and(
           active(owner),
           lt(table.startTimeUtc, to),
-          or(gte(table.startTimeUtc, from), gt(table.endTimeUtc, from))
-        )
+          or(gte(table.startTimeUtc, from), gt(table.endTimeUtc, from)),
+        ),
       )
       .orderBy(asc(table.startTimeUtc), asc(table.id))
       .limit(limit);
@@ -168,7 +131,7 @@ export const sqliteCalendarRepository: CalendarRepository = {
     const rows = await db
       .update(table)
       .set({
-        status: "cancelled",
+        status: 'cancelled',
         version: sql`${table.version} + 1`,
         updateTimeUtc: now,
       })
@@ -187,8 +150,8 @@ export const sqliteCalendarRepository: CalendarRepository = {
           eq(table.version, version),
           eq(table.reminderTimeUtc, reminder),
           lte(table.reminderTimeUtc, now),
-          isNull(table.reminderAcknowledgedTimeUtc)
-        )
+          isNull(table.reminderAcknowledgedTimeUtc),
+        ),
       )
       .returning();
     return rows[0] ?? null;
@@ -196,7 +159,5 @@ export const sqliteCalendarRepository: CalendarRepository = {
 };
 
 export function getCalendarRepository(): CalendarRepository {
-  return isPostgresBackend()
-    ? postgresCalendarRepository
-    : sqliteCalendarRepository;
+  return isPostgresBackend() ? postgresCalendarRepository : sqliteCalendarRepository;
 }

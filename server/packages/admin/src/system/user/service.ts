@@ -1,15 +1,12 @@
-import type { UserPOLike, UserVOLike } from "./model";
-import { utils as departmentUtils } from "../department/service";
-import { utils as roleUtils } from "../role/service";
-import { registry } from "../../common/registry.js";
-import type { FromSchema } from "json-schema-to-ts";
-import { hashPassword, verifyPassword } from "@hodor/core/utils/crypto";
-import type { UserObj } from "@hodor/core/types/app";
-import { adminSystemUserBackendSchemas } from "@hodor/contracts/resources";
-import {
-  buildPagedListResult,
-  createCrudApis,
-} from "@hodor/core/middleware/encapsulation/crud";
+import type { UserPOLike, UserVOLike } from './model';
+import { utils as departmentUtils } from '../department/service';
+import { utils as roleUtils } from '../role/service';
+import { registry } from '../../common/registry.js';
+import type { FromSchema } from 'json-schema-to-ts';
+import { hashPassword, verifyPassword } from '@hodor/core/utils/crypto';
+import type { UserObj } from '@hodor/core/types/app';
+import { adminSystemUserBackendSchemas } from '@hodor/contracts/resources';
+import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
 import {
   preventSuperAdminDelete,
   preventSuperAdminDisable,
@@ -18,24 +15,22 @@ import {
   preventMissingRoles,
   preventMissingRegion,
   preventInvalidLangCode,
-} from "./prevention";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import { kv } from "@hodor/core/middleware/cache";
-import { userRepository } from "./repository";
-import { getPostgresAuthIdentity } from "./repository.pg";
+} from './prevention';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import { kv } from '@hodor/core/middleware/cache';
+import { userRepository } from './repository';
+import { getPostgresAuthIdentity } from './repository.pg';
 
 const S = adminSystemUserBackendSchemas;
 
 async function onListAll(
-  params: FromSchema<typeof S.listAllReq>
+  params: FromSchema<typeof S.listAllReq>,
 ): Promise<FromSchema<typeof S.listAllRes>> {
   return await userRepository.findAll(params);
 }
 
-async function onList(
-  params: FromSchema<typeof S.listReq>
-): Promise<FromSchema<typeof S.listRes>> {
-  const { orderBy = "id", descend = true, pageNo = 1, pageSize = 10 } = params;
+async function onList(params: FromSchema<typeof S.listReq>): Promise<FromSchema<typeof S.listRes>> {
+  const { orderBy = 'id', descend = true, pageNo = 1, pageSize = 10 } = params;
   const finalPageSize = pageSize > 1000 ? 1000 : pageSize;
 
   const { total, list } = await userRepository.findPage({
@@ -54,10 +49,7 @@ async function onList(
   return buildPagedListResult(rowsFiltered, total, pageNo, finalPageSize);
 }
 
-async function onAdd(
-  params: FromSchema<typeof S.addReq>,
-  userObj: UserObj
-): Promise<number> {
+async function onAdd(params: FromSchema<typeof S.addReq>, userObj: UserObj): Promise<number> {
   const { userId: creatorId } = userObj;
   const {
     username,
@@ -96,10 +88,7 @@ async function onAdd(
   return insertedId;
 }
 
-async function onUpdate(
-  params: FromSchema<typeof S.updateReq>,
-  userObj: UserObj
-): Promise<number> {
+async function onUpdate(params: FromSchema<typeof S.updateReq>, userObj: UserObj): Promise<number> {
   const { userId: updaterId } = userObj;
   const { id, departmentObj, regionObj, roleArr, langCode, ...rest } = params;
 
@@ -111,16 +100,13 @@ async function onUpdate(
     await preventMissingRoles(roleIdArr);
   }
   if (langCode !== undefined) await preventInvalidLangCode(langCode);
-  if (departmentObj !== undefined)
-    await preventMissingDepartment(departmentObj?.value ?? null);
-  if (regionObj !== undefined)
-    await preventMissingRegion(regionObj?.value ?? null);
+  if (departmentObj !== undefined) await preventMissingDepartment(departmentObj?.value ?? null);
+  if (regionObj !== undefined) await preventMissingRegion(regionObj?.value ?? null);
 
   const updateData = {
     ...rest,
     updaterId,
-    departmentId:
-      departmentObj === undefined ? undefined : (departmentObj?.value ?? null),
+    departmentId: departmentObj === undefined ? undefined : (departmentObj?.value ?? null),
     regionId: regionObj?.value,
     roleIdArr: roleArr?.map((o) => o.value),
     isEnabled: params.isEnabled,
@@ -132,9 +118,7 @@ async function onUpdate(
   return updatedId;
 }
 
-async function onDelete(
-  params: FromSchema<typeof S.deleteReq>
-): Promise<number> {
+async function onDelete(params: FromSchema<typeof S.deleteReq>): Promise<number> {
   const { id } = params;
   const thisUser = await onGet({ id });
 
@@ -146,19 +130,11 @@ async function onDelete(
 }
 
 export type { UserObj };
-async function onGet(
-  params: FromSchema<typeof S.getReq>
-): Promise<FromSchema<typeof S.getRes>> {
+async function onGet(params: FromSchema<typeof S.getReq>): Promise<FromSchema<typeof S.getRes>> {
   const { id } = params;
   const row = await userRepository.findById(id);
   preventEmpty(row);
-  const {
-    password: _password,
-    departmentId,
-    regionId,
-    roleIdArr,
-    ...rest
-  } = row;
+  const { password: _password, departmentId, regionId, roleIdArr, ...rest } = row;
   const { departmentObj, regionObj, roleArr } = await getDTOs({
     departmentId,
     regionId,
@@ -173,7 +149,7 @@ async function onGet(
 }
 
 async function convertPassword(base64Password: string): Promise<string> {
-  const plainPassword = Buffer.from(base64Password, "base64").toString("utf-8");
+  const plainPassword = Buffer.from(base64Password, 'base64').toString('utf-8');
   const hashedPassword = await hashPassword(plainPassword);
   return hashedPassword;
 }
@@ -185,7 +161,7 @@ async function verifyUsernameAndPassword({
   username: string;
   password: string;
 }): Promise<{
-  userObj?: Omit<UserVOLike, "password">;
+  userObj?: Omit<UserVOLike, 'password'>;
   valid: boolean;
 }> {
   const _userObj = await getUserObjByName(username);
@@ -201,10 +177,7 @@ async function verifyUsernameAndPassword({
   };
 }
 
-async function updatePassword(
-  { id, newHashedPassword },
-  userObj: UserObj
-): Promise<number> {
+async function updatePassword({ id, newHashedPassword }, userObj: UserObj): Promise<number> {
   const { userId: updaterId } = userObj;
   const updatedId = await userRepository.onUpdate(id, {
     password: newHashedPassword,
@@ -243,18 +216,16 @@ async function getDTOs({
     departmentId === null
       ? null
       : {
-          label:
-            (await departmentUtils.getDepartmentNameById(departmentId)) || "",
+          label: (await departmentUtils.getDepartmentNameById(departmentId)) || '',
           value: departmentId,
         };
-  const roleArr =
-    roleIdArr.length > 0 ? await roleUtils.getRolesByIds(roleIdArr) : [];
+  const roleArr = roleIdArr.length > 0 ? await roleUtils.getRolesByIds(roleIdArr) : [];
   const regionObj = await getRegionObj(regionId);
   return { regionObj, departmentObj, roleArr };
 }
 
 async function getRegionObj(
-  regionId: number | null
+  regionId: number | null,
 ): Promise<{ value: number; label: string } | null> {
   if (regionId === null) return null;
   try {
@@ -274,10 +245,7 @@ async function getRegionObj(
  * @param departmentIds 部门ID列表
  * @returns 人员数量
  */
-async function countDepartmentUsers(
-  departmentIds: number[],
-  isEnabled: boolean
-): Promise<number> {
+async function countDepartmentUsers(departmentIds: number[], isEnabled: boolean): Promise<number> {
   return await userRepository.countDepartmentUsers(departmentIds, isEnabled);
 }
 
@@ -287,7 +255,7 @@ export async function updateLangCode(
     id: number;
     langCode: string;
   },
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<number> {
   const updatedId = await userRepository.onUpdate(updateData.id, {
     langCode: updateData.langCode,
@@ -303,7 +271,7 @@ async function updateUserInfo(
     regionObj?: { value: number; label: string } | null;
     remark?: string;
   },
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<number> {
   const { id, regionObj, remark } = updateData;
   const setData: Partial<UserPOLike> = {
@@ -321,9 +289,7 @@ async function updateUserInfo(
   return updatedId;
 }
 
-async function getUserNameById(
-  userId: UserVOLike["id"]
-): Promise<UserVOLike["username"]> {
+async function getUserNameById(userId: UserVOLike['id']): Promise<UserVOLike['username']> {
   const username = await userRepository.getUserNameById(userId);
   preventEmpty(username);
   return username;
@@ -356,10 +322,10 @@ export const utils = {
 };
 
 export default createCrudApis(S, {
-  listAll: { summary: "获取所有用户（不分页）", handler: onListAll },
-  list: { summary: "获取用户列表", handler: onList },
-  add: { summary: "添加用户", handler: onAdd },
-  update: { summary: "更新用户", handler: onUpdate },
-  delete: { summary: "删除用户", handler: onDelete },
-  get: { summary: "获取用户", handler: onGet },
+  listAll: { summary: '获取所有用户（不分页）', handler: onListAll },
+  list: { summary: '获取用户列表', handler: onList },
+  add: { summary: '添加用户', handler: onAdd },
+  update: { summary: '更新用户', handler: onUpdate },
+  delete: { summary: '删除用户', handler: onDelete },
+  get: { summary: '获取用户', handler: onGet },
 });

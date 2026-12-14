@@ -1,18 +1,17 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import { eq, sql } from "drizzle-orm";
-import db from "@hodor/core/db";
-import { mobileDeviceTable } from "../../device/model.js";
-import { mobileAsyncTaskTable } from "../model.js";
-import { mobileTaskRuntimeTable } from "./model.js";
-import { TASK_RUNTIME_TTL_MS, type TaskRuntimeSnapshot } from "./domain.js";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import { eq, sql } from 'drizzle-orm';
+import db from '@hodor/core/db';
+import { mobileDeviceTable } from '../../device/model.js';
+import { mobileAsyncTaskTable } from '../model.js';
+import { mobileTaskRuntimeTable } from './model.js';
+import { TASK_RUNTIME_TTL_MS, type TaskRuntimeSnapshot } from './domain.js';
 
 export type TaskRuntimeRecord = typeof mobileTaskRuntimeTable.$inferSelect;
 
 export class TaskRuntimeRepository {
   async get(clientId: string): Promise<TaskRuntimeRecord | undefined> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresTaskRuntimeRepository.get(clientId);
+    if (isPostgresBackend()) return postgresRepository.postgresTaskRuntimeRepository.get(clientId);
 
     const [row] = await db
       .select()
@@ -25,13 +24,13 @@ export class TaskRuntimeRepository {
   async store(
     snapshot: TaskRuntimeSnapshot,
     receivedTimeUtc: number,
-    reportTokenHash: string
+    reportTokenHash: string,
   ): Promise<boolean> {
     if (isPostgresBackend())
       return postgresRepository.postgresTaskRuntimeRepository.store(
         snapshot,
         receivedTimeUtc,
-        reportTokenHash
+        reportTokenHash,
       );
 
     const rows = await db.all<{ clientId: string }>(sql`
@@ -66,15 +65,9 @@ export class TaskRuntimeRepository {
   }
 
   /** Bind eligibility to the exact snapshot and active task identity in SQL. */
-  async cancellableTaskIds(
-    snapshot: TaskRuntimeSnapshot,
-    now: number
-  ): Promise<string[]> {
+  async cancellableTaskIds(snapshot: TaskRuntimeSnapshot, now: number): Promise<string[]> {
     if (isPostgresBackend())
-      return postgresRepository.postgresTaskRuntimeRepository.cancellableTaskIds(
-        snapshot,
-        now
-      );
+      return postgresRepository.postgresTaskRuntimeRepository.cancellableTaskIds(snapshot, now);
 
     const taskIds = [
       ...(snapshot.running ? [snapshot.running.taskId] : []),

@@ -10,27 +10,21 @@ import {
   sql,
   type SQL,
   type InferInsertModel,
-} from "drizzle-orm";
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import {
-  postgresNowMilliseconds,
-  postgresSafeInteger,
-} from "@hodor/core/db/postgresql/sql";
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
-import { SUPER_ADMIN_ROLE_ID } from "@hodor/core/db/init";
-import { rolePermissionTable } from "./schema.pg";
-import type { RolePermissionPOLike } from "./model";
-import { permissionTable } from "../permission/schema.pg";
-import type { PermissionPOLike } from "../permission/model";
-import { roleTable } from "../role/schema.pg";
-import { RoleDeletionError } from "../role/errors";
+} from 'drizzle-orm';
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { postgresNowMilliseconds, postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
+import { SUPER_ADMIN_ROLE_ID } from '@hodor/core/db/init';
+import { rolePermissionTable } from './schema.pg';
+import type { RolePermissionPOLike } from './model';
+import { permissionTable } from '../permission/schema.pg';
+import type { PermissionPOLike } from '../permission/model';
+import { roleTable } from '../role/schema.pg';
+import { RoleDeletionError } from '../role/errors';
 
 type AssociationInsert = Omit<
   InferInsertModel<typeof rolePermissionTable>,
-  "id" | "createTimeUtc" | "updateTimeUtc"
+  'id' | 'createTimeUtc' | 'updateTimeUtc'
 >;
 type Filters = { roleId?: number; permissionId?: number };
 const activeOwner = sql`EXISTS (SELECT 1 FROM system_role AS association_owner
@@ -38,14 +32,11 @@ const activeOwner = sql`EXISTS (SELECT 1 FROM system_role AS association_owner
 
 /** Resolve the super-admin shortcut and ordinary role grants from one snapshot. */
 export async function getPostgresPermissionsByRoleIds(
-  roleIds: number[]
+  roleIds: number[],
 ): Promise<PermissionPOLike[]> {
   if (!roleIds.length) return [];
   return withPostgresTransaction((db) => {
-    const rolesAreActive = and(
-      eq(roleTable.isEnabled, true),
-      eq(roleTable.isDeleted, false)
-    );
+    const rolesAreActive = and(eq(roleTable.isEnabled, true), eq(roleTable.isDeleted, false));
     const grants = db
       .select({ id: rolePermissionTable.id })
       .from(rolePermissionTable)
@@ -54,24 +45,22 @@ export async function getPostgresPermissionsByRoleIds(
         and(
           eq(rolePermissionTable.permissionId, permissionTable.id),
           inArray(rolePermissionTable.roleId, roleIds),
-          rolesAreActive
-        )
+          rolesAreActive,
+        ),
       );
     const superAdmin = roleIds.includes(SUPER_ADMIN_ROLE_ID)
       ? exists(
           db
             .select({ id: roleTable.id })
             .from(roleTable)
-            .where(and(eq(roleTable.id, SUPER_ADMIN_ROLE_ID), rolesAreActive))
+            .where(and(eq(roleTable.id, SUPER_ADMIN_ROLE_ID), rolesAreActive)),
         )
       : undefined;
 
     return db
       .select()
       .from(permissionTable)
-      .where(
-        or(superAdmin, and(eq(permissionTable.isEnabled, true), exists(grants)))
-      );
+      .where(or(superAdmin, and(eq(permissionTable.isEnabled, true), exists(grants))));
   });
 }
 
@@ -82,12 +71,10 @@ function activeRoles(roleIds: number[]): SQL {
 function where(condition: Filters = {}): SQL | undefined {
   return and(
     activeOwner,
-    condition.roleId === undefined
-      ? undefined
-      : eq(rolePermissionTable.roleId, condition.roleId),
+    condition.roleId === undefined ? undefined : eq(rolePermissionTable.roleId, condition.roleId),
     condition.permissionId === undefined
       ? undefined
-      : eq(rolePermissionTable.permissionId, condition.permissionId)
+      : eq(rolePermissionTable.permissionId, condition.permissionId),
   );
 }
 function version(column: SQL): SQL<number> {
@@ -117,11 +104,11 @@ class PostgresRolePermissionRepository {
       descend?: boolean;
       pageNo: number;
       pageSize: number;
-    }
+    },
   ) {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
-      const order = rolePermissionTable[params.orderBy ?? "id"];
+      const order = rolePermissionTable[params.orderBy ?? 'id'];
       const [count] = await db
         .select({ total: sql`count(*)`.mapWith(postgresSafeInteger) })
         .from(rolePermissionTable)
@@ -140,10 +127,10 @@ class PostgresRolePermissionRepository {
     params: Filters & {
       orderBy?: keyof RolePermissionPOLike;
       descend?: boolean;
-    }
+    },
   ) {
     return withPostgresTransaction(async () => {
-      const order = rolePermissionTable[params.orderBy ?? "id"];
+      const order = rolePermissionTable[params.orderBy ?? 'id'];
       return getPostgresDb()
         .select()
         .from(rolePermissionTable)
@@ -176,17 +163,14 @@ class PostgresRolePermissionRepository {
       getPostgresDb()
         .select(getTableColumns(permissionTable))
         .from(rolePermissionTable)
-        .innerJoin(
-          permissionTable,
-          eq(rolePermissionTable.permissionId, permissionTable.id)
-        )
+        .innerJoin(permissionTable, eq(rolePermissionTable.permissionId, permissionTable.id))
         .where(
           and(
             eq(rolePermissionTable.roleId, roleId),
             activeOwner,
-            eq(permissionTable.isEnabled, true)
-          )
-        )
+            eq(permissionTable.isEnabled, true),
+          ),
+        ),
     );
   }
   getPermissionsByRoleIds(roleIds: number[]): Promise<PermissionPOLike[]> {
@@ -195,25 +179,20 @@ class PostgresRolePermissionRepository {
       return getPostgresDb()
         .select(getTableColumns(permissionTable))
         .from(rolePermissionTable)
-        .innerJoin(
-          permissionTable,
-          eq(rolePermissionTable.permissionId, permissionTable.id)
-        )
+        .innerJoin(permissionTable, eq(rolePermissionTable.permissionId, permissionTable.id))
         .innerJoin(roleTable, eq(rolePermissionTable.roleId, roleTable.id))
         .where(
           and(
             inArray(rolePermissionTable.roleId, roleIds),
             eq(roleTable.isEnabled, true),
             eq(roleTable.isDeleted, false),
-            eq(permissionTable.isEnabled, true)
-          )
+            eq(permissionTable.isEnabled, true),
+          ),
         );
     });
   }
   verifyRecordExists(id: number): Promise<boolean> {
-    return withPostgresTransaction(
-      async () => (await this.findById(id)) !== null
-    );
+    return withPostgresTransaction(async () => (await this.findById(id)) !== null);
   }
   onInsert(data: AssociationInsert): Promise<number> {
     return withPostgresTransaction(
@@ -222,13 +201,12 @@ class PostgresRolePermissionRepository {
           id: unknown;
         }>(sql`INSERT INTO system_role_permission (role_id, permission_id, creator_id, updater_id, create_time_utc, update_time_utc)
         SELECT ${data.roleId}, ${data.permissionId}, ${data.creatorId}, ${data.updaterId ?? null}, ${postgresNowMilliseconds()}, NULL WHERE ${activeRoles([data.roleId])} RETURNING id`);
-        if (result.rows.length !== 1)
-          throw new BusinessError(RoleDeletionError.NOT_ACTIVE);
+        if (result.rows.length !== 1) throw new BusinessError(RoleDeletionError.NOT_ACTIVE);
         const id = postgresSafeInteger(result.rows[0].id);
         await updateCounts([data.roleId]);
         return id;
       },
-      { write: true }
+      { write: true },
     );
   }
   onBatchInsert(values: AssociationInsert[]): Promise<number> {
@@ -247,7 +225,7 @@ class PostgresRolePermissionRepository {
         await updateCounts(roleIds);
         return result.rows.length;
       },
-      { write: true }
+      { write: true },
     );
   }
   onUpdate(id: number, data: Partial<AssociationInsert>): Promise<number> {
@@ -267,15 +245,15 @@ class PostgresRolePermissionRepository {
               eq(rolePermissionTable.id, id),
               eq(rolePermissionTable.roleId, current.roleId),
               sql`${rolePermissionTable.updateTimeUtc} IS NOT DISTINCT FROM ${current.updateTimeUtc}`,
-              activeRoles([current.roleId, targetRoleId])
-            )
+              activeRoles([current.roleId, targetRoleId]),
+            ),
           )
           .returning({ id: rolePermissionTable.id });
         if (rows.length !== 1) conflict();
         await updateCounts([current.roleId, targetRoleId]);
         return rows[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
   onDelete(id: number): Promise<number> {
@@ -290,15 +268,15 @@ class PostgresRolePermissionRepository {
               eq(rolePermissionTable.id, id),
               eq(rolePermissionTable.roleId, current.roleId),
               sql`${rolePermissionTable.updateTimeUtc} IS NOT DISTINCT FROM ${current.updateTimeUtc}`,
-              activeRoles([current.roleId])
-            )
+              activeRoles([current.roleId]),
+            ),
           )
           .returning({ id: rolePermissionTable.id });
         if (rows.length !== 1) conflict();
         await updateCounts([current.roleId]);
         return rows[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
   onBatchDelete(roleId: number, permissionIds: number[]): Promise<number> {
@@ -311,8 +289,8 @@ class PostgresRolePermissionRepository {
             and(
               eq(rolePermissionTable.roleId, roleId),
               sql`${rolePermissionTable.permissionId} IN (SELECT value::bigint FROM jsonb_array_elements_text(${JSON.stringify(permissionIds)}::jsonb) AS requested_permission(value))`,
-              activeRoles([roleId])
-            )
+              activeRoles([roleId]),
+            ),
           )
           .returning({ id: rolePermissionTable.id });
         if (rows.length) await updateCounts([roleId]);
@@ -320,18 +298,14 @@ class PostgresRolePermissionRepository {
           const active = await getPostgresDb()
             .select({ id: roleTable.id })
             .from(roleTable)
-            .where(
-              and(eq(roleTable.id, roleId), eq(roleTable.isDeleted, false))
-            );
-          if (!active.length)
-            throw new BusinessError(RoleDeletionError.NOT_ACTIVE);
+            .where(and(eq(roleTable.id, roleId), eq(roleTable.isDeleted, false)));
+          if (!active.length) throw new BusinessError(RoleDeletionError.NOT_ACTIVE);
         }
         return rows.length;
       },
-      { write: true }
+      { write: true },
     );
   }
 }
 
-export const postgresRolePermissionRepository =
-  new PostgresRolePermissionRepository();
+export const postgresRolePermissionRepository = new PostgresRolePermissionRepository();

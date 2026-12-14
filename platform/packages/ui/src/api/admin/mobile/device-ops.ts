@@ -1,11 +1,7 @@
 import { axiosPlus } from '../../config';
 
 export type DeviceOpsSessionStatus =
-  | 'PENDING_DEVICE'
-  | 'CONNECTED'
-  | 'CLOSED'
-  | 'REJECTED'
-  | 'EXPIRED';
+  'PENDING_DEVICE' | 'CONNECTED' | 'CLOSED' | 'REJECTED' | 'EXPIRED';
 
 export interface DeviceOpsTicket {
   sessionId: string;

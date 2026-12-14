@@ -1,21 +1,11 @@
-import { and, asc, desc, eq, like, or, sql, type SQL } from "drizzle-orm";
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import {
-  postgresNowMilliseconds,
-  postgresSafeInteger,
-} from "@hodor/core/db/postgresql/sql";
-import { isPostgresUniqueConflict } from "@hodor/core/db/postgresql/errors";
-import { registry } from "@hodor/admin/common/registry";
-import type { AuthPrincipal } from "@hodor/core/types/app";
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
-import {
-  tenantTable,
-  tenantMemberTable,
-  tenantApiTokenGrantTable,
-} from "./schema.pg";
+import { and, asc, desc, eq, like, or, sql, type SQL } from 'drizzle-orm';
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { postgresNowMilliseconds, postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
+import { isPostgresUniqueConflict } from '@hodor/core/db/postgresql/errors';
+import { registry } from '@hodor/admin/common/registry';
+import type { AuthPrincipal } from '@hodor/core/types/app';
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
+import { tenantTable, tenantMemberTable, tenantApiTokenGrantTable } from './schema.pg';
 import type {
   TenantRole,
   TenantListInput,
@@ -26,25 +16,24 @@ import type {
   TenantOwnerTransferInput,
   TenantOwnerRecoverInput,
   TenantTokenGrantSetInput,
-} from "./model";
-import type { TenantContext } from "./context";
+} from './model';
+import type { TenantContext } from './context';
 import {
   postgresActiveOwnerExists,
   postgresHumanPermissionSql,
   postgresTenantGuard,
-} from "./context.pg";
-import { TenantError, tenantConflict } from "./errors";
+} from './context.pg';
+import { TenantError, tenantConflict } from './errors';
 
-type Human = Extract<AuthPrincipal, { kind: "user" }>;
+type Human = Extract<AuthPrincipal, { kind: 'user' }>;
 const now = postgresNowMilliseconds;
 const version = (column: SQL) => sql<number>`GREATEST(${now()}, ${column} + 1)`;
 function humanId(context: TenantContext): number {
-  if (context.principal.kind !== "user")
-    throw new BusinessError(TenantError.HUMAN_REQUIRED);
+  if (context.principal.kind !== 'user') throw new BusinessError(TenantError.HUMAN_REQUIRED);
   return context.principal.userId;
 }
 function manageGuard(context: TenantContext): SQL {
-  return postgresTenantGuard({ ...context, capability: "manage" });
+  return postgresTenantGuard({ ...context, capability: 'manage' });
 }
 function ownerGuard(context: TenantContext): SQL {
   return sql`${manageGuard(context)} AND EXISTS (SELECT 1 FROM enterprise_tenant_member AS acting_owner
@@ -71,10 +60,10 @@ async function touchTenant(context: TenantContext): Promise<void> {
         and(
           eq(tenantTable.id, context.tenantId),
           eq(tenantTable.isEnabled, true),
-          registry.system.access.userActiveSql(humanId(context))
-        )
+          registry.system.access.userActiveSql(humanId(context)),
+        ),
       )
-      .returning({ id: tenantTable.id })
+      .returning({ id: tenantTable.id }),
   );
 }
 function pagination(input: { pageNo?: number; pageSize?: number }) {
@@ -83,12 +72,7 @@ function pagination(input: { pageNo?: number; pageSize?: number }) {
     pageSize: Math.min(input.pageSize ?? 20, 1000),
   };
 }
-function pageResult<T>(
-  list: T[],
-  total: number,
-  pageNo: number,
-  pageSize: number
-) {
+function pageResult<T>(list: T[], total: number, pageNo: number, pageSize: number) {
   return {
     list,
     total,
@@ -116,22 +100,22 @@ export const postgresTenantRepository = {
         WHERE own_membership.tenant_id = ${tenantTable.id} AND own_membership.user_id = ${principal.userId} AND own_membership.is_enabled = TRUE)`;
       const guard = platform
         ? registry.system.access.platformAdminSql(principal.userId)
-        : sql`${postgresHumanPermissionSql(principal.userId, "enterprise.tenant:read")} AND ${callerMembership}`;
+        : sql`${postgresHumanPermissionSql(principal.userId, 'enterprise.tenant:read')} AND ${callerMembership}`;
       const where = and(
         guard,
         input.keyword
           ? or(
               like(tenantTable.key, `%${input.keyword}%`),
-              like(tenantTable.name, `%${input.keyword}%`)
+              like(tenantTable.name, `%${input.keyword}%`),
             )
-          : undefined
+          : undefined,
       );
       const sort = {
         id: tenantTable.id,
         key: tenantTable.key,
         name: tenantTable.name,
         createTimeUtc: tenantTable.createTimeUtc,
-      }[input.orderBy ?? "id"];
+      }[input.orderBy ?? 'id'];
       const rows = await db
         .select({
           id: tenantTable.id,
@@ -174,12 +158,12 @@ export const postgresTenantRepository = {
           WHERE ${registry.system.access.platformAdminSql(actor.userId)} AND ${registry.system.access.userActiveSql(input.ownerUserId)} RETURNING id`);
           return id;
         } catch (error) {
-          if (isPostgresUniqueConflict(error, "enterprise_tenant_key_unique"))
+          if (isPostgresUniqueConflict(error, 'enterprise_tenant_key_unique'))
             throw new BusinessError(TenantError.KEY_CONFLICT);
           throw error;
         }
       },
-      { write: true }
+      { write: true },
     );
   },
   update(input: TenantUpdateInput, actor: Human): Promise<number> {
@@ -198,22 +182,19 @@ export const postgresTenantRepository = {
               and(
                 eq(tenantTable.id, input.tenantId),
                 eq(tenantTable.updateTimeUtc, input.expectedUpdateTimeUtc),
-                registry.system.access.platformAdminSql(actor.userId)
-              )
+                registry.system.access.platformAdminSql(actor.userId),
+              ),
             )
-            .returning({ id: tenantTable.id })
+            .returning({ id: tenantTable.id }),
         ),
-      { write: true }
+      { write: true },
     );
   },
   members(input: TenantChildrenListInput, context: TenantContext) {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
       const { pageNo, pageSize } = pagination(input);
-      const where = and(
-        eq(tenantMemberTable.tenantId, context.tenantId),
-        manageGuard(context)
-      );
+      const where = and(eq(tenantMemberTable.tenantId, context.tenantId), manageGuard(context));
       const members = await db
         .select()
         .from(tenantMemberTable)
@@ -223,15 +204,13 @@ export const postgresTenantRepository = {
         .offset((pageNo - 1) * pageSize);
       const rows = await Promise.all(
         members.map(async (member) => {
-          const user = await registry.system.access.getUserMetadata(
-            member.userId
-          );
+          const user = await registry.system.access.getUserMetadata(member.userId);
           return {
             ...member,
             username: user?.username ?? null,
             userIsEnabled: user?.isEnabled ?? false,
           };
-        })
+        }),
       );
       const [total] = await db
         .select({ total: sql`count(*)`.mapWith(postgresSafeInteger) })
@@ -249,24 +228,20 @@ export const postgresTenantRepository = {
           and(
             eq(tenantMemberTable.tenantId, context.tenantId),
             eq(tenantMemberTable.userId, input.userId),
-            manageGuard(context)
-          )
+            manageGuard(context),
+          ),
         )
         .limit(1);
       return member ?? null;
     });
   },
-  memberSet(
-    input: TenantMemberSetInput,
-    context: TenantContext
-  ): Promise<number> {
+  memberSet(input: TenantMemberSetInput, context: TenantContext): Promise<number> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
         const actorId = humanId(context);
         const actorOwner = ownerGuard(context);
-        const targetPolicy =
-          input.role === "owner" ? actorOwner : manageGuard(context);
+        const targetPolicy = input.role === 'owner' ? actorOwner : manageGuard(context);
         let id: number;
         if (input.expectedUpdateTimeUtc === null) {
           id =
@@ -288,34 +263,26 @@ export const postgresTenantRepository = {
                 and(
                   eq(tenantMemberTable.tenantId, context.tenantId),
                   eq(tenantMemberTable.userId, input.userId),
-                  eq(
-                    tenantMemberTable.updateTimeUtc,
-                    input.expectedUpdateTimeUtc
-                  ),
+                  eq(tenantMemberTable.updateTimeUtc, input.expectedUpdateTimeUtc),
                   targetPolicy,
                   sql`(${tenantMemberTable.role} != 'owner' OR ${actorOwner})`,
-                  input.isEnabled
-                    ? registry.system.access.userActiveSql(input.userId)
-                    : undefined,
-                  input.role !== "owner" || !input.isEnabled
+                  input.isEnabled ? registry.system.access.userActiveSql(input.userId) : undefined,
+                  input.role !== 'owner' || !input.isEnabled
                     ? sql`(${tenantMemberTable.role} != 'owner' OR NOT ${tenantMemberTable.isEnabled}
               OR NOT ${registry.system.access.userActiveSql(input.userId)} OR ${postgresActiveOwnerExists(context.tenantId, input.userId)})`
-                    : undefined
-                )
+                    : undefined,
+                ),
               )
-              .returning({ id: tenantMemberTable.id })
+              .returning({ id: tenantMemberTable.id }),
           );
         }
         await touchTenant(context);
         return id;
       },
-      { write: true }
+      { write: true },
     );
   },
-  transferOwner(
-    input: TenantOwnerTransferInput,
-    context: TenantContext
-  ): Promise<number> {
+  transferOwner(input: TenantOwnerTransferInput, context: TenantContext): Promise<number> {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
@@ -325,7 +292,7 @@ export const postgresTenantRepository = {
           await db
             .update(tenantMemberTable)
             .set({
-              role: "owner",
+              role: 'owner',
               updaterId: actorId,
               updateTimeUtc: version(sql`${tenantMemberTable.updateTimeUtc}`),
             })
@@ -333,24 +300,21 @@ export const postgresTenantRepository = {
               and(
                 eq(tenantMemberTable.tenantId, context.tenantId),
                 eq(tenantMemberTable.userId, input.toUserId),
-                eq(
-                  tenantMemberTable.updateTimeUtc,
-                  input.expectedTargetTimeUtc
-                ),
+                eq(tenantMemberTable.updateTimeUtc, input.expectedTargetTimeUtc),
                 eq(tenantMemberTable.isEnabled, true),
                 ownerGuard(context),
                 registry.system.access.userActiveSql(input.toUserId),
                 sql`EXISTS (SELECT 1 FROM enterprise_tenant_member AS original_owner WHERE original_owner.tenant_id = ${context.tenantId} AND original_owner.user_id = ${actorId}
-            AND original_owner.role = 'owner' AND original_owner.is_enabled = TRUE AND original_owner.update_time_utc = ${input.expectedSourceTimeUtc})`
-              )
+            AND original_owner.role = 'owner' AND original_owner.is_enabled = TRUE AND original_owner.update_time_utc = ${input.expectedSourceTimeUtc})`,
+              ),
             )
-            .returning({ id: tenantMemberTable.id })
+            .returning({ id: tenantMemberTable.id }),
         );
         oneId(
           await db
             .update(tenantMemberTable)
             .set({
-              role: "admin",
+              role: 'admin',
               updaterId: actorId,
               updateTimeUtc: version(sql`${tenantMemberTable.updateTimeUtc}`),
             })
@@ -358,20 +322,17 @@ export const postgresTenantRepository = {
               and(
                 eq(tenantMemberTable.tenantId, context.tenantId),
                 eq(tenantMemberTable.userId, actorId),
-                eq(
-                  tenantMemberTable.updateTimeUtc,
-                  input.expectedSourceTimeUtc
-                ),
+                eq(tenantMemberTable.updateTimeUtc, input.expectedSourceTimeUtc),
                 ownerGuard(context),
-                postgresActiveOwnerExists(context.tenantId, actorId)
-              )
+                postgresActiveOwnerExists(context.tenantId, actorId),
+              ),
             )
-            .returning({ id: tenantMemberTable.id })
+            .returning({ id: tenantMemberTable.id }),
         );
         await touchTenant(context);
         return context.tenantId;
       },
-      { write: true }
+      { write: true },
     );
   },
   recoverOwner(input: TenantOwnerRecoverInput, actor: Human): Promise<number> {
@@ -391,10 +352,10 @@ export const postgresTenantRepository = {
                 eq(tenantTable.id, input.tenantId),
                 eq(tenantTable.updateTimeUtc, input.expectedUpdateTimeUtc),
                 registry.system.access.platformAdminSql(actor.userId),
-                registry.system.access.userActiveSql(input.userId)
-              )
+                registry.system.access.userActiveSql(input.userId),
+              ),
             )
-            .returning({ id: tenantTable.id })
+            .returning({ id: tenantTable.id }),
         );
         await insertId(sql`INSERT INTO enterprise_tenant_member (tenant_id, user_id, role, is_enabled, creator_id, updater_id, create_time_utc, update_time_utc)
         SELECT ${input.tenantId}, ${input.userId}, 'owner', TRUE, ${actor.userId}, NULL, ${now()}, ${now()}
@@ -403,7 +364,7 @@ export const postgresTenantRepository = {
           update_time_utc = GREATEST(${now()}, enterprise_tenant_member.update_time_utc + 1) RETURNING id`);
         return id;
       },
-      { write: true }
+      { write: true },
     );
   },
   tokenGrants(input: TenantChildrenListInput, context: TenantContext) {
@@ -412,7 +373,7 @@ export const postgresTenantRepository = {
       const { pageNo, pageSize } = pagination(input);
       const where = and(
         eq(tenantApiTokenGrantTable.tenantId, context.tenantId),
-        manageGuard(context)
+        manageGuard(context),
       );
       const rows = await db
         .select()
@@ -431,7 +392,7 @@ export const postgresTenantRepository = {
   tokenGrantSet(
     input: TenantTokenGrantSetInput,
     context: TenantContext,
-    ownedTokenId: number | null
+    ownedTokenId: number | null,
   ): Promise<number> {
     return withPostgresTransaction(
       async () => {
@@ -440,7 +401,7 @@ export const postgresTenantRepository = {
         const tokenPolicy = input.isEnabled
           ? sql`${input.tokenId}::bigint = ${ownedTokenId ?? -1}::bigint
         AND ${registry.system.access.tokenOwnedBySql(input.tokenId, actorId)}
-        AND ${registry.system.access.tokenUsableSql(input.tokenId, "enterprise.asset.mapping:read")}`
+        AND ${registry.system.access.tokenUsableSql(input.tokenId, 'enterprise.asset.mapping:read')}`
           : sql`TRUE`;
         const id =
           input.expectedUpdateTimeUtc === null
@@ -454,28 +415,23 @@ export const postgresTenantRepository = {
                   .set({
                     isEnabled: input.isEnabled,
                     updaterId: actorId,
-                    updateTimeUtc: version(
-                      sql`${tenantApiTokenGrantTable.updateTimeUtc}`
-                    ),
+                    updateTimeUtc: version(sql`${tenantApiTokenGrantTable.updateTimeUtc}`),
                   })
                   .where(
                     and(
                       eq(tenantApiTokenGrantTable.tenantId, context.tenantId),
                       eq(tenantApiTokenGrantTable.tokenId, input.tokenId),
-                      eq(
-                        tenantApiTokenGrantTable.updateTimeUtc,
-                        input.expectedUpdateTimeUtc
-                      ),
+                      eq(tenantApiTokenGrantTable.updateTimeUtc, input.expectedUpdateTimeUtc),
                       manageGuard(context),
-                      tokenPolicy
-                    )
+                      tokenPolicy,
+                    ),
                   )
-                  .returning({ id: tenantApiTokenGrantTable.id })
+                  .returning({ id: tenantApiTokenGrantTable.id }),
               );
         await touchTenant(context);
         return id;
       },
-      { write: true }
+      { write: true },
     );
   },
 };

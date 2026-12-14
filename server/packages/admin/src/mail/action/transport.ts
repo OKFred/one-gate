@@ -1,4 +1,4 @@
-import { getRuntimeKey } from "hono/adapter";
+import { getRuntimeKey } from 'hono/adapter';
 
 export type MailRecipient = { name: string; address: string };
 
@@ -32,11 +32,11 @@ export type MailTransport = {
 function extractMailError(
   error: unknown,
   defaultCode: string,
-  detailKey: "stack" | "response",
-  defaultDetails: string
+  detailKey: 'stack' | 'response',
+  defaultDetails: string,
 ): { code: string; details: string } {
   const errRecord =
-    error && typeof error === "object"
+    error && typeof error === 'object'
       ? (error as {
           code?: unknown;
           message?: unknown;
@@ -48,30 +48,28 @@ function extractMailError(
   const primary = errRecord?.[detailKey];
   const fallbackMsg = errRecord?.message;
   const details =
-    (typeof primary === "string" && primary) ||
-    (typeof fallbackMsg === "string" && fallbackMsg) ||
+    (typeof primary === 'string' && primary) ||
+    (typeof fallbackMsg === 'string' && fallbackMsg) ||
     defaultDetails;
   return { code, details };
 }
 
-export async function createMailTransport(
-  account: MailTransportAccount
-): Promise<MailTransport> {
-  if (getRuntimeKey() === "workerd") {
+export async function createMailTransport(account: MailTransportAccount): Promise<MailTransport> {
+  if (getRuntimeKey() === 'workerd') {
     return {
       async send({ receiverArr, subject, html }) {
         try {
-          const { WorkerMailer } = await import("worker-mailer");
+          const { WorkerMailer } = await import('worker-mailer');
           await WorkerMailer.send(
             {
               host: account.host,
               port: account.port,
-              authType: "plain",
+              authType: 'plain',
               secure: [465, 587].includes(account.port),
               startTls: [587].includes(account.port),
               credentials: {
                 username: account.mailAddress,
-                password: account.password ?? "",
+                password: account.password ?? '',
               },
             },
             {
@@ -82,7 +80,7 @@ export async function createMailTransport(
               to: receiverArr.map((r) => ({ name: r.name, email: r.address })),
               subject,
               html,
-            }
+            },
           );
 
           return {
@@ -96,9 +94,9 @@ export async function createMailTransport(
         } catch (error: unknown) {
           const { code, details } = extractMailError(
             error,
-            "WORKER_MAILER_ERROR",
-            "stack",
-            "Unknown error in Workers mailer"
+            'WORKER_MAILER_ERROR',
+            'stack',
+            'Unknown error in Workers mailer',
           );
           return {
             sendStatus: false,
@@ -110,11 +108,11 @@ export async function createMailTransport(
         }
       },
       async verify() {
-        const { WorkerMailer } = await import("worker-mailer");
+        const { WorkerMailer } = await import('worker-mailer');
         await WorkerMailer.connect({
           host: account.host,
           port: account.port,
-          authType: "plain",
+          authType: 'plain',
           secure: [465, 587].includes(account.port),
           startTls: [587].includes(account.port),
           credentials: {
@@ -126,7 +124,7 @@ export async function createMailTransport(
     };
   }
 
-  const nodemailer = await import("nodemailer");
+  const nodemailer = await import('nodemailer');
   return {
     async send({ receiverArr, subject, html }) {
       const transporter = nodemailer.default.createTransport({
@@ -135,7 +133,7 @@ export async function createMailTransport(
         secure: account.port === 465,
         auth: {
           user: account.mailAddress,
-          pass: account.password ?? "",
+          pass: account.password ?? '',
         },
       });
 
@@ -153,14 +151,14 @@ export async function createMailTransport(
         });
 
         accepted = info.accepted.map((address) => {
-          if (typeof address === "string") {
+          if (typeof address === 'string') {
             return { name: address, address };
           }
           return address as MailRecipient;
         });
 
         rejected = info.rejected.map((address) => {
-          if (typeof address === "string") {
+          if (typeof address === 'string') {
             return { name: address, address };
           }
           return address as MailRecipient;
@@ -170,9 +168,9 @@ export async function createMailTransport(
       } catch (error: unknown) {
         const { code, details } = extractMailError(
           error,
-          "NODEMAILER_ERROR",
-          "response",
-          "Unknown error in Node mailer"
+          'NODEMAILER_ERROR',
+          'response',
+          'Unknown error in Node mailer',
         );
         return {
           sendStatus: false,

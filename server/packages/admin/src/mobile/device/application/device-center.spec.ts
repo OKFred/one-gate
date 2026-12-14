@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from 'vitest';
 import type {
   DeviceAdminUpdateRecord,
   DeviceCreateRecord,
@@ -11,17 +11,17 @@ import type {
   DeviceRecord,
   DeviceRepositoryPort,
   DeviceSnapshotUpdate,
-} from "./ports.js";
-import { DeviceApplicationError } from "./error.js";
-import { DeviceCenter } from "./device-center.js";
+} from './ports.js';
+import { DeviceApplicationError } from './error.js';
+import { DeviceCenter } from './device-center.js';
 
 const now = 2_000_000_000_000;
 
 function createDevice(overrides: Partial<DeviceRecord> = {}): DeviceRecord {
   return {
     id: 1,
-    clientId: "device-01",
-    deviceName: "Pixel",
+    clientId: 'device-01',
+    deviceName: 'Pixel',
     isEnabled: true,
     remark: null,
     reportedStatus: null,
@@ -50,7 +50,7 @@ function createDevice(overrides: Partial<DeviceRecord> = {}): DeviceRecord {
     reportedExtraJson: null,
     customMetadataJson: null,
     customSensitiveMetadataCiphertext: null,
-    reportTokenHash: "token-hash",
+    reportTokenHash: 'token-hash',
     creatorId: 7,
     updaterId: null,
     createTimeUtc: now - 10_000,
@@ -68,9 +68,7 @@ class FakeRepository implements DeviceRepositoryPort {
     clientId: string;
     data: DeviceSnapshotUpdate;
   }> = [];
-  readonly eventInsertCalls: Array<
-    Omit<DeviceEventRecord, "id" | "createTimeUtc">
-  > = [];
+  readonly eventInsertCalls: Array<Omit<DeviceEventRecord, 'id' | 'createTimeUtc'>> = [];
   readonly events = new Map<number, DeviceEventRecord>();
   insertEventResult = true;
   markTimedOutResult = 0;
@@ -92,10 +90,7 @@ class FakeRepository implements DeviceRepositoryPort {
     this.updateCalls.push(data);
   }
 
-  async updateSnapshot(
-    clientId: string,
-    data: DeviceSnapshotUpdate
-  ): Promise<void> {
+  async updateSnapshot(clientId: string, data: DeviceSnapshotUpdate): Promise<void> {
     this.snapshotCalls.push({ clientId, data });
   }
 
@@ -123,17 +118,13 @@ class FakeRepository implements DeviceRepositoryPort {
     };
   }
 
-  async insertEvent(
-    data: Omit<DeviceEventRecord, "id" | "createTimeUtc">
-  ): Promise<boolean> {
+  async insertEvent(data: Omit<DeviceEventRecord, 'id' | 'createTimeUtc'>): Promise<boolean> {
     this.eventInsertCalls.push(data);
     return this.insertEventResult;
   }
 
   async listEvents(params: DeviceEventListParams): Promise<DeviceEventPage> {
-    const list = [...this.events.values()].filter(
-      (event) => event.clientId === params.clientId
-    );
+    const list = [...this.events.values()].filter((event) => event.clientId === params.clientId);
     return {
       list,
       total: list.length,
@@ -170,7 +161,7 @@ class FakeCrypto implements DeviceCryptoPort {
   }
 
   async decrypt(ciphertext: string): Promise<string> {
-    return this.decryptValues.get(ciphertext) ?? "{}";
+    return this.decryptValues.get(ciphertext) ?? '{}';
   }
 
   async hashToken(token: string): Promise<string> {
@@ -182,11 +173,11 @@ class FakeCrypto implements DeviceCryptoPort {
   }
 
   async generateToken(): Promise<{ token: string; tokenHash: string }> {
-    return { token: "new-token", tokenHash: "new-token-hash" };
+    return { token: 'new-token', tokenHash: 'new-token-hash' };
   }
 }
 
-describe("设备注册与上报应用用例", () => {
+describe('设备注册与上报应用用例', () => {
   let repository: FakeRepository;
   let crypto: FakeCrypto;
   let center: DeviceCenter;
@@ -201,58 +192,55 @@ describe("设备注册与上报应用用例", () => {
     });
   });
 
-  it("新增设备时显式初始化全部持久化字段", async () => {
+  it('新增设备时显式初始化全部持久化字段', async () => {
     await expect(
       center.addDevice(
         {
-          clientId: "device-01",
-          deviceName: "Pixel",
+          clientId: 'device-01',
+          deviceName: 'Pixel',
           isEnabled: true,
-          remark: "test",
+          remark: 'test',
         },
-        { id: 42 }
-      )
+        { id: 42 },
+      ),
     ).resolves.toBe(10);
     expect(repository.addCalls).toHaveLength(1);
     expect(repository.addCalls[0]).toMatchObject({
-      clientId: "device-01",
-      deviceName: "Pixel",
+      clientId: 'device-01',
+      deviceName: 'Pixel',
       isEnabled: true,
-      remark: "test",
+      remark: 'test',
       reportedStatus: null,
       reportTokenHash: null,
       creatorId: 42,
     });
   });
 
-  it("拒绝重复 clientId 和更新时修改 clientId", async () => {
+  it('拒绝重复 clientId 和更新时修改 clientId', async () => {
     repository.put(createDevice());
     await expect(
-      center.addDevice({ clientId: "device-01", isEnabled: true }, { id: 1 })
-    ).rejects.toThrow("Device clientId already exists");
+      center.addDevice({ clientId: 'device-01', isEnabled: true }, { id: 1 }),
+    ).rejects.toThrow('Device clientId already exists');
     await expect(
-      center.updateDevice(
-        { id: 1, clientId: "other", isEnabled: true },
-        { id: 1 }
-      )
-    ).rejects.toThrow("Device clientId is immutable");
+      center.updateDevice({ id: 1, clientId: 'other', isEnabled: true }, { id: 1 }),
+    ).rejects.toThrow('Device clientId is immutable');
   });
 
-  it("令牌校验后以服务端时间保存 Presence", async () => {
-    repository.put(createDevice({ reportedStatus: "OFFLINE" }));
+  it('令牌校验后以服务端时间保存 Presence', async () => {
+    repository.put(createDevice({ reportedStatus: 'OFFLINE' }));
     await center.processDevicePresence(
       {
         protocolVersion: 2,
-        deviceId: "device-01",
-        status: "ONLINE",
+        deviceId: 'device-01',
+        status: 'ONLINE',
         timestamp: 1,
       },
-      "token"
+      'token',
     );
     expect(repository.snapshotCalls[0]).toEqual({
-      clientId: "device-01",
+      clientId: 'device-01',
       data: {
-        reportedStatus: "ONLINE",
+        reportedStatus: 'ONLINE',
         lastHeartbeatTimeUtc: now,
         lastOnlineTimeUtc: now,
         lastOfflineTimeUtc: null,
@@ -260,52 +248,52 @@ describe("设备注册与上报应用用例", () => {
       },
     });
     crypto.verifyResult = false;
-    await expect(
-      center.verifyDeviceReportToken("device-01", "bad-token")
-    ).rejects.toThrow("Invalid or expired device report token");
+    await expect(center.verifyDeviceReportToken('device-01', 'bad-token')).rejects.toThrow(
+      'Invalid or expired device report token',
+    );
   });
 
-  it("Info 加密原始标识并只保存掩码", async () => {
+  it('Info 加密原始标识并只保存掩码', async () => {
     repository.put(createDevice());
     await center.processDeviceInfo({
       protocolVersion: 2,
-      deviceId: "device-01",
+      deviceId: 'device-01',
       timestamp: now,
-      manufacturer: "Google",
-      brand: "google",
-      model: "Pixel 5",
-      androidVersion: "14",
+      manufacturer: 'Google',
+      brand: 'google',
+      model: 'Pixel 5',
+      androidVersion: '14',
       androidSdk: 34,
-      autojs6Version: "6.6.4",
-      clientVersion: "2.0.0",
+      autojs6Version: '6.6.4',
+      clientVersion: '2.0.0',
       identifiers: {
-        imeis: ["123456789012345"],
-        imeiStatus: "available",
-        serialNumber: "serial-01",
-        serialStatus: "available",
+        imeis: ['123456789012345'],
+        imeiStatus: 'available',
+        serialNumber: 'serial-01',
+        serialStatus: 'available',
       },
       capabilities: { root: false, trustedScripts: [] },
-      reportedExtra: { locale: "zh-CN" },
+      reportedExtra: { locale: 'zh-CN' },
     });
     expect(crypto.encryptCalls.map((call) => call.aad)).toEqual([
-      "mobile-device:device-01:imeis",
-      "mobile-device:device-01:serial",
+      'mobile-device:device-01:imeis',
+      'mobile-device:device-01:serial',
     ]);
     expect(repository.snapshotCalls[0]?.data).toMatchObject({
       imeiMaskedJson: '["***********2345"]',
-      imeiCiphertext: "encrypted:mobile-device:device-01:imeis",
-      serialMasked: "*****l-01",
-      serialCiphertext: "encrypted:mobile-device:device-01:serial",
+      imeiCiphertext: 'encrypted:mobile-device:device-01:imeis',
+      serialMasked: '*****l-01',
+      serialCiphertext: 'encrypted:mobile-device:device-01:serial',
     });
   });
 
-  it("重复事件不重复更新快照，首次事件保持幂等落库", async () => {
+  it('重复事件不重复更新快照，首次事件保持幂等落库', async () => {
     repository.put(createDevice());
     const input = {
       protocolVersion: 2 as const,
-      eventId: "12345678-1234-1234-1234-123456789abc",
-      deviceId: "device-01",
-      type: "battery" as const,
+      eventId: '12345678-1234-1234-1234-123456789abc',
+      deviceId: 'device-01',
+      type: 'battery' as const,
       timestamp: now,
       data: { level: 50, isCharging: false },
     };
@@ -324,79 +312,67 @@ describe("设备注册与上报应用用例", () => {
     expect(repository.snapshotCalls).toHaveLength(0);
   });
 
-  it("敏感事件加密正文并按原 AAD 保存", async () => {
+  it('敏感事件加密正文并按原 AAD 保存', async () => {
     repository.put(createDevice());
     await center.processDeviceEvent({
       protocolVersion: 2,
-      eventId: "12345678-1234-1234-1234-123456789abc",
-      deviceId: "device-01",
-      type: "sms",
+      eventId: '12345678-1234-1234-1234-123456789abc',
+      deviceId: 'device-01',
+      type: 'sms',
       timestamp: now,
-      data: { address: "13800138000", body: "secret" },
+      data: { address: '13800138000', body: 'secret' },
     });
     expect(crypto.encryptCalls[0]).toEqual({
       plaintext: '{"address":"13800138000","body":"secret"}',
-      aad: "mobile-device-event:device-01:12345678-1234-1234-1234-123456789abc",
+      aad: 'mobile-device-event:device-01:12345678-1234-1234-1234-123456789abc',
     });
     expect(repository.eventInsertCalls[0]?.payloadCiphertext).toContain(
-      "mobile-device-event:device-01"
+      'mobile-device-event:device-01',
     );
   });
 
-  it("元数据占位符保留旧敏感值", async () => {
-    repository.put(
-      createDevice({ customSensitiveMetadataCiphertext: "old-cipher" })
-    );
-    crypto.decryptValues.set(
-      "old-cipher",
-      '{"secret":{"value":"old","sensitive":true}}'
-    );
+  it('元数据占位符保留旧敏感值', async () => {
+    repository.put(createDevice({ customSensitiveMetadataCiphertext: 'old-cipher' }));
+    crypto.decryptValues.set('old-cipher', '{"secret":{"value":"old","sensitive":true}}');
     await center.updateDeviceMetadata(
       {
         id: 1,
         customMetadata: {
-          owner: { value: "fred", sensitive: false },
-          secret: { value: "••••••", sensitive: true },
+          owner: { value: 'fred', sensitive: false },
+          secret: { value: '••••••', sensitive: true },
         },
       },
-      { id: 9 }
+      { id: 9 },
     );
-    expect(crypto.encryptCalls[0]?.plaintext).toBe(
-      '{"secret":{"value":"old","sensitive":true}}'
-    );
+    expect(crypto.encryptCalls[0]?.plaintext).toBe('{"secret":{"value":"old","sensitive":true}}');
     expect(repository.snapshotCalls[0]?.data).toMatchObject({ updaterId: 9 });
   });
 
-  it("重置令牌、任务目标与日志标签使用最小端口", async () => {
+  it('重置令牌、任务目标与日志标签使用最小端口', async () => {
     repository.put(
       createDevice({
-        reportedStatus: "ONLINE",
+        reportedStatus: 'ONLINE',
         lastHeartbeatTimeUtc: now,
         capabilitiesJson: JSON.stringify({
-          trustedScripts: [
-            { scriptId: "iph-order.preflight", version: 1 },
-            null,
-          ],
+          trustedScripts: [{ scriptId: 'iph-order.preflight', version: 1 }, null],
         }),
-      })
+      }),
     );
     await expect(center.resetReportToken(1)).resolves.toEqual({
-      token: "new-token",
+      token: 'new-token',
     });
     expect(repository.snapshotCalls[0]?.data).toEqual({
-      reportTokenHash: "new-token-hash",
+      reportTokenHash: 'new-token-hash',
     });
-    await expect(center.findDeviceTaskTarget("device-01")).resolves.toEqual({
+    await expect(center.findDeviceTaskTarget('device-01')).resolves.toEqual({
       isEnabled: true,
       isOnline: true,
-      trustedScripts: [{ scriptId: "iph-order.preflight", version: 1 }],
+      trustedScripts: [{ scriptId: 'iph-order.preflight', version: 1 }],
     });
-    await expect(center.getDeviceLogLabel("device-01")).resolves.toBe(
-      "hashed-devic"
-    );
+    await expect(center.getDeviceLogLabel('device-01')).resolves.toBe('hashed-devic');
   });
 
-  it("维护任务使用同一注入时钟", async () => {
+  it('维护任务使用同一注入时钟', async () => {
     repository.markTimedOutResult = 2;
     repository.deleteExpiredResult = 3;
     await expect(center.markTimedOutDevicesOffline()).resolves.toBe(2);
@@ -408,32 +384,32 @@ describe("设备注册与上报应用用例", () => {
     expect(repository.deleteExpiredCutoff).toBe(now - 30 * 24 * 60 * 60 * 1000);
   });
 
-  it("领域错误在应用边界转换为 DeviceApplicationError", async () => {
+  it('领域错误在应用边界转换为 DeviceApplicationError', async () => {
     repository.put(createDevice());
     await expect(
       center.processDeviceEvent({
         protocolVersion: 2,
-        eventId: "bad",
-        deviceId: "device-01",
-        type: "battery",
+        eventId: 'bad',
+        deviceId: 'device-01',
+        type: 'battery',
         timestamp: now,
         data: { level: 50, isCharging: false },
-      })
+      }),
     ).rejects.toBeInstanceOf(DeviceApplicationError);
   });
 
-  it("元数据结构错误保持旧基础异常边界", async () => {
+  it('元数据结构错误保持旧基础异常边界', async () => {
     repository.put(createDevice());
     await expect(
       center.updateDeviceMetadata(
         {
           id: 1,
           customMetadata: {
-            tokenAlias: { value: "secret", sensitive: false },
+            tokenAlias: { value: 'secret', sensitive: false },
           },
         },
-        { id: 1 }
-      )
+        { id: 1 },
+      ),
     ).rejects.not.toBeInstanceOf(DeviceApplicationError);
   });
 });

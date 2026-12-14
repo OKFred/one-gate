@@ -1,15 +1,15 @@
-import db from "@hodor/core/db/index";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
-import type { TenantContext } from "../../tenant/context";
+import db from '@hodor/core/db/index';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
+import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
+import type { TenantContext } from '../../tenant/context';
 import {
   assetIdentifierTable,
   type ChildListInput,
   type IdentifierAddInput,
   type IdentifierUpdateInput,
-} from "../model";
-import { guardedAssetWrite } from "../errors";
-import { human, pages, pagination } from "./shared";
+} from '../model';
+import { guardedAssetWrite } from '../errors';
+import { human, pages, pagination } from './shared';
 import {
   assertChanged,
   assetCas,
@@ -17,31 +17,22 @@ import {
   ownerActive,
   readGuard,
   writeGuard,
-} from "./sqlite-shared";
+} from './sqlite-shared';
 
 export async function identifiers(ctx: TenantContext, input: ChildListInput) {
   const { pageNo, pageSize } = pagination(input);
   const where = and(
     eq(assetIdentifierTable.tenantId, ctx.tenantId),
     eq(assetIdentifierTable.assetId, input.assetId),
-    readGuard(ctx)
+    readGuard(ctx),
   );
   const total =
-    (
-      await db
-        .select({ total: count() })
-        .from(assetIdentifierTable)
-        .where(where)
-    )[0]?.total ?? 0;
+    (await db.select({ total: count() }).from(assetIdentifierTable).where(where))[0]?.total ?? 0;
   const list = await db
     .select()
     .from(assetIdentifierTable)
     .where(where)
-    .orderBy(
-      input.descend === false
-        ? asc(assetIdentifierTable.id)
-        : desc(assetIdentifierTable.id)
-    )
+    .orderBy(input.descend === false ? asc(assetIdentifierTable.id) : desc(assetIdentifierTable.id))
     .limit(pageSize)
     .offset((pageNo - 1) * pageSize);
   return pages(list, total, pageNo, pageSize);
@@ -50,7 +41,7 @@ export async function identifiers(ctx: TenantContext, input: ChildListInput) {
 export async function addIdentifier(
   ctx: TenantContext,
   input: IdentifierAddInput,
-  normalizedValue: string
+  normalizedValue: string,
 ) {
   const [, , result] = await guardedAssetWrite(() =>
     db.batch([
@@ -62,11 +53,11 @@ export async function addIdentifier(
           sql`SELECT NULL, ${ctx.tenantId}, ${input.assetId}, ${input.identifierType},
         ${input.namespace.trim()}, ${input.value.trim()}, ${normalizedValue}, ${input.source.trim()}, ${input.confidence},
         ${input.isVerified ? 1 : 0}, ${human(ctx)}, NULL, ${getCurrentTimestampUtcSql()}, NULL
-        WHERE ${writeGuard(ctx)} AND ${ownerActive(ctx, input.assetId)}`
+        WHERE ${writeGuard(ctx)} AND ${ownerActive(ctx, input.assetId)}`,
         )
         .returning({ id: assetIdentifierTable.id }),
       assertChanged(),
-    ])
+    ]),
   );
   return result[0].id;
 }
@@ -74,7 +65,7 @@ export async function addIdentifier(
 export async function updateIdentifier(
   ctx: TenantContext,
   input: IdentifierUpdateInput,
-  normalizedValue: string
+  normalizedValue: string,
 ) {
   const [, , result] = await guardedAssetWrite(() =>
     db.batch([
@@ -98,17 +89,14 @@ export async function updateIdentifier(
             eq(assetIdentifierTable.tenantId, ctx.tenantId),
             eq(assetIdentifierTable.assetId, input.assetId),
             eq(assetIdentifierTable.id, input.id),
-            expectedVersion(
-              assetIdentifierTable.updateTimeUtc,
-              input.expectedUpdateTimeUtc
-            ),
+            expectedVersion(assetIdentifierTable.updateTimeUtc, input.expectedUpdateTimeUtc),
             ownerActive(ctx, input.assetId),
-            writeGuard(ctx)
-          )
+            writeGuard(ctx),
+          ),
         )
         .returning({ id: assetIdentifierTable.id }),
       assertChanged(),
-    ])
+    ]),
   );
   return result[0].id;
 }

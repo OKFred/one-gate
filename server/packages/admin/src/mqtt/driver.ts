@@ -1,9 +1,9 @@
-import crypto from "node:crypto";
+import crypto from 'node:crypto';
 
 /**
  * MQTT 服务提供商枚举
  */
-export type MqttProvider = "EMQX" | "Aliyun";
+export type MqttProvider = 'EMQX' | 'Aliyun';
 
 /**
  * MQTT 系统配置结构定义
@@ -52,17 +52,17 @@ export function calculateAliyunMqttSign(config: MqttConfigOptions): {
   username: string;
   password: string;
 } {
-  const accessKey = config.accessKey || config.username || "";
-  const secretKey = config.secretKey || config.password || "";
-  const instanceId = config.instanceId || "";
-  const clientId = config.clientId || "";
+  const accessKey = config.accessKey || config.username || '';
+  const secretKey = config.secretKey || config.password || '';
+  const instanceId = config.instanceId || '';
+  const clientId = config.clientId || '';
 
   // 微消息队列 MQTT 版签名机制
   if (instanceId) {
     const username = `Signature|${accessKey}|${instanceId}`;
-    const hmac = crypto.createHmac("sha1", secretKey);
+    const hmac = crypto.createHmac('sha1', secretKey);
     hmac.update(clientId);
-    const password = hmac.digest("base64");
+    const password = hmac.digest('base64');
     return { username, password };
   }
 
@@ -70,9 +70,9 @@ export function calculateAliyunMqttSign(config: MqttConfigOptions): {
   if (config.productKey && config.deviceName) {
     const username = `${config.deviceName}&${config.productKey}`;
     const signContent = `clientId${clientId}deviceName${config.deviceName}productKey${config.productKey}`;
-    const hmac = crypto.createHmac("sha1", secretKey);
+    const hmac = crypto.createHmac('sha1', secretKey);
     hmac.update(signContent);
-    const password = hmac.digest("hex");
+    const password = hmac.digest('hex');
     return { username, password };
   }
 
@@ -90,29 +90,28 @@ export function calculateAliyunMqttSign(config: MqttConfigOptions): {
  * @returns 标准的连接凭证与 URL
  */
 export function getMqttConnectionInfo(
-  rawConfig: MqttConfigOptions | string | unknown
+  rawConfig: MqttConfigOptions | string | unknown,
 ): MqttConnectionCredentials {
   let config: MqttConfigOptions = {};
-  if (typeof rawConfig === "string") {
+  if (typeof rawConfig === 'string') {
     try {
       config = JSON.parse(rawConfig);
     } catch {}
-  } else if (rawConfig && typeof rawConfig === "object") {
+  } else if (rawConfig && typeof rawConfig === 'object') {
     config = rawConfig as MqttConfigOptions;
   }
 
-  const provider: MqttProvider =
-    config.provider === "Aliyun" ? "Aliyun" : "EMQX";
-  const protocol = config.protocol || "mqtt";
-  const host = config.host || "127.0.0.1";
+  const provider: MqttProvider = config.provider === 'Aliyun' ? 'Aliyun' : 'EMQX';
+  const protocol = config.protocol || 'mqtt';
+  const host = config.host || '127.0.0.1';
   const port = config.port || 1883;
-  const clientId = config.clientId || "hodor_admin_client";
+  const clientId = config.clientId || 'hodor_admin_client';
   const keepalive = config.keepalive ?? 60;
   const cleanSession = config.cleanSession ?? true;
 
   const brokerUrl = `${protocol}://${host}:${port}`;
 
-  if (provider === "Aliyun") {
+  if (provider === 'Aliyun') {
     const signResult = calculateAliyunMqttSign({
       ...config,
       clientId,
@@ -133,8 +132,8 @@ export function getMqttConnectionInfo(
     provider,
     brokerUrl,
     clientId,
-    username: config.username || "",
-    password: config.password || "",
+    username: config.username || '',
+    password: config.password || '',
     keepalive,
     cleanSession,
   };

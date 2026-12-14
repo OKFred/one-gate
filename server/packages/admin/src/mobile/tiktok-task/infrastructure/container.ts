@@ -1,10 +1,7 @@
-import {
-  DeviceTaskApplicationError,
-  dispatchTrustedTask,
-} from "../../async-task/facade.js";
-import { TikTokTaskApplicationError } from "../application/error.js";
-import type { TikTokDeviceTaskDispatcher } from "../application/ports.js";
-import { TikTokTaskCenter } from "../application/task-center.js";
+import { DeviceTaskApplicationError, dispatchTrustedTask } from '../../async-task/facade.js';
+import { TikTokTaskApplicationError } from '../application/error.js';
+import type { TikTokDeviceTaskDispatcher } from '../application/ports.js';
+import { TikTokTaskCenter } from '../application/task-center.js';
 
 const tasks: TikTokDeviceTaskDispatcher = {
   dispatch: async (command, actor) => {

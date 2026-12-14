@@ -4,7 +4,7 @@ import type {
   DeviceTaskResultPayload,
   MobileTaskPriority,
   MobileTaskStatus,
-} from "../domain/task.js";
+} from '../domain/task.js';
 
 /** 发起设备任务的审计操作者。 */
 export interface DeviceTaskActor {
@@ -46,7 +46,7 @@ export interface DeviceTaskRecord {
 /** 新建设备任务所需持久化字段。 */
 export type DeviceTaskCreateRecord = Omit<
   DeviceTaskRecord,
-  "id" | "updaterId" | "createTimeUtc" | "updateTimeUtc"
+  'id' | 'updaterId' | 'createTimeUtc' | 'updateTimeUtc'
 >;
 
 /** 设备任务分页查询条件。 */
@@ -74,24 +74,17 @@ export interface DeviceTaskPage {
 /** 设备任务持久化端口。 */
 export interface DeviceTaskRepository {
   add(data: DeviceTaskCreateRecord): Promise<number | undefined>;
-  completeByTaskId(
-    taskId: string,
-    clientId: string,
-    data: DeviceTaskCompletion
-  ): Promise<boolean>;
+  completeByTaskId(taskId: string, clientId: string, data: DeviceTaskCompletion): Promise<boolean>;
   getByTaskId(taskId: string): Promise<DeviceTaskRecord | undefined>;
   list(params: DeviceTaskListParams): Promise<DeviceTaskPage>;
-  timeoutPendingTasks(
-    deadlineCutoff: number,
-    finishedAtUtc: number
-  ): Promise<number>;
+  timeoutPendingTasks(deadlineCutoff: number, finishedAtUtc: number): Promise<number>;
   updateLegacyResult(
     taskId: string,
     data: {
-      status: "SUCCESS" | "FAILURE";
+      status: 'SUCCESS' | 'FAILURE';
       resultMessage: string | null;
       updaterId: number;
-    }
+    },
   ): Promise<void>;
 }
 
@@ -108,10 +101,7 @@ export interface DeviceReader {
 
 /** 设备任务消息发布端口。 */
 export interface DeviceTaskPublisher {
-  publish(
-    message: DeviceTaskDispatchMessage,
-    actor: DeviceTaskActor
-  ): Promise<void>;
+  publish(message: DeviceTaskDispatchMessage, actor: DeviceTaskActor): Promise<void>;
 }
 
 /** 可替换的系统时间端口。 */
@@ -131,6 +121,4 @@ export interface DeviceTaskSettings {
 }
 
 /** 按脚本扩展的终态结果后处理器。 */
-export type DeviceTaskResultHandler = (
-  result: DeviceTaskResultPayload
-) => Promise<void>;
+export type DeviceTaskResultHandler = (result: DeviceTaskResultPayload) => Promise<void>;

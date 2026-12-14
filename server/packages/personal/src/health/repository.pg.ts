@@ -1,15 +1,12 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
-import { medicalRecordsTable } from "./schema.pg.js";
-import { type MedicalRecordPOLike } from "./model.js";
-import { eq, like, or, and, count, desc, asc, type SQL } from "drizzle-orm";
-import { pgTimestampUtcSql as getCurrentTimestampUtcSql } from "@hodor/core/db/postgresql/columns";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { medicalRecordsTable } from './schema.pg.js';
+import { type MedicalRecordPOLike } from './model.js';
+import { eq, like, or, and, count, desc, asc, type SQL } from 'drizzle-orm';
+import { pgTimestampUtcSql as getCurrentTimestampUtcSql } from '@hodor/core/db/postgresql/columns';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
+} from '@hodor/core/middleware/errorHandler/businessError';
 function owned(creatorId: number) {
   if (!Number.isSafeInteger(creatorId) || creatorId <= 0)
     throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
@@ -17,16 +14,16 @@ function owned(creatorId: number) {
 }
 type EditableFields = Pick<
   MedicalRecordPOLike,
-  | "category"
-  | "title"
-  | "hospitalName"
-  | "doctorName"
-  | "visitDateUtc"
-  | "diagnosis"
-  | "prescription"
-  | "reportUrl"
-  | "cost"
-  | "remark"
+  | 'category'
+  | 'title'
+  | 'hospitalName'
+  | 'doctorName'
+  | 'visitDateUtc'
+  | 'diagnosis'
+  | 'prescription'
+  | 'reportUrl'
+  | 'cost'
+  | 'remark'
 >;
 export const healthRepository = {
   async findPage(params: {
@@ -45,7 +42,7 @@ export const healthRepository = {
           keyword,
           category,
           creatorId,
-          orderBy = "visitDateUtc",
+          orderBy = 'visitDateUtc',
           descend = true,
           pageNo = 1,
           pageSize = 10,
@@ -61,8 +58,8 @@ export const healthRepository = {
               like(medicalRecordsTable.title, pattern),
               like(medicalRecordsTable.hospitalName, pattern),
               like(medicalRecordsTable.doctorName, pattern),
-              like(medicalRecordsTable.diagnosis, pattern)
-            )!
+              like(medicalRecordsTable.diagnosis, pattern),
+            )!,
           );
         }
         const whereClause = and(...conditions);
@@ -72,19 +69,13 @@ export const healthRepository = {
           .where(whereClause);
         const total = totalRow?.total || 0;
         const getHealthOrder = () => {
-          if (orderBy === "id")
-            return descend
-              ? desc(medicalRecordsTable.id)
-              : asc(medicalRecordsTable.id);
-          if (orderBy === "category")
-            return descend
-              ? desc(medicalRecordsTable.category)
-              : asc(medicalRecordsTable.category);
-          if (orderBy === "cost")
-            return descend
-              ? desc(medicalRecordsTable.cost)
-              : asc(medicalRecordsTable.cost);
-          if (orderBy === "createTimeUtc")
+          if (orderBy === 'id')
+            return descend ? desc(medicalRecordsTable.id) : asc(medicalRecordsTable.id);
+          if (orderBy === 'category')
+            return descend ? desc(medicalRecordsTable.category) : asc(medicalRecordsTable.category);
+          if (orderBy === 'cost')
+            return descend ? desc(medicalRecordsTable.cost) : asc(medicalRecordsTable.cost);
+          if (orderBy === 'createTimeUtc')
             return descend
               ? desc(medicalRecordsTable.createTimeUtc)
               : asc(medicalRecordsTable.createTimeUtc);
@@ -101,7 +92,7 @@ export const healthRepository = {
           .limit(pageSize);
         return { total, list };
       },
-      { write: false }
+      { write: false },
     );
   },
   async findById(creatorId: number, id: number) {
@@ -114,12 +105,10 @@ export const healthRepository = {
           .where(and(owned(creatorId), eq(medicalRecordsTable.id, id)));
         return row || null;
       },
-      { write: false }
+      { write: false },
     );
   },
-  async insert(
-    data: Omit<MedicalRecordPOLike, "id" | "createTimeUtc" | "updateTimeUtc">
-  ) {
+  async insert(data: Omit<MedicalRecordPOLike, 'id' | 'createTimeUtc' | 'updateTimeUtc'>) {
     return withPostgresTransaction(
       async () => {
         const db = getPostgresDb();
@@ -133,14 +122,13 @@ export const healthRepository = {
           .returning({ id: medicalRecordsTable.id });
         return result;
       },
-      { write: true }
+      { write: true },
     );
   },
   async update(
     creatorId: number,
     id: number,
-    data: Partial<EditableFields> &
-      Pick<MedicalRecordPOLike, "updaterId" | "updaterName">
+    data: Partial<EditableFields> & Pick<MedicalRecordPOLike, 'updaterId' | 'updaterName'>,
   ) {
     return withPostgresTransaction(
       async () => {
@@ -155,7 +143,7 @@ export const healthRepository = {
           .returning({ id: medicalRecordsTable.id });
         return row?.id ?? null;
       },
-      { write: true }
+      { write: true },
     );
   },
   async delete(creatorId: number, id: number) {
@@ -168,7 +156,7 @@ export const healthRepository = {
           .returning({ id: medicalRecordsTable.id });
         return row?.id ?? null;
       },
-      { write: true }
+      { write: true },
     );
   },
 };

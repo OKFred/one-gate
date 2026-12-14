@@ -1,8 +1,8 @@
 import type {
   AuthorizationDecisionInput,
   HodorAuthorizationActor,
-} from "./domain/authorization.js";
-import { getAuthorizationCenter } from "./infrastructure/container.js";
+} from './domain/authorization.js';
+import { getAuthorizationCenter } from './infrastructure/container.js';
 
 export interface ObserveAuthorizationShadowDecisionInput {
   readonly decision: AuthorizationDecisionInput;
@@ -13,5 +13,5 @@ export interface ObserveAuthorizationShadowDecisionInput {
 
 /** Stable application facade for business slices that only need shadow decisions. */
 export const observeAuthorizationShadowDecision = (
-  input: ObserveAuthorizationShadowDecisionInput
+  input: ObserveAuthorizationShadowDecisionInput,
 ) => getAuthorizationCenter().observeShadowDecision(input);

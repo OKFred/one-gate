@@ -1,33 +1,23 @@
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
+} from '@hodor/core/middleware/errorHandler/businessError';
 function ownerId(value: number): number {
   if (!Number.isSafeInteger(value) || value <= 0)
     throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
   return value;
 }
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg.js";
-import db from "@hodor/core/db";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg.js';
+import db from '@hodor/core/db';
 import {
   socialContactsTable,
   socialRelationsTable,
   type SocialContactPOLike,
   type SocialRelationPOLike,
-} from "./model.js";
-import {
-  eq,
-  like,
-  or,
-  and,
-  count,
-  desc,
-  asc,
-  sql,
-  type SQL,
-} from "drizzle-orm";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
+} from './model.js';
+import { eq, like, or, and, count, desc, asc, sql, type SQL } from 'drizzle-orm';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 function ownedContact(id: SQL | number, creatorId: number): SQL {
   return sql`EXISTS (SELECT 1 FROM ${socialContactsTable} AS owned_contact WHERE owned_contact.id = ${id} AND owned_contact.creator_id = ${ownerId(creatorId)})`;
 }
@@ -40,20 +30,10 @@ export const socialRepository = {
     pageNo?: number;
     pageSize?: number;
   }) {
-    if (isPostgresBackend())
-      return postgresRepository.socialRepository.findContactPage(params);
-    const {
-      keyword,
-      relationCircle,
-      creatorId,
-      pageNo = 1,
-      pageSize = 10,
-    } = params;
-    const conditions: SQL[] = [
-      eq(socialContactsTable.creatorId, ownerId(creatorId)),
-    ];
-    if (relationCircle)
-      conditions.push(eq(socialContactsTable.relationCircle, relationCircle));
+    if (isPostgresBackend()) return postgresRepository.socialRepository.findContactPage(params);
+    const { keyword, relationCircle, creatorId, pageNo = 1, pageSize = 10 } = params;
+    const conditions: SQL[] = [eq(socialContactsTable.creatorId, ownerId(creatorId))];
+    if (relationCircle) conditions.push(eq(socialContactsTable.relationCircle, relationCircle));
     if (keyword) {
       const pattern = `%${keyword}%`;
       conditions.push(
@@ -61,8 +41,8 @@ export const socialRepository = {
           like(socialContactsTable.realName, pattern),
           like(socialContactsTable.company, pattern),
           like(socialContactsTable.position, pattern),
-          like(socialContactsTable.phone, pattern)
-        )!
+          like(socialContactsTable.phone, pattern),
+        )!,
       );
     }
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -75,19 +55,13 @@ export const socialRepository = {
       .select()
       .from(socialContactsTable)
       .where(whereClause)
-      .orderBy(
-        desc(socialContactsTable.intimacyLevel),
-        asc(socialContactsTable.id)
-      )
+      .orderBy(desc(socialContactsTable.intimacyLevel), asc(socialContactsTable.id))
       .offset((pageNo - 1) * pageSize)
       .limit(pageSize);
     return { total, list };
   },
-  async insertContact(
-    data: Omit<SocialContactPOLike, "id" | "createTimeUtc" | "updateTimeUtc">
-  ) {
-    if (isPostgresBackend())
-      return postgresRepository.socialRepository.insertContact(data);
+  async insertContact(data: Omit<SocialContactPOLike, 'id' | 'createTimeUtc' | 'updateTimeUtc'>) {
+    if (isPostgresBackend()) return postgresRepository.socialRepository.insertContact(data);
     ownerId(data.creatorId);
     const [res] = await db
       .insert(socialContactsTable)
@@ -101,24 +75,17 @@ export const socialRepository = {
     data: Partial<
       Omit<
         SocialContactPOLike,
-        "id" | "createTimeUtc" | "updateTimeUtc" | "creatorId" | "creatorName"
+        'id' | 'createTimeUtc' | 'updateTimeUtc' | 'creatorId' | 'creatorName'
       >
-    >
+    >,
   ) {
     if (isPostgresBackend())
-      return postgresRepository.socialRepository.updateContact(
-        creatorId,
-        id,
-        data
-      );
+      return postgresRepository.socialRepository.updateContact(creatorId, id, data);
     const rows = await db
       .update(socialContactsTable)
       .set({ ...data, updateTimeUtc: getCurrentTimestampUtcSql() })
       .where(
-        and(
-          eq(socialContactsTable.creatorId, ownerId(creatorId)),
-          eq(socialContactsTable.id, id)
-        )
+        and(eq(socialContactsTable.creatorId, ownerId(creatorId)), eq(socialContactsTable.id, id)),
       )
       .returning({ id: socialContactsTable.id });
     return rows.length > 0;
@@ -133,18 +100,15 @@ export const socialRepository = {
           eq(socialRelationsTable.creatorId, ownerId(creatorId)),
           or(
             eq(socialRelationsTable.sourceContactId, id),
-            eq(socialRelationsTable.targetContactId, id)
+            eq(socialRelationsTable.targetContactId, id),
           ),
-          ownedContact(id, creatorId)
-        )
+          ownedContact(id, creatorId),
+        ),
       );
     const contact = db
       .delete(socialContactsTable)
       .where(
-        and(
-          eq(socialContactsTable.creatorId, ownerId(creatorId)),
-          eq(socialContactsTable.id, id)
-        )
+        and(eq(socialContactsTable.creatorId, ownerId(creatorId)), eq(socialContactsTable.id, id)),
       )
       .returning({ id: socialContactsTable.id });
     const [, removed] = await db.batch([edges, contact]);
@@ -152,8 +116,7 @@ export const socialRepository = {
   },
   // Relations Topology
   async getGraphData(creatorId: number) {
-    if (isPostgresBackend())
-      return postgresRepository.socialRepository.getGraphData(creatorId);
+    if (isPostgresBackend()) return postgresRepository.socialRepository.getGraphData(creatorId);
     const contacts = await db
       .select()
       .from(socialContactsTable)
@@ -164,59 +127,41 @@ export const socialRepository = {
       .where(
         and(
           eq(socialRelationsTable.creatorId, ownerId(creatorId)),
-          ownedContact(
-            socialRelationsTable.sourceContactId.getSQL(),
-            creatorId
-          ),
-          ownedContact(socialRelationsTable.targetContactId.getSQL(), creatorId)
-        )
+          ownedContact(socialRelationsTable.sourceContactId.getSQL(), creatorId),
+          ownedContact(socialRelationsTable.targetContactId.getSQL(), creatorId),
+        ),
       );
     return { contacts, relations };
   },
-  async insertRelation(
-    data: Omit<SocialRelationPOLike, "id" | "createTimeUtc" | "updateTimeUtc">
-  ) {
-    if (isPostgresBackend())
-      return postgresRepository.socialRepository.insertRelation(data);
+  async insertRelation(data: Omit<SocialRelationPOLike, 'id' | 'createTimeUtc' | 'updateTimeUtc'>) {
+    if (isPostgresBackend()) return postgresRepository.socialRepository.insertRelation(data);
     ownerId(data.creatorId);
     const [res] = await db
       .insert(socialRelationsTable)
       .select(
         db
           .select({
-            id: sql<number>`NULL`.as("id"),
-            sourceContactId: sql<number>`${data.sourceContactId}`.as(
-              "source_contact_id"
-            ),
-            targetContactId: sql<number>`${data.targetContactId}`.as(
-              "target_contact_id"
-            ),
-            relationType: sql<string>`${data.relationType}`.as("relation_type"),
-            relationLabel: sql<string>`${data.relationLabel}`.as(
-              "relation_label"
-            ),
-            intimacyScore: sql<number | null>`${data.intimacyScore}`.as(
-              "intimacy_score"
-            ),
-            creatorId: sql<number>`${ownerId(data.creatorId)}`.as("creator_id"),
-            creatorName: sql<string | null>`${data.creatorName}`.as(
-              "creator_name"
-            ),
-            updaterId: sql<number | null>`${data.updaterId}`.as("updater_id"),
-            updaterName: sql<string | null>`${data.updaterName}`.as(
-              "updater_name"
-            ),
-            createTimeUtc: getCurrentTimestampUtcSql().as("create_time_utc"),
-            updateTimeUtc: sql<null>`NULL`.as("update_time_utc"),
+            id: sql<number>`NULL`.as('id'),
+            sourceContactId: sql<number>`${data.sourceContactId}`.as('source_contact_id'),
+            targetContactId: sql<number>`${data.targetContactId}`.as('target_contact_id'),
+            relationType: sql<string>`${data.relationType}`.as('relation_type'),
+            relationLabel: sql<string>`${data.relationLabel}`.as('relation_label'),
+            intimacyScore: sql<number | null>`${data.intimacyScore}`.as('intimacy_score'),
+            creatorId: sql<number>`${ownerId(data.creatorId)}`.as('creator_id'),
+            creatorName: sql<string | null>`${data.creatorName}`.as('creator_name'),
+            updaterId: sql<number | null>`${data.updaterId}`.as('updater_id'),
+            updaterName: sql<string | null>`${data.updaterName}`.as('updater_name'),
+            createTimeUtc: getCurrentTimestampUtcSql().as('create_time_utc'),
+            updateTimeUtc: sql<null>`NULL`.as('update_time_utc'),
           })
           .from(socialContactsTable)
           .where(
             and(
               eq(socialContactsTable.id, data.sourceContactId),
               eq(socialContactsTable.creatorId, ownerId(data.creatorId)),
-              ownedContact(data.targetContactId, data.creatorId)
-            )
-          )
+              ownedContact(data.targetContactId, data.creatorId),
+            ),
+          ),
       )
       .returning({ id: socialRelationsTable.id });
     return res ?? null;

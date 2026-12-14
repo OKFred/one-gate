@@ -3,21 +3,9 @@ export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue
 
 export type AppScope = 'admin' | 'enterprise' | 'personal';
 export type MuiColor =
-  | 'primary'
-  | 'secondary'
-  | 'error'
-  | 'success'
-  | 'warning'
-  | 'info'
-  | 'default';
+  'primary' | 'secondary' | 'error' | 'success' | 'warning' | 'info' | 'default';
 export type ActionColor =
-  | 'primary'
-  | 'secondary'
-  | 'error'
-  | 'success'
-  | 'warning'
-  | 'info'
-  | 'inherit';
+  'primary' | 'secondary' | 'error' | 'success' | 'warning' | 'info' | 'inherit';
 
 export type ConditionSpec =
   | 'add'
@@ -242,7 +230,8 @@ export interface FormFieldUiSpec {
 export interface DetailFieldUiSpec {
   readonly show?: boolean;
   readonly labelKey?: string;
-  readonly renderer?: 'text' | 'datetime' | 'booleanChip' | 'enumChip' | 'jsonPre' | 'alert' | 'codePre';
+  readonly renderer?:
+    'text' | 'datetime' | 'booleanChip' | 'enumChip' | 'jsonPre' | 'alert' | 'codePre';
 }
 
 export type JsonSchemaProperty = Readonly<Record<string, unknown>>;
@@ -298,7 +287,8 @@ export interface CrudActionSpec {
 export interface DetailDialogItemSpec {
   readonly field: string;
   readonly labelKey?: string;
-  readonly renderer?: 'text' | 'datetime' | 'booleanChip' | 'enumChip' | 'jsonPre' | 'alert' | 'codePre';
+  readonly renderer?:
+    'text' | 'datetime' | 'booleanChip' | 'enumChip' | 'jsonPre' | 'alert' | 'codePre';
   readonly severity?: 'error' | 'warning' | 'info' | 'success';
   readonly format?: string;
   readonly fallback?: string;

@@ -1,16 +1,12 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import db from "@hodor/core/db/index";
-import { voiceSessionLogTable } from "./model.js";
-import { desc, eq, count, and, type SQL } from "drizzle-orm";
-import type { InferInsertModel, InferSelectModel } from "drizzle-orm";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import db from '@hodor/core/db/index';
+import { voiceSessionLogTable } from './model.js';
+import { desc, eq, count, and, type SQL } from 'drizzle-orm';
+import type { InferInsertModel, InferSelectModel } from 'drizzle-orm';
 
-export type VoiceSessionLogInsert = InferInsertModel<
-  typeof voiceSessionLogTable
->;
-export type VoiceSessionLogSelect = InferSelectModel<
-  typeof voiceSessionLogTable
->;
+export type VoiceSessionLogInsert = InferInsertModel<typeof voiceSessionLogTable>;
+export type VoiceSessionLogSelect = InferSelectModel<typeof voiceSessionLogTable>;
 
 /**
  * 插入新通话会话日志记录
@@ -18,9 +14,7 @@ export type VoiceSessionLogSelect = InferSelectModel<
  * @param data 会话日志字段（不含 id、createTimeUtc）
  * @returns 新插入记录的 id
  */
-export async function insertSessionLog(
-  data: VoiceSessionLogInsert
-): Promise<number> {
+export async function insertSessionLog(data: VoiceSessionLogInsert): Promise<number> {
   if (isPostgresBackend()) return postgresRepository.insertSessionLog(data);
 
   const result = await db
@@ -37,10 +31,9 @@ export async function insertSessionLog(
  * @returns 会话日志记录，不存在则返回 undefined
  */
 export async function findSessionByMeetingId(
-  meetingId: string
+  meetingId: string,
 ): Promise<VoiceSessionLogSelect | undefined> {
-  if (isPostgresBackend())
-    return postgresRepository.findSessionByMeetingId(meetingId);
+  if (isPostgresBackend()) return postgresRepository.findSessionByMeetingId(meetingId);
 
   const rows = await db
     .select()
@@ -62,10 +55,9 @@ export async function updateSessionLog(
     status?: string;
     endTimeUtc?: number;
     updateTimeUtc?: number;
-  }
+  },
 ): Promise<void> {
-  if (isPostgresBackend())
-    return postgresRepository.updateSessionLog(meetingId, fields);
+  if (isPostgresBackend()) return postgresRepository.updateSessionLog(meetingId, fields);
 
   await db
     .update(voiceSessionLogTable)

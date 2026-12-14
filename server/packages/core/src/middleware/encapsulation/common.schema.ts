@@ -1,33 +1,33 @@
-import type { JSONSchema } from "json-schema-to-ts";
+import type { JSONSchema } from 'json-schema-to-ts';
 
 export const listAllReqBase = {
   descend: {
-    type: "boolean",
-    description: "是否降序",
+    type: 'boolean',
+    description: '是否降序',
   } as const,
 } as const;
 
 export const keywordReqBase = {
   keyword: {
-    type: "string",
-    examples: [""],
-    description: "关键词",
+    type: 'string',
+    examples: [''],
+    description: '关键词',
   } as const,
 } as const;
 
 const paginationReqBase = {
   pageNo: {
-    type: "number",
+    type: 'number',
     minimum: 1,
     default: 1,
-    description: "页码",
+    description: '页码',
   } as const,
   pageSize: {
-    type: "number",
+    type: 'number',
     minimum: 1,
     maximum: 1000,
     default: 10,
-    description: "每页记录数",
+    description: '每页记录数',
   } as const,
 } as const;
 
@@ -38,15 +38,15 @@ export const listReqBase = {
 } as const;
 
 export const listResBase = {
-  total: { type: "number", description: "总记录数" } as const,
-  totalPage: { type: "number", description: "总页数" } as const,
-  currentPage: { type: "number", description: "当前页码" } as const,
-  pageSize: { type: "number", description: "每页记录数" } as const,
+  total: { type: 'number', description: '总记录数' } as const,
+  totalPage: { type: 'number', description: '总页数' } as const,
+  currentPage: { type: 'number', description: '当前页码' } as const,
+  pageSize: { type: 'number', description: '每页记录数' } as const,
 } as const;
 
 export function orderByWrapper<T extends readonly string[]>(fields: T) {
   return {
-    type: "string",
+    type: 'string',
     enum: fields,
   } as const;
 }
@@ -56,10 +56,10 @@ export function listWrapper<
   TProps extends Record<string, JSONSchema> = Record<string, JSONSchema>,
 >(itemProperties: TProps, requiredKeys: TReq = [] as unknown as TReq) {
   return {
-    type: "array",
+    type: 'array',
     minItems: 0,
     items: {
-      type: "object",
+      type: 'object',
       properties: itemProperties,
       required: requiredKeys,
       additionalProperties: false,
@@ -72,7 +72,7 @@ export function listRequestWrapper<
   TOther extends Record<string, JSONSchema> = Record<string, JSONSchema>,
 >(orderByFields: T, otherProps: TOther = {} as TOther) {
   return {
-    type: "object",
+    type: 'object',
     properties: {
       orderBy: orderByWrapper<T>(orderByFields),
       ...listReqBase,
@@ -88,18 +88,12 @@ export function listResponseWrapper<
   TProps extends Record<string, JSONSchema> = Record<string, JSONSchema>,
 >(itemProperties: TProps, requiredKeys: TReq = [] as unknown as TReq) {
   return {
-    type: "object",
+    type: 'object',
     properties: {
       ...listResBase,
       list: listWrapper<TReq, TProps>(itemProperties, requiredKeys),
     },
-    required: [
-      "total",
-      "totalPage",
-      "currentPage",
-      "pageSize",
-      "list",
-    ] as const,
+    required: ['total', 'totalPage', 'currentPage', 'pageSize', 'list'] as const,
     additionalProperties: false,
   } as const;
 }

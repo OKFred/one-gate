@@ -1,7 +1,7 @@
-import db from "@hodor/core/db/index";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
-import type { TenantContext } from "../../tenant/context";
+import db from '@hodor/core/db/index';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
+import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
+import type { TenantContext } from '../../tenant/context';
 import {
   assetAssignmentTable,
   assetMeasurementBindingTable,
@@ -9,9 +9,9 @@ import {
   type BindInput,
   type ChildListInput,
   type CloseRelationInput,
-} from "../model";
-import { guardedAssetWrite } from "../errors";
-import { human, pages, pagination } from "./shared";
+} from '../model';
+import { guardedAssetWrite } from '../errors';
+import { human, pages, pagination } from './shared';
 import {
   assertChanged,
   assetCas,
@@ -21,22 +21,17 @@ import {
   ownerActive,
   readGuard,
   writeGuard,
-} from "./sqlite-shared";
+} from './sqlite-shared';
 
 export async function assignments(ctx: TenantContext, input: ChildListInput) {
   const { pageNo, pageSize } = pagination(input);
   const where = and(
     eq(assetAssignmentTable.tenantId, ctx.tenantId),
     eq(assetAssignmentTable.assetId, input.assetId),
-    readGuard(ctx)
+    readGuard(ctx),
   );
   const total =
-    (
-      await db
-        .select({ total: count() })
-        .from(assetAssignmentTable)
-        .where(where)
-    )[0]?.total ?? 0;
+    (await db.select({ total: count() }).from(assetAssignmentTable).where(where))[0]?.total ?? 0;
   const list = await db
     .select()
     .from(assetAssignmentTable)
@@ -45,7 +40,7 @@ export async function assignments(ctx: TenantContext, input: ChildListInput) {
       input.descend === false
         ? asc(assetAssignmentTable.validFromUtc)
         : desc(assetAssignmentTable.validFromUtc),
-      asc(assetAssignmentTable.id)
+      asc(assetAssignmentTable.id),
     )
     .limit(pageSize)
     .offset((pageNo - 1) * pageSize);
@@ -79,7 +74,7 @@ export async function assign(ctx: TenantContext, input: AssignInput) {
       AND ${host} AND ${replacement} AND NOT EXISTS (SELECT 1 FROM enterprise_asset_assignment AS history
         WHERE history.tenant_id = ${ctx.tenantId} AND history.asset_id = ${input.assetId}
         AND (${oldId} IS NULL OR history.id != ${oldId})
-        AND ${overlaps(input.validFromUtc, end, sql`history.valid_from_utc`, sql`history.valid_to_utc`)})`
+        AND ${overlaps(input.validFromUtc, end, sql`history.valid_from_utc`, sql`history.valid_to_utc`)})`,
     )
     .returning({ id: assetAssignmentTable.id });
   if (oldId === null) {
@@ -89,7 +84,7 @@ export async function assign(ctx: TenantContext, input: AssignInput) {
         assertChanged(),
         insert,
         assertChanged(),
-      ])
+      ]),
     );
     return result[0].id;
   }
@@ -115,22 +110,19 @@ export async function assign(ctx: TenantContext, input: AssignInput) {
             sql`${assetAssignmentTable.validToUtc} IS NULL`,
             expectedVersion(
               assetAssignmentTable.updateTimeUtc,
-              input.expectedUpdateTimeUtc ?? null
+              input.expectedUpdateTimeUtc ?? null,
             ),
-            writeGuard(ctx)
-          )
+            writeGuard(ctx),
+          ),
         )
         .returning({ id: assetAssignmentTable.id }),
       assertChanged(),
-    ])
+    ]),
   );
   return result[0].id;
 }
 
-export async function closeAssignment(
-  ctx: TenantContext,
-  input: CloseRelationInput
-) {
+export async function closeAssignment(ctx: TenantContext, input: CloseRelationInput) {
   const [, , result] = await guardedAssetWrite(() =>
     db.batch([
       assetCas(ctx, input.assetId, input.expectedAssetUpdateTimeUtc),
@@ -149,17 +141,14 @@ export async function closeAssignment(
             eq(assetAssignmentTable.assetId, input.assetId),
             eq(assetAssignmentTable.id, input.id),
             sql`${assetAssignmentTable.validToUtc} IS NULL`,
-            expectedVersion(
-              assetAssignmentTable.updateTimeUtc,
-              input.expectedUpdateTimeUtc
-            ),
+            expectedVersion(assetAssignmentTable.updateTimeUtc, input.expectedUpdateTimeUtc),
             sql`${input.validToUtc} > ${assetAssignmentTable.validFromUtc} AND ${input.validToUtc} <= ${getCurrentTimestampUtcSql()}`,
-            writeGuard(ctx)
-          )
+            writeGuard(ctx),
+          ),
         )
         .returning({ id: assetAssignmentTable.id }),
       assertChanged(),
-    ])
+    ]),
   );
   return result[0].id;
 }
@@ -169,15 +158,11 @@ export async function bindings(ctx: TenantContext, input: ChildListInput) {
   const where = and(
     eq(assetMeasurementBindingTable.tenantId, ctx.tenantId),
     eq(assetMeasurementBindingTable.assetId, input.assetId),
-    readGuard(ctx)
+    readGuard(ctx),
   );
   const total =
-    (
-      await db
-        .select({ total: count() })
-        .from(assetMeasurementBindingTable)
-        .where(where)
-    )[0]?.total ?? 0;
+    (await db.select({ total: count() }).from(assetMeasurementBindingTable).where(where))[0]
+      ?.total ?? 0;
   const list = await db
     .select()
     .from(assetMeasurementBindingTable)
@@ -186,7 +171,7 @@ export async function bindings(ctx: TenantContext, input: ChildListInput) {
       input.descend === false
         ? asc(assetMeasurementBindingTable.validFromUtc)
         : desc(assetMeasurementBindingTable.validFromUtc),
-      asc(assetMeasurementBindingTable.id)
+      asc(assetMeasurementBindingTable.id),
     )
     .limit(pageSize)
     .offset((pageNo - 1) * pageSize);
@@ -197,7 +182,7 @@ export async function bind(ctx: TenantContext, input: BindInput) {
   const end = input.validToUtc ?? null;
   const oldId = input.replacesId ?? null;
   const key = (
-    alias: string
+    alias: string,
   ) => sql`${sql.identifier(alias)}.source_system = ${input.sourceSystem.trim()}
       AND ${sql.identifier(alias)}.collector_id = ${input.collectorId.trim()} AND ${sql.identifier(alias)}.device_id = ${input.deviceId.trim()}
       AND ${sql.identifier(alias)}.metric = ${input.metric.trim()} AND ${sql.identifier(alias)}.channel = ${input.channel.trim()}`;
@@ -216,8 +201,8 @@ export async function bind(ctx: TenantContext, input: BindInput) {
       ${input.validFromUtc}, ${end}, ${input.reason.trim()}, NULL, ${human(ctx)}, NULL, ${getCurrentTimestampUtcSql()}, NULL
       WHERE ${writeGuard(ctx)} AND ${ownerActive(ctx, input.assetId)} AND ${intervalValid(input.validFromUtc, end)}
       AND ${replacement} AND NOT EXISTS (SELECT 1 FROM enterprise_asset_measurement_binding AS history
-        WHERE history.tenant_id = ${ctx.tenantId} AND ${key("history")} AND (${oldId} IS NULL OR history.id != ${oldId})
-        AND ${overlaps(input.validFromUtc, end, sql`history.valid_from_utc`, sql`history.valid_to_utc`)})`
+        WHERE history.tenant_id = ${ctx.tenantId} AND ${key('history')} AND (${oldId} IS NULL OR history.id != ${oldId})
+        AND ${overlaps(input.validFromUtc, end, sql`history.valid_from_utc`, sql`history.valid_to_utc`)})`,
     )
     .returning({ id: assetMeasurementBindingTable.id });
   if (oldId === null) {
@@ -227,7 +212,7 @@ export async function bind(ctx: TenantContext, input: BindInput) {
         assertChanged(),
         insert,
         assertChanged(),
-      ])
+      ]),
     );
     return result[0].id;
   }
@@ -253,22 +238,19 @@ export async function bind(ctx: TenantContext, input: BindInput) {
             sql`${assetMeasurementBindingTable.validToUtc} IS NULL`,
             expectedVersion(
               assetMeasurementBindingTable.updateTimeUtc,
-              input.expectedUpdateTimeUtc ?? null
+              input.expectedUpdateTimeUtc ?? null,
             ),
-            writeGuard(ctx)
-          )
+            writeGuard(ctx),
+          ),
         )
         .returning({ id: assetMeasurementBindingTable.id }),
       assertChanged(),
-    ])
+    ]),
   );
   return result[0].id;
 }
 
-export async function closeBinding(
-  ctx: TenantContext,
-  input: CloseRelationInput
-) {
+export async function closeBinding(ctx: TenantContext, input: CloseRelationInput) {
   const [, , result] = await guardedAssetWrite(() =>
     db.batch([
       assetCas(ctx, input.assetId, input.expectedAssetUpdateTimeUtc),
@@ -289,15 +271,15 @@ export async function closeBinding(
             sql`${assetMeasurementBindingTable.validToUtc} IS NULL`,
             expectedVersion(
               assetMeasurementBindingTable.updateTimeUtc,
-              input.expectedUpdateTimeUtc
+              input.expectedUpdateTimeUtc,
             ),
             sql`${input.validToUtc} > ${assetMeasurementBindingTable.validFromUtc} AND ${input.validToUtc} <= ${getCurrentTimestampUtcSql()}`,
-            writeGuard(ctx)
-          )
+            writeGuard(ctx),
+          ),
         )
         .returning({ id: assetMeasurementBindingTable.id }),
       assertChanged(),
-    ])
+    ]),
   );
   return result[0].id;
 }

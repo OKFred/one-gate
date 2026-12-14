@@ -1,27 +1,21 @@
-import { sql, type SQL } from "drizzle-orm";
-import { getPostgresDb } from "@hodor/core/db/postgresql/runtime";
-import { postgresJsonArrayIsPositiveIds } from "@hodor/core/db/postgresql/sql";
+import { sql, type SQL } from 'drizzle-orm';
+import { getPostgresDb } from '@hodor/core/db/postgresql/runtime';
+import { postgresJsonArrayIsPositiveIds } from '@hodor/core/db/postgresql/sql';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
-import { RecycleBinUndoError } from "@hodor/core/db/recycle-bin";
+} from '@hodor/core/middleware/errorHandler/businessError';
+import { RecycleBinUndoError } from '@hodor/core/db/recycle-bin';
 
-type SoftDeleteResource = "admin.system.department" | "admin.system.role";
+type SoftDeleteResource = 'admin.system.department' | 'admin.system.role';
 
 /** Recheck current roles inside the write transaction after acquiring the shared write lock. */
-export function postgresActorCanDelete(
-  actorId: number,
-  resource: SoftDeleteResource
-): SQL {
-  return sql`(${currentUserPermissionSql(actorId, resource + ":delete")} OR ${currentUserPermissionSql(actorId, resource + ":remove")})`;
+export function postgresActorCanDelete(actorId: number, resource: SoftDeleteResource): SQL {
+  return sql`(${currentUserPermissionSql(actorId, resource + ':delete')} OR ${currentUserPermissionSql(actorId, resource + ':remove')})`;
 }
 
 /** Current human RBAC state, evaluated by the mutation after its transaction lock. */
-export function currentUserPermissionSql(
-  actorId: number | SQL,
-  permissionCode: string
-): SQL {
+export function currentUserPermissionSql(actorId: number | SQL, permissionCode: string): SQL {
   const roles = sql`actor.role_id_arr`;
   return sql`EXISTS (SELECT 1 FROM "system_user" AS actor
     WHERE actor.id=${actorId} AND actor.is_enabled AND ${postgresJsonArrayIsPositiveIds(roles)}
@@ -37,25 +31,25 @@ export function currentUserPermissionSql(
 export async function assertPostgresDeletePermission(
   actorId: number,
   resource: SoftDeleteResource,
-  undo = false
+  undo = false,
 ) {
   const result = await getPostgresDb().execute<{ allowed: boolean }>(
-    sql`SELECT ${postgresActorCanDelete(actorId, resource)} AS allowed`
+    sql`SELECT ${postgresActorCanDelete(actorId, resource)} AS allowed`,
   );
   if (result.rows[0]?.allowed !== true)
     throw new BusinessError(
-      undo ? RecycleBinUndoError.FORBIDDEN : BusinessErrorCode.PERMISSION_DENIED
+      undo ? RecycleBinUndoError.FORBIDDEN : BusinessErrorCode.PERMISSION_DENIED,
     );
 }
 
 export function postgresActorCanRecover(
   actorId: number | undefined,
   resource: SoftDeleteResource,
-  action: "restore" | "purge"
+  action: 'restore' | 'purge',
 ): SQL {
   if (actorId === undefined) return sql`FALSE`;
-  if (action === "restore")
-    return sql`(${currentUserPermissionSql(actorId, resource + ":edit")} AND ${currentUserPermissionSql(actorId, "admin.maintenance.recycle_bin:restore")})`;
+  if (action === 'restore')
+    return sql`(${currentUserPermissionSql(actorId, resource + ':edit')} AND ${currentUserPermissionSql(actorId, 'admin.maintenance.recycle_bin:restore')})`;
   return sql`EXISTS (SELECT 1 FROM "system_user" AS actor
     WHERE actor.id=${actorId} AND actor.is_enabled
       AND ${postgresJsonArrayIsPositiveIds(sql`actor.role_id_arr`)}
@@ -67,12 +61,11 @@ export function postgresActorCanRecover(
 export async function assertPostgresRecoveryPermission(
   actorId: number | undefined,
   resource: SoftDeleteResource,
-  action: "restore" | "purge"
+  action: 'restore' | 'purge',
 ) {
-  if (actorId === undefined)
-    throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
+  if (actorId === undefined) throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
   const result = await getPostgresDb().execute<{ allowed: boolean }>(
-    sql`SELECT ${postgresActorCanRecover(actorId, resource, action)} AS allowed`
+    sql`SELECT ${postgresActorCanRecover(actorId, resource, action)} AS allowed`,
   );
   if (result.rows[0]?.allowed !== true)
     throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);

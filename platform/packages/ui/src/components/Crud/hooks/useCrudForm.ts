@@ -1,4 +1,10 @@
-import { useCallback, useRef, type FormEvent, type MutableRefObject, type SetStateAction } from 'react';
+import {
+  useCallback,
+  useRef,
+  type FormEvent,
+  type MutableRefObject,
+  type SetStateAction,
+} from 'react';
 import { captureAuthSession, isCurrentAuthSession } from '@/utils/auth';
 import type { CrudHelpers, QueryState, SchemaCrudConfig } from '../types';
 import type { CrudState } from '../SchemaCrudPage';

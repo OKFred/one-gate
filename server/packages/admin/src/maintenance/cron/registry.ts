@@ -1,5 +1,5 @@
-import { type AppDatabase } from "@hodor/core/db/index";
-import type { PostgresDatabase } from "@hodor/core/db/postgresql/runtime";
+import { type AppDatabase } from '@hodor/core/db/index';
+import type { PostgresDatabase } from '@hodor/core/db/postgresql/runtime';
 
 export interface JobContext {
   params: Record<string, unknown>;

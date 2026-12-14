@@ -1,11 +1,11 @@
-import db from "@hodor/core/db/index";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
-import { eq, sql, type SQL } from "drizzle-orm";
-import { userTable } from "./user/model";
-import { apiTokenTable } from "./api-token/model";
-import { roleTable } from "./role/model";
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import { postgresSystemAccess } from "./access-metadata.pg";
+import db from '@hodor/core/db/index';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
+import { eq, sql, type SQL } from 'drizzle-orm';
+import { userTable } from './user/model';
+import { apiTokenTable } from './api-token/model';
+import { roleTable } from './role/model';
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import { postgresSystemAccess } from './access-metadata.pg';
 
 /** Public structural guards keep cross-package writes atomic without exposing private repositories. */
 export const systemAccess = {
@@ -51,15 +51,13 @@ export const systemAccess = {
   },
 
   tokenOwnedBySql(tokenId: number | SQL, userId: number | SQL): SQL {
-    if (isPostgresBackend())
-      return postgresSystemAccess.tokenOwnedBySql(tokenId, userId);
+    if (isPostgresBackend()) return postgresSystemAccess.tokenOwnedBySql(tokenId, userId);
     return sql`EXISTS (SELECT 1 FROM ${apiTokenTable}
       WHERE ${apiTokenTable.id} = ${tokenId} AND ${apiTokenTable.creatorId} = ${userId})`;
   },
 
   tokenUsableSql(id: number | SQL, permission?: string): SQL {
-    if (isPostgresBackend())
-      return postgresSystemAccess.tokenUsableSql(id, permission);
+    if (isPostgresBackend()) return postgresSystemAccess.tokenUsableSql(id, permission);
     const now = getCurrentTimestampUtcSql();
     const permissions = sql`CASE WHEN json_valid(${apiTokenTable.permissions})
       THEN CASE WHEN json_type(${apiTokenTable.permissions}) = 'array'
@@ -91,8 +89,7 @@ export const systemAccess = {
   },
 
   async getApiTokenMetadata(id: number) {
-    if (isPostgresBackend())
-      return postgresSystemAccess.getApiTokenMetadata(id);
+    if (isPostgresBackend()) return postgresSystemAccess.getApiTokenMetadata(id);
     const [token] = await db
       .select({
         id: apiTokenTable.id,

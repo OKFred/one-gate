@@ -1,10 +1,7 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { schemaFormTable } from "./schema.pg";
-import { type SchemaFormPOLike } from "./model";
+import { schemaFormTable } from './schema.pg';
+import { type SchemaFormPOLike } from './model';
 import {
   asc,
   count,
@@ -16,8 +13,8 @@ import {
   inArray,
   type SQL,
   type InferInsertModel,
-} from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+} from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
 export const buildWhereCondition = (condition?: {
   id?: number;
@@ -34,8 +31,8 @@ export const buildWhereCondition = (condition?: {
     conditions.push(
       or(
         like(schemaFormTable.name, `%${keyword}%`),
-        like(schemaFormTable.code, `%${keyword}%`)
-      ) as SQL<unknown>
+        like(schemaFormTable.code, `%${keyword}%`),
+      ) as SQL<unknown>,
     );
   }
   if (isEnabled !== undefined) {
@@ -61,19 +58,12 @@ export class SchemaFormRepository {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
 
-      const {
-        keyword,
-        isEnabled,
-        orderBy = "id",
-        descend = true,
-        pageNo,
-        pageSize,
-      } = params;
+      const { keyword, isEnabled, orderBy = 'id', descend = true, pageNo, pageSize } = params;
       const offset = (pageNo - 1) * pageSize;
       const orderField = schemaFormTable[orderBy] || schemaFormTable.id;
 
       const countResult = await db
-        .select({ total: count(schemaFormTable.id).as("total") })
+        .select({ total: count(schemaFormTable.id).as('total') })
         .from(schemaFormTable)
         .where(buildWhereCondition({ keyword, isEnabled }));
       const total = countResult[0]?.total || 0;
@@ -123,9 +113,7 @@ export class SchemaFormRepository {
   /**
    * 按 code 列表批量查询 schema
    */
-  async findByCodes(
-    codes: string[]
-  ): Promise<Pick<SchemaFormPOLike, "code" | "schemaData">[]> {
+  async findByCodes(codes: string[]): Promise<Pick<SchemaFormPOLike, 'code' | 'schemaData'>[]> {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
 
@@ -143,9 +131,7 @@ export class SchemaFormRepository {
   /**
    * 按前缀批量查询 schema（用于按权限前缀动态加载）
    */
-  async findByPrefix(
-    prefix: string
-  ): Promise<Pick<SchemaFormPOLike, "code" | "schemaData">[]> {
+  async findByPrefix(prefix: string): Promise<Pick<SchemaFormPOLike, 'code' | 'schemaData'>[]> {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
 
@@ -181,7 +167,7 @@ export class SchemaFormRepository {
               .set({
                 name: data.name,
                 schemaData: data.schemaData,
-                source: "system",
+                source: 'system',
                 updateTimeUtc: Date.now(),
               })
               .where(eq(schemaFormTable.id, existing.id));
@@ -191,15 +177,15 @@ export class SchemaFormRepository {
             code: data.code,
             name: data.name,
             schemaData: data.schemaData,
-            source: "system",
+            source: 'system',
             isEnabled: true,
             creatorId: 0, // 系统自动生成
-            creatorName: "System",
+            creatorName: 'System',
             createTimeUtc: Date.now(),
           });
         }
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -213,34 +199,25 @@ export class SchemaFormRepository {
 
         if (activeCodes.length === 0) {
           // 删除所有系统来源的
-          await db
-            .delete(schemaFormTable)
-            .where(eq(schemaFormTable.source, "system"));
+          await db.delete(schemaFormTable).where(eq(schemaFormTable.source, 'system'));
         } else {
           // 简化实现：查出所有 system 记录，过滤后删除
           const allSystem = await db
             .select({ id: schemaFormTable.id, code: schemaFormTable.code })
             .from(schemaFormTable)
-            .where(eq(schemaFormTable.source, "system"));
-          const staleIds = allSystem
-            .filter((r) => !activeCodes.includes(r.code))
-            .map((r) => r.id);
+            .where(eq(schemaFormTable.source, 'system'));
+          const staleIds = allSystem.filter((r) => !activeCodes.includes(r.code)).map((r) => r.id);
           if (staleIds.length > 0) {
-            await db
-              .delete(schemaFormTable)
-              .where(inArray(schemaFormTable.id, staleIds));
+            await db.delete(schemaFormTable).where(inArray(schemaFormTable.id, staleIds));
           }
         }
       },
-      { write: true }
+      { write: true },
     );
   }
 
   async onInsert(
-    data: Omit<
-      InferInsertModel<typeof schemaFormTable>,
-      "id" | "createTimeUtc" | "updateTimeUtc"
-    >
+    data: Omit<InferInsertModel<typeof schemaFormTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>,
   ): Promise<number> {
     return withPostgresTransaction(
       async () => {
@@ -255,18 +232,15 @@ export class SchemaFormRepository {
           .returning({ id: schemaFormTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
   async onUpdate(
     id: number,
     data: Partial<
-      Omit<
-        InferInsertModel<typeof schemaFormTable>,
-        "id" | "createTimeUtc" | "updateTimeUtc"
-      >
-    >
+      Omit<InferInsertModel<typeof schemaFormTable>, 'id' | 'createTimeUtc' | 'updateTimeUtc'>
+    >,
   ): Promise<number> {
     return withPostgresTransaction(
       async () => {
@@ -282,7 +256,7 @@ export class SchemaFormRepository {
           .returning({ id: schemaFormTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 
@@ -297,7 +271,7 @@ export class SchemaFormRepository {
           .returning({ id: schemaFormTable.id });
         return res[0].id;
       },
-      { write: true }
+      { write: true },
     );
   }
 }

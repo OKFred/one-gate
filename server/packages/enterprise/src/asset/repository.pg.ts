@@ -1,16 +1,5 @@
-import {
-  activate,
-  add,
-  findById,
-  findPage,
-  retire,
-  update,
-} from "./repositories/asset-core.pg";
-import {
-  addIdentifier,
-  identifiers,
-  updateIdentifier,
-} from "./repositories/asset-identifier.pg";
+import { activate, add, findById, findPage, retire, update } from './repositories/asset-core.pg';
+import { addIdentifier, identifiers, updateIdentifier } from './repositories/asset-identifier.pg';
 import {
   assign,
   assignments,
@@ -18,8 +7,8 @@ import {
   bindings,
   closeAssignment,
   closeBinding,
-} from "./repositories/asset-relation.pg";
-import { mappingPage, resolve } from "./repositories/asset-mapping.pg";
+} from './repositories/asset-relation.pg';
+import { mappingPage, resolve } from './repositories/asset-mapping.pg';
 
 export const postgresAssetRepository = {
   findPage,

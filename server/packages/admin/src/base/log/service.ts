@@ -1,4 +1,4 @@
-import * as baseLogRepository from "./repository";
+import * as baseLogRepository from './repository';
 
 // Keep the Registry surface explicit. The repository selects the database per call.
 const sys = {
@@ -34,29 +34,24 @@ const baseLogService = {
 export default baseLogService;
 
 // ----------------- HTTP APIs -----------------
-import type { FromSchema } from "json-schema-to-ts";
+import type { FromSchema } from 'json-schema-to-ts';
 import {
   adminBaseLogAuditBackendSchemas,
   adminBaseLogBizBackendSchemas,
   adminBaseLogHttpBackendSchemas,
   adminBaseLogSysBackendSchemas,
-} from "@hodor/contracts/resources";
-import {
-  buildPagedListResult,
-  createCrudApis,
-} from "@hodor/core/middleware/encapsulation/crud";
-import { bodyAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { LogTimelineReq, LogTimelineRes } from "./model";
+} from '@hodor/contracts/resources';
+import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import { bodyAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { LogTimelineReq, LogTimelineRes } from './model';
 
 const sysApis = createCrudApis(adminBaseLogSysBackendSchemas, {
   list: {
-    path: "/sys/list",
+    path: '/sys/list',
     adapter: bodyAdapter,
-    summary: "系统日志列表",
-    handler: async (
-      obj: FromSchema<typeof adminBaseLogSysBackendSchemas.listReq>
-    ) => {
+    summary: '系统日志列表',
+    handler: async (obj: FromSchema<typeof adminBaseLogSysBackendSchemas.listReq>) => {
       const pageNo = obj.pageNo ?? 1;
       const pageSize = obj.pageSize ?? 10;
       const { total, list } = await sys.list({
@@ -74,7 +69,7 @@ const sysApis = createCrudApis(adminBaseLogSysBackendSchemas, {
           createTimeUtc: row.createTimeUtc,
           logValue: row.logValue as FromSchema<
             typeof adminBaseLogSysBackendSchemas.listRes
-          >["list"][number]["logValue"],
+          >['list'][number]['logValue'],
           payloadType: row.payloadType,
           tenantId: row.tenantId ?? null,
           remark: row.remark ?? null,
@@ -83,7 +78,7 @@ const sysApis = createCrudApis(adminBaseLogSysBackendSchemas, {
         })),
         total,
         pageNo,
-        pageSize
+        pageSize,
       );
     },
   },
@@ -91,12 +86,10 @@ const sysApis = createCrudApis(adminBaseLogSysBackendSchemas, {
 
 const auditApis = createCrudApis(adminBaseLogAuditBackendSchemas, {
   list: {
-    path: "/audit/list",
+    path: '/audit/list',
     adapter: bodyAdapter,
-    summary: "审计日志列表",
-    handler: async (
-      obj: FromSchema<typeof adminBaseLogAuditBackendSchemas.listReq>
-    ) => {
+    summary: '审计日志列表',
+    handler: async (obj: FromSchema<typeof adminBaseLogAuditBackendSchemas.listReq>) => {
       const pageNo = obj.pageNo ?? 1;
       const pageSize = obj.pageSize ?? 10;
       const { total, list } = await audit.list({
@@ -115,10 +108,10 @@ const auditApis = createCrudApis(adminBaseLogAuditBackendSchemas, {
           creatorName: row.creatorName ?? null,
           beforeData: (row.beforeData ?? null) as FromSchema<
             typeof adminBaseLogAuditBackendSchemas.listRes
-          >["list"][number]["beforeData"],
+          >['list'][number]['beforeData'],
           afterData: (row.afterData ?? null) as FromSchema<
             typeof adminBaseLogAuditBackendSchemas.listRes
-          >["list"][number]["afterData"],
+          >['list'][number]['afterData'],
           targetId: row.targetId ?? null,
           payloadType: row.payloadType,
           tenantId: row.tenantId ?? null,
@@ -127,7 +120,7 @@ const auditApis = createCrudApis(adminBaseLogAuditBackendSchemas, {
         })),
         total,
         pageNo,
-        pageSize
+        pageSize,
       );
     },
   },
@@ -135,12 +128,10 @@ const auditApis = createCrudApis(adminBaseLogAuditBackendSchemas, {
 
 const bizApis = createCrudApis(adminBaseLogBizBackendSchemas, {
   list: {
-    path: "/biz/list",
+    path: '/biz/list',
     adapter: bodyAdapter,
-    summary: "业务日志列表",
-    handler: async (
-      obj: FromSchema<typeof adminBaseLogBizBackendSchemas.listReq>
-    ) => {
+    summary: '业务日志列表',
+    handler: async (obj: FromSchema<typeof adminBaseLogBizBackendSchemas.listReq>) => {
       const pageNo = obj.pageNo ?? 1;
       const pageSize = obj.pageSize ?? 10;
       const { total, list } = await biz.list({
@@ -159,7 +150,7 @@ const bizApis = createCrudApis(adminBaseLogBizBackendSchemas, {
           createTimeUtc: row.createTimeUtc,
           logValue: row.logValue as FromSchema<
             typeof adminBaseLogBizBackendSchemas.listRes
-          >["list"][number]["logValue"],
+          >['list'][number]['logValue'],
           tenantId: row.tenantId ?? null,
           remark: row.remark ?? null,
           creatorId: row.creatorId,
@@ -167,7 +158,7 @@ const bizApis = createCrudApis(adminBaseLogBizBackendSchemas, {
         })),
         total,
         pageNo,
-        pageSize
+        pageSize,
       );
     },
   },
@@ -175,12 +166,10 @@ const bizApis = createCrudApis(adminBaseLogBizBackendSchemas, {
 
 const httpApis = createCrudApis(adminBaseLogHttpBackendSchemas, {
   list: {
-    path: "/http/list",
+    path: '/http/list',
     adapter: bodyAdapter,
-    summary: "HTTP外网请求日志列表",
-    handler: async (
-      obj: FromSchema<typeof adminBaseLogHttpBackendSchemas.listReq>
-    ) => {
+    summary: 'HTTP外网请求日志列表',
+    handler: async (obj: FromSchema<typeof adminBaseLogHttpBackendSchemas.listReq>) => {
       const pageNo = obj.pageNo ?? 1;
       const pageSize = obj.pageSize ?? 10;
       const { total, list } = await http.list({
@@ -207,20 +196,14 @@ const httpApis = createCrudApis(adminBaseLogHttpBackendSchemas, {
           host: row.host ?? null,
           path: row.path ?? null,
           query: row.query ?? null,
-          requestHeaders: (row.requestHeaders ?? null) as Record<
-            string,
-            unknown
-          > | null,
+          requestHeaders: (row.requestHeaders ?? null) as Record<string, unknown> | null,
           requestBody: (row.requestBody ?? null) as FromSchema<
             typeof adminBaseLogHttpBackendSchemas.listRes
-          >["list"][number]["requestBody"],
-          responseHeaders: (row.responseHeaders ?? null) as Record<
-            string,
-            unknown
-          > | null,
+          >['list'][number]['requestBody'],
+          responseHeaders: (row.responseHeaders ?? null) as Record<string, unknown> | null,
           responseBody: (row.responseBody ?? null) as FromSchema<
             typeof adminBaseLogHttpBackendSchemas.listRes
-          >["list"][number]["responseBody"],
+          >['list'][number]['responseBody'],
           errorMessage: row.errorMessage ?? null,
           tenantId: row.tenantId ?? null,
           remark: row.remark ?? null,
@@ -229,7 +212,7 @@ const httpApis = createCrudApis(adminBaseLogHttpBackendSchemas, {
         })),
         total,
         pageNo,
-        pageSize
+        pageSize,
       );
     },
   },
@@ -243,38 +226,33 @@ const httpListApi = httpApis.list;
 type TimelineLogRow = {
   id: number;
   createTimeUtc: number;
-  logType: "sys" | "audit" | "biz";
+  logType: 'sys' | 'audit' | 'biz';
   [key: string]: unknown;
 };
 
 async function onGetTimeline(obj: FromSchema<typeof LogTimelineReq>) {
-  const {
-    limit = 50,
-    cursor,
-    namespaces,
-    types = ["sys", "audit", "biz"],
-  } = obj;
+  const { limit = 50, cursor, namespaces, types = ['sys', 'audit', 'biz'] } = obj;
 
   const tasks: Promise<TimelineLogRow[]>[] = [];
-  if (types.includes("sys")) {
+  if (types.includes('sys')) {
     tasks.push(
       baseLogRepository
         .findTimelineChunkSys({ limit, cursor, namespaces })
-        .then((rows) => rows.map((r) => ({ ...r, logType: "sys" as const })))
+        .then((rows) => rows.map((r) => ({ ...r, logType: 'sys' as const }))),
     );
   }
-  if (types.includes("audit")) {
+  if (types.includes('audit')) {
     tasks.push(
       baseLogRepository
         .findTimelineChunkAudit({ limit, cursor, namespaces })
-        .then((rows) => rows.map((r) => ({ ...r, logType: "audit" as const })))
+        .then((rows) => rows.map((r) => ({ ...r, logType: 'audit' as const }))),
     );
   }
-  if (types.includes("biz")) {
+  if (types.includes('biz')) {
     tasks.push(
       baseLogRepository
         .findTimelineChunkBiz({ limit, cursor, namespaces })
-        .then((rows) => rows.map((r) => ({ ...r, logType: "biz" as const })))
+        .then((rows) => rows.map((r) => ({ ...r, logType: 'biz' as const }))),
     );
   }
 
@@ -291,8 +269,7 @@ async function onGetTimeline(obj: FromSchema<typeof LogTimelineReq>) {
 
   const sliced = allLogs.slice(0, limit);
   const hasMore = allLogs.length > limit;
-  const nextCursor =
-    sliced.length > 0 ? sliced[sliced.length - 1].createTimeUtc : null;
+  const nextCursor = sliced.length > 0 ? sliced[sliced.length - 1].createTimeUtc : null;
 
   return {
     list: sliced,
@@ -304,10 +281,10 @@ async function onGetTimeline(obj: FromSchema<typeof LogTimelineReq>) {
 const timelineApi = {
   req: LogTimelineReq,
   res: LogTimelineRes,
-  pathInfo: { path: "/timeline", method: "post", summary: "日志时间线" },
+  pathInfo: { path: '/timeline', method: 'post', summary: '日志时间线' },
   adapter: bodyAdapter,
   service: onGetTimeline,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 export const apis = {

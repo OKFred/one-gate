@@ -1,9 +1,6 @@
-import type { TranslationInputItem } from "@hodor/core/db/initTranslation";
-import type { BusinessKey } from "@hodor/core/types/business";
+import type { TranslationInputItem } from '@hodor/core/db/initTranslation';
+import type { BusinessKey } from '@hodor/core/types/business';
 
 export const familyTranslations = {
-  "personal.family": [],
-} satisfies Record<
-  Extract<BusinessKey, "personal.family">,
-  TranslationInputItem[]
->;
+  'personal.family': [],
+} satisfies Record<Extract<BusinessKey, 'personal.family'>, TranslationInputItem[]>;

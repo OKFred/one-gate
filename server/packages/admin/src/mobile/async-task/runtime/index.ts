@@ -1,7 +1,7 @@
-import { publishDeviceManagementCommand } from "../../../mqtt/service.js";
-import { findDeviceTaskTarget } from "../../device/facade.js";
-import { TaskRuntimeCenter } from "./application.js";
-import { TaskRuntimeRepository } from "./repository.js";
+import { publishDeviceManagementCommand } from '../../../mqtt/service.js';
+import { findDeviceTaskTarget } from '../../device/facade.js';
+import { TaskRuntimeCenter } from './application.js';
+import { TaskRuntimeRepository } from './repository.js';
 
 export const taskRuntimeCenter = new TaskRuntimeCenter({
   repository: new TaskRuntimeRepository(),
@@ -16,7 +16,7 @@ export const taskRuntimeCenter = new TaskRuntimeCenter({
         actor,
         sessionId: command.commandId,
         clientId,
-        commandType: "TASK_CANCEL",
+        commandType: 'TASK_CANCEL',
         requireTls: true,
       });
     },

@@ -1,15 +1,12 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepositoryImplementation from "./repository.pg";
-import db from "@hodor/core/db/index";
-import { regionTable, type RegionPOLike } from "./model";
-import { eq, and, or, like, asc, desc, count, ne, type SQL } from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepositoryImplementation from './repository.pg';
+import db from '@hodor/core/db/index';
+import { regionTable, type RegionPOLike } from './model';
+import { eq, and, or, like, asc, desc, count, ne, type SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
-function buildWhereCondition(condition?: {
-  keyword?: string;
-  isEnabled?: boolean;
-}) {
+function buildWhereCondition(condition?: { keyword?: string; isEnabled?: boolean }) {
   const { keyword, isEnabled } = condition || {};
   const conditions: SQL<unknown>[] = [];
 
@@ -17,8 +14,8 @@ function buildWhereCondition(condition?: {
     conditions.push(
       or(
         like(regionTable.alpha2Code, `%${keyword}%`),
-        like(regionTable.alpha3Code, `%${keyword}%`)
-      ) as SQL<unknown>
+        like(regionTable.alpha3Code, `%${keyword}%`),
+      ) as SQL<unknown>,
     );
   }
   if (hasValue(isEnabled)) {
@@ -37,10 +34,9 @@ export async function findPageAll(params: {
   keyword?: string;
   isEnabled?: boolean;
 }) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findPageAll(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findPageAll(params);
 
-  const { orderBy = "id", descend = true } = params;
+  const { orderBy = 'id', descend = true } = params;
   const orderField = regionTable[orderBy] || regionTable.id;
   const maxLimit = 100_000;
   const rows = await db
@@ -69,15 +65,14 @@ export async function findPage(params: {
   keyword?: string;
   isEnabled?: boolean;
 }) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findPage(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findPage(params);
 
-  const { pageNo, pageSize, orderBy = "id", descend = true } = params;
+  const { pageNo, pageSize, orderBy = 'id', descend = true } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField = regionTable[orderBy] || regionTable.id;
 
   const countResult = await db
-    .select({ total: count(regionTable.id).as("total") })
+    .select({ total: count(regionTable.id).as('total') })
     .from(regionTable)
     .where(buildWhereCondition(params));
   const total = countResult[0]?.total || 0;
@@ -100,11 +95,7 @@ export async function findPage(params: {
 export async function findById(id: number) {
   if (isPostgresBackend()) return postgresRepositoryImplementation.findById(id);
 
-  const rows = await db
-    .select()
-    .from(regionTable)
-    .where(eq(regionTable.id, id))
-    .limit(1);
+  const rows = await db.select().from(regionTable).where(eq(regionTable.id, id)).limit(1);
   return rows[0] || null;
 }
 
@@ -114,8 +105,7 @@ export async function findByCodes(params: {
   numeric?: number | null;
   excludeId?: number;
 }) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.findByCodes(params);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.findByCodes(params);
 
   const { alpha2Code, alpha3Code, numeric, excludeId } = params;
   const matchConditions: SQL<unknown>[] = [];
@@ -131,39 +121,28 @@ export async function findByCodes(params: {
   }
   if (matchConditions.length === 0) return null;
 
-  const matchClause =
-    matchConditions.length === 1 ? matchConditions[0] : or(...matchConditions);
+  const matchClause = matchConditions.length === 1 ? matchConditions[0] : or(...matchConditions);
 
   const rows = await db
     .select()
     .from(regionTable)
-    .where(
-      and(
-        matchClause,
-        excludeId !== undefined ? ne(regionTable.id, excludeId) : undefined
-      )
-    )
+    .where(and(matchClause, excludeId !== undefined ? ne(regionTable.id, excludeId) : undefined))
     .limit(1);
   return rows[0] || null;
 }
 
 export async function onInsert(data: InferInsertModel<typeof regionTable>) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.onInsert(data);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.onInsert(data);
 
-  const result = await db
-    .insert(regionTable)
-    .values(data)
-    .returning({ id: regionTable.id });
+  const result = await db.insert(regionTable).values(data).returning({ id: regionTable.id });
   return result[0]?.id ?? null;
 }
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof regionTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof regionTable>, 'id'>>,
 ) {
-  if (isPostgresBackend())
-    return postgresRepositoryImplementation.onUpdate(id, data);
+  if (isPostgresBackend()) return postgresRepositoryImplementation.onUpdate(id, data);
 
   const result = await db
     .update(regionTable)

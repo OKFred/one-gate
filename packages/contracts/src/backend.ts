@@ -72,9 +72,7 @@ function pickRequired(
   stage: 'add' | 'update' | 'list' | 'detail' | 'get',
   memberKey: keyof ResolvedFieldSpec['in'],
 ): string[] {
-  return fields
-    .filter((f) => f.in[memberKey] && f.requiredOn.includes(stage))
-    .map((f) => f.name);
+  return fields.filter((f) => f.in[memberKey] && f.requiredOn.includes(stage)).map((f) => f.name);
 }
 
 /**
@@ -110,11 +108,14 @@ export function compileBackendSchemas(contract: CrudResourceContract): CompiledB
         ? { type: 'boolean' }
         : extra.options && extra.options.length > 0
           ? {
-              type: typeof extra.options.find((o) => o.value !== undefined && o.value !== null)?.value === 'number'
-                ? 'number'
-                : typeof extra.options.find((o) => o.value !== undefined && o.value !== null)?.value === 'boolean'
-                  ? 'boolean'
-                  : 'string',
+              type:
+                typeof extra.options.find((o) => o.value !== undefined && o.value !== null)
+                  ?.value === 'number'
+                  ? 'number'
+                  : typeof extra.options.find((o) => o.value !== undefined && o.value !== null)
+                        ?.value === 'boolean'
+                    ? 'boolean'
+                    : 'string',
             }
           : { type: 'string' };
   }
@@ -175,10 +176,8 @@ export function compileBackendSchemas(contract: CrudResourceContract): CompiledB
         type: 'array',
         items: {
           type: 'object',
-          properties:
-            Object.keys(listAllItemProps).length > 0 ? listAllItemProps : listItemProps,
-          required:
-            Object.keys(listAllItemProps).length > 0 ? listAllRequired : listItemRequired,
+          properties: Object.keys(listAllItemProps).length > 0 ? listAllItemProps : listItemProps,
+          required: Object.keys(listAllItemProps).length > 0 ? listAllRequired : listItemRequired,
           additionalProperties: false,
         },
       }

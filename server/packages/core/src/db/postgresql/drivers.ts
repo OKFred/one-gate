@@ -1,10 +1,7 @@
-import { Client, Pool } from "pg";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { withPostgresDatabase, validatePostgresSchema } from "./runtime";
-import {
-  parsePostgresConnection,
-  verifiedPostgresConnection,
-} from "./connection";
+import { Client, Pool } from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { withPostgresDatabase, validatePostgresSchema } from './runtime';
+import { parsePostgresConnection, verifiedPostgresConnection } from './connection';
 
 type PostgresConfiguration = {
   readonly connectionString: string;
@@ -12,27 +9,22 @@ type PostgresConfiguration = {
   readonly ca?: string;
 };
 
-export function createNodePostgresRuntime(
-  configuration: PostgresConfiguration
-) {
+export function createNodePostgresRuntime(configuration: PostgresConfiguration) {
   const schema = validatePostgresSchema(configuration.schema);
   const pool = new Pool({
-    ...verifiedPostgresConnection(
-      configuration.connectionString,
-      configuration.ca
-    ),
+    ...verifiedPostgresConnection(configuration.connectionString, configuration.ca),
     max: 5,
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 30_000,
-    application_name: "one-gate",
+    application_name: 'one-gate',
   });
   // pg emits idle-client failures; never print connection strings or driver detail.
-  pool.on("error", () => {
+  pool.on('error', () => {
     console.error(
       JSON.stringify({
-        event: "postgresql.pool_error",
-        code: "DATABASE_UNAVAILABLE",
-      })
+        event: 'postgresql.pool_error',
+        code: 'DATABASE_UNAVAILABLE',
+      }),
     );
   });
   const database = drizzle(pool);
@@ -47,14 +39,13 @@ export function createNodePostgresRuntime(
 /** Hyperdrive owns the durable pool; a Worker owns only this request's client. */
 export async function withWorkerPostgres<T>(
   configuration: PostgresConfiguration,
-  operation: () => Promise<T>
+  operation: () => Promise<T>,
 ): Promise<T> {
   const schema = validatePostgresSchema(configuration.schema);
   const client = new Client({
-    connectionString: parsePostgresConnection(configuration.connectionString)
-      .href,
+    connectionString: parsePostgresConnection(configuration.connectionString).href,
     connectionTimeoutMillis: 10_000,
-    application_name: "one-gate-worker",
+    application_name: 'one-gate-worker',
   });
   try {
     await client.connect();
@@ -63,9 +54,9 @@ export async function withWorkerPostgres<T>(
     await client.end().catch(() => {
       console.error(
         JSON.stringify({
-          event: "postgresql.client_close_failed",
-          code: "DATABASE_UNAVAILABLE",
-        })
+          event: 'postgresql.client_close_failed',
+          code: 'DATABASE_UNAVAILABLE',
+        }),
       );
     });
   }

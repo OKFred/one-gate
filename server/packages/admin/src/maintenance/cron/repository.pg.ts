@@ -1,36 +1,18 @@
-import {
-  getPostgresDb,
-  withPostgresTransaction,
-} from "@hodor/core/db/postgresql/runtime";
+import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 
-import { cronTable, cronLogTable } from "./schema.pg";
-import { type CronPOLike } from "./model";
-import {
-  eq,
-  and,
-  or,
-  like,
-  desc,
-  asc,
-  count,
-  isNull,
-  lte,
-  sql,
-  type SQL,
-} from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { cronTable, cronLogTable } from './schema.pg';
+import { type CronPOLike } from './model';
+import { eq, and, or, like, desc, asc, count, isNull, lte, sql, type SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 import {
   backgroundJobExecutionTable as executions,
   backgroundLeaseTable as leases,
-} from "@hodor/core/db/hybrid/schema.pg";
-import { requireBackgroundLease } from "@hodor/core/db/hybrid/lease";
-import { postgresNowMilliseconds } from "@hodor/core/db/postgresql/sql";
+} from '@hodor/core/db/hybrid/schema.pg';
+import { requireBackgroundLease } from '@hodor/core/db/hybrid/lease';
+import { postgresNowMilliseconds } from '@hodor/core/db/postgresql/sql';
 
-function buildWhereCondition(condition?: {
-  keyword?: string;
-  status?: boolean;
-}) {
+function buildWhereCondition(condition?: { keyword?: string; status?: boolean }) {
   const { keyword, status } = condition || {};
   const conditions: SQL<unknown>[] = [];
 
@@ -38,8 +20,8 @@ function buildWhereCondition(condition?: {
     conditions.push(
       or(
         like(cronTable.name, `%${keyword}%`),
-        like(cronTable.jobKey, `%${keyword}%`)
-      ) as SQL<unknown>
+        like(cronTable.jobKey, `%${keyword}%`),
+      ) as SQL<unknown>,
     );
   }
   if (hasValue(status)) {
@@ -64,7 +46,7 @@ export async function findPage(params: {
   return withPostgresTransaction(async () => {
     const db = getPostgresDb();
 
-    const { pageNo, pageSize, orderBy = "id", descend = true } = params;
+    const { pageNo, pageSize, orderBy = 'id', descend = true } = params;
     const offset = (pageNo - 1) * pageSize;
     const orderField = cronTable[orderBy] || cronTable.id;
     const where = buildWhereCondition(params);
@@ -95,11 +77,7 @@ export async function findById(id: number) {
   return withPostgresTransaction(async () => {
     const db = getPostgresDb();
 
-    const rows = await db
-      .select()
-      .from(cronTable)
-      .where(eq(cronTable.id, id))
-      .limit(1);
+    const rows = await db.select().from(cronTable).where(eq(cronTable.id, id)).limit(1);
     return rows[0] || null;
   }, {});
 }
@@ -109,19 +87,16 @@ export async function onInsert(data: InferInsertModel<typeof cronTable>) {
     async () => {
       const db = getPostgresDb();
 
-      const result = await db
-        .insert(cronTable)
-        .values(data)
-        .returning({ id: cronTable.id });
+      const result = await db.insert(cronTable).values(data).returning({ id: cronTable.id });
       return result[0]?.id || null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof cronTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof cronTable>, 'id'>>,
 ) {
   return withPostgresTransaction(
     async () => {
@@ -134,7 +109,7 @@ export async function onUpdate(
         .returning({ id: cronTable.id });
       return result[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -153,15 +128,11 @@ export async function onDelete(id: number) {
       }
       return deletedCron[0] || null;
     },
-    { write: true }
+    { write: true },
   );
 }
 
-export async function findLogsPage(params: {
-  jobId: number;
-  pageNo: number;
-  pageSize: number;
-}) {
+export async function findLogsPage(params: { jobId: number; pageNo: number; pageSize: number }) {
   return withPostgresTransaction(async () => {
     const db = getPostgresDb();
 
@@ -200,11 +171,8 @@ export async function findPendingJobs(now: number) {
       .where(
         and(
           eq(cronTable.status, true),
-          or(
-            isNull(cronTable.nextRunTimeUtc),
-            lte(cronTable.nextRunTimeUtc, now)
-          )
-        )
+          or(isNull(cronTable.nextRunTimeUtc), lte(cronTable.nextRunTimeUtc, now)),
+        ),
       );
   }, {});
 }
@@ -213,7 +181,7 @@ export async function optimisticLockUpdateJob(
   jobId: number,
   now: number,
   nextRunTime: number,
-  expectedNextRunTime: number | null
+  expectedNextRunTime: number | null,
 ) {
   return withPostgresTransaction(
     async () => {
@@ -232,13 +200,13 @@ export async function optimisticLockUpdateJob(
             eq(cronTable.id, jobId),
             expectedNextRunTime !== null
               ? eq(cronTable.nextRunTimeUtc, expectedNextRunTime)
-              : isNull(cronTable.nextRunTimeUtc)
-          )
+              : isNull(cronTable.nextRunTimeUtc),
+          ),
         )
         .returning({ id: cronTable.id });
       return updateRes.length > 0;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -249,7 +217,7 @@ export async function addCronLog(data: InferInsertModel<typeof cronLogTable>) {
 
       await db.insert(cronLogTable).values(data);
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -261,23 +229,23 @@ export async function markAbandonedOccurrences(): Promise<number> {
       const rows = await db
         .update(executions)
         .set({
-          status: "unknown",
+          status: 'unknown',
           finishedAtUtc: postgresNowMilliseconds(),
-          resultCode: "EXECUTOR_LEASE_LOST",
+          resultCode: 'EXECUTOR_LEASE_LOST',
         })
         .where(
           and(
-            eq(executions.status, "running"),
+            eq(executions.status, 'running'),
             sql`NOT EXISTS (
         SELECT 1 FROM ${leases} WHERE ${leases.leaseKey} = ${executions.leaseKey}
           AND ${leases.owner} = ${executions.owner} AND ${leases.generation} = ${executions.generation}
-          AND ${leases.expiresAtUtc} > ${postgresNowMilliseconds()})`
-          )
+          AND ${leases.expiresAtUtc} > ${postgresNowMilliseconds()})`,
+          ),
         )
         .returning({ id: executions.id });
       return rows.length;
     },
-    { write: true }
+    { write: true },
   );
 }
 
@@ -286,7 +254,7 @@ class CronOccurrenceClaimLost extends Error {}
 export async function claimCronOccurrence(
   job: { id: number; nextRunTimeUtc: number | null },
   now: number,
-  nextRunTime: number
+  nextRunTime: number,
 ): Promise<number | null> {
   const lease = requireBackgroundLease();
   try {
@@ -300,7 +268,7 @@ export async function claimCronOccurrence(
             leaseKey: lease.leaseKey,
             owner: lease.owner,
             generation: lease.generation,
-            status: "running",
+            status: 'running',
             startedAtUtc: postgresNowMilliseconds(),
           })
           .onConflictDoNothing({
@@ -317,8 +285,8 @@ export async function claimCronOccurrence(
                 eq(cronTable.status, true),
                 job.nextRunTimeUtc === null
                   ? isNull(cronTable.nextRunTimeUtc)
-                  : eq(cronTable.nextRunTimeUtc, job.nextRunTimeUtc)
-              )
+                  : eq(cronTable.nextRunTimeUtc, job.nextRunTimeUtc),
+              ),
             );
           return null;
         }
@@ -336,14 +304,14 @@ export async function claimCronOccurrence(
               eq(cronTable.status, true),
               job.nextRunTimeUtc === null
                 ? isNull(cronTable.nextRunTimeUtc)
-                : eq(cronTable.nextRunTimeUtc, job.nextRunTimeUtc)
-            )
+                : eq(cronTable.nextRunTimeUtc, job.nextRunTimeUtc),
+            ),
           )
           .returning({ id: cronTable.id });
         if (!rows.length) throw new CronOccurrenceClaimLost();
         return execution.id;
       },
-      { write: true }
+      { write: true },
     );
   } catch (error) {
     if (error instanceof CronOccurrenceClaimLost) return null;
@@ -355,44 +323,38 @@ export async function finishCronOccurrence(
   executionId: number,
   data: InferInsertModel<typeof cronLogTable>,
   outcomeUnknown = false,
-  retrySafe = false
+  retrySafe = false,
 ): Promise<void> {
   const lease = requireBackgroundLease();
   await withPostgresTransaction(
     async (db) => {
-      const status = data.status
-        ? "succeeded"
-        : outcomeUnknown
-          ? "unknown"
-          : "failed";
+      const status = data.status ? 'succeeded' : outcomeUnknown ? 'unknown' : 'failed';
       const rows = await db
         .update(executions)
         .set({
           status,
           finishedAtUtc: postgresNowMilliseconds(),
           resultCode: outcomeUnknown
-            ? "EXTERNAL_OUTCOME_UNKNOWN"
+            ? 'EXTERNAL_OUTCOME_UNKNOWN'
             : data.status
-              ? "SUCCEEDED"
+              ? 'SUCCEEDED'
               : retrySafe
-                ? "IDEMPOTENT_RETRY_SAFE"
-                : "EXECUTOR_FAILED",
+                ? 'IDEMPOTENT_RETRY_SAFE'
+                : 'EXECUTOR_FAILED',
         })
         .where(
           and(
             eq(executions.id, executionId),
             eq(executions.owner, lease.owner),
             eq(executions.generation, lease.generation),
-            eq(executions.status, "running")
-          )
+            eq(executions.status, 'running'),
+          ),
         )
         .returning({ id: executions.id });
       if (!rows.length)
-        throw new Error(
-          "Cron execution completion no longer belongs to this executor"
-        );
+        throw new Error('Cron execution completion no longer belongs to this executor');
       await db.insert(cronLogTable).values(data);
     },
-    { write: true }
+    { write: true },
   );
 }

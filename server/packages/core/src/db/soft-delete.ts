@@ -1,5 +1,5 @@
-import { integer } from "drizzle-orm/sqlite-core";
-import { classifySafeErrorCause } from "../utils/safe-error-cause.js";
+import { integer } from 'drizzle-orm/sqlite-core';
+import { classifySafeErrorCause } from '../utils/safe-error-cause.js';
 
 export const SOFT_DELETE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const SOFT_DELETE_BATCH_SIZE = 100;
@@ -8,9 +8,9 @@ export const SOFT_DELETE_UNDO_WINDOW_MS = 15_000;
 /** Each table gets its own builders. System-owned values are set on insertion. */
 export function softDeleteColumns() {
   return {
-    isDeleted: integer("is_deleted", { mode: "boolean" }).notNull(),
-    deletedTimeUtc: integer("deleted_time_utc"),
-    deleterId: integer("deleter_id"),
+    isDeleted: integer('is_deleted', { mode: 'boolean' }).notNull(),
+    deletedTimeUtc: integer('deleted_time_utc'),
+    deleterId: integer('deleter_id'),
   };
 }
 
@@ -38,20 +38,17 @@ export interface SoftDeleteCleanupLogger {
 }
 
 function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 /** Validate only the post-cleanup observation; concurrent writers may change totals. */
-function isCleanupResult(
-  value: unknown,
-  now: number
-): value is SoftDeleteCleanupResult {
+function isCleanupResult(value: unknown, now: number): value is SoftDeleteCleanupResult {
   if (
-    typeof value !== "object" ||
+    typeof value !== 'object' ||
     value === null ||
-    !("deletedCount" in value) ||
-    !("remainingExpired" in value) ||
-    !("oldestExpiredTimeUtc" in value) ||
+    !('deletedCount' in value) ||
+    !('remainingExpired' in value) ||
+    !('oldestExpiredTimeUtc' in value) ||
     !isNonNegativeInteger(value.deletedCount) ||
     value.deletedCount > SOFT_DELETE_BATCH_SIZE ||
     !isNonNegativeInteger(value.remainingExpired)
@@ -60,15 +57,14 @@ function isCleanupResult(
   }
   return value.remainingExpired === 0
     ? value.oldestExpiredTimeUtc === null
-    : isNonNegativeInteger(value.oldestExpiredTimeUtc) &&
-        value.oldestExpiredTimeUtc <= now;
+    : isNonNegativeInteger(value.oldestExpiredTimeUtc) && value.oldestExpiredTimeUtc <= now;
 }
 
 /** Run only the explicitly supplied adapters; a failure never skips another one. */
 export async function runSoftDeleteCleanup(
   adapters: readonly SoftDeleteCleanupAdapter[],
   now = Date.now(),
-  logger: SoftDeleteCleanupLogger = console
+  logger: SoftDeleteCleanupLogger = console,
 ): Promise<void> {
   let failed = false;
   for (const adapter of adapters) {
@@ -86,24 +82,21 @@ export async function runSoftDeleteCleanup(
       if (!isCleanupResult(result, now)) {
         failed = true;
         logger.error({
-          event: "soft_delete_cleanup_failed",
+          event: 'soft_delete_cleanup_failed',
           ...context,
-          errorCode: "CLEANUP_INVALID_RESULT",
+          errorCode: 'CLEANUP_INVALID_RESULT',
           durationMs: Math.max(0, Date.now() - startedAt),
         });
         continue;
       }
       const event = {
-        event: "soft_delete_cleanup",
+        event: 'soft_delete_cleanup',
         ...context,
         // Adapters can return extra business fields; only publish approved metrics.
         deletedCount: result.deletedCount,
         remainingExpired: result.remainingExpired,
         oldestExpiredTimeUtc: result.oldestExpiredTimeUtc,
-        overdueMs:
-          result.oldestExpiredTimeUtc === null
-            ? 0
-            : now - result.oldestExpiredTimeUtc,
+        overdueMs: result.oldestExpiredTimeUtc === null ? 0 : now - result.oldestExpiredTimeUtc,
         durationMs: Math.max(0, Date.now() - startedAt),
       };
       if (result.remainingExpired > 0) logger.warn(event);
@@ -112,13 +105,13 @@ export async function runSoftDeleteCleanup(
       failed = true;
       // Driver errors may contain SQL parameters or record contents.
       logger.error({
-        event: "soft_delete_cleanup_failed",
+        event: 'soft_delete_cleanup_failed',
         ...context,
-        errorCode: "CLEANUP_FAILED",
+        errorCode: 'CLEANUP_FAILED',
         causeCode: classifySafeErrorCause(error),
         durationMs: Math.max(0, Date.now() - startedAt),
       });
     }
   }
-  if (failed) throw new Error("Soft-delete cleanup failed; retry on next tick");
+  if (failed) throw new Error('Soft-delete cleanup failed; retry on next tick');
 }

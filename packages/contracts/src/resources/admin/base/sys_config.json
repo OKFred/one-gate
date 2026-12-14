@@ -61,7 +61,12 @@
       "in": { "list": true, "detail": true, "add": true, "update": true, "listFilter": true },
       "ui": {
         "labelKey": "common.isEnabled",
-        "table": { "show": true, "titleKey": "common.isEnabled", "width": 100, "renderer": "booleanSwitch" },
+        "table": {
+          "show": true,
+          "titleKey": "common.isEnabled",
+          "width": 100,
+          "renderer": "booleanSwitch"
+        },
         "card": false,
         "filter": false,
         "form": { "labelKey": "common.isEnabled", "defaultValue": true }

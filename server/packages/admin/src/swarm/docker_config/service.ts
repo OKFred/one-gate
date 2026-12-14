@@ -1,24 +1,21 @@
-import type { FromSchema } from "json-schema-to-ts";
-import { adminSwarmDockerConfigBackendSchemas } from "@hodor/contracts/resources";
-import type { UserObj } from "@hodor/core/types/app";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { bodyAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import { createCrudApis } from "@hodor/core/middleware/encapsulation/crud";
-import { registry } from "../../common/registry";
-import { dockerClient } from "../docker/client";
+import type { FromSchema } from 'json-schema-to-ts';
+import { adminSwarmDockerConfigBackendSchemas } from '@hodor/contracts/resources';
+import type { UserObj } from '@hodor/core/types/app';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { bodyAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import { createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import { registry } from '../../common/registry';
+import { dockerClient } from '../docker/client';
 
 const S = adminSwarmDockerConfigBackendSchemas;
 
-type SysConfigRow = Awaited<
-  ReturnType<typeof registry.base.sysConfig.list>
->["list"][number];
+type SysConfigRow = Awaited<ReturnType<typeof registry.base.sysConfig.list>>['list'][number];
 
 function mapOrderBy(
-  orderBy: FromSchema<typeof S.listReq>["orderBy"]
-):
-  "id" | "isPrimary" | "configKey" | "isEnabled" | "createTimeUtc" | undefined {
-  if (orderBy === "name") return "configKey";
-  if (orderBy === "isDefault") return "isPrimary";
+  orderBy: FromSchema<typeof S.listReq>['orderBy'],
+): 'id' | 'isPrimary' | 'configKey' | 'isEnabled' | 'createTimeUtc' | undefined {
+  if (orderBy === 'name') return 'configKey';
+  if (orderBy === 'isDefault') return 'isPrimary';
   return orderBy;
 }
 
@@ -27,14 +24,13 @@ function toDockerConfigItem(item: SysConfigRow) {
   return {
     id: item.id,
     name: item.configKey,
-    apiVersion: String(cv.apiVersion ?? ""),
-    host: String(cv.host ?? ""),
+    apiVersion: String(cv.apiVersion ?? ''),
+    host: String(cv.host ?? ''),
     tlsVerify: Boolean(cv.tlsVerify),
-    cfMtlsBinding:
-      typeof cv.cfMtlsBinding === "string" ? cv.cfMtlsBinding : null,
-    caCert: typeof cv.caCert === "string" ? cv.caCert : null,
-    clientCert: typeof cv.clientCert === "string" ? cv.clientCert : null,
-    clientKey: typeof cv.clientKey === "string" ? cv.clientKey : null,
+    cfMtlsBinding: typeof cv.cfMtlsBinding === 'string' ? cv.cfMtlsBinding : null,
+    caCert: typeof cv.caCert === 'string' ? cv.caCert : null,
+    clientCert: typeof cv.clientCert === 'string' ? cv.clientCert : null,
+    clientKey: typeof cv.clientKey === 'string' ? cv.clientKey : null,
     isDefault: item.isPrimary,
     isEnabled: item.isEnabled,
     creatorId: item.creatorId,
@@ -46,7 +42,7 @@ function toDockerConfigItem(item: SysConfigRow) {
 
 async function onListAll(params: FromSchema<typeof S.listAllReq>) {
   const res = await registry.base.sysConfig.list({
-    namespace: "swarm",
+    namespace: 'swarm',
     isEnabled: params.isEnabled,
     orderBy: mapOrderBy(params.orderBy),
     descend: params.descend,
@@ -59,7 +55,7 @@ async function onListAll(params: FromSchema<typeof S.listAllReq>) {
     return {
       id: item.id,
       name: item.configKey,
-      host: String(cv.host ?? ""),
+      host: String(cv.host ?? ''),
       isDefault: item.isPrimary,
       isEnabled: item.isEnabled,
     };
@@ -68,7 +64,7 @@ async function onListAll(params: FromSchema<typeof S.listAllReq>) {
 
 async function onList(params: FromSchema<typeof S.listReq>) {
   const res = await registry.base.sysConfig.list({
-    namespace: "swarm",
+    namespace: 'swarm',
     keyword: params.keyword,
     isEnabled: params.isEnabled,
     orderBy: mapOrderBy(params.orderBy),
@@ -83,21 +79,18 @@ async function onList(params: FromSchema<typeof S.listReq>) {
   };
 }
 
-async function onAdd(
-  obj: FromSchema<typeof S.addReq>,
-  userObj: UserObj
-): Promise<number | null> {
+async function onAdd(obj: FromSchema<typeof S.addReq>, userObj: UserObj): Promise<number | null> {
   const { name, isEnabled, isDefault, remark, ...configValue } = obj;
   const resultId = await registry.base.sysConfig.add(
     {
-      namespace: "swarm",
+      namespace: 'swarm',
       configKey: name,
       isEnabled,
       isPrimary: isDefault,
       configValue,
       remark,
     },
-    userObj
+    userObj,
   );
 
   dockerClient.reset();
@@ -106,7 +99,7 @@ async function onAdd(
 
 async function onUpdate(
   params: FromSchema<typeof S.updateReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<number | null> {
   const { id, name, isEnabled, isDefault, remark, ...configValue } = params;
   const existing = await registry.base.sysConfig.detail({ id });
@@ -124,7 +117,7 @@ async function onUpdate(
       configValue: mergedConfigValue,
       remark,
     },
-    userObj
+    userObj,
   );
 
   dockerClient.reset();
@@ -149,7 +142,7 @@ async function onVerify(obj: FromSchema<typeof S.getReq>): Promise<boolean> {
   const config = await onGet(obj);
   return await dockerClient.testRawConnection({
     host: config.host,
-    apiVersion: config.apiVersion || "",
+    apiVersion: config.apiVersion || '',
     tlsVerify: config.tlsVerify,
     caCert: config.caCert ?? undefined,
     clientCert: config.clientCert ?? undefined,
@@ -160,19 +153,19 @@ async function onVerify(obj: FromSchema<typeof S.getReq>): Promise<boolean> {
 
 const verifyApi = {
   req: S.getReq,
-  res: { type: "boolean" } as const,
-  pathInfo: { path: "/verify", method: "post", summary: "验证 Docker 连通性" },
+  res: { type: 'boolean' } as const,
+  pathInfo: { path: '/verify', method: 'post', summary: '验证 Docker 连通性' },
   adapter: bodyAdapter,
   service: onVerify,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 export default createCrudApis(S, {
-  listAll: { handler: onListAll, summary: "获取所有 Docker 配置" },
-  list: { handler: onList, summary: "分页获取 Docker 配置" },
-  add: { handler: onAdd, summary: "添加 Docker 配置" },
-  update: { handler: onUpdate, summary: "更新 Docker 配置" },
-  get: { handler: onGet, summary: "获取 Docker 配置详情" },
-  delete: { handler: onDelete, summary: "删除 Docker 配置" },
+  listAll: { handler: onListAll, summary: '获取所有 Docker 配置' },
+  list: { handler: onList, summary: '分页获取 Docker 配置' },
+  add: { handler: onAdd, summary: '添加 Docker 配置' },
+  update: { handler: onUpdate, summary: '更新 Docker 配置' },
+  get: { handler: onGet, summary: '获取 Docker 配置详情' },
+  delete: { handler: onDelete, summary: '删除 Docker 配置' },
   extra: { verify: verifyApi },
 });

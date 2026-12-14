@@ -1,10 +1,10 @@
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
 
 /**
  * 存储配置模块错误码映射
  */
 export const ErrorCodes = {
-  INIT_FAILED: "errorHandler.oss.config.initFailed",
+  INIT_FAILED: 'errorHandler.oss.config.initFailed',
 } as const;
 
 /**

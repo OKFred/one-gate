@@ -1,24 +1,24 @@
-const baseUrl = "http://127.0.0.1:8787/api/v1/admin/mobile/device";
-const authUrl = "http://127.0.0.1:8787/api/v1/admin/system/auth/login";
+const baseUrl = 'http://127.0.0.1:8787/api/v1/admin/mobile/device';
+const authUrl = 'http://127.0.0.1:8787/api/v1/admin/system/auth/login';
 
 /** 判断未知响应是否为普通对象。 */
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** 调用 JSON API 并返回解析结果。 */
 async function postJson(
   url: string,
   body: Record<string, unknown>,
-  options: { bearer?: string; deviceToken?: string } = {}
+  options: { bearer?: string; deviceToken?: string } = {},
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    'Content-Type': 'application/json',
   };
   if (options.bearer) headers.Authorization = `Bearer ${options.bearer}`;
-  if (options.deviceToken) headers["X-Device-Token"] = options.deviceToken;
+  if (options.deviceToken) headers['X-Device-Token'] = options.deviceToken;
   const response = await fetch(url, {
-    method: "POST",
+    method: 'POST',
     headers,
     body: JSON.stringify(body),
   });
@@ -30,8 +30,7 @@ async function postJson(
 /** 从统一响应中取出 data。 */
 function responseData(response: Record<string, unknown>): unknown {
   if (response.ok !== true) {
-    const message =
-      typeof response.message === "string" ? response.message : "unknown";
+    const message = typeof response.message === 'string' ? response.message : 'unknown';
     throw new Error(`API returned ok=false (${message})`);
   }
   return response.data;
@@ -46,16 +45,15 @@ function assert(condition: unknown, message: string): asserts condition {
 async function main(): Promise<void> {
   const username = process.env.SUPER_ADMIN_USERNAME;
   const password = process.env.SUPER_ADMIN_PASSWORD;
-  if (!username || !password)
-    throw new Error("Super admin test credentials are missing");
+  if (!username || !password) throw new Error('Super admin test credentials are missing');
 
   const login = await postJson(authUrl, {
     username,
-    password: Buffer.from(password, "utf8").toString("base64"),
+    password: Buffer.from(password, 'utf8').toString('base64'),
   });
   const loginData = responseData(login.body);
-  assert(isRecord(loginData) && isRecord(loginData.userObj), "Login failed");
-  assert(typeof loginData.userObj.token === "string", "Login token missing");
+  assert(isRecord(loginData) && isRecord(loginData.userObj), 'Login failed');
+  assert(typeof loginData.userObj.token === 'string', 'Login token missing');
   const bearer = loginData.userObj.token;
   const clientId = `codex-report-test-${crypto.randomUUID()}`;
   let deviceId: number | null = null;
@@ -65,57 +63,46 @@ async function main(): Promise<void> {
       `${baseUrl}/add`,
       {
         clientId,
-        deviceName: "Reporting integration test",
+        deviceName: 'Reporting integration test',
         isEnabled: true,
         remark: null,
       },
-      { bearer }
+      { bearer },
     );
     const addedData = responseData(added.body);
-    assert(typeof addedData === "number", "Device add did not return id");
+    assert(typeof addedData === 'number', 'Device add did not return id');
     deviceId = addedData;
 
-    const reset = await postJson(
-      `${baseUrl}/report-token/reset`,
-      { id: deviceId },
-      { bearer }
-    );
+    const reset = await postJson(`${baseUrl}/report-token/reset`, { id: deviceId }, { bearer });
     const resetData = responseData(reset.body);
-    assert(
-      isRecord(resetData) && typeof resetData.token === "string",
-      "Token reset failed"
-    );
+    assert(isRecord(resetData) && typeof resetData.token === 'string', 'Token reset failed');
     let deviceToken = resetData.token;
 
     const presence = {
       protocolVersion: 2,
       deviceId: clientId,
-      status: "ONLINE",
+      status: 'ONLINE',
       timestamp: Date.now(),
     };
     const wrongToken = await postJson(`${baseUrl}/report/presence`, presence, {
-      deviceToken: "wrong-token",
+      deviceToken: 'wrong-token',
     });
-    assert(wrongToken.body.ok === false, "Wrong token was accepted");
+    assert(wrongToken.body.ok === false, 'Wrong token was accepted');
 
     const resetAgain = await postJson(
       `${baseUrl}/report-token/reset`,
       { id: deviceId },
-      { bearer }
+      { bearer },
     );
     const resetAgainData = responseData(resetAgain.body);
     assert(
-      isRecord(resetAgainData) && typeof resetAgainData.token === "string",
-      "Second token reset failed"
+      isRecord(resetAgainData) && typeof resetAgainData.token === 'string',
+      'Second token reset failed',
     );
-    const expiredToken = await postJson(
-      `${baseUrl}/report/presence`,
-      presence,
-      {
-        deviceToken,
-      }
-    );
-    assert(expiredToken.body.ok === false, "Reset device token remained valid");
+    const expiredToken = await postJson(`${baseUrl}/report/presence`, presence, {
+      deviceToken,
+    });
+    assert(expiredToken.body.ok === false, 'Reset device token remained valid');
     deviceToken = resetAgainData.token;
 
     responseData(
@@ -123,11 +110,11 @@ async function main(): Promise<void> {
         await postJson(`${baseUrl}/report/presence`, presence, {
           deviceToken,
         })
-      ).body
+      ).body,
     );
 
-    const dummyImei = "490154203237518";
-    const dummySerial = "CODEX-SERIAL-TEST-001";
+    const dummyImei = '490154203237518';
+    const dummySerial = 'CODEX-SERIAL-TEST-001';
     responseData(
       (
         await postJson(
@@ -136,25 +123,25 @@ async function main(): Promise<void> {
             protocolVersion: 2,
             deviceId: clientId,
             timestamp: Date.now(),
-            manufacturer: "Codex",
-            brand: "Integration",
-            model: "Virtual",
-            androidVersion: "16",
+            manufacturer: 'Codex',
+            brand: 'Integration',
+            model: 'Virtual',
+            androidVersion: '16',
             androidSdk: 36,
-            autojs6Version: "test",
-            clientVersion: "test",
+            autojs6Version: 'test',
+            clientVersion: 'test',
             identifiers: {
               imeis: [dummyImei, dummyImei],
-              imeiStatus: "available",
+              imeiStatus: 'available',
               serialNumber: dummySerial,
-              serialStatus: "available",
+              serialStatus: 'available',
             },
             capabilities: { root: true, trustedScripts: [] },
             reportedExtra: { testFlag: true },
           },
-          { deviceToken }
+          { deviceToken },
         )
-      ).body
+      ).body,
     );
 
     const eventId = crypto.randomUUID();
@@ -162,22 +149,22 @@ async function main(): Promise<void> {
       protocolVersion: 2,
       eventId,
       deviceId: clientId,
-      type: "sms",
+      type: 'sms',
       timestamp: Date.now(),
-      data: { address: "+8613800138000", body: "encrypted integration test" },
+      data: { address: '+8613800138000', body: 'encrypted integration test' },
     };
     const firstEvent = responseData(
-      (await postJson(`${baseUrl}/report/event`, event, { deviceToken })).body
+      (await postJson(`${baseUrl}/report/event`, event, { deviceToken })).body,
     );
     const duplicateEvent = responseData(
-      (await postJson(`${baseUrl}/report/event`, event, { deviceToken })).body
+      (await postJson(`${baseUrl}/report/event`, event, { deviceToken })).body,
     );
     assert(
       isRecord(firstEvent) &&
         firstEvent.duplicate === false &&
         isRecord(duplicateEvent) &&
         duplicateEvent.duplicate === true,
-      "Event idempotency failed"
+      'Event idempotency failed',
     );
 
     responseData(
@@ -187,86 +174,70 @@ async function main(): Promise<void> {
           {
             id: deviceId,
             customMetadata: {
-              assetCode: { value: "ASSET-001", sensitive: false },
-              ownerNote: { value: "sensitive-owner", sensitive: true },
+              assetCode: { value: 'ASSET-001', sensitive: false },
+              ownerNote: { value: 'sensitive-owner', sensitive: true },
             },
           },
-          { bearer }
+          { bearer },
         )
-      ).body
+      ).body,
     );
 
     const detail = responseData(
-      (await postJson(`${baseUrl}/get`, { id: deviceId }, { bearer })).body
+      (await postJson(`${baseUrl}/get`, { id: deviceId }, { bearer })).body,
     );
     const detailText = JSON.stringify(detail);
-    assert(!detailText.includes(dummyImei), "List/detail leaked raw IMEI");
-    assert(!detailText.includes(dummySerial), "List/detail leaked raw serial");
-    assert(
-      !detailText.includes("sensitive-owner"),
-      "Detail leaked custom sensitive value"
-    );
+    assert(!detailText.includes(dummyImei), 'List/detail leaked raw IMEI');
+    assert(!detailText.includes(dummySerial), 'List/detail leaked raw serial');
+    assert(!detailText.includes('sensitive-owner'), 'Detail leaked custom sensitive value');
 
     const identifiers = responseData(
       (
         await postJson(
           `${baseUrl}/sensitive/reveal`,
-          { id: deviceId, target: "identifiers" },
-          { bearer }
+          { id: deviceId, target: 'identifiers' },
+          { bearer },
         )
-      ).body
+      ).body,
     );
+    assert(JSON.stringify(identifiers).includes(dummyImei), 'Identifier reveal failed');
     assert(
-      JSON.stringify(identifiers).includes(dummyImei),
-      "Identifier reveal failed"
-    );
-    assert(
-      isRecord(identifiers) &&
-        Array.isArray(identifiers.imeis) &&
-        identifiers.imeis.length === 1,
-      "Duplicate multi-SIM identifier was not removed"
+      isRecord(identifiers) && Array.isArray(identifiers.imeis) && identifiers.imeis.length === 1,
+      'Duplicate multi-SIM identifier was not removed',
     );
 
     const eventList = responseData(
       (
         await postJson(
           `${baseUrl}/event/list`,
-          { deviceId, pageNo: 1, pageSize: 20, eventType: "sms" },
-          { bearer }
+          { deviceId, pageNo: 1, pageSize: 20, eventType: 'sms' },
+          { bearer },
         )
-      ).body
+      ).body,
     );
-    assert(
-      isRecord(eventList) && Array.isArray(eventList.list),
-      "Event list failed"
-    );
-    const savedEvent = eventList.list.find(
-      (item) => isRecord(item) && item.eventId === eventId
-    );
-    assert(
-      isRecord(savedEvent) && typeof savedEvent.id === "number",
-      "Event not persisted"
-    );
+    assert(isRecord(eventList) && Array.isArray(eventList.list), 'Event list failed');
+    const savedEvent = eventList.list.find((item) => isRecord(item) && item.eventId === eventId);
+    assert(isRecord(savedEvent) && typeof savedEvent.id === 'number', 'Event not persisted');
     const eventReveal = responseData(
       (
         await postJson(
           `${baseUrl}/sensitive/reveal`,
-          { id: savedEvent.id, target: "event" },
-          { bearer }
+          { id: savedEvent.id, target: 'event' },
+          { bearer },
         )
-      ).body
+      ).body,
     );
     assert(
-      JSON.stringify(eventReveal).includes("encrypted integration test"),
-      "Event reveal failed"
+      JSON.stringify(eventReveal).includes('encrypted integration test'),
+      'Event reveal failed',
     );
 
     const unknown = await postJson(
       `${baseUrl}/report/presence`,
       { ...presence, deviceId: `unknown-${crypto.randomUUID()}` },
-      { deviceToken }
+      { deviceToken },
     );
-    assert(unknown.body.ok === false, "Unknown device was accepted");
+    assert(unknown.body.ok === false, 'Unknown device was accepted');
 
     responseData(
       (
@@ -275,25 +246,23 @@ async function main(): Promise<void> {
           {
             id: deviceId,
             clientId,
-            deviceName: "Reporting integration test",
+            deviceName: 'Reporting integration test',
             isEnabled: false,
             remark: null,
           },
-          { bearer }
+          { bearer },
         )
-      ).body
+      ).body,
     );
     const disabled = await postJson(`${baseUrl}/report/presence`, presence, {
       deviceToken,
     });
-    assert(disabled.body.ok === false, "Disabled device was accepted");
+    assert(disabled.body.ok === false, 'Disabled device was accepted');
 
-    console.log("mobile device reporting integration: PASS");
+    console.log('mobile device reporting integration: PASS');
   } finally {
     if (deviceId !== null) {
-      await postJson(`${baseUrl}/delete`, { id: deviceId }, { bearer }).catch(
-        () => undefined
-      );
+      await postJson(`${baseUrl}/delete`, { id: deviceId }, { bearer }).catch(() => undefined);
     }
   }
 }

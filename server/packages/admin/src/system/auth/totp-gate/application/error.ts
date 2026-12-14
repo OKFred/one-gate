@@ -1,4 +1,4 @@
-import type { TotpGateErrorCode } from "../domain/totp-gate.js";
+import type { TotpGateErrorCode } from '../domain/totp-gate.js';
 
 export class TotpGateApplicationError extends Error {
   constructor(readonly code: TotpGateErrorCode) {

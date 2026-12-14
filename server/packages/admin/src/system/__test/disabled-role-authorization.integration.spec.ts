@@ -7,39 +7,37 @@ import {
   it,
   vi,
   type MockInstance,
-} from "vitest";
-import { eq } from "drizzle-orm";
-import db from "@hodor/core/db/index";
-import { clearTestData, setupTestDb } from "@hodor/core/db/testHelper";
-import { KVStorage } from "@hodor/core/middleware/cache";
-import { DataScope, type DataScopeValue } from "@hodor/core/types/dataScope";
-import type { UserObj } from "@hodor/core/types/app";
-import roleSql from "@hodor/core/db/sql/admin/system_role.sql?raw";
-import permissionSql from "@hodor/core/db/sql/admin/system_permission.sql?raw";
-import rolePermissionSql from "@hodor/core/db/sql/admin/system_role_permission.sql?raw";
-import userSql from "@hodor/core/db/sql/admin/system_user.sql?raw";
-import { roleRepository } from "../role/repository";
-import { roleTable } from "../role/model";
-import roleService, { utils as roleUtils } from "../role/service";
-import { ErrorCodes } from "../role/prevention";
-import { permissionTable } from "../permission/model";
-import { rolePermissionRepository } from "../role_permission/repository";
-import { rolePermissionTable } from "../role_permission/model";
-import rolePermissionService, {
-  getPermissionsByRoleIds,
-} from "../role_permission/service";
-import { userTable } from "../user/model";
-import userService from "../user/service";
+} from 'vitest';
+import { eq } from 'drizzle-orm';
+import db from '@hodor/core/db/index';
+import { clearTestData, setupTestDb } from '@hodor/core/db/testHelper';
+import { KVStorage } from '@hodor/core/middleware/cache';
+import { DataScope, type DataScopeValue } from '@hodor/core/types/dataScope';
+import type { UserObj } from '@hodor/core/types/app';
+import roleSql from '@hodor/core/db/sql/admin/system_role.sql?raw';
+import permissionSql from '@hodor/core/db/sql/admin/system_permission.sql?raw';
+import rolePermissionSql from '@hodor/core/db/sql/admin/system_role_permission.sql?raw';
+import userSql from '@hodor/core/db/sql/admin/system_user.sql?raw';
+import { roleRepository } from '../role/repository';
+import { roleTable } from '../role/model';
+import roleService, { utils as roleUtils } from '../role/service';
+import { ErrorCodes } from '../role/prevention';
+import { permissionTable } from '../permission/model';
+import { rolePermissionRepository } from '../role_permission/repository';
+import { rolePermissionTable } from '../role_permission/model';
+import rolePermissionService, { getPermissionsByRoleIds } from '../role_permission/service';
+import { userTable } from '../user/model';
+import userService from '../user/service';
 
 const now = 1_800_000_000_000;
 const actor: UserObj = {
-  principal: { kind: "user", userId: 900 },
+  principal: { kind: 'user', userId: 900 },
   id: 900,
   userId: 900,
-  username: "authorization-test-actor",
-  langCode: "en-US",
+  username: 'authorization-test-actor',
+  langCode: 'en-US',
   isEnabled: true,
-  token: "local-test-only",
+  token: 'local-test-only',
   isSuperAdmin: true,
   roleIds: [1],
   permissions: [],
@@ -55,15 +53,15 @@ async function seedRole(
     dataScope?: DataScopeValue;
     customDeptIds?: string | null;
     updateTimeUtc?: number | null;
-  } = {}
+  } = {},
 ) {
   await db.insert(roleTable).values({
     isDeleted: false,
     deletedTimeUtc: null,
     deleterId: null,
     id,
-    name: "role-" + id,
-    remark: "Management-only role detail",
+    name: 'role-' + id,
+    remark: 'Management-only role detail',
     isEnabled: options.isEnabled ?? true,
     dataScope: options.dataScope ?? DataScope.SELF_ONLY,
     customDeptIds: options.customDeptIds ?? null,
@@ -77,11 +75,11 @@ async function seedRole(
 async function seedPermission(id: number, isEnabled = true) {
   await db.insert(permissionTable).values({
     id,
-    code: "authorization-test:permission-" + id,
-    name: "Permission " + id,
-    category: "action",
+    code: 'authorization-test:permission-' + id,
+    name: 'Permission ' + id,
+    category: 'action',
     resource: null,
-    business: "authorization-test",
+    business: 'authorization-test',
     remark: null,
     isEnabled,
     creatorId: actor.userId,
@@ -97,8 +95,8 @@ async function grant(roleId: number, permissionId: number) {
   });
 }
 
-describe("enabled role authorization repository and service boundaries", () => {
-  let cacheWriteSpy: MockInstance<KVStorage["put"]>;
+describe('enabled role authorization repository and service boundaries', () => {
+  let cacheWriteSpy: MockInstance<KVStorage['put']>;
 
   beforeAll(async () => {
     await setupTestDb(db, [roleSql, permissionSql, rolePermissionSql, userSql]);
@@ -106,22 +104,20 @@ describe("enabled role authorization repository and service boundaries", () => {
 
   beforeEach(async () => {
     await clearTestData(db, [
-      "system_role_permission",
-      "system_permission",
-      "system_user",
-      "system_role",
+      'system_role_permission',
+      'system_permission',
+      'system_user',
+      'system_role',
     ]);
-    cacheWriteSpy = vi
-      .spyOn(KVStorage.prototype, "put")
-      .mockResolvedValue(undefined);
+    cacheWriteSpy = vi.spyOn(KVStorage.prototype, 'put').mockResolvedValue(undefined);
   });
 
   afterEach(() => vi.restoreAllMocks());
 
-  it("returns only requested enabled roles, sorted and without management-only fields", async () => {
+  it('returns only requested enabled roles, sorted and without management-only fields', async () => {
     await seedRole(7, {
       dataScope: DataScope.CUSTOM,
-      customDeptIds: "[21,22]",
+      customDeptIds: '[21,22]',
       updateTimeUtc: 42,
     });
     await seedRole(2, { dataScope: DataScope.ALL });
@@ -138,21 +134,19 @@ describe("enabled role authorization repository and service boundaries", () => {
       {
         id: 7,
         dataScope: DataScope.CUSTOM,
-        customDeptIds: "[21,22]",
+        customDeptIds: '[21,22]',
         updateTimeUtc: 42,
       },
     ]);
   });
 
-  it("returns no authorization for empty or nonexistent role IDs", async () => {
+  it('returns no authorization for empty or nonexistent role IDs', async () => {
     await seedRole(2);
     expect(await roleRepository.getAuthorizationRoles([])).toEqual([]);
     expect(await roleRepository.getAuthorizationRoles([404])).toEqual([]);
     expect(await roleUtils.getRoleDataScopes([])).toEqual([]);
     expect(await roleUtils.getRoleDataScopes([404])).toEqual([]);
-    expect(await rolePermissionRepository.getPermissionsByRoleIds([])).toEqual(
-      []
-    );
+    expect(await rolePermissionRepository.getPermissionsByRoleIds([])).toEqual([]);
     expect(await getPermissionsByRoleIds([])).toEqual([]);
     expect(await getPermissionsByRoleIds([404])).toEqual([]);
   });
@@ -164,22 +158,22 @@ describe("enabled role authorization repository and service boundaries", () => {
       await seedRole(3, {
         isEnabled: false,
         dataScope,
-        customDeptIds: dataScope === DataScope.CUSTOM ? "[31,32]" : null,
+        customDeptIds: dataScope === DataScope.CUSTOM ? '[31,32]' : null,
       });
       expect(await roleUtils.getRoleDataScopes([3, 2])).toEqual([
         { dataScope: DataScope.DEPT_AND_BELOW, customDeptIds: null },
       ]);
-    }
+    },
   );
 
-  it("keeps disabled roles in user and role management DTOs and binding validation", async () => {
+  it('keeps disabled roles in user and role management DTOs and binding validation', async () => {
     await seedRole(2);
     await seedRole(3, { isEnabled: false });
     await db.insert(userTable).values({
       id: 21,
-      username: "role-binding-fixture",
-      password: "test-only-password-hash",
-      langCode: "en-US",
+      username: 'role-binding-fixture',
+      password: 'test-only-password-hash',
+      langCode: 'en-US',
       regionId: null,
       departmentId: null,
       roleIdArr: [2, 3],
@@ -188,20 +182,16 @@ describe("enabled role authorization repository and service boundaries", () => {
       createTimeUtc: now,
     });
     expect((await userService.get.service({ id: 21 })).roleArr).toEqual([
-      { value: 2, label: "role-2" },
-      { value: 3, label: "role-3" },
+      { value: 2, label: 'role-2' },
+      { value: 3, label: 'role-3' },
     ]);
     await expect(roleUtils.verifyRoles([2, 3])).resolves.toBeUndefined();
     expect((await roleService.get.service({ id: 3 }))?.isEnabled).toBe(false);
-    expect(
-      (await roleService.listAll.service({})).map((role) => role.id).sort()
-    ).toEqual([2, 3]);
-    expect(
-      (await roleUtils.getAuthorizationRoles([2, 3])).map((role) => role.id)
-    ).toEqual([2]);
+    expect((await roleService.listAll.service({})).map((role) => role.id).sort()).toEqual([2, 3]);
+    expect((await roleUtils.getAuthorizationRoles([2, 3])).map((role) => role.id)).toEqual([2]);
   });
 
-  it("joins enabled roles and permissions in the ordinary permission query", async () => {
+  it('joins enabled roles and permissions in the ordinary permission query', async () => {
     await seedRole(2);
     await seedRole(3, { isEnabled: false });
     await seedPermission(10);
@@ -218,12 +208,12 @@ describe("enabled role authorization repository and service boundaries", () => {
       .values({ roleId: 404, permissionId: 13, creatorId: actor.userId });
     expect(
       (await rolePermissionRepository.getPermissionsByRoleIds([2, 3, 404])).map(
-        (permission) => permission.id
-      )
+        (permission) => permission.id,
+      ),
     ).toEqual([10]);
   });
 
-  it("does not use the capped role-management list for ordinary authorization", async () => {
+  it('does not use the capped role-management list for ordinary authorization', async () => {
     await seedRole(10_002);
     await seedRole(3, { isEnabled: false });
     await seedPermission(10);
@@ -231,46 +221,34 @@ describe("enabled role authorization repository and service boundaries", () => {
     await grant(10_002, 10);
     await grant(3, 11);
     const managementList = vi
-      .spyOn(roleRepository, "findAll")
-      .mockRejectedValue(
-        new Error("Management lists must not serve authorization")
-      );
-    expect(
-      (await getPermissionsByRoleIds([3, 10_002])).map(
-        (permission) => permission.id
-      )
-    ).toEqual([10]);
+      .spyOn(roleRepository, 'findAll')
+      .mockRejectedValue(new Error('Management lists must not serve authorization'));
+    expect((await getPermissionsByRoleIds([3, 10_002])).map((permission) => permission.id)).toEqual(
+      [10],
+    );
     expect(managementList).not.toHaveBeenCalled();
   });
 
-  it("rejects a role disabled after its authorization ID snapshot was read", async () => {
+  it('rejects a role disabled after its authorization ID snapshot was read', async () => {
     await seedRole(2);
     await seedPermission(10);
     await grant(2, 10);
-    const roleIds = (await roleUtils.getAuthorizationRoles([2])).map(
-      (role) => role.id
-    );
+    const roleIds = (await roleUtils.getAuthorizationRoles([2])).map((role) => role.id);
     await roleService.update.service({ id: 2, isEnabled: false }, actor);
-    expect(
-      await rolePermissionRepository.getPermissionsByRoleIds(roleIds)
-    ).toEqual([]);
+    expect(await rolePermissionRepository.getPermissionsByRoleIds(roleIds)).toEqual([]);
     expect(await getPermissionsByRoleIds(roleIds)).toEqual([]);
   });
 
-  it("restores ordinary authorization after re-enabling and invalidates cache for both changes", async () => {
+  it('restores ordinary authorization after re-enabling and invalidates cache for both changes', async () => {
     await seedRole(2, { dataScope: DataScope.ALL });
     await seedPermission(10);
     await grant(2, 10);
-    expect(
-      (await getPermissionsByRoleIds([2])).map((permission) => permission.id)
-    ).toEqual([10]);
+    expect((await getPermissionsByRoleIds([2])).map((permission) => permission.id)).toEqual([10]);
     await roleService.update.service({ id: 2, isEnabled: false }, actor);
     expect(await roleUtils.getAuthorizationRoles([2])).toEqual([]);
     expect(await getPermissionsByRoleIds([2])).toEqual([]);
     await roleService.update.service({ id: 2, isEnabled: true }, actor);
-    expect(
-      (await getPermissionsByRoleIds([2])).map((permission) => permission.id)
-    ).toEqual([10]);
+    expect((await getPermissionsByRoleIds([2])).map((permission) => permission.id)).toEqual([10]);
     expect(await roleUtils.getRoleDataScopes([2])).toEqual([
       { dataScope: DataScope.ALL, customDeptIds: null },
     ]);
@@ -278,76 +256,68 @@ describe("enabled role authorization repository and service boundaries", () => {
     expect(cacheWrites).toHaveLength(2);
     expect(
       cacheWrites.every(
-        ([key, value]) =>
-          key === "system.auth:global_version" && typeof value === "string"
-      )
+        ([key, value]) => key === 'system.auth:global_version' && typeof value === 'string',
+      ),
     ).toBe(true);
     expect(cacheWrites[0][1]).not.toBe(cacheWrites[1][1]);
   });
 
-  it("retains the existing enabled super-admin permission shortcut", async () => {
+  it('retains the existing enabled super-admin permission shortcut', async () => {
     await seedRole(1, { dataScope: DataScope.ALL });
     await seedPermission(10);
     await seedPermission(11, false);
-    expect(
-      (await getPermissionsByRoleIds([1]))
-        .map((permission) => permission.id)
-        .sort()
-    ).toEqual([10, 11]);
+    expect((await getPermissionsByRoleIds([1])).map((permission) => permission.id).sort()).toEqual([
+      10, 11,
+    ]);
   });
 
-  it.each(["missing", "disabled"] as const)(
-    "fails safely for a %s role 1 while preserving enabled ordinary roles",
+  it.each(['missing', 'disabled'] as const)(
+    'fails safely for a %s role 1 while preserving enabled ordinary roles',
     async (state) => {
-      if (state === "disabled")
-        await seedRole(1, { isEnabled: false, dataScope: DataScope.ALL });
+      if (state === 'disabled') await seedRole(1, { isEnabled: false, dataScope: DataScope.ALL });
       await seedRole(2);
       await seedPermission(10);
       await seedPermission(11);
       await grant(2, 10);
-      if (state === "missing") {
+      if (state === 'missing') {
         await db
           .insert(rolePermissionTable)
           .values({ roleId: 1, permissionId: 11, creatorId: actor.userId });
       } else await grant(1, 11);
       expect(await roleUtils.getAuthorizationRoles([1])).toEqual([]);
       expect(await getPermissionsByRoleIds([1])).toEqual([]);
-      expect(
-        (await getPermissionsByRoleIds([1, 2])).map(
-          (permission) => permission.id
-        )
-      ).toEqual([10]);
-    }
+      expect((await getPermissionsByRoleIds([1, 2])).map((permission) => permission.id)).toEqual([
+        10,
+      ]);
+    },
   );
 
-  it("keeps configured permissions readable when managing a disabled role", async () => {
+  it('keeps configured permissions readable when managing a disabled role', async () => {
     await seedRole(3, { isEnabled: false });
     await seedPermission(10);
     await grant(3, 10);
     expect(
-      (
-        await rolePermissionService.getPermissionsByRole.service({ roleId: 3 })
-      ).map((permission) => permission.id)
+      (await rolePermissionService.getPermissionsByRole.service({ roleId: 3 })).map(
+        (permission) => permission.id,
+      ),
     ).toEqual([10]);
     expect(await getPermissionsByRoleIds([3])).toEqual([]);
   });
 
-  it("keeps the existing prohibition on disabling role 1 through role management", async () => {
+  it('keeps the existing prohibition on disabling role 1 through role management', async () => {
     await seedRole(1, { dataScope: DataScope.ALL });
     await expect(
-      roleService.update.service({ id: 1, isEnabled: false }, actor)
+      roleService.update.service({ id: 1, isEnabled: false }, actor),
     ).rejects.toMatchObject({ code: ErrorCodes.SUPER_ADMIN_UPDATE });
     expect((await roleRepository.findById(1))?.isEnabled).toBe(true);
-    expect(
-      (await roleUtils.getAuthorizationRoles([1])).map((role) => role.id)
-    ).toEqual([1]);
+    expect((await roleUtils.getAuthorizationRoles([1])).map((role) => role.id)).toEqual([1]);
     expect(cacheWriteSpy).not.toHaveBeenCalled();
   });
 
-  it("advances the authorization timestamp through disable and re-enable within one millisecond", async () => {
+  it('advances the authorization timestamp through disable and re-enable within one millisecond', async () => {
     await seedRole(2);
-    vi.spyOn(Date, "now").mockReturnValue(now);
-    await roleService.update.service({ id: 2, remark: "first version" }, actor);
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    await roleService.update.service({ id: 2, remark: 'first version' }, actor);
     const before = await roleUtils.getAuthorizationRoles([2]);
     expect(before[0].updateTimeUtc).toBe(now);
     await roleService.update.service({ id: 2, isEnabled: false }, actor);
@@ -359,9 +329,9 @@ describe("enabled role authorization repository and service boundaries", () => {
     expect(after).not.toEqual(before);
   });
 
-  it("advances a previous timestamp when the clock moves backwards", async () => {
+  it('advances a previous timestamp when the clock moves backwards', async () => {
     await seedRole(2, { updateTimeUtc: now + 50 });
-    vi.spyOn(Date, "now").mockReturnValue(now);
+    vi.spyOn(Date, 'now').mockReturnValue(now);
     await roleRepository.onUpdate(2, { isEnabled: false });
     await roleRepository.onUpdate(2, { isEnabled: true });
     const [row] = await db.select().from(roleTable).where(eq(roleTable.id, 2));

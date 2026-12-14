@@ -44,7 +44,14 @@
         "minimum": 1
       },
       "requiredOn": ["add", "get"],
-      "in": { "list": false, "detail": false, "add": true, "update": true, "listAll": true, "listFilter": true },
+      "in": {
+        "list": false,
+        "detail": false,
+        "add": true,
+        "update": true,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "organization.attendance.employee",
         "table": false,
@@ -95,7 +102,14 @@
         "maxLength": 10
       },
       "requiredOn": ["add", "list", "detail", "get"],
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": true,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "organization.attendance.date",
         "table": { "show": true },
@@ -149,7 +163,14 @@
         "enum": [0, 1, 2, 3]
       },
       "requiredOn": ["add", "list", "detail", "get"],
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": true,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "labelKey": "organization.attendance.status",
         "table": {
@@ -159,7 +180,11 @@
           "options": [
             { "value": 0, "labelKey": "organization.attendance.status.normal", "color": "success" },
             { "value": 1, "labelKey": "organization.attendance.status.late", "color": "warning" },
-            { "value": 2, "labelKey": "organization.attendance.status.earlyLeave", "color": "info" },
+            {
+              "value": 2,
+              "labelKey": "organization.attendance.status.earlyLeave",
+              "color": "info"
+            },
             { "value": 3, "labelKey": "organization.attendance.status.absent", "color": "error" }
           ]
         },
@@ -261,10 +286,26 @@
             "labelKey": "organization.attendance.status",
             "renderer": "enumChip",
             "options": {
-              "0": { "value": 0, "labelKey": "organization.attendance.status.normal", "color": "success" },
-              "1": { "value": 1, "labelKey": "organization.attendance.status.late", "color": "warning" },
-              "2": { "value": 2, "labelKey": "organization.attendance.status.earlyLeave", "color": "info" },
-              "3": { "value": 3, "labelKey": "organization.attendance.status.absent", "color": "error" }
+              "0": {
+                "value": 0,
+                "labelKey": "organization.attendance.status.normal",
+                "color": "success"
+              },
+              "1": {
+                "value": 1,
+                "labelKey": "organization.attendance.status.late",
+                "color": "warning"
+              },
+              "2": {
+                "value": 2,
+                "labelKey": "organization.attendance.status.earlyLeave",
+                "color": "info"
+              },
+              "3": {
+                "value": 3,
+                "labelKey": "organization.attendance.status.absent",
+                "color": "error"
+              }
             }
           },
           {

@@ -1,27 +1,24 @@
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import type { UserObj } from "@hodor/core/types/app";
-import { validate } from "@cfworker/json-schema";
-import { adminMaintenanceApiTaskBackendSchemas } from "@hodor/contracts/resources";
-import {
-  buildPagedListResult,
-  createCrudApis,
-} from "@hodor/core/middleware/encapsulation/crud";
-import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import type { UserObj } from '@hodor/core/types/app';
+import { validate } from '@cfworker/json-schema';
+import { adminMaintenanceApiTaskBackendSchemas } from '@hodor/contracts/resources';
+import { buildPagedListResult, createCrudApis } from '@hodor/core/middleware/encapsulation/crud';
+import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError/index";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import { executeApiTask } from "../cron/executor.js";
-import * as apiTaskRepository from "./repository";
+} from '@hodor/core/middleware/errorHandler/businessError/index';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import { executeApiTask } from '../cron/executor.js';
+import * as apiTaskRepository from './repository';
 
 const S = adminMaintenanceApiTaskBackendSchemas;
-type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 async function onList(
   params: FromSchema<typeof S.listReq>,
-  _userObj?: UserObj
+  _userObj?: UserObj,
 ): Promise<FromSchema<typeof S.listRes>> {
   const { pageNo = 1, pageSize = 10 } = params;
   const maxPageSize = 1000;
@@ -40,13 +37,13 @@ async function onList(
     })),
     total,
     pageNo,
-    finalPageSize
+    finalPageSize,
   );
 }
 
 async function onAdd(
   params: FromSchema<typeof S.addReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<number | null> {
   const { userId: creatorId } = userObj;
   const {
@@ -55,7 +52,7 @@ async function onAdd(
     description,
     baseUrl,
     path,
-    method = "GET",
+    method = 'GET',
     headers,
     requestSchema,
     responseSchema,
@@ -88,10 +85,7 @@ async function onAdd(
   return insertedId || null;
 }
 
-async function onUpdate(
-  params: FromSchema<typeof S.updateReq>,
-  userObj: UserObj
-): Promise<number> {
+async function onUpdate(params: FromSchema<typeof S.updateReq>, userObj: UserObj): Promise<number> {
   const { userId: updaterId } = userObj;
   const {
     id,
@@ -142,7 +136,7 @@ async function onUpdate(
 
 async function onDelete(
   params: FromSchema<typeof S.deleteReq>,
-  _userObj: UserObj
+  _userObj: UserObj,
 ): Promise<number> {
   const { id } = params;
   const existRow = await apiTaskRepository.findById(id);
@@ -155,7 +149,7 @@ async function onDelete(
 
 async function onGet(
   params: FromSchema<typeof S.getReq>,
-  _userObj?: UserObj
+  _userObj?: UserObj,
 ): Promise<FromSchema<typeof S.getRes>> {
   const { id } = params;
   const row = await apiTaskRepository.findById(id);
@@ -168,55 +162,55 @@ async function onGet(
 
 //----------------- 6. 立即测试执行 ----------------//
 const runTestReq = {
-  type: "object",
+  type: 'object',
   properties: {
-    id: { type: "number", description: "任务ID" },
+    id: { type: 'number', description: '任务ID' },
     parameters: {
-      type: ["string", "null"],
+      type: ['string', 'null'],
       nullable: true,
-      description: "JSON 入参（覆盖默认参数）",
+      description: 'JSON 入参（覆盖默认参数）',
     },
   },
-  required: ["id"],
+  required: ['id'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 const runTestRes = {
-  type: "object",
+  type: 'object',
   properties: {
-    success: { type: "boolean" },
-    statusCode: { type: "number" },
-    durationMs: { type: "number" },
-    responseBody: { type: ["string", "null"], nullable: true },
-    errorMessage: { type: ["string", "null"], nullable: true },
+    success: { type: 'boolean' },
+    statusCode: { type: 'number' },
+    durationMs: { type: 'number' },
+    responseBody: { type: ['string', 'null'], nullable: true },
+    errorMessage: { type: ['string', 'null'], nullable: true },
     responseHeaders: {
-      type: "object",
+      type: 'object',
       additionalProperties: true,
     },
-    statusText: { type: ["string", "null"], nullable: true },
-    url: { type: ["string", "null"], nullable: true },
-    redirected: { type: "boolean" },
+    statusText: { type: ['string', 'null'], nullable: true },
+    url: { type: ['string', 'null'], nullable: true },
+    redirected: { type: 'boolean' },
     schemaValidation: {
-      type: "object",
+      type: 'object',
       properties: {
-        hasSchema: { type: "boolean" },
-        valid: { type: "boolean" },
+        hasSchema: { type: 'boolean' },
+        valid: { type: 'boolean' },
         errors: {
-          type: "array",
-          items: { type: "string" },
+          type: 'array',
+          items: { type: 'string' },
         },
       },
-      required: ["hasSchema", "valid"],
+      required: ['hasSchema', 'valid'],
       additionalProperties: false,
     },
   },
-  required: ["success", "statusCode", "durationMs"],
+  required: ['success', 'statusCode', 'durationMs'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 async function onRunTest(
   params: FromSchema<typeof runTestReq>,
-  _userObj?: UserObj
+  _userObj?: UserObj,
 ): Promise<FromSchema<typeof runTestRes>> {
   const { id, parameters } = params;
 
@@ -259,7 +253,7 @@ async function onRunTest(
         }
       }
       if (isJson) {
-        const { valid, errors } = validate(dataObj, schemaObj, "2020-12");
+        const { valid, errors } = validate(dataObj, schemaObj, '2020-12');
         schemaValidation = {
           hasSchema: true,
           valid,
@@ -269,9 +263,7 @@ async function onRunTest(
         schemaValidation = {
           hasSchema: true,
           valid: false,
-          errors: [
-            "Response body is not valid JSON, cannot validate against Schema.",
-          ],
+          errors: ['Response body is not valid JSON, cannot validate against Schema.'],
         };
       }
     } catch (e) {
@@ -303,73 +295,73 @@ const runTestApi = {
   req: runTestReq,
   res: runTestRes,
   pathInfo: {
-    path: "/runTest",
-    method: "post",
-    summary: "立即测试执行 API Task",
+    path: '/runTest',
+    method: 'post',
+    summary: '立即测试执行 API Task',
   } as const,
   adapter: bodyUserAdapter,
   service: onRunTest,
-  permission: { action: "edit" },
+  permission: { action: 'edit' },
 } satisfies API;
 
 //----------------- 7. 批量添加任务 ----------------//
 const bulkAddReq = {
-  type: "object",
+  type: 'object',
   properties: {
     tasks: {
-      type: "array",
+      type: 'array',
       items: {
-        type: "object",
+        type: 'object',
         properties: {
-          taskKey: { type: "string" },
-          name: { type: "string" },
-          description: { type: ["string", "null"], nullable: true },
-          baseUrl: { type: "string" },
-          path: { type: "string" },
+          taskKey: { type: 'string' },
+          name: { type: 'string' },
+          description: { type: ['string', 'null'], nullable: true },
+          baseUrl: { type: 'string' },
+          path: { type: 'string' },
           method: {
-            type: "string",
-            enum: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+            type: 'string',
+            enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
           },
-          headers: { type: ["string", "null"], nullable: true },
-          requestSchema: { type: ["string", "null"], nullable: true },
-          responseSchema: { type: ["string", "null"], nullable: true },
-          timeoutMs: { type: "number" },
-          isEnabled: { type: "boolean" },
+          headers: { type: ['string', 'null'], nullable: true },
+          requestSchema: { type: ['string', 'null'], nullable: true },
+          responseSchema: { type: ['string', 'null'], nullable: true },
+          timeoutMs: { type: 'number' },
+          isEnabled: { type: 'boolean' },
         },
-        required: ["taskKey", "name", "baseUrl", "path", "method"],
+        required: ['taskKey', 'name', 'baseUrl', 'path', 'method'],
         additionalProperties: false,
       },
     },
   },
-  required: ["tasks"],
+  required: ['tasks'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 const bulkAddRes = {
-  type: "object",
+  type: 'object',
   properties: {
-    successCount: { type: "number" },
-    failedCount: { type: "number" },
+    successCount: { type: 'number' },
+    failedCount: { type: 'number' },
     errors: {
-      type: "array",
+      type: 'array',
       items: {
-        type: "object",
+        type: 'object',
         properties: {
-          taskKey: { type: "string" },
-          message: { type: "string" },
+          taskKey: { type: 'string' },
+          message: { type: 'string' },
         },
-        required: ["taskKey", "message"],
+        required: ['taskKey', 'message'],
         additionalProperties: false,
       },
     },
   },
-  required: ["successCount", "failedCount", "errors"],
+  required: ['successCount', 'failedCount', 'errors'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 async function onBulkAdd(
   params: FromSchema<typeof bulkAddReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof bulkAddRes>> {
   const { userId: creatorId } = userObj;
   const { tasks } = params;
@@ -396,7 +388,7 @@ async function onBulkAdd(
         description: task.description || null,
         baseUrl: task.baseUrl,
         path: task.path,
-        method: (task.method || "GET") as HttpMethod,
+        method: (task.method || 'GET') as HttpMethod,
         headers: task.headers || null,
         requestSchema: task.requestSchema || null,
         responseSchema: task.responseSchema || null,
@@ -426,31 +418,31 @@ const bulkAddApi = {
   req: bulkAddReq,
   res: bulkAddRes,
   pathInfo: {
-    path: "/bulkAdd",
-    method: "post",
-    summary: "批量添加 API Task",
+    path: '/bulkAdd',
+    method: 'post',
+    summary: '批量添加 API Task',
   } as const,
   adapter: bodyUserAdapter,
   service: onBulkAdd,
-  permission: { action: "add" },
+  permission: { action: 'add' },
 } satisfies API;
 
 export default createCrudApis(S, {
   list: {
     adapter: bodyUserAdapter,
-    summary: "获取 API Task 列表",
+    summary: '获取 API Task 列表',
     handler: onList,
   },
-  add: { summary: "添加 API Task", handler: onAdd },
-  update: { summary: "更新 API Task", handler: onUpdate },
+  add: { summary: '添加 API Task', handler: onAdd },
+  update: { summary: '更新 API Task', handler: onUpdate },
   delete: {
     adapter: bodyUserAdapter,
-    summary: "删除 API Task",
+    summary: '删除 API Task',
     handler: onDelete,
   },
   get: {
     adapter: bodyUserAdapter,
-    summary: "获取 API Task 详情",
+    summary: '获取 API Task 详情',
     handler: onGet,
   },
   extra: {

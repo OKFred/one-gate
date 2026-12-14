@@ -1,37 +1,37 @@
-import type { UserObj } from "@hodor/core/types/app";
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import { bodyUserAdapter } from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
-import { registry } from "@hodor/admin/common/registry.js";
+import type { UserObj } from '@hodor/core/types/app';
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
+import { registry } from '@hodor/admin/common/registry.js';
 import {
   PersonalPreferenceResVO,
   PersonalPreferenceUpdateReqVO,
   PersonalPreferenceUpdateResVO,
-} from "./model.js";
+} from './model.js';
 
 const getReq = {
-  type: "object",
+  type: 'object',
   properties: {},
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 const getRes = {
-  type: "object",
+  type: 'object',
   properties: {
     ...PersonalPreferenceResVO,
   },
-  required: ["email", "remoteLoginWarn", "marketingEdm"] as const,
+  required: ['email', 'remoteLoginWarn', 'marketingEdm'] as const,
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 async function onGet(
   _params: FromSchema<typeof getReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof getRes>> {
   const userId = Number(userObj.id || userObj.userId || 0);
 
   const { list } = await registry.mail.recipient.list({
-    scope: "user",
+    scope: 'user',
     userId,
     pageNo: 1,
     pageSize: 1,
@@ -40,9 +40,7 @@ async function onGet(
   const preference = list && list.length > 0 ? list[0] : null;
 
   return {
-    email: (preference?.email ||
-      (userObj as unknown as { email?: string }).email ||
-      "") as string,
+    email: (preference?.email || (userObj as unknown as { email?: string }).email || '') as string,
     remoteLoginWarn: (preference?.remoteLoginWarn ?? true) as boolean,
     marketingEdm: (preference?.marketingEdm ?? true) as boolean,
   };
@@ -52,17 +50,17 @@ const getApi = {
   req: getReq,
   res: getRes,
   pathInfo: {
-    path: "/get",
-    method: "post",
-    summary: "获取当前用户邮件通知偏好",
+    path: '/get',
+    method: 'post',
+    summary: '获取当前用户邮件通知偏好',
   } as const,
   adapter: bodyUserAdapter,
   service: onGet,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 const updateReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...PersonalPreferenceUpdateReqVO,
   },
@@ -70,25 +68,25 @@ const updateReq = {
 } as const satisfies JSONSchema;
 
 const updateRes = {
-  type: "object",
+  type: 'object',
   properties: {
     ...PersonalPreferenceUpdateResVO,
   },
-  required: ["success"] as const,
+  required: ['success'] as const,
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 async function onUpdate(
   params: FromSchema<typeof updateReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof updateRes>> {
   const userId = Number(userObj.id || userObj.userId || 0);
   const email = (params.email ||
     (userObj as unknown as { email?: string }).email ||
-    "user@example.com") as string;
+    'user@example.com') as string;
 
   const { list } = await registry.mail.recipient.list({
-    scope: "user",
+    scope: 'user',
     userId,
     pageNo: 1,
     pageSize: 1,
@@ -101,23 +99,22 @@ async function onUpdate(
       {
         id: Number(existing.id),
         email,
-        scope: "user",
-        remoteLoginWarn: (params.remoteLoginWarn ??
-          existing.remoteLoginWarn) as boolean,
+        scope: 'user',
+        remoteLoginWarn: (params.remoteLoginWarn ?? existing.remoteLoginWarn) as boolean,
         marketingEdm: (params.marketingEdm ?? existing.marketingEdm) as boolean,
       },
-      userObj
+      userObj,
     );
   } else {
     await registry.mail.recipient.add(
       {
         email,
-        scope: "user",
+        scope: 'user',
         userId,
         remoteLoginWarn: (params.remoteLoginWarn ?? true) as boolean,
         marketingEdm: (params.marketingEdm ?? true) as boolean,
       },
-      userObj
+      userObj,
     );
   }
 
@@ -128,13 +125,13 @@ const updateApi = {
   req: updateReq,
   res: updateRes,
   pathInfo: {
-    path: "/update",
-    method: "post",
-    summary: "更新当前用户邮件通知偏好",
+    path: '/update',
+    method: 'post',
+    summary: '更新当前用户邮件通知偏好',
   } as const,
   adapter: bodyUserAdapter,
   service: onUpdate,
-  permission: { action: "update" },
+  permission: { action: 'update' },
 } satisfies API;
 
 const service = {

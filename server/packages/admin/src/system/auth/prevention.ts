@@ -1,10 +1,10 @@
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
 
 export const ErrorCodes = {
   /** 登录失败，用户名或密码错误 */
-  LOGIN_FAILED: "errorHandler.loginFailed",
+  LOGIN_FAILED: 'errorHandler.loginFailed',
   /** 密码错误 */
-  WRONG_PASSWORD: "errorHandler.wrongPassword",
+  WRONG_PASSWORD: 'errorHandler.wrongPassword',
 } as const;
 
 /**

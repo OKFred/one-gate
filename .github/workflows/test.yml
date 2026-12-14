@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 jobs:
   # Keep all check names on every PR. Only a known, unrelated scope skips a job.
@@ -47,19 +47,19 @@ jobs:
           POSTGRES_DB: one_gate_test
           POSTGRES_USER: one_gate_test
           POSTGRES_PASSWORD: disposable-ci-postgresql
-        ports: ["5432:5432"]
+        ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U one_gate_test -d one_gate_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       ONE_GATE_TEST_POSTGRES_URL: postgresql://one_gate_test:disposable-ci-postgresql@127.0.0.1:5432/one_gate_test
-      HODOR_AUTH_MASTER_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-      JWT_SECRET: "test-secret-key-for-ci-runs"
-      HODOR_TOTP_GATE_SECRET: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
-      HODOR_ALLOWED_WEB_ORIGINS: "http://localhost:5173"
-      BASE_API_PATH: "/api/v1"
-      LOCALE: "zh-CN"
-      NODE_ENV: "test"
+      HODOR_AUTH_MASTER_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+      JWT_SECRET: 'test-secret-key-for-ci-runs'
+      HODOR_TOTP_GATE_SECRET: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'
+      HODOR_ALLOWED_WEB_ORIGINS: 'http://localhost:5173'
+      BASE_API_PATH: '/api/v1'
+      LOCALE: 'zh-CN'
+      NODE_ENV: 'test'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,10 +100,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      HODOR_AUTH_MASTER_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-      JWT_SECRET: "test-secret-key-for-ci-runs"
-      BASE_API_PATH: "/api/v1"
-      LOCALE: "zh-CN"
+      HODOR_AUTH_MASTER_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+      JWT_SECRET: 'test-secret-key-for-ci-runs'
+      BASE_API_PATH: '/api/v1'
+      LOCALE: 'zh-CN'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -170,7 +170,7 @@ jobs:
     env:
       HODOR_E2E_BASE_URL: http://127.0.0.1:4173
       HODOR_E2E_ALLOWED_ORIGINS: http://127.0.0.1:4173
-      HODOR_E2E_MOCK_AUTH: "true"
+      HODOR_E2E_MOCK_AUTH: 'true'
     steps:
       - uses: actions/checkout@v4
         with:

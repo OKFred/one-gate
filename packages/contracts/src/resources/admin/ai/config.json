@@ -186,7 +186,14 @@
       "name": "isEnabled",
       "preset": "isEnabled",
       "requiredOn": ["add", "list", "detail", "get"],
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true, "listFilter": true },
+      "in": {
+        "list": true,
+        "detail": true,
+        "add": true,
+        "update": true,
+        "listAll": true,
+        "listFilter": true
+      },
       "ui": {
         "table": {
           "show": true,

@@ -1,8 +1,7 @@
-import { deviceOpsRepository } from "./repository.js";
+import { deviceOpsRepository } from './repository.js';
 
 /** Expire active operations sessions. */
-export const expireDeviceOpsSessions = () =>
-  deviceOpsRepository.expireSessions(Date.now());
+export const expireDeviceOpsSessions = () => deviceOpsRepository.expireSessions(Date.now());
 
 /** Delete operations audits older than 30 days. */
 export const cleanupDeviceOpsAudits = () =>
@@ -13,7 +12,7 @@ export async function processDeviceOpsSessionEvent(input: {
   protocolVersion: 1;
   sessionId: string;
   deviceId: string;
-  status: "CONNECTING" | "CONNECTED" | "CLOSED" | "REJECTED";
+  status: 'CONNECTING' | 'CONNECTED' | 'CLOSED' | 'REJECTED';
   code: string;
   message: string;
   timestamp: number;
@@ -22,15 +21,15 @@ export async function processDeviceOpsSessionEvent(input: {
   if (!row || row.clientId !== input.deviceId) return;
   await deviceOpsRepository.updateSession(input.sessionId, {
     status:
-      input.status === "CONNECTED"
-        ? "CONNECTED"
-        : input.status === "CONNECTING"
-          ? "PENDING_DEVICE"
+      input.status === 'CONNECTED'
+        ? 'CONNECTED'
+        : input.status === 'CONNECTING'
+          ? 'PENDING_DEVICE'
           : input.status,
-    code: input.status === "CONNECTING" ? null : input.code,
-    message: input.status === "CONNECTING" ? null : input.message,
-    connectedAtUtc: input.status === "CONNECTED" ? input.timestamp : undefined,
+    code: input.status === 'CONNECTING' ? null : input.code,
+    message: input.status === 'CONNECTING' ? null : input.message,
+    connectedAtUtc: input.status === 'CONNECTED' ? input.timestamp : undefined,
     lastActiveAtUtc: input.timestamp,
-    terminal: input.status === "CLOSED" || input.status === "REJECTED",
+    terminal: input.status === 'CLOSED' || input.status === 'REJECTED',
   });
 }

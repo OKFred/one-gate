@@ -1,15 +1,12 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import db from "@hodor/core/db/index";
-import { apiTaskTable, type ApiTaskPOLike } from "./model";
-import { eq, and, or, like, asc, desc, count, type SQL } from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
-import hasValue from "@hodor/core/utils/hasValue";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import db from '@hodor/core/db/index';
+import { apiTaskTable, type ApiTaskPOLike } from './model';
+import { eq, and, or, like, asc, desc, count, type SQL } from 'drizzle-orm';
+import type { InferInsertModel } from 'drizzle-orm';
+import hasValue from '@hodor/core/utils/hasValue';
 
-function buildWhereCondition(condition?: {
-  keyword?: string;
-  isEnabled?: boolean;
-}) {
+function buildWhereCondition(condition?: { keyword?: string; isEnabled?: boolean }) {
   const { keyword, isEnabled } = condition || {};
   const conditions: SQL<unknown>[] = [];
 
@@ -17,8 +14,8 @@ function buildWhereCondition(condition?: {
     conditions.push(
       or(
         like(apiTaskTable.name, `%${keyword}%`),
-        like(apiTaskTable.taskKey, `%${keyword}%`)
-      ) as SQL<unknown>
+        like(apiTaskTable.taskKey, `%${keyword}%`),
+      ) as SQL<unknown>,
     );
   }
   if (hasValue(isEnabled)) {
@@ -42,7 +39,7 @@ export async function findPage(params: {
 }) {
   if (isPostgresBackend()) return postgresRepository.findPage(params);
 
-  const { pageNo, pageSize, orderBy = "id", descend = true } = params;
+  const { pageNo, pageSize, orderBy = 'id', descend = true } = params;
   const offset = (pageNo - 1) * pageSize;
   const orderField = apiTaskTable[orderBy] || apiTaskTable.id;
   const where = buildWhereCondition(params);
@@ -82,27 +79,20 @@ export async function findByKey(taskKey: string) {
 export async function findById(id: number) {
   if (isPostgresBackend()) return postgresRepository.findById(id);
 
-  const rows = await db
-    .select()
-    .from(apiTaskTable)
-    .where(eq(apiTaskTable.id, id))
-    .limit(1);
+  const rows = await db.select().from(apiTaskTable).where(eq(apiTaskTable.id, id)).limit(1);
   return rows[0] || null;
 }
 
 export async function onInsert(data: InferInsertModel<typeof apiTaskTable>) {
   if (isPostgresBackend()) return postgresRepository.onInsert(data);
 
-  const result = await db
-    .insert(apiTaskTable)
-    .values(data)
-    .returning({ id: apiTaskTable.id });
+  const result = await db.insert(apiTaskTable).values(data).returning({ id: apiTaskTable.id });
   return result[0]?.id;
 }
 
 export async function onUpdate(
   id: number,
-  data: Partial<Omit<InferInsertModel<typeof apiTaskTable>, "id">>
+  data: Partial<Omit<InferInsertModel<typeof apiTaskTable>, 'id'>>,
 ) {
   if (isPostgresBackend()) return postgresRepository.onUpdate(id, data);
 
@@ -130,9 +120,7 @@ export async function findEnabledByKey(taskKey: string) {
   const rows = await db
     .select()
     .from(apiTaskTable)
-    .where(
-      and(eq(apiTaskTable.taskKey, taskKey), eq(apiTaskTable.isEnabled, true))
-    )
+    .where(and(eq(apiTaskTable.taskKey, taskKey), eq(apiTaskTable.isEnabled, true)))
     .limit(1);
   return rows[0] || null;
 }

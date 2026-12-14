@@ -1,13 +1,13 @@
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
-import { utils as rolePermissionUtils } from "./service";
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
+import { utils as rolePermissionUtils } from './service';
 
 /**
  * 角色权限模块错误码映射
  */
 export const ErrorCodes = {
-  RECORD_NOT_FOUND: "errorHandler.system.rolePermission.recordNotFound",
-  ROLE_NOT_FOUND: "errorHandler.system.rolePermission.roleNotFound",
-  PERMISSION_NOT_FOUND: "errorHandler.system.rolePermission.permissionNotFound",
+  RECORD_NOT_FOUND: 'errorHandler.system.rolePermission.recordNotFound',
+  ROLE_NOT_FOUND: 'errorHandler.system.rolePermission.roleNotFound',
+  PERMISSION_NOT_FOUND: 'errorHandler.system.rolePermission.permissionNotFound',
 } as const;
 
 /**

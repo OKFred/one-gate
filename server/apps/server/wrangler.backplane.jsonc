@@ -22,9 +22,7 @@
     "MOBILE_OPS_ALLOWED_ORIGINS": "https://app.example.com",
   },
   "secrets": { "required": ["BACKPLANE_TOKEN", "MOBILE_SENSITIVE_DATA_KEY"] },
-  "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000" },
-  ],
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000" }],
   // Bind the existing namespace owner. This template never creates or deletes a namespace.
   // Before moving MobileOpsSession to this script, create and review a private
   // transferred_classes migration from its actual owner; keep existing object IDs.

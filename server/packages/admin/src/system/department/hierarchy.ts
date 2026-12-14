@@ -1,29 +1,25 @@
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import { departmentRepository } from "./repository";
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import { departmentRepository } from './repository';
 
 /** @description 根据ID获取部门名称 */
-export async function getDepartmentNameById(
-  id: number
-): Promise<string | null> {
+export async function getDepartmentNameById(id: number): Promise<string | null> {
   return await departmentRepository.getDepartmentNameById(id);
 }
 
 /** @description 获取所有部门列表 */
 async function getAllDepartments(
-  isEnabled?: boolean
+  isEnabled?: boolean,
 ): Promise<{ name: string; id: number; parentId: number }[]> {
   return await departmentRepository.getAllDepartments(isEnabled);
 }
 
 /** @description 获取子孙部门的列表 */
 export async function getDescendantDepartments(
-  departmentId: number
+  departmentId: number,
 ): Promise<{ name: string; id: number; parentId: number }[] | null> {
   if (!departmentId) return null;
   const allDepartments = await getAllDepartments(true);
-  const thisDepartment = allDepartments.find(
-    (dept) => dept.id === departmentId
-  );
+  const thisDepartment = allDepartments.find((dept) => dept.id === departmentId);
   if (!thisDepartment) return null;
   // 递归查找子女部门
   function findSubDepartments(id: number): typeof allDepartments {
@@ -50,9 +46,7 @@ export async function getAncestorDepartments(departmentId: number): Promise<
 > {
   if (!departmentId) return null;
   const allDepartments = await getAllDepartments(true);
-  const thisDepartment = allDepartments.find(
-    (dept) => dept.id === departmentId
-  );
+  const thisDepartment = allDepartments.find((dept) => dept.id === departmentId);
   if (!thisDepartment) return null;
   // 递归查找祖先部门
   const ancestors: { name: string; id: number; parentId: number }[] = [];
@@ -72,13 +66,11 @@ export async function getAncestorDepartments(departmentId: number): Promise<
 
 /** @description 获取父母部门的列表 */
 export async function getParentDepartment(
-  departmentId: number
+  departmentId: number,
 ): Promise<{ name: string; id: number; parentId: number } | null> {
   if (!departmentId) return null;
   const allDepartments = await getAllDepartments(true);
-  const thisDepartment = allDepartments.find(
-    (dept) => dept.id === departmentId
-  );
+  const thisDepartment = allDepartments.find((dept) => dept.id === departmentId);
   if (!thisDepartment) return null;
   const { parentId } = thisDepartment;
   if (!parentId) return null;
@@ -89,19 +81,17 @@ export async function getParentDepartment(
 
 /** @description 获取子女部门的列表 */
 export async function getChildDepartments(
-  departmentId: number
+  departmentId: number,
 ): Promise<{ name: string; id: number; parentId: number }[] | null> {
   if (!departmentId) return null;
   const allDepartments = await getAllDepartments(true);
-  const children = allDepartments.filter(
-    (dept) => dept.parentId === departmentId
-  );
+  const children = allDepartments.filter((dept) => dept.parentId === departmentId);
   return children.length > 0 ? children : null;
 }
 
 /** @description 获取父母部门及其所有子孙部门的列表 */
 export async function getParentAndItsDescendants(
-  departmentId: number
+  departmentId: number,
 ): Promise<{ name: string; id: number; parentId: number }[] | null> {
   const parentDepartment = await getParentDepartment(departmentId);
   if (!parentDepartment) return null;
@@ -111,13 +101,13 @@ export async function getParentAndItsDescendants(
 
 /** @description 获取同辈部门的列表 */
 export async function getSiblingDepartments(
-  departmentId: number
+  departmentId: number,
 ): Promise<{ name: string; id: number; parentId: number }[] | null> {
   const parentDepartment = await getParentDepartment(departmentId);
   if (!parentDepartment) return null;
   const allDepartments = await getAllDepartments(true);
   const siblings = allDepartments.filter(
-    (dept) => dept.parentId === parentDepartment.id && dept.id !== departmentId
+    (dept) => dept.parentId === parentDepartment.id && dept.id !== departmentId,
   );
   return siblings;
 }

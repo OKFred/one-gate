@@ -1,24 +1,24 @@
-import { createHash } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
-import { withPostgresTransaction } from "@hodor/core/db/postgresql/runtime";
-import { permissionSeeds } from "@hodor/core/constants/permissions";
-import { initialMenuData } from "@hodor/core/db/initMenu";
-import { initialLanguageData } from "@hodor/core/db/initLanguage";
-import { initialRegionData } from "@hodor/core/db/initRegion";
-import { initialTranslationData } from "@hodor/core/db/initTranslation";
-import { getAllSchemas } from "@hodor/core/utils/schemaRegistry";
+import { createHash } from 'node:crypto';
+import { and, eq, sql } from 'drizzle-orm';
+import { withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { permissionSeeds } from '@hodor/core/constants/permissions';
+import { initialMenuData } from '@hodor/core/db/initMenu';
+import { initialLanguageData } from '@hodor/core/db/initLanguage';
+import { initialRegionData } from '@hodor/core/db/initRegion';
+import { initialTranslationData } from '@hodor/core/db/initTranslation';
+import { getAllSchemas } from '@hodor/core/utils/schemaRegistry';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
-import { languageTable } from "../../i18n/language/schema.pg";
-import { regionTable } from "../../i18n/region/schema.pg";
-import { translationTable } from "../../i18n/translation/schema.pg";
-import { permissionTable } from "../../system/permission/schema.pg";
-import { menuTable } from "../../system/menu/schema.pg";
-import { userTable } from "../../system/user/schema.pg";
-import { roleTable } from "../../system/role/schema.pg";
-import { schemaFormRepository } from "../../data/schema_form/repository";
+} from '@hodor/core/middleware/errorHandler/businessError';
+import { languageTable } from '../../i18n/language/schema.pg';
+import { regionTable } from '../../i18n/region/schema.pg';
+import { translationTable } from '../../i18n/translation/schema.pg';
+import { permissionTable } from '../../system/permission/schema.pg';
+import { menuTable } from '../../system/menu/schema.pg';
+import { userTable } from '../../system/user/schema.pg';
+import { roleTable } from '../../system/role/schema.pg';
+import { schemaFormRepository } from '../../data/schema_form/repository';
 
 function permissionMetadata(creatorId: number) {
   const rows: Array<{
@@ -32,26 +32,24 @@ function permissionMetadata(creatorId: number) {
   function visit(value: unknown, path: string[]) {
     if (Array.isArray(value)) {
       for (const action of value) {
-        if (typeof action !== "string")
-          throw new Error("Invalid permission metadata");
-        const code = `${path.join(".")}:${action}`;
+        if (typeof action !== 'string') throw new Error('Invalid permission metadata');
+        const code = `${path.join('.')}:${action}`;
         rows.push({
           code,
           name: code,
-          business: path.join("."),
-          category: "action",
+          business: path.join('.'),
+          category: 'action',
           isEnabled: true,
           creatorId,
         });
       }
-    } else if (value !== null && typeof value === "object") {
-      for (const [key, child] of Object.entries(value))
-        visit(child, [...path, key]);
+    } else if (value !== null && typeof value === 'object') {
+      for (const [key, child] of Object.entries(value)) visit(child, [...path, key]);
     }
   }
   visit(permissionSeeds, []);
   if (new Set(rows.map((row) => row.code)).size !== rows.length)
-    throw new Error("Duplicate permission metadata");
+    throw new Error('Duplicate permission metadata');
   return rows;
 }
 
@@ -62,12 +60,11 @@ function stats(total: number, created: number) {
 /** Add missing release metadata only; existing identities, grants and custom rows are preserved. */
 export async function syncPostgresMetadata(
   options: { reset?: boolean; skipSuper?: boolean },
-  actorId: number
+  actorId: number,
 ) {
   if (options.reset)
     throw new BusinessError(BusinessErrorCode.INVALID_PARAMS, {
-      message:
-        "PostgreSQL initialization supports additive synchronization only",
+      message: 'PostgreSQL initialization supports additive synchronization only',
     });
   const permissions = permissionMetadata(actorId);
   const translations = initialTranslationData.flatMap((row) =>
@@ -77,20 +74,19 @@ export async function syncPostgresMetadata(
       langCode,
       tKey: row.tKey,
       tValue,
-      valueHash: createHash("sha256").update(tValue).digest("hex"),
+      valueHash: createHash('sha256').update(tValue).digest('hex'),
       isEnabled: row.isEnabled,
       creatorId: actorId,
-    }))
+    })),
   );
   return withPostgresTransaction(
     async (database) => {
       const marker = await database.execute<{ latest: string }>(
-        sql`SELECT max(id) AS latest FROM _one_gate_pg_migrations`
+        sql`SELECT max(id) AS latest FROM _one_gate_pg_migrations`,
       );
-      if (marker.rows[0]?.latest !== "0008_hybrid_runtime")
+      if (marker.rows[0]?.latest !== '0008_hybrid_runtime')
         throw new BusinessError(BusinessErrorCode.INVALID_PARAMS, {
-          message:
-            "Apply the current PostgreSQL migration before synchronization",
+          message: 'Apply the current PostgreSQL migration before synchronization',
         });
       const [actor] = await database
         .select({ id: userTable.id })
@@ -100,8 +96,8 @@ export async function syncPostgresMetadata(
             eq(userTable.id, actorId),
             eq(userTable.isEnabled, true),
             sql`${userTable.roleIdArr} @> '[1]'::jsonb`,
-            sql`EXISTS (SELECT 1 FROM ${roleTable} WHERE ${roleTable.id}=1 AND ${roleTable.isEnabled} AND NOT ${roleTable.isDeleted})`
-          )
+            sql`EXISTS (SELECT 1 FROM ${roleTable} WHERE ${roleTable.id}=1 AND ${roleTable.isEnabled} AND NOT ${roleTable.isDeleted})`,
+          ),
         );
       if (!actor) throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
       const existingMenus = await database
@@ -113,34 +109,29 @@ export async function syncPostgresMetadata(
         .from(menuTable);
       for (const row of initialMenuData) {
         const existing = existingMenus.find((item) => item.id === row.id);
-        const path = "path" in row ? (row.path ?? null) : null;
-        if (
-          existing &&
-          (existing.path !== path || existing.business !== row.business)
-        )
+        const path = 'path' in row ? (row.path ?? null) : null;
+        if (existing && (existing.path !== path || existing.business !== row.business))
           throw new BusinessError(BusinessErrorCode.INVALID_PARAMS, {
-            message: "Seed menu identifier conflicts with existing metadata",
+            message: 'Seed menu identifier conflicts with existing metadata',
           });
       }
       const languages = await database
         .insert(languageTable)
-        .values(
-          initialLanguageData.map((row) => ({ ...row, creatorId: actorId }))
-        )
+        .values(initialLanguageData.map((row) => ({ ...row, creatorId: actorId })))
         .onConflictDoNothing()
         .returning({ id: languageTable.id });
       const regions = await database
         .insert(regionTable)
         .values(
           initialRegionData.map((row) => ({
-            labels: { "zh-CN": row.label_zhCN, "en-US": row.label_enUS },
+            labels: { 'zh-CN': row.label_zhCN, 'en-US': row.label_enUS },
             alpha2Code: row.alpha2Code,
             alpha3Code: row.alpha3Code,
             numeric: row.numeric,
             iso3166Independent: row.ISO3166Independent,
             isEnabled: true,
             creatorId: actorId,
-          }))
+          })),
         )
         .onConflictDoNothing()
         .returning({ id: regionTable.id });
@@ -156,13 +147,13 @@ export async function syncPostgresMetadata(
             id: row.id,
             name: row.name,
             icon: row.icon,
-            path: "path" in row ? (row.path ?? null) : null,
-            parentId: "parentId" in row ? (row.parentId ?? null) : null,
+            path: 'path' in row ? (row.path ?? null) : null,
+            parentId: 'parentId' in row ? (row.parentId ?? null) : null,
             sort: row.sort,
             business: row.business,
             isEnabled: true,
             creatorId: actorId,
-          }))
+          })),
         )
         .onConflictDoNothing()
         .returning({ id: menuTable.id });
@@ -176,15 +167,14 @@ export async function syncPostgresMetadata(
             .returning({ id: translationTable.id })
         ).length;
       await database.execute(
-        sql`SELECT setval(pg_get_serial_sequence('system_menu','id'), GREATEST((SELECT COALESCE(max(id),1) FROM system_menu), (SELECT last_value FROM system_menu_id_seq)), true)`
+        sql`SELECT setval(pg_get_serial_sequence('system_menu','id'), GREATEST((SELECT COALESCE(max(id),1) FROM system_menu), (SELECT last_value FROM system_menu_id_seq)), true)`,
       );
       const schemas = getAllSchemas();
       for (const [code, schema] of schemas) {
         const existing = await schemaFormRepository.findByCode(code);
-        if (existing && existing.source !== "system")
+        if (existing && existing.source !== 'system')
           throw new BusinessError(BusinessErrorCode.INVALID_PARAMS, {
-            message:
-              "System schema metadata conflicts with an existing user form",
+            message: 'System schema metadata conflicts with an existing user form',
           });
         await schemaFormRepository.upsertSystemSchema({
           code,
@@ -203,6 +193,6 @@ export async function syncPostgresMetadata(
         schemas: { total: schemas.size },
       };
     },
-    { write: true }
+    { write: true },
   );
 }

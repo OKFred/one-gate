@@ -18,46 +18,43 @@ import {
   type MenuDeleteVOLike,
   type MenuGetVOLike,
   MenuBaseVO,
-} from "./model";
-import type { FromSchema, JSONSchema } from "json-schema-to-ts";
-import type { UserObj, RequiredKeys } from "@hodor/core/types/app";
+} from './model';
+import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import type { UserObj, RequiredKeys } from '@hodor/core/types/app';
 import {
   listAllReqBase,
   listReqBase,
   listResponseWrapper,
   orderByWrapper,
-} from "@hodor/core/middleware/encapsulation/common.schema";
-import {
-  bodyAdapter,
-  bodyUserAdapter,
-} from "@hodor/core/middleware/encapsulation/adapter";
-import type { API } from "@hodor/core/middleware/encapsulation";
+} from '@hodor/core/middleware/encapsulation/common.schema';
+import { bodyAdapter, bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
+import type { API } from '@hodor/core/middleware/encapsulation';
 import {
   preventMissingParent,
   preventSelfParent,
   preventCircularParent,
   preventDeleteWithChildren,
   preventDisableWithEnabledChildren,
-} from "./prevention";
-import { preventEmpty } from "@hodor/core/middleware/auth/prevention";
-import { utils as rolePermissionUtils } from "../role_permission/service";
-import { menuRepository } from "./repository";
+} from './prevention';
+import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import { utils as rolePermissionUtils } from '../role_permission/service';
+import { menuRepository } from './repository';
 
 const listAllReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...listAllReqBase,
-    business: MenuVO["business"],
-    isEnabled: MenuVO["isEnabled"],
+    business: MenuVO['business'],
+    isEnabled: MenuVO['isEnabled'],
     orderBy: orderByWrapper<(keyof MenuPOLike)[]>(MenuSortableKeys),
   },
   required: [],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const listAllRes = {
-  type: "array",
+  type: 'array',
   items: {
-    type: "object",
+    type: 'object',
     properties: {
       ...IndexVO,
       ...MenuBaseVO,
@@ -67,7 +64,7 @@ const listAllRes = {
   },
 } as const satisfies JSONSchema;
 async function onListAll(
-  params: FromSchema<typeof listAllReq>
+  params: FromSchema<typeof listAllReq>,
 ): Promise<FromSchema<typeof listAllRes>> {
   return await menuRepository.findAll(params);
 }
@@ -75,21 +72,21 @@ const listAllApi = {
   req: listAllReq,
   res: listAllRes,
   pathInfo: {
-    path: "/listAll",
-    method: "post",
-    summary: "获取所有菜单（不分页）",
+    path: '/listAll',
+    method: 'post',
+    summary: '获取所有菜单（不分页）',
   } as const,
   adapter: bodyAdapter,
   service: onListAll,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 const listReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...listReqBase,
-    business: MenuVO["business"],
-    isEnabled: MenuVO["isEnabled"],
+    business: MenuVO['business'],
+    isEnabled: MenuVO['isEnabled'],
     orderBy: orderByWrapper<(keyof MenuPOLike)[]>(MenuSortableKeys),
   },
   required: [],
@@ -100,14 +97,12 @@ const listRes = {
     {
       ...MenuListVO,
     },
-    [...MenuListKeys]
+    [...MenuListKeys],
   ),
 } as const satisfies JSONSchema;
 
-async function onList(
-  params: FromSchema<typeof listReq>
-): Promise<FromSchema<typeof listRes>> {
-  const { orderBy = "id", descend = true, pageNo = 1, pageSize = 10 } = params;
+async function onList(params: FromSchema<typeof listReq>): Promise<FromSchema<typeof listRes>> {
+  const { orderBy = 'id', descend = true, pageNo = 1, pageSize = 10 } = params;
   const finalPageSize = pageSize > 1000 ? 1000 : pageSize;
 
   const { total, list } = await menuRepository.findPage({
@@ -133,17 +128,17 @@ const listApi = {
   req: listReq,
   res: listRes,
   pathInfo: {
-    path: "/list",
-    method: "post",
-    summary: "获取菜单列表",
+    path: '/list',
+    method: 'post',
+    summary: '获取菜单列表',
   } as const,
   adapter: bodyAdapter,
   service: onList,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 const addReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...MenuAddVO,
   } satisfies Partial<Record<keyof MenuAddVOLike, JSONSchema>>,
@@ -151,11 +146,11 @@ const addReq = {
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const addRes = {
-  ...IndexVO["id"],
+  ...IndexVO['id'],
 } as const satisfies JSONSchema;
 async function onAdd(
   params: FromSchema<typeof addReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof addRes> | null> {
   const { userId: creatorId } = userObj;
   const { parentId } = params;
@@ -165,7 +160,7 @@ async function onAdd(
 
   const insertedId = await menuRepository.onInsert({
     ...params,
-    business: params.business ?? "",
+    business: params.business ?? '',
     creatorId,
   });
 
@@ -175,31 +170,29 @@ const addApi = {
   req: addReq,
   res: addRes,
   pathInfo: {
-    path: "/add",
-    method: "post",
-    summary: "添加菜单",
+    path: '/add',
+    method: 'post',
+    summary: '添加菜单',
   } as const,
   adapter: bodyUserAdapter,
   service: onAdd,
-  permission: { action: "add" },
+  permission: { action: 'add' },
 } satisfies API;
 
 const updateReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...MenuUpdateVO,
   },
-  required: [
-    ...MenuUpdateKeys,
-  ] as const satisfies RequiredKeys<MenuUpdateVOLike>[],
+  required: [...MenuUpdateKeys] as const satisfies RequiredKeys<MenuUpdateVOLike>[],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const updateRes = {
-  ...IndexVO["id"],
+  ...IndexVO['id'],
 } as const satisfies JSONSchema;
 async function onUpdate(
   params: FromSchema<typeof updateReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof updateRes> | null> {
   const { userId: updaterId } = userObj;
   const { id, business, ...rest } = params;
@@ -213,16 +206,12 @@ async function onUpdate(
   await preventMissingParent(rest.parentId);
   await preventCircularParent(id, rest.parentId);
   if (currentMenu.isEnabled !== undefined) {
-    await preventDisableWithEnabledChildren(
-      id,
-      currentMenu.isEnabled,
-      rest.isEnabled
-    );
+    await preventDisableWithEnabledChildren(id, currentMenu.isEnabled, rest.isEnabled);
   }
 
   const updateData = {
     ...rest,
-    ...(business !== undefined ? { business: business ?? "" } : {}),
+    ...(business !== undefined ? { business: business ?? '' } : {}),
     updaterId,
   };
 
@@ -233,30 +222,28 @@ const updateApi = {
   req: updateReq,
   res: updateRes,
   pathInfo: {
-    path: "/update",
-    method: "post",
-    summary: "更新菜单",
+    path: '/update',
+    method: 'post',
+    summary: '更新菜单',
   } as const,
   adapter: bodyUserAdapter,
   service: onUpdate,
-  permission: { action: "edit" },
+  permission: { action: 'edit' },
 } satisfies API;
 
 const deleteReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...IndexVO,
   },
-  required: [
-    ...MenuDeleteKeys,
-  ] as const satisfies RequiredKeys<MenuDeleteVOLike>[],
+  required: [...MenuDeleteKeys] as const satisfies RequiredKeys<MenuDeleteVOLike>[],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const deleteRes = {
-  ...IndexVO["id"],
+  ...IndexVO['id'],
 } as const satisfies JSONSchema;
 async function onDelete(
-  params: FromSchema<typeof deleteReq>
+  params: FromSchema<typeof deleteReq>,
 ): Promise<FromSchema<typeof deleteRes> | null> {
   const { id } = params;
   if (id === undefined) return null;
@@ -271,17 +258,17 @@ const deleteApi = {
   req: deleteReq,
   res: deleteRes,
   pathInfo: {
-    path: "/delete",
-    method: "post",
-    summary: "删除菜单",
+    path: '/delete',
+    method: 'post',
+    summary: '删除菜单',
   } as const,
   adapter: bodyAdapter,
   service: onDelete,
-  permission: { action: "delete" },
+  permission: { action: 'delete' },
 } satisfies API;
 
 const getReq = {
-  type: "object",
+  type: 'object',
   properties: {
     ...IndexVO,
   },
@@ -289,16 +276,14 @@ const getReq = {
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const getRes = {
-  type: "object",
+  type: 'object',
   properties: {
     ...MenuVO,
   },
   required: [...MenuDetailKeys] as const satisfies RequiredKeys<MenuVOLike>[],
   additionalProperties: false,
 } as const satisfies JSONSchema;
-async function onGet(
-  params: FromSchema<typeof getReq>
-): Promise<FromSchema<typeof getRes> | null> {
+async function onGet(params: FromSchema<typeof getReq>): Promise<FromSchema<typeof getRes> | null> {
   const { id } = params;
   const row = await menuRepository.findById(id);
   preventEmpty(row);
@@ -308,70 +293,70 @@ const getApi = {
   req: getReq,
   res: getRes,
   pathInfo: {
-    path: "/get",
-    method: "post",
-    summary: "获取菜单信息",
+    path: '/get',
+    method: 'post',
+    summary: '获取菜单信息',
   } as const,
   adapter: bodyAdapter,
   service: onGet,
-  permission: { action: "read" },
+  permission: { action: 'read' },
 } satisfies API;
 
 const treeReq = {
-  type: "object",
+  type: 'object',
   properties: {
     showAll: {
-      description: "是否显示所有菜单（包括未启用的）",
-      type: "boolean",
+      description: '是否显示所有菜单（包括未启用的）',
+      type: 'boolean',
     },
   },
   required: [],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const menuTreeItem = {
-  type: "object",
+  type: 'object',
   properties: {
     ...MenuVO,
     children: {
-      type: "array",
+      type: 'array',
       items: {
-        type: "object",
+        type: 'object',
         properties: {
           ...MenuVO,
           children: {
-            type: "array",
+            type: 'array',
             items: {
-              type: "object",
+              type: 'object',
               properties: {
                 ...MenuVO,
                 children: {
-                  type: "array",
+                  type: 'array',
                   maxLength: 0,
                   minLength: 0,
                 },
               },
-              required: [...MenuDetailKeys, "children"],
+              required: [...MenuDetailKeys, 'children'],
               additionalProperties: false,
             },
           },
         },
-        required: [...MenuDetailKeys, "children"],
+        required: [...MenuDetailKeys, 'children'],
         additionalProperties: false,
       },
     },
   },
-  required: [...MenuDetailKeys, "children"],
+  required: [...MenuDetailKeys, 'children'],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 const treeRes = {
-  type: "array",
+  type: 'array',
   items: {
     ...menuTreeItem,
   },
 } as const satisfies JSONSchema;
 async function onTree(
   params: FromSchema<typeof treeReq>,
-  userObj: UserObj
+  userObj: UserObj,
 ): Promise<FromSchema<typeof treeRes> | null> {
   const { roleArr, isSuperAdmin } = userObj;
   const roleIds = (roleArr || []).map((r) => r.value);
@@ -404,9 +389,7 @@ async function onTree(
         // 如果有业务标识，保留（第一步已经过滤过权限了）
         if (menu.business) return true;
         // 如果没有业务标识，检查是否有子菜单在当前过滤列表中
-        const hasVisibleChildren = filteredMenus.some(
-          (m) => m.parentId === menu.id
-        );
+        const hasVisibleChildren = filteredMenus.some((m) => m.parentId === menu.id);
         return hasVisibleChildren;
       });
       changed = filteredMenus.length !== beforeCount;
@@ -432,7 +415,7 @@ async function onTree(
   });
   function buildMenuTree(
     data: MenuPOLike[],
-    parentId: number | null = null
+    parentId: number | null = null,
   ): FromSchema<typeof treeRes> {
     return data
       .filter((item) => item.parentId === parentId)
@@ -448,9 +431,9 @@ const treeApi = {
   req: treeReq,
   res: treeRes,
   pathInfo: {
-    path: "/tree",
-    method: "post",
-    summary: "获取树形菜单",
+    path: '/tree',
+    method: 'post',
+    summary: '获取树形菜单',
   } as const,
   adapter: bodyUserAdapter,
   service: onTree,
@@ -464,14 +447,14 @@ async function getChildMenus(menuId: number) {
 
 /** @description 获取所有菜单列表 */
 async function getAllMenus(
-  isEnabled?: boolean
+  isEnabled?: boolean,
 ): Promise<{ name: string; id: number; parentId: number | null }[]> {
   return await menuRepository.getAllMenus(isEnabled);
 }
 
 /** @description 获取子孙菜单的列表 */
 async function getDescendantMenus(
-  menuId: number
+  menuId: number,
 ): Promise<{ name: string; id: number; parentId: number | null }[] | null> {
   if (!menuId) return null;
   const allMenus = await getAllMenus();

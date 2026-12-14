@@ -1,7 +1,4 @@
-import type {
-  TotpCandidate,
-  TotpGateSessionClaims,
-} from "../domain/totp-gate.js";
+import type { TotpCandidate, TotpGateSessionClaims } from '../domain/totp-gate.js';
 
 export interface TotpGateClock {
   now(): number;
@@ -13,25 +10,15 @@ export interface TotpGateSecretProvider {
 
 export interface TotpGateCryptography {
   fingerprint(secret: string): Promise<string>;
-  createCandidates(
-    secret: string,
-    nowMs: number
-  ): Promise<readonly TotpCandidate[]>;
+  createCandidates(secret: string, nowMs: number): Promise<readonly TotpCandidate[]>;
   digestToken(secret: string, token: string): Promise<string>;
   digestClient(secret: string, clientIdentity: string): Promise<string>;
   signSession(secret: string, claims: TotpGateSessionClaims): Promise<string>;
-  verifySession(
-    secret: string,
-    value: string
-  ): Promise<TotpGateSessionClaims | undefined>;
+  verifySession(secret: string, value: string): Promise<TotpGateSessionClaims | undefined>;
 }
 
 export type TotpAttemptOutcome =
-  | "accepted"
-  | "invalid"
-  | "replayed"
-  | "client_rate_limited"
-  | "global_rate_limited";
+  'accepted' | 'invalid' | 'replayed' | 'client_rate_limited' | 'global_rate_limited';
 
 export interface TotpAttemptInput {
   readonly gateId: string;
@@ -54,11 +41,7 @@ export interface TotpAttemptCoordinator {
 }
 
 export type TotpGateAuditOutcome =
-  | TotpAttemptOutcome
-  | "verified_session"
-  | "missing_session"
-  | "invalid_session"
-  | "unavailable";
+  TotpAttemptOutcome | 'verified_session' | 'missing_session' | 'invalid_session' | 'unavailable';
 
 export interface TotpGateAuditLogger {
   write(event: {

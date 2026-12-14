@@ -1,18 +1,17 @@
-import { isPostgresBackend } from "@hodor/core/db/postgresql/runtime";
-import * as postgresRepository from "./repository.pg";
-import { eq, like, and, desc, sql } from "drizzle-orm";
-import db from "@hodor/core/db";
+import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
+import * as postgresRepository from './repository.pg';
+import { eq, like, and, desc, sql } from 'drizzle-orm';
+import db from '@hodor/core/db';
 import {
   mobileAppTable,
   type MobileAppAddVOLike,
   type MobileAppUpdateVOLike,
   type MobileAppPOLike,
-} from "./model";
+} from './model';
 
 export class MobileAppRepository {
   async add(data: MobileAppAddVOLike & { creatorId: number }): Promise<number> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresMobileAppRepository.add(data);
+    if (isPostgresBackend()) return postgresRepository.postgresMobileAppRepository.add(data);
 
     const [result] = await db
       .insert(mobileAppTable)
@@ -21,11 +20,8 @@ export class MobileAppRepository {
     return result.id;
   }
 
-  async update(
-    data: MobileAppUpdateVOLike & { updaterId: number }
-  ): Promise<void> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresMobileAppRepository.update(data);
+  async update(data: MobileAppUpdateVOLike & { updaterId: number }): Promise<void> {
+    if (isPostgresBackend()) return postgresRepository.postgresMobileAppRepository.update(data);
 
     await db
       .update(mobileAppTable)
@@ -37,30 +33,21 @@ export class MobileAppRepository {
   }
 
   async delete(id: number): Promise<void> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresMobileAppRepository.delete(id);
+    if (isPostgresBackend()) return postgresRepository.postgresMobileAppRepository.delete(id);
 
     await db.delete(mobileAppTable).where(eq(mobileAppTable.id, id));
   }
 
   async getById(id: number): Promise<MobileAppPOLike | undefined> {
-    if (isPostgresBackend())
-      return postgresRepository.postgresMobileAppRepository.getById(id);
+    if (isPostgresBackend()) return postgresRepository.postgresMobileAppRepository.getById(id);
 
-    const [result] = await db
-      .select()
-      .from(mobileAppTable)
-      .where(eq(mobileAppTable.id, id));
+    const [result] = await db.select().from(mobileAppTable).where(eq(mobileAppTable.id, id));
     return result;
   }
 
-  async getByPackageName(
-    packageName: string
-  ): Promise<MobileAppPOLike | undefined> {
+  async getByPackageName(packageName: string): Promise<MobileAppPOLike | undefined> {
     if (isPostgresBackend())
-      return postgresRepository.postgresMobileAppRepository.getByPackageName(
-        packageName
-      );
+      return postgresRepository.postgresMobileAppRepository.getByPackageName(packageName);
 
     const [result] = await db
       .select()
@@ -77,8 +64,7 @@ export class MobileAppRepository {
     orderBy?: keyof MobileAppPOLike;
     descend?: boolean;
   }) {
-    if (isPostgresBackend())
-      return postgresRepository.postgresMobileAppRepository.list(params);
+    if (isPostgresBackend()) return postgresRepository.postgresMobileAppRepository.list(params);
 
     const { pageNo, pageSize, keyword, isEnabled, orderBy, descend } = params;
     const conditions = [];
@@ -86,16 +72,12 @@ export class MobileAppRepository {
     if (keyword) {
       conditions.push(
         like(mobileAppTable.packageName, `%${keyword}%`),
-        like(mobileAppTable.name, `%${keyword}%`)
+        like(mobileAppTable.name, `%${keyword}%`),
       );
     }
     const whereCondition = and(
-      conditions.length > 0
-        ? sql`(${conditions[0]} OR ${conditions[1]})`
-        : undefined,
-      isEnabled !== undefined
-        ? eq(mobileAppTable.isEnabled, isEnabled)
-        : undefined
+      conditions.length > 0 ? sql`(${conditions[0]} OR ${conditions[1]})` : undefined,
+      isEnabled !== undefined ? eq(mobileAppTable.isEnabled, isEnabled) : undefined,
     );
 
     const [{ count }] = await db
@@ -103,16 +85,10 @@ export class MobileAppRepository {
       .from(mobileAppTable)
       .where(whereCondition);
 
-    let query = db
-      .select()
-      .from(mobileAppTable)
-      .where(whereCondition)
-      .$dynamic();
+    let query = db.select().from(mobileAppTable).where(whereCondition).$dynamic();
 
     if (orderBy) {
-      query = query.orderBy(
-        descend ? desc(mobileAppTable[orderBy]) : mobileAppTable[orderBy]
-      );
+      query = query.orderBy(descend ? desc(mobileAppTable[orderBy]) : mobileAppTable[orderBy]);
     } else {
       query = query.orderBy(desc(mobileAppTable.createTimeUtc));
     }

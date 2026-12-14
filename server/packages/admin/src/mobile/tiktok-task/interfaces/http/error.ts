@@ -1,10 +1,8 @@
-import { BusinessError } from "@hodor/core/middleware/errorHandler/businessError";
-import { TikTokTaskApplicationError } from "../../application/error.js";
+import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
+import { TikTokTaskApplicationError } from '../../application/error.js';
 
 /** 在 HTTP 边界执行 TikTok 用例并映射应用异常。 */
-export async function adaptTikTokTaskHttpError<T>(
-  action: () => Promise<T>
-): Promise<T> {
+export async function adaptTikTokTaskHttpError<T>(action: () => Promise<T>): Promise<T> {
   try {
     return await action();
   } catch (error) {

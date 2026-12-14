@@ -1,13 +1,13 @@
-import db from "@hodor/core/db/index";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
+import db from '@hodor/core/db/index';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
   BusinessError,
   BusinessErrorCode,
-} from "@hodor/core/middleware/errorHandler/businessError";
-import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
-import { tenantGuard, type TenantContext } from "../../tenant/context";
-import { assetTable } from "../model";
-import { human } from "./shared";
+} from '@hodor/core/middleware/errorHandler/businessError';
+import { and, eq, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { tenantGuard, type TenantContext } from '../../tenant/context';
+import { assetTable } from '../model';
+import { human } from './shared';
 
 export function readGuard(ctx: TenantContext): SQL {
   human(ctx);
@@ -16,8 +16,7 @@ export function readGuard(ctx: TenantContext): SQL {
 
 export function writeGuard(ctx: TenantContext): SQL {
   human(ctx);
-  if (ctx.capability === "read")
-    throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
+  if (ctx.capability === 'read') throw new BusinessError(BusinessErrorCode.PERMISSION_DENIED);
   return tenantGuard(ctx);
 }
 
@@ -49,10 +48,7 @@ export const publicAssetColumns = {
   updateTimeUtc: assetTable.updateTimeUtc,
 };
 
-export function expectedVersion(
-  field: SQLWrapper,
-  expected: number | null
-): SQL {
+export function expectedVersion(field: SQLWrapper, expected: number | null): SQL {
   return sql`${field} IS ${expected}`;
 }
 
@@ -61,12 +57,7 @@ export function ownerActive(ctx: TenantContext, assetId: number): SQL {
     WHERE owner.tenant_id = ${ctx.tenantId} AND owner.id = ${assetId} AND owner.status = 'active')`;
 }
 
-export function overlaps(
-  start: number,
-  end: number | null,
-  otherStart: SQL,
-  otherEnd: SQL
-): SQL {
+export function overlaps(start: number, end: number | null, otherStart: SQL, otherEnd: SQL): SQL {
   return sql`(${otherEnd} IS NULL OR ${start} < ${otherEnd})
     AND (${end} IS NULL OR ${otherStart} < ${end})`;
 }
@@ -76,11 +67,7 @@ export function intervalValid(start: number, end: number | null): SQL {
     AND (${end} IS NULL OR (${end} > ${start} AND ${end} <= ${getCurrentTimestampUtcSql()}))`;
 }
 
-export function assetCas(
-  ctx: TenantContext,
-  id: number,
-  expected: number | null
-) {
+export function assetCas(ctx: TenantContext, id: number, expected: number | null) {
   return db
     .update(assetTable)
     .set({
@@ -91,10 +78,10 @@ export function assetCas(
       and(
         eq(assetTable.tenantId, ctx.tenantId),
         eq(assetTable.id, id),
-        eq(assetTable.status, "active"),
+        eq(assetTable.status, 'active'),
         expectedVersion(assetTable.updateTimeUtc, expected),
-        writeGuard(ctx)
-      )
+        writeGuard(ctx),
+      ),
     )
     .returning({ id: assetTable.id });
 }

@@ -1,7 +1,7 @@
-import { sqliteTable, integer, text } from "drizzle-orm/sqlite-core";
-import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
-import type { JSONSchema } from "json-schema-to-ts";
-import { getCurrentTimestampUtcSql } from "@hodor/core/utils/timestamp";
+import { sqliteTable, integer, text } from 'drizzle-orm/sqlite-core';
+import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
+import type { JSONSchema } from 'json-schema-to-ts';
+import { getCurrentTimestampUtcSql } from '@hodor/core/utils/timestamp';
 import {
   IndexPO,
   IndexVO,
@@ -12,36 +12,36 @@ import {
   type IndexKeyLike,
   type AuditAddOmitKeyLike,
   type AuditUpdateOmitKeyLike,
-} from "@hodor/core/db/common/schema";
-import { type RequiredKeys } from "@hodor/core/types/app";
+} from '@hodor/core/db/common/schema';
+import { type RequiredKeys } from '@hodor/core/types/app';
 
 //----------------- PO ----------------//
 const ApiDocsBasePO = {
   name: {
-    type: "string",
-    description: "文档名称",
+    type: 'string',
+    description: '文档名称',
     maxLength: 100,
   },
   version: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "文档版本",
+    description: '文档版本',
     maxLength: 50,
   },
   description: {
-    type: ["string", "null"],
+    type: ['string', 'null'],
     nullable: true,
-    description: "文档描述",
+    description: '文档描述',
     maxLength: 500,
   },
   docType: {
-    type: "string",
-    description: "文档类型",
-    enum: ["swagger2.0", "openapi3.0", "openapi3.1"],
+    type: 'string',
+    description: '文档类型',
+    enum: ['swagger2.0', 'openapi3.0', 'openapi3.1'],
   },
   content: {
-    type: "string",
-    description: "文档内容 (JSON 字符串)",
+    type: 'string',
+    description: '文档内容 (JSON 字符串)',
   },
 } as const satisfies Partial<Record<keyof ApiDocsPOLike, JSONSchema>>;
 
@@ -84,16 +84,16 @@ export const ApiDocsUpdateVO = {
 } as const satisfies Partial<Record<keyof ApiDocsVOLike, JSONSchema>>;
 
 export type ApiDocsVOLike = ApiDocsPOLike;
-export type ApiDocsAddVOLike = Omit<ApiDocsAddPOLike, "creatorId">;
+export type ApiDocsAddVOLike = Omit<ApiDocsAddPOLike, 'creatorId'>;
 export type ApiDocsUpdateVOLike = ApiDocsUpdatePOLike;
 export type ApiDocsDeleteVOLike = Pick<ApiDocsVOLike, IndexKeyLike>;
 export type ApiDocsGetVOLike = Pick<ApiDocsVOLike, IndexKeyLike>;
 
 //----------------- Required Keys ----------------//
 export const ApiDocsAddKeys = [
-  "name",
-  "docType",
-  "content",
+  'name',
+  'docType',
+  'content',
 ] as const satisfies RequiredKeys<ApiDocsAddVOLike>[];
 
 export const ApiDocsUpdateKeys = [
@@ -104,17 +104,15 @@ export const ApiDocsDeleteKeys = [
   ...IndexKey,
 ] as const satisfies RequiredKeys<ApiDocsDeleteVOLike>[];
 
-export const ApiDocsGetKeys = [
-  ...IndexKey,
-] as const satisfies RequiredKeys<ApiDocsGetVOLike>[];
+export const ApiDocsGetKeys = [...IndexKey] as const satisfies RequiredKeys<ApiDocsGetVOLike>[];
 
 const ApiDocsBaseKeys = [
   ...IndexKey,
-  "name",
-  "version",
-  "description",
-  "docType",
-  "content",
+  'name',
+  'version',
+  'description',
+  'docType',
+  'content',
   ...AuditKeys,
 ] as const satisfies RequiredKeys<ApiDocsPOLike>[];
 
@@ -122,27 +120,23 @@ export const ApiDocsListKeys = ApiDocsBaseKeys;
 export const ApiDocsDetailKeys = ApiDocsBaseKeys;
 
 export const ApiDocsSortableKeys = [
-  "id",
-  "name",
-  "createTimeUtc",
+  'id',
+  'name',
+  'createTimeUtc',
 ] as const satisfies RequiredKeys<ApiDocsPOLike>[];
 
 //----------------- Drizzle Tables ----------------//
-export const apiDocsTable = sqliteTable("maintenance_api_docs", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  name: text("name").notNull(),
-  version: text("version"),
-  description: text("description"),
-  docType: text("doc_type")
-    .$type<"swagger2.0" | "openapi3.0" | "openapi3.1">()
-    .notNull(),
-  content: text("content").notNull(),
-  creatorId: integer("creator_id").notNull(),
-  updaterId: integer("updater_id"),
-  createTimeUtc: integer("create_time_utc")
-    .notNull()
-    .default(getCurrentTimestampUtcSql()),
-  updateTimeUtc: integer("update_time_utc"),
+export const apiDocsTable = sqliteTable('maintenance_api_docs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  version: text('version'),
+  description: text('description'),
+  docType: text('doc_type').$type<'swagger2.0' | 'openapi3.0' | 'openapi3.1'>().notNull(),
+  content: text('content').notNull(),
+  creatorId: integer('creator_id').notNull(),
+  updaterId: integer('updater_id'),
+  createTimeUtc: integer('create_time_utc').notNull().default(getCurrentTimestampUtcSql()),
+  updateTimeUtc: integer('update_time_utc'),
 });
 
 export default apiDocsTable;
