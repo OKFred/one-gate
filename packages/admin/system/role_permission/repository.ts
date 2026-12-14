@@ -6,7 +6,7 @@ export { buildWhereCondition, RolePermissionRepository } from './repository.sqli
 
 export const rolePermissionRepository = defineRepository(
   new sqlite.RolePermissionRepository(),
-  postgres.postgresRolePermissionRepository,
+  () => postgres.postgresRolePermissionRepository,
   [
     'findPage',
     'findAll',

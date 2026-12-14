@@ -6,7 +6,7 @@ export { buildWhereCondition, UserRepository } from './repository.sqlite';
 
 export const userRepository = defineRepository(
   new sqlite.UserRepository(),
-  postgres.userRepository,
+  () => postgres.userRepository,
   [
     'findPage',
     'findAll',

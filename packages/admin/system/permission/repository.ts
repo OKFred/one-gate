@@ -6,6 +6,6 @@ export { buildWhereCondition, PermissionRepository } from './repository.sqlite';
 
 export const permissionRepository = defineRepository(
   new sqlite.PermissionRepository(),
-  postgres.permissionRepository,
+  () => postgres.permissionRepository,
   ['findPage', 'findAll', 'findById', 'getAllPermissions', 'onInsert', 'onUpdate', 'onDelete'],
 );

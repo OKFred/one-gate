@@ -6,7 +6,7 @@ export { buildWhereCondition, DepartmentRepository } from './repository.sqlite';
 
 export const departmentRepository = defineRepository(
   new sqlite.DepartmentRepository(),
-  postgres.departmentRepository,
+  () => postgres.departmentRepository,
   [
     'findPage',
     'findAll',

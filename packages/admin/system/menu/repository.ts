@@ -6,7 +6,7 @@ export { buildWhereCondition, MenuRepository } from './repository.sqlite';
 
 export const menuRepository = defineRepository(
   new sqlite.MenuRepository(),
-  postgres.menuRepository,
+  () => postgres.menuRepository,
   [
     'findPage',
     'findAll',

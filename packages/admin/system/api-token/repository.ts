@@ -6,7 +6,7 @@ export { buildWhereCondition, ApiTokenRepository } from './repository.sqlite';
 
 export const apiTokenRepository = defineRepository(
   new sqlite.ApiTokenRepository(),
-  postgres.apiTokenRepository,
+  () => postgres.apiTokenRepository,
   [
     'findPage',
     'findById',

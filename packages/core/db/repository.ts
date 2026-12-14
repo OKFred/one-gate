@@ -16,14 +16,15 @@ type MethodName<R> = {
  */
 export function defineRepository<R extends object, K extends MethodName<R>>(
   sqlite: R,
-  postgres: NoInfer<Pick<R, K>>,
+  postgres: () => NoInfer<Pick<R, K>>,
   methods: readonly K[],
 ): Pick<R, K> {
   return Object.fromEntries(
     methods.map((name) => [
       name,
       (...args: unknown[]) => {
-        const adapter = selectAdapter<Pick<R, K>>(sqlite, postgres);
+        // Read the live export after the provider graph has initialized.
+        const adapter: Pick<R, K> = isPostgresBackend() ? postgres() : sqlite;
         const method = adapter[name];
         if (typeof method !== 'function') throw new TypeError('Invalid repository method');
         return Reflect.apply(method, adapter, args);
