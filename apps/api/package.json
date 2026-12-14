@@ -9,7 +9,7 @@
     "debug": "tsx --inspect-brk --env-file=.dev.vars ./src/node.ts",
     "build": "tsgo && tsc-alias",
     "start": "node ./dist/apps/api/src/node.js",
-    "visualize": "tsx scripts/dependency-visualize.ts",
+    "visualize": "tsx ../../tooling/backend/dependency-visualize.ts",
     "worker:dev": "npx wrangler dev --ip 0.0.0.0 --var NODE_ENV:development",
     "worker:types": "npx wrangler types",
     "openapi:export": "tsx scripts/export-openapi.ts",

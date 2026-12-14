@@ -9,9 +9,9 @@
 ```mermaid
 flowchart LR
     C["packages/contracts/src/resources/<app>/.../<resource>.json"] -->|generate & tsc| G["@hodor/contracts/resources & manifest"]
-    G -->|compileBackendSchemas + createCrudApis| B["server/packages/<app>/.../service.ts"]
-    G -->|buildContractRoutes（无物理 index.tsx）| R["纯 JSON 自动懒加载路由"]
-    G -->|ContractCrudPage + CrudExtensions（有物理 index.tsx）| F["薄壳扩展页面 index.tsx"]
+    G -->|compileBackendSchemas + createCrudApis| B["packages/<app>/.../service.ts"]
+    G -->|buildContractRoutes（无物理 ThePage.tsx）| R["纯 JSON 自动懒加载路由"]
+    G -->|ContractCrudPage + CrudExtensions（有物理 ThePage.tsx）| F["薄壳扩展页面 ThePage.tsx"]
     R --> Core["SchemaCrudPage + ContractFormRenderer + ContractDetailDialog"]
     F --> Core
 ```
@@ -25,11 +25,11 @@ flowchart LR
   - `src/backend.ts`：导出 `compileBackendSchemas`，编译后端 `listReq`/`listRes`/`listAllReq`/`listAllRes`/`getReq`/`getRes`/`addReq`/`updateReq`/`deleteReq`/`deleteWithUndoReq`/`deleteWithUndoRes`/`idRes`。
   - `src/frontend.ts`：导出 `compileFrontendValidationSchema`、`projectTableColumns`、`projectCardFields`、`projectFilterConfig`、`projectFormConfig`。
   - `scripts/generate.ts` & `scripts/validate.ts`：离线编译生成 `src/generated/` 并一次性校验元 Schema、后端权限种子、OpenAPI 路径与 `zh-CN`/`en-US` 双语词条完整度。
-- **后端装配层 (`server/packages/core/src/middleware/encapsulation/crud.ts`)**：
+- **后端装配层 (`packages/core/middleware/encapsulation/crud.ts`)**：
   - `createCrudApis(schemas, options)`：根据 `*BackendSchemas` 自动生成 `list`、`listAll`、`add`、`update`、`delete`、`deleteWithUndo`、`get` 等 `API` 定义，支持自定义 `adapter`、`resSchema` 及 `extra` 扩展端点。
   - `buildPagedListResult(list, total, pageNo, pageSize)`：统一分页返回包装与上限归一。
-- **前端渲染层 (`platform/packages/ui/src/`)**：
-  - `routes/buildContractRoutes.tsx`：结合 `@hodor/contracts/manifest` 自动挂载所有 `mountRoute: true` 的契约页面；当对应目录下存在物理 `pages/.../index.tsx` 时自动让位。
+- **前端渲染层 (`packages/ui/`)**：
+  - `routes/buildContractRoutes.tsx`：结合 `@hodor/contracts/manifest` 自动挂载所有 `mountRoute: true` 的契约页面；当对应目录下存在物理 `apps/<app>/<route>/ThePage.tsx` 时自动让位。
   - `components/Crud/contract/ContractCrudPage.tsx`：统一接管列表请求（`postCrudEndpoint`）、离线 AJV 表单校验、响应式表格/卡片切换、`softDelete` 乐观锁撤销及自定义 `extensions`。
   - `components/Crud/contract/ContractFormRenderer.tsx` & `ContractDetailDialog.tsx`：内置 `text`/`email`/`number`/`textarea`/`password`/`code`/`switch`/`checkbox`/`select`/`multiSelect`/`treeFlatMultiSelect`/`tagInput`/`date`/`time`/`datetime`/`dynamicSubForm`/`divider` 组件及配置化详情对话框。
 
@@ -86,7 +86,7 @@ flowchart LR
 
 ### 2. 后端接入 `createCrudApis`
 
-首先运行 `pnpm --filter @hodor/contracts build` 生成 `@hodor/contracts/resources` 导出，随后在 `server/packages/admin/src/rpa/config/service.ts` 装配接口（零手写 `req`/`res` JSON Schema）：
+首先运行 `pnpm --filter @hodor/contracts build` 生成 `@hodor/contracts/resources` 导出，随后在 `packages/admin/rpa/config/service.ts` 装配接口（零手写 `req`/`res` JSON Schema）：
 
 ```typescript
 import type { FromSchema } from "json-schema-to-ts";
@@ -119,13 +119,13 @@ export default createCrudApis(S, {
 
 ### 3. 一键全栈离线同步与校验
 
-无需创建任何前端 `pages/` 目录、路由条目或 `api/*.ts` 包装，在**仓库根目录**执行：
+无需创建任何前端页面目录、路由条目或 `api/*.ts` 包装，在**仓库根目录**执行：
 
 ```bash
 pnpm run sync:all
 ```
 
-该命令串联执行：`contracts:generate` → `contracts:build` → `sync:business` → `sync:permissions` → `sync:openapi` → `contracts:check`（同步校验全部契约的元 Schema、后端权限种子、`openapi.d.ts` 路径及 `zh-CN`/`en-US` 双语文案）。执行通过后即可在 `/admin/rpa/config` 直接访问完整页面。
+该命令串联执行：`contracts:generate` → `contracts:build` → `sync:business` → `sync:permissions` → `sync:openapi` → `contracts:check` → `feature-map:generate`（同步校验全部契约的元 Schema、后端权限种子、`openapi.d.ts` 路径及 `zh-CN`/`en-US` 双语文案）。执行通过后即可在 `/admin/rpa/config` 直接访问完整页面。
 
 ---
 
@@ -144,7 +144,7 @@ pnpm run sync:all
 
 ## 🎨 场景三：需要深度交互时的薄壳扩展槽 (`CrudExtensions`)
 
-当页面必须嵌入富文本编辑器、独立抽屉、图表或 CSV 导入/导出弹窗时，在对应路由创建仅一个 `platform/apps/<app>/src/pages/<route>/index.tsx`（**禁止**再拆回 `TheFilter.tsx` / `TheTable.tsx` / `TheForm.tsx` / 孤儿 `constant.ts`），传入 `ContractCrudPage` 与 `extensions`：
+当页面必须嵌入富文本编辑器、独立抽屉、图表或 CSV 导入/导出弹窗时，在对应路由创建仅一个 `apps/<app>/<route>/ThePage.tsx`（**禁止**再拆回 `TheFilter.tsx` / `TheTable.tsx` / `TheForm.tsx` / 孤儿 `constant.ts`），传入 `ContractCrudPage` 与 `extensions`：
 
 ```tsx
 import { adminMobileAppContract } from '@hodor/contracts/resources';

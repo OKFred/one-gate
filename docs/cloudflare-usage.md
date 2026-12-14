@@ -21,7 +21,7 @@
 先备份并暂停相关写入，在部署新版前完成数据库升级。禁止通过 reset 或重建数据库安装这个功能。
 
 - **D1**：沿用 Wrangler 编号迁移，新增 `0018_cloudflare_usage.sql` 和 `0019_cloudflare_usage_metadata.sql`。前者增加三张表及结构校验，后者只增加这次的权限和后端翻译、为角色 1 增加缺失授权并更新其权限计数。迁移后执行现有 Worker 结构契约检查。
-- **已有 Node SQLite**：在 `server/` 执行 `pnpm run db:migrate:cloudflare-usage:node --database=<本地现有 SQLite 文件绝对路径>`。该命令将结构、种子和成功标记放在同一事务内；重复执行检查 checksum 与结构，不重复授权；失败回滚。已有用量表但缺本工具标记时拒绝自动接管，需要先核对建表来源。
+- **已有 Node SQLite**：在仓库根目录执行 `pnpm run db:migrate:cloudflare-usage:node --database=<本地现有 SQLite 文件绝对路径>`。该命令将结构、种子和成功标记放在同一事务内；重复执行检查 checksum 与结构，不重复授权；失败回滚。已有用量表但缺本工具标记时拒绝自动接管，需要先核对建表来源。
 - **PostgreSQL**：现有 `db:migrate:postgresql` 按顺序应用 `0001_core_enterprise` 与新增 `0002_cloudflare_usage`。历史 SQL/checksum 不变，旧库先校验原结构指纹再升级。按 [PostgreSQL 部署说明](./postgresql.md) 运行增量迁移及现有种子同步流程，执行前先查看 check 模式结果。
 - **全新数据库**：全量结构 DDL 已包含三张新表，仍使用仓库的新库安装流程。全新 SQLite 的全量结构安装与旧库的专用迁移是两个入口，不要混用账本。
 

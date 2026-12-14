@@ -1,6 +1,6 @@
 # 数据库初始化与迁移
 
-以下命令从 `server/` 执行。生成 DDL、初始化新库、升级旧库和同步种子是不同操作；生成 SQL 不会升级数据库。先确认数据库类型、目标文件或资源及当前版本，再按对应流程执行。
+以下命令从仓库根目录执行。生成 DDL、初始化新库、升级旧库和同步种子是不同操作；生成 SQL 不会升级数据库。先确认数据库类型、目标文件或资源及当前版本，再按对应流程执行。
 
 ## 现有入口
 
@@ -32,11 +32,11 @@ PostgreSQL 配置、TLS、权限、只补缺失种子及独立 schema 说明见 
 
 ## 文件保留规则
 
-- `server/packages/core/src/db/sql/`：当前 SQLite / D1 新库 DDL，可由生成器维护，不是迁移账本。
-- `server/packages/core/src/db/migrations/`：25 份早期无账本 SQLite 升级 SQL，保留为版本资料与迁移回归测试输入；不再自动扫描执行，不再写入新迁移。
-- `server/apps/server/d1-migrations/`：19 份已发布或待发布的 D1 编号 SQL。文件名与内容保持稳定，不能因内容重复而删除、重命名或重编号。
-- `server/apps/server/scripts/migrate-*.ts`：仍在使用的受控 Node 旧库升级工具，复用固定编号 SQL，事务和成功标记随迁移一起提交。
-- `server/apps/server/postgresql-migrations/`：PostgreSQL 独立编号历史，与 SQLite / D1 分开维护。
+- `packages/core/db/sql/`：当前 SQLite / D1 新库 DDL，可由生成器维护，不是迁移账本。
+- `packages/core/db/migrations/`：25 份早期无账本 SQLite 升级 SQL，保留为版本资料与迁移回归测试输入；不再自动扫描执行，不再写入新迁移。
+- `apps/api/d1-migrations/`：26 份已发布或待发布的 D1 编号 SQL。文件名与内容保持稳定，不能因内容重复而删除、重命名或重编号。
+- `apps/api/scripts/migrate-*.ts`：仍在使用的受控 Node 旧库升级工具，复用固定编号 SQL，事务和成功标记随迁移一起提交。
+- `apps/api/postgresql-migrations/`：PostgreSQL 独立编号历史，与 SQLite / D1 分开维护。
 
 D1 的 `0000_legacy_schema_baseline.sql` 只是已有旧结构的基线标记，并不创建所有业务表。两个 `0001_*` 文件以及内容相同的 mobile 迁移沿用原名称，避免影响已存在的账本。Wrangler 的文件名记录规则参见 [Cloudflare 官方说明](https://developers.cloudflare.com/d1/reference/migrations/)。
 
@@ -45,7 +45,7 @@ D1 的 `0000_legacy_schema_baseline.sql` 只是已有旧结构的基线标记，
 1. 备份并验证可恢复，记录目标版本；维护窗口暂停有关写入。在独立副本演练，再应用到实际目标。
 2. 执行该版本所需的编号迁移，保留事务、数据校验、引用检查和账本。D1 连续多份迁移不是整体事务；后续失败不会回滚此前已成功的迁移，先核对账本再处理。
 3. 检查完整结构、既有业务行和 ID / 自增序列、菜单权限与功能。Node 专项迁移失败保持写入暂停，按错误检查，不能改用全量初始化“补齐”。
-4. 验证成功后再恢复写入。当前 gate 资产发布所需 0015–0017、元数据与版本检查见 [gate 发布说明](<1022-gate发布与种子(运维)说明.md>)。
+4. 验证成功后再恢复写入。早期 gate 资产发布所需 0015–0017、元数据与版本检查见 [gate 发布说明](<archive/1022-gate发布与种子(运维)说明.md>)。
 
 SQLite 的全量种子即使不 reset，仍会覆盖部分已有菜单、权限、翻译和管理员配置。清理工具没有改变这项既有行为，已有库不能把“全量同步”当作无损升级。迁移和种子不应隐式串联。初始化工具也不再顺带执行为 `system_schema_form` 补 `source` 的一次性 `ALTER TABLE`；缺列旧库须先审查升级，不能靠初始化补列。
 

@@ -21,6 +21,7 @@
     "hooks:install": "node tooling/scripts/hooks.mjs",
     "lint": "pnpm lint:frontend && pnpm lint:backend",
     "lint:fix": "pnpm lint:frontend:fix && pnpm lint:backend:fix",
+    "visualize": "pnpm --filter @hodor/server visualize",
     "dev:api": "pnpm --filter @hodor/server dev",
     "debug": "pnpm --filter @hodor/server debug",
     "build:api": "pnpm --filter @hodor/server build",

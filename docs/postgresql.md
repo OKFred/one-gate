@@ -10,14 +10,12 @@ connectivity can be considered later through deployment configuration. This
 iteration does not implement Zero Trust, Tunnel ingress or Worker-specific
 network access policies.
 
-The first PostgreSQL release supports password/JWT/TOTP authentication, users,
-roles, departments, permissions, menus, API tokens, i18n, application preferences,
-logs, enterprise tenants/assets, department/role recycle-bin operations and
-Cloudflare usage overview/refresh. AI chat remains outside this capability set.
-Unported modules return HTTP 501 with `POSTGRESQL_CAPABILITY_UNAVAILABLE`.
-SSO, email alerts, mobile operations, arbitrary business Cron jobs and other
-unported modules are unavailable. Machine tokens can use the asset mapping
-API only. API tokens do not inherit their creator's tenant access.
+The [PostgreSQL route registry](../apps/api/src/postgresql-capabilities.ts)
+lists supported domains and actions. Requests outside that scope receive HTTP
+501 with `POSTGRESQL_CAPABILITY_UNAVAILABLE`. Machine tokens are restricted to
+asset mapping and telemetry. Normal permission and tenant checks still apply.
+For coordinated Node and Worker updates, follow the
+[controlled release procedure](controlled-release.md).
 
 ## Database initialization
 
@@ -50,14 +48,14 @@ root CA when needed; do not disable certificate verification. A Supabase
 **Session pooler** connection supports an IPv4-only development machine. The
 Supabase account name through this pooler includes the project reference.
 
-From `server/`, inspect the migration and seed status before applying changes:
+From the repository root, inspect the migration and seed status before applying changes:
 
 ```sh
 pnpm run db:generate:postgresql
-pnpm exec tsx --env-file=C:/private/postgresql.env scripts/postgresql/migrate.ts
-pnpm exec tsx --env-file=C:/private/postgresql.env scripts/postgresql/migrate.ts --apply
-pnpm exec tsx --env-file=C:/private/postgresql.env scripts/postgresql/seed.ts
-pnpm exec tsx --env-file=C:/private/postgresql.env scripts/postgresql/seed.ts --apply
+pnpm exec tsx --env-file=C:/private/postgresql.env tooling/backend/postgresql/migrate.ts
+pnpm exec tsx --env-file=C:/private/postgresql.env tooling/backend/postgresql/migrate.ts --apply
+pnpm exec tsx --env-file=C:/private/postgresql.env tooling/backend/postgresql/seed.ts
+pnpm exec tsx --env-file=C:/private/postgresql.env tooling/backend/postgresql/seed.ts --apply
 ```
 
 The migration requires an explicit schema, applies DDL and its marker in one
@@ -77,9 +75,9 @@ an existing PostgreSQL database.
 
 Add `DATABASE_BACKEND=postgresql` to the private runtime environment alongside
 the connection settings and existing JWT/TOTP/master keys. Start the ordinary
-Node entry point. It uses a bounded `pg.Pool`; minute maintenance runs only the
-registered retention and Cloudflare usage maintenance for this backend. Requests use independent
-transaction scopes and a transaction-local schema search path.
+Node entry point. It uses a bounded `pg.Pool`. In a hybrid deployment the Worker owns
+background execution by default. See the [ownership and handover rules](hybrid-ha.md).
+Requests use independent transaction scopes and a transaction-local schema search path.
 
 The first release serializes critical writes with one application-owned guard
 row. Permissions and business references are rechecked after obtaining that
@@ -90,9 +88,10 @@ remain in use.
 
 ## Cloudflare Workers
 
-Use `server/apps/server/wrangler.postgresql.jsonc`, which requires Hyperdrive,
-KV and the TOTP Durable Object without a D1 binding. Replace placeholder IDs
-and configure the listed secrets in your deployment environment.
+Use `apps/api/wrangler.postgresql.jsonc` with Hyperdrive, KV, R2, AI and the
+existing coordination Worker and Durable Object bindings. The template has no D1
+binding. Replace placeholder IDs and configure the listed secrets in your deployment
+environment.
 
 Create a Hyperdrive configuration with **query caching disabled** and a
 Supabase **direct database endpoint** as its origin. Avoid chaining Hyperdrive
@@ -100,11 +99,11 @@ with the Supabase transaction pooler. Keep application and deployment
 credentials out of the committed configuration.
 
 ```sh
-# From server/apps/server; the connection value belongs in your private shell environment.
+# From the repository root, supply the local connection through your private shell.
 # CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=<private local database URL>
 pnpm run worker:dev:postgresql
 pnpm run worker:types:postgresql
-pnpm exec wrangler deploy --config wrangler.postgresql.jsonc --dry-run
+pnpm --dir apps/api exec wrangler deploy --config wrangler.postgresql.jsonc --dry-run
 ```
 
 Each fetch or scheduled event creates and closes its own `pg.Client`; clients
@@ -121,10 +120,10 @@ Supabase database success and remote Hyperdrive acceptance are separate checks.
 
 The PostgreSQL test harness only resets freshly created schemas on a loopback
 database. It refuses remote URLs, including Supabase. Set a private
-`ONE_GATE_TEST_POSTGRES_URL` and run from `server/apps/server`:
+`ONE_GATE_TEST_POSTGRES_URL` and run from the repository root:
 
 ```sh
-pnpm exec vitest run --config vitest.config.postgresql.mts
+pnpm test:postgresql
 ```
 
 This configuration requires the URL, uses one test worker and allows longer

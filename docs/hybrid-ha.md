@@ -49,7 +49,7 @@ files. Source and image revisions are recorded separately from deployment data.
   Public Access protection stays in place; LAN access uses application login.
 - Serve the combined frontend at `/`, `/enterprise/`, and `/personal/`; API calls
   use the current origin. Host-only authentication cookies are not broadened.
-  `pnpm --dir platform run build:combined` produces the same artifact for Docker
+  `pnpm run build:combined` produces the same artifact for Docker
   and Worker Static Assets. The PostgreSQL Worker runs API and health routes
   before assets, so API failures cannot become an HTML success response.
 - Node uses a bounded TLS-verified connection pool. Workers use Hyperdrive with
