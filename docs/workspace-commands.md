@@ -33,7 +33,7 @@
 | `pnpm --dir server run db:generate:calendar-subscription` | `pnpm run db:generate:calendar-subscription` |
 | `pnpm --dir server run db:generate:personal-assets` | `pnpm run db:generate:personal-assets` |
 | `pnpm --dir server run db:generate:mobile-task-runtime` | `pnpm run db:generate:mobile-task-runtime` |
-| `pnpm --dir server run sync:permissions` | `pnpm run sync:permissions` |
+| `pnpm --dir server run sync:permissions` | `pnpm run sync:business`（同时校正业务键、补齐权限种子并生成前端权限树） |
 | `pnpm --dir server run sync:business` | `pnpm run sync:business` |
 | `pnpm --dir server run sync:schemas` | `pnpm run sync:schemas` |
 | `pnpm --dir server run format` | `pnpm run format` |
@@ -129,7 +129,7 @@
 | `pnpm --dir server/apps/server run db:check:worker:local` | `pnpm --filter @hodor/server run db:check:worker:local` |
 | `pnpm --dir server/apps/server run db:check:worker:remote` | `pnpm --filter @hodor/server run db:check:worker:remote` |
 | `pnpm --dir server/apps/server run deployment:secrets:check` | `pnpm --filter @hodor/server run deployment:secrets:check` |
-| `pnpm --dir server/apps/server run sync:permissions` | `pnpm --filter @hodor/server run sync:permissions` |
+| `pnpm --dir server/apps/server run sync:permissions` | `pnpm run sync:business`（同时校正业务键、补齐权限种子并生成前端权限树） |
 | `pnpm --dir server/apps/server run format` | `pnpm run format` |
 | `pnpm --dir server/apps/server run lint` | `pnpm --filter @hodor/server run lint` |
 | `pnpm --dir server/apps/server run db:preflight:assets:worker` | `pnpm --filter @hodor/server run db:preflight:assets:worker` |

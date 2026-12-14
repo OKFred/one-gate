@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import ts from 'typescript';
-import { execSync } from 'child_process';
+import { parsePermissionSeeds, renderPermissionHook } from './sync-permissions.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,6 +14,7 @@ const CORE_DIR = path.resolve(PACKAGES_DIR, 'core');
 // 目标文件路径
 const BUSINESS_TS_PATH = path.resolve(CORE_DIR, 'types/business.ts');
 const PERMISSIONS_TS_PATH = path.resolve(CORE_DIR, 'constants/permissions.ts');
+const PERMISSION_HOOK = path.resolve(PACKAGES_DIR, 'ui/hooks/usePermission.ts');
 
 /**
  * 递归扫描包含 encapsulation(service 调用的 index.ts 路由文件
@@ -130,61 +131,21 @@ function updateBusinessTs(businessKeys: string[]) {
   }
 }
 
-/**
- * AST 解析 permissions.ts 收集已定义的所有权限路径
- */
-function getDefinedPermissions(): Set<string> {
-  const content = fs.readFileSync(PERMISSIONS_TS_PATH, 'utf-8');
-  const sourceFile = ts.createSourceFile('permissions.ts', content, ts.ScriptTarget.Latest, true);
-
-  let permissionSeedsNode: ts.ObjectLiteralExpression | null = null;
-  function visit(node: ts.Node) {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.name.text === 'permissionSeeds'
-    ) {
-      let initializer = node.initializer;
-      while (
-        initializer &&
-        (ts.isAsExpression(initializer) || ts.isSatisfiesExpression(initializer))
-      ) {
-        initializer = initializer.expression;
-      }
-      if (initializer && ts.isObjectLiteralExpression(initializer)) {
-        permissionSeedsNode = initializer;
-      }
-    }
-    ts.forEachChild(node, visit);
-  }
-  visit(sourceFile);
-
+function getDefinedPermissions(seeds: ts.ObjectLiteralExpression) {
   const definedPaths = new Set<string>();
-  if (!permissionSeedsNode) return definedPaths;
-
   function collectPaths(node: ts.ObjectLiteralExpression, parentPath = '') {
-    node.properties.forEach((prop) => {
-      if (!ts.isPropertyAssignment(prop)) return;
-
-      let key = '';
-      if (ts.isIdentifier(prop.name)) {
-        key = prop.name.text;
-      } else if (ts.isStringLiteral(prop.name)) {
-        key = prop.name.text;
-      }
-      if (!key) return;
-
-      const currentPath = parentPath ? (key === '' ? parentPath : `${parentPath}.${key}`) : key;
-      if (key !== '') {
-        definedPaths.add(currentPath);
-      }
-
-      if (ts.isObjectLiteralExpression(prop.initializer)) {
+    for (const prop of node.properties) {
+      if (!ts.isPropertyAssignment(prop)) continue;
+      if (!ts.isIdentifier(prop.name) && !ts.isStringLiteral(prop.name)) continue;
+      const key = prop.name.text;
+      if (!key) continue;
+      const currentPath = parentPath ? parentPath + '.' + key : key;
+      definedPaths.add(currentPath);
+      if (ts.isObjectLiteralExpression(prop.initializer))
         collectPaths(prop.initializer, currentPath);
-      }
-    });
+    }
   }
-  collectPaths(permissionSeedsNode);
+  collectPaths(seeds);
   return definedPaths;
 }
 
@@ -192,12 +153,12 @@ function getDefinedPermissions(): Set<string> {
  * 更新 permissions.ts 中的 permissionSeeds
  */
 function updatePermissionsTs(businessKeys: string[]) {
-  // 因为每次插入都需要重新解析来避免字符串偏移问题，因此针对每个缺失 key 独立读写
+  const original = fs.readFileSync(PERMISSIONS_TS_PATH, 'utf8');
+  let content = original;
+  let seeds = parsePermissionSeeds(content);
+  let definedPaths = getDefinedPermissions(seeds);
   for (const key of businessKeys) {
-    const definedPaths = getDefinedPermissions();
     if (definedPaths.has(key)) continue;
-
-    let content = fs.readFileSync(PERMISSIONS_TS_PATH, 'utf-8');
 
     // 拆分 parentKey 和 subKey
     const parts = key.split('.');
@@ -227,7 +188,8 @@ function updatePermissionsTs(businessKeys: string[]) {
         const insertIndex = match.index + match[0].length;
         const insertion = `\n    /** 自动生成: ${subKey} */\n    ${subKeyProp}: ["read", "add", "edit", "delete"],`;
         content = content.slice(0, insertIndex) + insertion + content.slice(insertIndex);
-        fs.writeFileSync(PERMISSIONS_TS_PATH, content, 'utf-8');
+        seeds = parsePermissionSeeds(content);
+        definedPaths = getDefinedPermissions(seeds);
         console.log(
           `➕ [权限定义] 自动向 permissions.ts 中的 "${parentKey}" 下添加子权限: "${subKey}"`,
         );
@@ -249,9 +211,17 @@ function updatePermissionsTs(businessKeys: string[]) {
       }
 
       content = content.slice(0, insertIndex) + insertion + content.slice(insertIndex);
-      fs.writeFileSync(PERMISSIONS_TS_PATH, content, 'utf-8');
+      seeds = parsePermissionSeeds(content);
+      definedPaths = getDefinedPermissions(seeds);
       console.log(`➕ [权限定义] 自动向 permissions.ts 最外层添加模块权限: "${parentKey}"`);
     }
+  }
+
+  const hook = renderPermissionHook(seeds);
+  if (original !== content) fs.writeFileSync(PERMISSIONS_TS_PATH, content, 'utf8');
+  if (!fs.existsSync(PERMISSION_HOOK) || fs.readFileSync(PERMISSION_HOOK, 'utf8') !== hook) {
+    fs.mkdirSync(path.dirname(PERMISSION_HOOK), { recursive: true });
+    fs.writeFileSync(PERMISSION_HOOK, hook, 'utf8');
   }
 }
 
@@ -279,20 +249,8 @@ function main() {
   // 2. 自动更新 business.ts
   updateBusinessTs(businessKeys);
 
-  // 3. 自动更新 permissions.ts
+  // 3. 同步后端权限定义及前端权限树
   updatePermissionsTs(businessKeys);
-
-  // 4. 执行 permissions 同步，更新前端 usePermission.ts
-  console.log('🔄 开始执行权限码同步以更新前端 usePermission.ts...');
-  try {
-    execSync('pnpm run sync:permissions', {
-      cwd: path.resolve(__dirname, '../..'),
-      stdio: 'inherit',
-    });
-    console.log('✅ 权限码同步成功！');
-  } catch (err) {
-    throw new Error('权限码同步脚本执行失败', { cause: err });
-  }
 
   console.log('🎉 全部同步任务已完成。');
 }

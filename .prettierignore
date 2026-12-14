@@ -22,7 +22,6 @@
 **/initRegion.ts
 **/constants/permissions.ts
 **/types/business.ts
-**/constant.ts
 **/pnpm-lock.yaml
 **/*.md
 docs/archive/

@@ -51,7 +51,6 @@
     "db:generate:calendar-subscription": "tsx ./tooling/backend/generate-personal-calendar-subscription.ts",
     "db:generate:personal-assets": "tsx ./tooling/backend/generate-personal-asset-placement.ts",
     "db:generate:mobile-task-runtime": "tsx ./tooling/backend/generate-mobile-task-runtime.ts",
-    "sync:permissions": "pnpm --filter @hodor/server sync:permissions",
     "sync:business": "tsx tooling/backend/sync-business-keys.ts",
     "sync:schemas": "tsx -r dotenv/config ./tooling/backend/sync-schemas.ts",
     "lint:backend:fix": "eslint --config tooling/backend/eslint.config.mjs apps/api packages/core packages/admin packages/personal packages/enterprise tooling/backend \"__tests__/{architecture,integration,migration,smoke,support}/**/*.ts\" --max-warnings=0 --fix",

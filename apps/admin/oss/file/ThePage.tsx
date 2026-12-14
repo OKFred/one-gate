@@ -1,13 +1,14 @@
-import { THIS_PERMISSION } from './constant';
 import FileManager from '@/components/FileManager';
 import type {
   FileManagerAdapter,
   FileManagerFile,
   FileManagerListResult,
 } from '@/components/FileManager';
+import { permissions } from '@/hooks/usePermission';
 import { useTranslation } from '@/hooks/useTranslation';
 import * as OSSFileAPI from '@/api/admin/oss/file';
 
+const filePermissions = permissions.admin.oss.file;
 const ossFileAdapter: FileManagerAdapter = {
   listDirectory: async ({ prefix, pageSize, cursor }): Promise<FileManagerListResult> => {
     const res = await OSSFileAPI.listDirectoryFn({
@@ -53,9 +54,9 @@ export default function OSSFilePage() {
       title={t('oss.file.title')}
       adapter={ossFileAdapter}
       permissions={{
-        upload: [THIS_PERMISSION.add],
-        delete: [THIS_PERMISSION.delete],
-        download: [THIS_PERMISSION.read],
+        upload: [filePermissions.add],
+        delete: [filePermissions.delete],
+        download: [filePermissions.read],
       }}
     />
   );

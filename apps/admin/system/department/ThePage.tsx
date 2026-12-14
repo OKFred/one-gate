@@ -10,9 +10,9 @@ import { captureUndoRequestTime, publishResourceChange, showDeleteUndo } from '@
 import TheTree from '../tree/TheTree';
 import type { TreeQuery } from '../tree/tree';
 import TheForm from './TheForm';
-import { THIS_PERMISSION } from './constant';
 
 type Department = ListAllDepartmentRes[number];
+const departmentPermissions = permissions.admin.system.department;
 const detail = (item: Department) => item.remark;
 
 async function load(data: TreeQuery) {
@@ -38,13 +38,13 @@ export default function ThePage() {
         permissionRef.current.hasAllPermissions([
           permissions.admin.maintenance.recycle_bin.read,
           permissions.admin.maintenance.recycle_bin.restore,
-          THIS_PERMISSION.read,
-          THIS_PERMISSION.edit,
+          departmentPermissions.read,
+          departmentPermissions.edit,
         ]),
       verifyCurrent: async (): Promise<true | null> => {
         if (
           !isCurrentAuthSession(session) ||
-          !permissionRef.current.hasAllPermissions([THIS_PERMISSION.read])
+          !permissionRef.current.hasAllPermissions([departmentPermissions.read])
         )
           return null;
         try {
@@ -95,7 +95,7 @@ export default function ThePage() {
       placeholder={t('form.pleaseEnter')}
       addChild={t('department.dialog.addChild')}
       confirmDelete={t('department.dialog.softDeleteConfirm')}
-      permissions={THIS_PERMISSION}
+      permissions={departmentPermissions}
       load={load}
       detail={detail}
       icon={() => <Apartment sx={{ fontSize: 20, color: 'text.secondary' }} />}
