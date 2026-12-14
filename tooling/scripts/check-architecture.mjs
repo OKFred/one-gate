@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { boundaryViolations, isBusinessSource } from './frontend-boundaries.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -148,7 +149,9 @@ function checkFrontendRules(errors) {
     (rel, name) =>
       /\.(ts|tsx)$/.test(name) &&
       !isTestOrDts(rel) &&
-      ((rel.startsWith('apps/') && !rel.startsWith('apps/api/')) || rel.startsWith('packages/ui/')),
+      ((rel.startsWith('apps/') && !rel.startsWith('apps/api/')) ||
+        rel.startsWith('packages/ui/') ||
+        rel.startsWith('packages/client/')),
   );
   const fallbackRe = /\bt\(\s*['"`][^'"`]+['"`]\s*(?:,\s*\{[^}]*\}\s*)?\)\s*\|\|\s*['"`]/;
   const toLocaleRe = /\bnew\s+Date\([^)]*\)\s*\.toLocale(?:Date|Time)?String\(/;
@@ -241,6 +244,13 @@ function main() {
   checkDrizzleDefaults(errors);
   checkPostOnlyEndpoints(errors);
   checkFrontendRules(errors);
+  for (const dir of ['packages/client', 'apps/admin/system']) {
+    for (const { rel, full } of walkFiles(path.join(REPO_ROOT, dir), isBusinessSource)) {
+      for (const violation of boundaryViolations(rel, fs.readFileSync(full, 'utf8'))) {
+        errors.push('[frontend-boundary] ' + violation);
+      }
+    }
+  }
   checkAnyRatchet(errors, notices);
   checkRetiredArtifacts(errors);
   checkTestLayout(errors);

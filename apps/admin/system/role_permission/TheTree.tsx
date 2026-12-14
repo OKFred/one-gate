@@ -76,7 +76,10 @@ export default function TheTree({ permissions, initial, selected, onToggle }: Pr
     );
   }
 
-  function renderNode({ key, ids, permissions, children }: PermissionGroup, depth: number) {
+  function renderNode(
+    { key, ids, permissions, children }: PermissionGroup<ListAllPermissionRes[number]>,
+    depth: number,
+  ) {
     const open = expanded.has(key);
     const count = ids.filter((id) => selected.has(id)).length;
     const all = count === ids.length;
