@@ -14,8 +14,8 @@ async function getAPIDocs(env: { SERVER_URL?: string; VITE_SERVER_URL?: string }
   if (!baseUrl) return;
   const docUrl = `${baseUrl}/doc.json`;
 
-  // 1. 生成 TypeScript 类型，输出到共享包 @hodor/ui
-  const command = `npx openapi-typescript ${docUrl} -o ../../packages/ui/types/openapi.d.ts`;
+  // 1. 生成 TypeScript 类型，输出到共享包 @hodor/client
+  const command = `npx openapi-typescript ${docUrl} -o ../../packages/client/types/openapi.d.ts`;
   console.log('Executing command:', command);
   childProcess.exec(command);
 }

@@ -17,6 +17,7 @@ COPY packages/contracts/package.json ./packages/contracts/
 COPY apps/admin/package.json ./apps/admin/
 COPY apps/enterprise/package.json ./apps/enterprise/
 COPY apps/personal/package.json ./apps/personal/
+COPY packages/client/package.json ./packages/client/
 COPY packages/ui/package.json ./packages/ui/
 COPY apps/api/package.json ./apps/api/
 COPY packages/admin/package.json ./packages/admin/

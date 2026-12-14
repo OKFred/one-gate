@@ -21,7 +21,15 @@ test('selects a single scope only for known PR paths', () => {
     ),
     'docs',
   );
-  assert.equal(route(ui, 'packages/ui/styles.css', '__tests__/e2e/history.spec.ts'), 'frontend');
+  assert.equal(
+    route(
+      ui,
+      'packages/client/api/failure.ts',
+      'packages/ui/styles.css',
+      '__tests__/e2e/history.spec.ts',
+    ),
+    'frontend',
+  );
   assert.equal(route(service, '__tests__/integration/admin.postgresql.node.spec.ts'), 'backend');
 });
 
@@ -40,6 +48,8 @@ test('shared inputs, build config, unknown files and ambiguous names require all
     'pnpm-lock.yaml',
     '.github/workflows/test.yml',
     'packages/ui/types/openapi.d.ts',
+    'packages/client/types/openapi.d.ts',
+    'packages/client/permission/codes.ts',
     'packages/core/constants/permissions.ts',
     'packages/core/db/initMenu.ts',
     'apps/api/wrangler.postgresql.jsonc',

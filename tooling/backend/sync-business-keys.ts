@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import ts from 'typescript';
-import { parsePermissionSeeds, renderPermissionHook } from './sync-permissions.js';
+import { parsePermissionSeeds, renderPermissionCodes } from './sync-permissions.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,7 +14,7 @@ const CORE_DIR = path.resolve(PACKAGES_DIR, 'core');
 // 目标文件路径
 const BUSINESS_TS_PATH = path.resolve(CORE_DIR, 'types/business.ts');
 const PERMISSIONS_TS_PATH = path.resolve(CORE_DIR, 'constants/permissions.ts');
-const PERMISSION_HOOK = path.resolve(PACKAGES_DIR, 'ui/hooks/usePermission.ts');
+const PERMISSION_CODES = path.resolve(PACKAGES_DIR, 'client/permission/codes.ts');
 
 /**
  * 递归扫描包含 encapsulation(service 调用的 index.ts 路由文件
@@ -217,11 +217,14 @@ function updatePermissionsTs(businessKeys: string[]) {
     }
   }
 
-  const hook = renderPermissionHook(seeds);
+  const generatedCodes = renderPermissionCodes(seeds);
   if (original !== content) fs.writeFileSync(PERMISSIONS_TS_PATH, content, 'utf8');
-  if (!fs.existsSync(PERMISSION_HOOK) || fs.readFileSync(PERMISSION_HOOK, 'utf8') !== hook) {
-    fs.mkdirSync(path.dirname(PERMISSION_HOOK), { recursive: true });
-    fs.writeFileSync(PERMISSION_HOOK, hook, 'utf8');
+  if (
+    !fs.existsSync(PERMISSION_CODES) ||
+    fs.readFileSync(PERMISSION_CODES, 'utf8') !== generatedCodes
+  ) {
+    fs.mkdirSync(path.dirname(PERMISSION_CODES), { recursive: true });
+    fs.writeFileSync(PERMISSION_CODES, generatedCodes, 'utf8');
   }
 }
 

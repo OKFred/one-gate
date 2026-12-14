@@ -4,7 +4,7 @@ import test from 'node:test';
 import { tsImport } from 'tsx/esm/api';
 import {
   parsePermissionSeeds,
-  renderPermissionHook,
+  renderPermissionCodes,
 } from '../../tooling/backend/sync-permissions.ts';
 
 const seedsPath = '../../packages/core/constants/permissions.ts';
@@ -19,9 +19,13 @@ test('the shared permission tree is current and contains exactly the declared ac
     );
   }
 
-  const hook = renderPermissionHook(parsePermissionSeeds(read(seedsPath)));
-  assert.equal(hook, read('../../packages/ui/hooks/usePermission.ts'), 'Run pnpm sync:business');
-  const actual = Array.from(hook.matchAll(/: '([^']+:[^']+)',/g), (match) => match[1]);
+  const generatedCodes = renderPermissionCodes(parsePermissionSeeds(read(seedsPath)));
+  assert.equal(
+    generatedCodes,
+    read('../../packages/client/permission/codes.ts'),
+    'Run pnpm sync:business',
+  );
+  const actual = Array.from(generatedCodes.matchAll(/: '([^']+:[^']+)',/g), (match) => match[1]);
   assert.deepEqual(actual.sort(), codes(permissionSeeds).sort());
 });
 
@@ -30,12 +34,12 @@ test('only the empty key grants parent actions, even if a child is declared firs
     'admin.demo': { child: ['add'], '': ['read'] },
     organization: { nested: { task: ['batch-delete'] } },
   } as const;`);
-  const hook = renderPermissionHook(seeds);
-  assert.match(hook, /read: 'admin\.demo:read'/);
-  assert.doesNotMatch(hook, /admin\.demo:add/);
-  assert.match(hook, /add: 'admin\.demo\.child:add'/);
+  const generatedCodes = renderPermissionCodes(seeds);
+  assert.match(generatedCodes, /read: 'admin\.demo:read'/);
+  assert.doesNotMatch(generatedCodes, /admin\.demo:add/);
+  assert.match(generatedCodes, /add: 'admin\.demo\.child:add'/);
   assert.match(
-    hook,
+    generatedCodes,
     /enterprise: \{[^]*organization: \{[^]*batch_delete: 'organization\.nested\.task:batch-delete'/,
   );
 });

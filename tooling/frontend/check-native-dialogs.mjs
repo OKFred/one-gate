@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const roots = ['apps/admin', 'apps/enterprise', 'apps/personal', 'packages/ui'];
+const roots = ['apps/admin', 'apps/enterprise', 'apps/personal', 'packages/ui', 'packages/client'];
 const sourceExtensions = new Set(['.js', '.jsx', '.ts', '.tsx']);
 const findings = [];
 

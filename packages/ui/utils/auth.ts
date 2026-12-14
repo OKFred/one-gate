@@ -1,3 +1,5 @@
+import type { AuthSessionSnapshot } from '@hodor/client/api/transport';
+export type { AuthSessionSnapshot } from '@hodor/client/api/transport';
 // 认证相关的工具函数
 import type { components } from '@/types/openapi';
 
@@ -8,11 +10,6 @@ export const AUTH_CHANGED_EVENT = 'hodor:auth-changed';
 export const TOTP_GATE_REQUIRED_EVENT = 'hodor:totp-gate-required';
 export type LoginResponse = components['schemas']['admin.system.auth.login.res']['data'];
 export type UserInfo = LoginResponse['userObj'];
-
-export interface AuthSessionSnapshot {
-  readonly token: string | null;
-  readonly revision: number;
-}
 
 interface AuthRuntime {
   snapshot: AuthSessionSnapshot;

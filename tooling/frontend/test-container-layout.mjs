@@ -8,7 +8,7 @@ import { loadConfigFromFile } from 'vite';
 const platformRoot = fileURLToPath(new URL('../../', import.meta.url));
 const repositoryRoot = path.resolve(platformRoot);
 const read = (relative) => readFileSync(path.join(repositoryRoot, relative), 'utf8');
-const openapiBefore = read('packages/ui/types/openapi.d.ts');
+const openapiBefore = read('packages/client/types/openapi.d.ts');
 
 for (const combined of [false, true]) {
   process.env.VITE_COMBINED_LAYOUT = String(combined);
@@ -34,7 +34,7 @@ for (const combined of [false, true]) {
   }
 }
 delete process.env.VITE_COMBINED_LAYOUT;
-assert.equal(read('packages/ui/types/openapi.d.ts'), openapiBefore);
+assert.equal(read('packages/client/types/openapi.d.ts'), openapiBefore);
 
 const compose = read('docker-compose.yml');
 assert.doesNotMatch(read('.dockerignore'), /^\*\*\/\*\.sqlite\*$/mu);
