@@ -130,23 +130,17 @@ export default defineConfig({
       },
       {
         find: 'pino',
-        replacement: path.resolve(__dirname, './test/mocks/pino.ts').replace(/\\/g, '/'),
+        replacement: path
+          .resolve(__dirname, '../../__tests__/support/mocks/pino.ts')
+          .replace(/\\/g, '/'),
       },
     ],
     include: [
-      'src/**/*.spec.ts',
-      'src/**/*.workers.spec.ts',
-      '../../packages/{admin,personal,enterprise,core}/**/*.spec.ts',
-      '../../packages/{admin,personal,enterprise,core}/**/*.workers.spec.ts',
-      'test/index.spec.ts',
+      '../../__tests__/{architecture,integration,migration,smoke}/**/*.spec.ts',
+      '../../packages/{admin,core,enterprise,personal}/**/__tests__/**/*.spec.ts',
     ],
-    setupFiles: ['./test/setup.workers.ts'],
-    exclude: [
-      '**/node_modules/**',
-      '../../packages/**/node_modules/**',
-      '**/*.node.spec.ts',
-      '../../packages/{admin,personal,enterprise,core}/**/*.node.spec.ts',
-    ],
+    setupFiles: ['../../__tests__/support/setup.workers.ts'],
+    exclude: ['**/node_modules/**', '../../packages/**/node_modules/**', '../../**/*.node.spec.ts'],
   },
   ssr: {
     noExternal: true,

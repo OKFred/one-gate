@@ -49,7 +49,6 @@ function isTestOrDts(rel) {
     rel.endsWith('.test.ts') ||
     rel.endsWith('.test.tsx') ||
     rel.endsWith('.contract-tests.ts') ||
-    rel.includes('/__test/') ||
     rel.startsWith('apps/api/test/') ||
     rel.startsWith('__tests__/e2e/')
   );

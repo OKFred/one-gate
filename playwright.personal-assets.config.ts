@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
-  testDir: './__tests__/e2e',
+  testDir: './apps/personal/asset/__tests__',
   testMatch: /personal-assets(?:-model)?\.spec\.ts/,
   fullyParallel: false,
   workers: 1,

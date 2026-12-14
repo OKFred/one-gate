@@ -25,13 +25,13 @@ function scopeOf(path) {
 
   if (/(?:^|\/)(?:[^/]+\.config|tsconfig(?:\.[^/]+)?)\./u.test(path)) return 'full';
   if (
-    /^(?:apps\/(?:admin|enterprise|personal)|packages\/ui|__tests__\/e2e|public)\/.+\.(?:tsx?|css|html|svg|gif|ico|png|jpe?g)$/u.test(
+    /^(?:apps\/(?:admin|enterprise|personal)|packages\/ui|__tests__\/(?:e2e|acceptance)|public)\/.+\.(?:tsx?|css|html|svg|gif|ico|png|jpe?g)$/u.test(
       path,
     )
   )
     return 'frontend';
   if (
-    /^(?:apps\/api\/(?:src|test)|packages\/(?:admin|enterprise|personal|core))\/.+\.(?:ts|sql)$/u.test(
+    /^(?:apps\/api\/src|__tests__\/(?:migration|integration|smoke|support)|packages\/(?:admin|enterprise|personal|core))\/.+\.(?:ts|sql)$/u.test(
       path,
     )
   )

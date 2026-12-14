@@ -21,9 +21,16 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["playwright*.config.ts", "__tests__/e2e/**/*.ts"],
+  "include": [
+    "playwright*.config.ts",
+    "__tests__/e2e/**/*.ts",
+    "__tests__/acceptance/browser/**/*.ts",
+    "apps/admin/**/__tests__/*.spec.ts",
+    "apps/enterprise/**/__tests__/*.spec.ts",
+    "apps/personal/**/__tests__/*.spec.ts"
+  ],
   "exclude": [
-    "__tests__/e2e/personal-assets.spec.ts",
-    "__tests__/e2e/personal-assets-model.spec.ts"
+    "apps/personal/asset/__tests__/personal-assets.spec.ts",
+    "apps/personal/asset/__tests__/personal-assets-model.spec.ts"
   ]
 }

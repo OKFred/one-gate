@@ -7,7 +7,12 @@ const findings = [];
 
 async function scan(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
-    if (entry.name === 'dist' || entry.name === 'node_modules' || entry.name.endsWith('.d.ts')) {
+    if (
+      entry.name === '__tests__' ||
+      entry.name === 'dist' ||
+      entry.name === 'node_modules' ||
+      entry.name.endsWith('.d.ts')
+    ) {
       continue;
     }
     const entryPath = path.join(directory, entry.name);

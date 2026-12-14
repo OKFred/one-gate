@@ -122,7 +122,10 @@ function loadPhysicalPages() {
   const adminRootExceptions = new Set(['home', 'me', 'calendar']);
   for (const app of ['admin', 'enterprise', 'personal']) {
     const pagesRoot = path.join(REPO_ROOT, 'apps', app);
-    const files = walkFiles(pagesRoot, (_, name) => name === 'ThePage.tsx').sort();
+    const files = walkFiles(
+      pagesRoot,
+      (file, name) => name === 'ThePage.tsx' && !toPosix(file).includes('/__tests__/'),
+    ).sort();
     for (const absPath of files) {
       const rel = toPosix(path.relative(REPO_ROOT, absPath));
       const subDir = toPosix(path.relative(pagesRoot, path.dirname(absPath)));
@@ -159,8 +162,29 @@ function loadPhysicalPages() {
 }
 
 function collectE2ECoverage(meta) {
-  const e2eRoot = path.join(REPO_ROOT, '__tests__/e2e');
-  const specs = walkFiles(e2eRoot, (_, name) => name.endsWith('.spec.ts')).sort();
+  const specs = [
+    '__tests__/e2e',
+    '__tests__/acceptance/browser',
+    'apps/admin',
+    'apps/enterprise',
+    'apps/personal',
+  ]
+    .flatMap((root) =>
+      walkFiles(
+        path.join(REPO_ROOT, root),
+        (file, name) =>
+          name.endsWith('.spec.ts') &&
+          (root.startsWith('__tests__/') || path.basename(path.dirname(file)) === '__tests__'),
+      ),
+    )
+    .sort();
+  const known = new Set(specs.map((file) => toPosix(path.relative(REPO_ROOT, file))));
+  for (const spec of [
+    ...Object.keys(meta.specRouteHints ?? {}),
+    ...meta.journeys.flatMap(({ e2e }) => e2e),
+  ]) {
+    if (!known.has(spec)) throw new Error('Missing Playwright spec in feature map: ' + spec);
+  }
   const routeToSpecs = new Map();
   const specInfos = [];
 
@@ -182,7 +206,13 @@ function collectE2ECoverage(meta) {
     for (const r of routes) {
       addMatch(r, specRel);
     }
-    const mode = txt.includes('mockAuth') ? 'Mock 隔离' : '单测 / 实机';
+    const mode = specRel.startsWith('__tests__/acceptance/browser/')
+      ? specRel.endsWith('.real.spec.ts')
+        ? '本地真实后端'
+        : '部署验收'
+      : txt.includes('mockAuth') || txt.includes('page.goto(')
+        ? 'Mock 隔离'
+        : '逻辑单测';
     specInfos.push({ specRel, mode, routes });
   }
 
@@ -256,7 +286,7 @@ function formatMd() {
   const lines = [
     '# One Gate 功能地图 (Feature Map)',
     '',
-    '> 本文档由 `node tooling/scripts/generate-feature-map.mjs` 从 `@hodor/contracts`、三端 `**/ThePage.tsx`、`initMenu.ts` 与 `__tests__/e2e/` 自动生成；请勿手工修改。更新路由或契约后请执行 `pnpm run feature-map:generate`（或 `pnpm run sync:all`）。',
+    '> 本文档由 `node tooling/scripts/generate-feature-map.mjs` 从 `@hodor/contracts`、三端 `**/ThePage.tsx`、`initMenu.ts` 与业务、通用、验收测试自动生成；请勿手工修改。更新路由或契约后请执行 `pnpm run feature-map:generate`（或 `pnpm run sync:all`）。',
     '',
     '## 全局规模概览',
     '',
@@ -298,7 +328,7 @@ function formatMd() {
     );
   }
 
-  lines.push('', '## E2E 测试套件索引 (`__tests__/e2e/`)', '');
+  lines.push('', '## E2E 测试套件索引', '');
   lines.push('| 测试文件 | 运行模式 | 覆盖路由 |');
   lines.push('| --- | --- | --- |');
   for (const s of specInfos) {

@@ -3,7 +3,7 @@
   "include": [
     "main.tsx",
     "vite.config.ts",
-    "../../personal-assets.spec.ts",
-    "../../personal-assets-model.spec.ts"
+    "../../../../apps/personal/asset/__tests__/personal-assets.spec.ts",
+    "../../../../apps/personal/asset/__tests__/personal-assets-model.spec.ts"
   ]
 }
