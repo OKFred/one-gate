@@ -183,8 +183,8 @@ jobs:
         run: pnpm run feature-map:check
       - name: Architecture guardrails
         run: pnpm run check:architecture
-      - name: Check generated permissions against backend seeds
-        run: node --test __tests__/architecture/permission-sync.test.mjs
+      - name: Check generated permissions and framework boundaries
+        run: node --test __tests__/architecture/permission-sync.test.mjs __tests__/architecture/frontend-boundaries.test.mjs
       - name: Frontend module tests
         run: pnpm run test:ui
       - name: Frontend lint

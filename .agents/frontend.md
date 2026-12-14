@@ -2,6 +2,14 @@
 
 面向 `apps/{admin,enterprise,personal}/`（`@hodor/web-admin` / `@hodor/web-enterprise` / `@hodor/web-personal`）与 `packages/ui/`（`@hodor/ui`，别名 `@/`）。
 
+## 框架边界与现有基线
+
+沿用[根目录的前端边界](../AGENTS.md#前端框架边界)。以 `d1b81c0c` 为基线，三个应用有 48 份手写 `ThePage.tsx`，其中 18 份直接使用 `ContractCrudPage`。37 份资源契约包含嵌入和扩展资源，不能与页面数相加。系统管理有六份手写页面和一个纯契约角色页。
+
+- 依赖方向为页面或 React 适配器 → 业务函数 → 客户端公共能力或共享契约。框架无关模块不返回 JSX、React 类型或 UI 实例，输入输出使用普通数据和窄函数。页面的弹窗开关、焦点和渲染状态可留在组件中。
+- 在系统管理试点中，相邻的 `.ts` 用于业务规则，`.tsx` 用于 React 视图与适配。测试放在模块的 `__tests__/`。避免添加仅转发参数的包装层。
+- 共享执行逻辑不持有全局用户状态。宿主负责会话隔离、请求取消、错误展示及订阅释放。未知结果的写操作不得自动重放。
+
 ## 1. 契约 CRUD 页面与定制开发
 
 - **纯 JSON 声明式 CRUD**：标准 CRUD 只需在 `packages/contracts/src/resources/<app>/.../<resource>.json` 声明契约并运行 `pnpm run sync:all`，各应用 `routes.tsx` 通过 `buildContractRoutes` 自动懒加载挂载，零手写页面与 API 封装。

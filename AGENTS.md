@@ -50,6 +50,12 @@ Read `.agents/AGENTS.md` and the referenced global, workflow, backend and fronte
 
 参考 [Fireship 视频](https://www.youtube.com/watch?v=tv-_1er1mWI)及[作者配套讲义](https://github.com/fireship-io/fireship.io/blob/master/content/lessons/typescript-design-patterns/index.md)中的适用原则，不照搬简化示例；策略与模板方法思想是本仓库结合实际场景补充的约定。
 
+## 前端框架边界
+
+- 先复用资源契约和 OpenAPI 类型。跨页面复用的请求执行、权限判断和 CRUD 行为放在 `packages/client/`，业务专属规则与页面相邻。简单页面按需提取，避免空层。
+- 客户端核心及系统管理的业务 `.ts` 使用纯 TypeScript。视图、Hook、导航、会话存取和提示由宿主负责，通过参数传入必要能力。公共代码不能反向导入组件或框架类型。后端始终负责最终授权和数据一致性。
+- `pnpm check:architecture` 检查依赖方向。规则测试直接运行于 Node，关键交互使用 Playwright 按用户可观察的结果验收。
+
 ## 运行版本
 
 开发机、CI 与容器使用根 .nvmrc 的 Node.js LTS 和根 package.json 的精确 packageManager 版本。跟踪最新 LTS 与 pnpm 稳定版，升级通过独立 PR 验证冻结安装、原生依赖和 Docker 镜像摘要。保留 v9 锁文件及已审核的构建白名单。

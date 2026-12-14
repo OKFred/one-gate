@@ -1,15 +1,15 @@
-import type { ListAllPermissionRes } from '@/api/admin/system/type';
-
-export interface PermissionGroup {
+export interface PermissionGroup<T> {
   key: string;
-  permissions: ListAllPermissionRes;
-  children: PermissionGroup[];
+  permissions: T[];
+  children: PermissionGroup<T>[];
   ids: number[];
 }
 
 /** 只展示已有业务组，缺少直属父组时保持根节点。 */
-export function groupPermissions(permissions: ListAllPermissionRes) {
-  const groups = new Map<string, PermissionGroup>();
+export function groupPermissions<T extends { id: number; business?: string | null }>(
+  permissions: readonly T[],
+) {
+  const groups = new Map<string, PermissionGroup<T>>();
   for (const permission of permissions) {
     const key = permission.business || 'other';
     let group = groups.get(key);
@@ -20,7 +20,7 @@ export function groupPermissions(permissions: ListAllPermissionRes) {
     group.permissions.push(permission);
     group.ids.push(permission.id);
   }
-  const roots: PermissionGroup[] = [];
+  const roots: PermissionGroup<T>[] = [];
   const keys = [...groups.keys()].sort();
   for (const key of keys) {
     const separator = key.lastIndexOf('.');
@@ -28,7 +28,7 @@ export function groupPermissions(permissions: ListAllPermissionRes) {
     (parent?.children ?? roots).push(groups.get(key)!);
   }
   // 一次汇总后代，选中状态变化只需重新统计。
-  function collect(group: PermissionGroup) {
+  function collect(group: PermissionGroup<T>) {
     for (const child of group.children) {
       collect(child);
       group.ids.push(...child.ids);
