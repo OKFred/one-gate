@@ -48,6 +48,7 @@ async function request(path: string, body: unknown): Promise<unknown> {
 function Harness() {
   const [resource, setResource] = useState<Resource>('role');
   const [revision, setRevision] = useState(0);
+  const [submitPhase, setSubmitPhase] = useState('idle');
   const [instance] = useState(() => crypto.randomUUID());
   // Recreated on every render deliberately: only the semantic resource should reset CRUD.
   const config: SchemaCrudConfig<RecordRow, Filters, Request> = {
@@ -58,7 +59,10 @@ function Harness() {
         if (!Array.isArray(rows) || !rows.every(validRow)) throw new Error('Invalid fixture rows');
         return { data: { ok: true, data: { list: rows, total: rows.length } } };
       },
-      update: ({ data }) => request(`${resource}/update`, data),
+      update: ({ data }) => {
+        setSubmitPhase('writing');
+        return request(`${resource}/update`, data);
+      },
       delete: ({ data }) => request(`${resource}/delete`, data),
     },
     softDelete:
@@ -82,6 +86,16 @@ function Harness() {
     form: {
       schema: { type: 'object', properties: { name: { type: 'string' } } },
       defaultForm: { name: `${resource} default` },
+      beforeSubmit: async (form) => {
+        if (new URLSearchParams(location.search).has('deferSubmit')) {
+          setSubmitPhase('preparing');
+          await new Promise<void>((resolve) =>
+            window.addEventListener('resume-submit', () => resolve(), { once: true }),
+          );
+          setSubmitPhase('prepared');
+        }
+        return form;
+      },
       renderForm: (form, setForm) => (
         <TextField
           label="Record name"
@@ -103,6 +117,7 @@ function Harness() {
           Rerender
         </Button>
       </Stack>
+      <p data-testid="submit-phase">{submitPhase}</p>
       <p data-testid="instance">{instance}</p>
       <p data-testid="revision">{revision}</p>
       <SchemaCrudPage config={config} />

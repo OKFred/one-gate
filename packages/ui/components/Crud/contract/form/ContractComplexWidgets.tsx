@@ -20,8 +20,8 @@ import { Add as AddIcon } from '@mui/icons-material';
 import dayjs from 'dayjs';
 import type { ProjectedFormField } from '@hodor/contracts/frontend';
 import { DynamicForm } from '@/components/Form';
-import { parseJsonNumberArray, parseJsonStringArray } from '../utils';
-import { buildOptionsSourceKey, type NormalizedOption } from './remoteOptions';
+import { parseJsonNumberArray, parseJsonStringArray } from '@hodor/client/crud/values';
+import { buildOptionsSourceKey, type NormalizedOption } from '@hodor/client/crud/options';
 import type { DynamicSubSchemaState } from './useDynamicSubSchemas';
 
 interface BaseWidgetProps {

@@ -1,11 +1,8 @@
+import type { ListData } from '@hodor/client/crud/query';
 import type { ReactNode, Dispatch, SetStateAction } from 'react';
 import type { TableColumn, CardField } from '@/components/Responsive/ResponsiveList';
 
-export interface QueryState<TFilters> {
-  page: number;
-  pageSize: number;
-  filters: TFilters;
-}
+export type { QueryState } from '@hodor/client/crud/query';
 
 /**
  * 辅助行操作的回调工具集合
@@ -95,7 +92,7 @@ export interface SchemaCrudConfig<
     list: (args: { data: TApiData; errorPresentation?: 'global' | 'local' }) => Promise<{
       data: {
         ok?: boolean;
-        data?: { list?: TRecord[]; total?: number; hasMore?: boolean; cursor?: string };
+        data?: ListData<TRecord>;
       };
     }>;
     detail?: {

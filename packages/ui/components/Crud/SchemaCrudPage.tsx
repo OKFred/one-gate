@@ -1,3 +1,4 @@
+import { buildListData, readListPage } from '@hodor/client/crud/query';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Alert, Box, Button, Stack } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
@@ -191,6 +192,10 @@ export function SchemaCrudPage<
         list: [],
         total: 0,
         loading: false,
+        editId: null,
+        formOpen: false,
+        formLoading: false,
+        form: configRef.current.form.defaultForm,
         rowToDelete: null,
         deleteConfirmOpen: false,
       });
@@ -220,68 +225,39 @@ export function SchemaCrudPage<
         isCurrentAuthSession(session);
       if (!silent) updateState({ loading: true });
       try {
-        const ctxParams = contextParamsRef.current || {};
-        let dataPayload = {
-          pageNo: currentQuery.page,
-          pageSize: currentQuery.pageSize,
-          ...ctxParams,
-          ...currentQuery.filters,
-        } as unknown as TApiData;
-
-        if (cfg.filter.transformRequest) {
-          dataPayload = {
-            ...ctxParams,
-            ...cfg.filter.transformRequest(currentQuery.filters),
-          } as TApiData;
-          (dataPayload as unknown as { pageNo: number }).pageNo = currentQuery.page;
-          (dataPayload as unknown as { pageSize: number }).pageSize = currentQuery.pageSize;
-        }
-
-        if (cfg.cursorPagination) {
-          (dataPayload as unknown as { cursor?: string }).cursor =
-            stateRef.current.cursorMap[currentQuery.page];
-        }
+        const dataPayload = buildListData(
+          currentQuery,
+          contextParamsRef.current,
+          cfg.filter.transformRequest,
+          cfg.cursorPagination ? stateRef.current.cursorMap : undefined,
+        );
 
         const res = await cfg.api.list({
           data: dataPayload,
           ...(cfg.softDelete ? { errorPresentation: 'local' as const } : {}),
         });
         if (!acceptsResult()) return true;
-        const responseData = res.data?.data;
-        if (cfg.softDelete && (res.data?.ok !== true || !Array.isArray(responseData?.list)))
-          throw new Error('The list response could not be confirmed');
-        const dataList = responseData?.list || [];
-
-        if (cfg.cursorPagination) {
-          const hasMore = responseData?.hasMore ?? false;
-          updateState((prev) => {
-            const virtualTotal = hasMore
-              ? currentQuery.page * currentQuery.pageSize + 1
-              : (currentQuery.page - 1) * currentQuery.pageSize + dataList.length;
-            return {
-              list: dataList,
-              total: virtualTotal,
-              filterCount: dataList.length,
-              query: { ...prev.query, page: currentQuery.page },
-              hasMore,
-              cursorMap: { ...prev.cursorMap, [currentQuery.page + 1]: responseData?.cursor },
-              loading: false,
-              isSearching: false,
-              listFailed: false,
-            };
-          });
-        } else {
-          const totalCount = responseData?.total || 0;
-          updateState((prev) => ({
-            list: dataList,
-            total: totalCount,
-            filterCount: totalCount,
-            query: { ...prev.query, page: currentQuery.page },
-            loading: false,
-            isSearching: false,
-            listFailed: false,
-          }));
-        }
+        const page = readListPage(
+          res.data,
+          currentQuery,
+          cfg.cursorPagination,
+          Boolean(cfg.softDelete),
+        );
+        updateState((prev) => ({
+          list: page.list,
+          total: page.total,
+          filterCount: page.filterCount,
+          query: { ...prev.query, page: currentQuery.page },
+          ...(cfg.cursorPagination
+            ? {
+                hasMore: page.hasMore,
+                cursorMap: { ...prev.cursorMap, [currentQuery.page + 1]: page.nextCursor },
+              }
+            : {}),
+          loading: false,
+          isSearching: false,
+          listFailed: false,
+        }));
         return true;
       } catch {
         if (!acceptsResult()) return true;

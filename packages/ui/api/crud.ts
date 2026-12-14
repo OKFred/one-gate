@@ -1,11 +1,6 @@
 import { postApiJson, type DynamicApiRequestOptions } from '@/api/config';
 
-export interface CrudListResponse<TRecord> {
-  list?: TRecord[];
-  total?: number;
-  hasMore?: boolean;
-  cursor?: string;
-}
+export type { ListData as CrudListResponse } from '@hodor/client/crud/query';
 
 /**
  * 声明式 JSON 契约专用统一 POST CRUD 调用封装。

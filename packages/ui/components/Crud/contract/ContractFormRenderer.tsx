@@ -12,7 +12,7 @@ import type { CrudResourceContract } from '@hodor/contracts/types';
 import { Field } from '@/components/Form';
 import { useFormErrorContext } from '@/hooks/useFormError';
 import type { CrudExtensions } from './types';
-import { evaluateCondition } from './utils';
+import { evaluateCondition } from '@hodor/client/crud/values';
 import {
   DynamicSubFormWidget,
   MultiSelectWidget,
@@ -20,7 +20,8 @@ import {
   TemporalWidget,
   TreeFlatMultiSelectWidget,
 } from './form/ContractComplexWidgets';
-import { buildOptionsSourceKey, useRemoteOptions } from './form/remoteOptions';
+import { buildOptionsSourceKey } from '@hodor/client/crud/options';
+import { useRemoteOptions } from './form/remoteOptions';
 import { useDynamicSubSchemas } from './form/useDynamicSubSchemas';
 
 interface ContractFormRendererProps<TRecord extends Record<string, unknown>> {
