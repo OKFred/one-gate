@@ -3,7 +3,7 @@
 [English](README.md) · [完整启动说明](../README_zh_CN.md)
 
 此 pnpm 工作区包含 `apps/admin`、`apps/enterprise`、`apps/personal` 三个 React 应用，
-以及 `packages/ui` 中的共享组件与 API 客户端。使用 `../.nvmrc` 中的 Node.js 版本及 pnpm 11.5.0。
+以及 `packages/ui` 中的共享组件与 API 客户端。使用 `../.nvmrc` 中的 Node.js 版本及 pnpm 12.29.0。
 
 ```sh
 pnpm install --frozen-lockfile

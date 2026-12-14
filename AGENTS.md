@@ -49,3 +49,7 @@ Read `.agents/AGENTS.md` and the referenced global, workflow, backend and fronte
 五项选型记录可以直接写在上述规划中，无需另写设计文档。PR 保留最终方案与关键取舍。验收关注模式解决的具体问题，避免按模式数量、类名或文件名打分。
 
 参考 [Fireship 视频](https://www.youtube.com/watch?v=tv-_1er1mWI)及[作者配套讲义](https://github.com/fireship-io/fireship.io/blob/master/content/lessons/typescript-design-patterns/index.md)中的适用原则，不照搬简化示例；策略与模板方法思想是本仓库结合实际场景补充的约定。
+
+## 运行版本
+
+开发机、CI 与容器使用根 .nvmrc 的 Node.js LTS 和根 package.json 的精确 packageManager 版本。跟踪最新 LTS 与 pnpm 稳定版，升级通过独立 PR 验证冻结安装、原生依赖和 Docker 镜像摘要。保留 v9 锁文件及已审核的构建白名单。

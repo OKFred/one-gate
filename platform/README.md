@@ -4,7 +4,7 @@
 
 This pnpm workspace contains React applications in `apps/admin`,
 `apps/enterprise` and `apps/personal`, plus shared components and API clients in
-`packages/ui`. Use the Node.js version in `../.nvmrc` and pnpm 11.5.0.
+`packages/ui`. Use the Node.js version in `../.nvmrc` and pnpm 12.29.0.
 
 ```sh
 pnpm install --frozen-lockfile
