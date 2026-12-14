@@ -33,11 +33,10 @@ describe('repository selection', () => {
   });
 
   it('reads the live adapter only after a cyclic import has finished initializing', () => {
-    let provider: Adapter;
     const readAdapter = vi.fn(() => provider);
     const facade = defineRepository(new Adapter('sqlite'), readAdapter, ['read']);
     expect(readAdapter).not.toHaveBeenCalled();
-    provider = new Adapter('pg');
+    const provider = new Adapter('pg');
     setEnv({ DATABASE_BACKEND: 'postgresql' });
     expect(facade.read(42)).toBe('pg42');
     expect(readAdapter).toHaveBeenCalledOnce();
