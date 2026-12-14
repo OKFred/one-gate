@@ -18,36 +18,16 @@ import { ContractCrudPage, type CrudExtensions } from '@/components/Crud/contrac
 import { showSnackbar } from '@/components/Notification';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { ListApiTokenRes } from '@/api/admin/system/type';
+import { createdToken, effectiveStatus, formatPermissions } from './token';
 
 type ApiTokenRecord = NonNullable<ListApiTokenRes['list']>[number] & Record<string, unknown>;
 
-function formatPermissions(permissionsJson: string): { summary: string; full: string } {
-  try {
-    const codes = JSON.parse(permissionsJson) as unknown;
-    if (!Array.isArray(codes) || codes.length === 0) {
-      return { summary: '--', full: '--' };
-    }
-    const list = codes.map((c) => String(c));
-    const summary =
-      list.length <= 2 ? list.join(', ') : `${list.slice(0, 2).join(', ')} +${list.length - 2}`;
-    return { summary, full: list.join('\n') };
-  } catch {
-    return { summary: permissionsJson, full: permissionsJson };
-  }
-}
-
-function getEffectiveStatus(row: ApiTokenRecord): {
-  label: string;
-  color: 'success' | 'error' | 'warning';
-} {
-  if (row.status === 'revoked') return { label: 'Revoked', color: 'error' };
-  if (row.expireTimeUtc && Date.now() > row.expireTimeUtc) {
-    return { label: 'Expired', color: 'warning' };
-  }
-  if (row.startTimeUtc && Date.now() < row.startTimeUtc) {
-    return { label: 'Pending', color: 'warning' };
-  }
-  return { label: 'Active', color: 'success' };
+function statusChip(row: ApiTokenRecord, outlined = false) {
+  const label = effectiveStatus(row, Date.now());
+  const color = label === 'Revoked' ? 'error' : label === 'Active' ? 'success' : 'warning';
+  return (
+    <Chip label={label} color={color} size="small" variant={outlined ? 'outlined' : 'filled'} />
+  );
 }
 
 export default function ThePage() {
@@ -77,10 +57,7 @@ export default function ThePage() {
           </Tooltip>
         );
       },
-      status: (row): ReactNode => {
-        const { label, color } = getEffectiveStatus(row);
-        return <Chip label={label} color={color} size="small" variant="outlined" />;
-      },
+      status: (row) => statusChip(row, true),
     },
     customCardFields: (translate) => [
       { type: 'title', render: (row) => row.name },
@@ -110,18 +87,10 @@ export default function ThePage() {
       },
       {
         type: 'tags',
-        render: (row) => {
-          const { label, color } = getEffectiveStatus(row);
-          return <Chip label={label} color={color} size="small" />;
-        },
+        render: (row) => statusChip(row),
       },
     ],
-    afterAdd: (response) => {
-      const res = response as { data?: { ok?: boolean; data?: { rawToken?: string } } } | undefined;
-      if (res?.data?.ok === true && res.data.data?.rawToken) {
-        setRawToken(res.data.data.rawToken);
-      }
-    },
+    afterAdd: (response) => setRawToken(createdToken(response)),
     dialogs: () => (
       <Dialog open={Boolean(rawToken)} onClose={handleCloseTokenDialog} maxWidth="sm" fullWidth>
         <DialogTitle>{t('apiToken.tokenCreated')}</DialogTitle>

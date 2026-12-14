@@ -1,5 +1,9 @@
 export const system = {
   'rolePermission.title': 'Role Permission Management',
+  'rolePermission.reconciled':
+    'Some changes could not be confirmed. Role permissions were reloaded. Review any remaining changes before saving again.',
+  'rolePermission.reloadFailed':
+    'Current role permissions could not be loaded. Refresh before making changes.',
   'rolePermission.batchAdd': 'Batch Add Permissions',
   'rolePermission.selectRole': 'Select Role',
   'rolePermission.selectPermissions': 'Select Permissions',

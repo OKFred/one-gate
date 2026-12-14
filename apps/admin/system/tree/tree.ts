@@ -1,3 +1,16 @@
+export interface TreeOption<T extends number | string> {
+  id: T;
+  name: string;
+  children?: TreeOption<T>[];
+}
+
+export interface TreeValues {
+  name: string;
+  parentId: number | null;
+  isEnabled: boolean;
+  remark: string | null;
+}
+
 export interface TreeRecord {
   id: number;
   name?: string;

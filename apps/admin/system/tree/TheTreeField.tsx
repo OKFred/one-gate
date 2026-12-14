@@ -3,12 +3,7 @@ import { Box, IconButton, InputAdornment, Popover, TextField } from '@mui/materi
 import { ArrowDropDown } from '@mui/icons-material';
 import { SimpleTreeView, TreeItem } from '@mui/x-tree-view';
 import { useFormErrorContext } from '@/hooks/useFormError';
-
-export interface TreeOption<T extends number | string> {
-  id: T;
-  name: string;
-  children?: TreeOption<T>[];
-}
+import type { TreeOption } from './tree';
 
 interface Props<T extends number | string> {
   field: string;

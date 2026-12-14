@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Alert,
   Box,
@@ -20,15 +20,11 @@ import { useTranslation } from '@/hooks/useTranslation';
 import * as RoleAPI from '@/api/admin/system/role';
 import * as RolePermissionAPI from '@/api/admin/system/role_permission';
 import * as PermissionAPI from '@/api/admin/system/permission';
-import type { ListAllRoleRes, ListAllPermissionRes } from '@/api/admin/system/type';
+import type { ListAllRoleRes } from '@/api/admin/system/type';
+import { captureRequestAuthSession, isCurrentAuthSession } from '@/utils/auth';
 import TheTree from './TheTree';
 import { changes, toggle } from './selection';
-
-interface Selection {
-  permissions: ListAllPermissionRes;
-  initial: Set<number>;
-  selected: Set<number>;
-}
+import { loadSelection, savePermissions, type Selection } from './service';
 
 export default function ThePage() {
   const [params] = useSearchParams();
@@ -41,56 +37,63 @@ function RolePermissions({ initialRole }: { initialRole: number | null }) {
   const [roles, setRoles] = useState<ListAllRoleRes>([]);
   const [roleId, setRoleId] = useState(initialRole);
   const [selection, setSelection] = useState<Selection>();
-  const [error, setError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [revision, setRevision] = useState(0);
+  const [reload, setReload] = useState<{ pending?: ReturnType<typeof changes> }>({});
+  const submitting = useRef(false);
 
   useEffect(() => {
     void RoleAPI.listAllFn({ data: {} })
       .then(({ data }) => setRoles(data.data ?? []))
       .catch(() => {}); // 请求层已提示
+    return () => {
+      submitting.current = false;
+    };
   }, []);
 
   useEffect(() => {
     if (!roleId) return;
     let active = true;
-    void Promise.all([
-      PermissionAPI.listAllFn({ data: {} }),
-      RolePermissionAPI.getPermissionsByRoleFn({ data: { roleId } }),
-    ])
-      .then(([all, assigned]) => {
-        if (!active) return;
-        const initial = new Set((assigned.data.data ?? []).map((item) => item.id));
-        setSelection({ permissions: all.data.data ?? [], initial, selected: initial });
+    void loadSelection(
+      PermissionAPI.listAllFn({ data: {}, errorPresentation: 'local' }).then(({ data }) => data),
+      RolePermissionAPI.getPermissionsByRoleFn({
+        data: { roleId },
+        errorPresentation: 'local',
+      }).then(({ data }) => data),
+      reload.pending,
+    )
+      .then((snapshot) => {
+        if (active) setSelection(snapshot);
       })
-      .catch((err: unknown) => {
-        if (active) setError(String(err));
+      .catch(() => {
+        if (active) setLoadFailed(true);
       });
     return () => {
       active = false;
     };
-  }, [roleId, revision]);
+  }, [roleId, reload]);
 
   const diff = selection && changes(selection.initial, selection.selected);
   const dirty = diff && (diff.added.length > 0 || diff.removed.length > 0);
+
   async function save() {
     setConfirmOpen(false);
-    if (!roleId || !diff || !dirty || saving) return;
+    if (!roleId || !diff || !dirty || submitting.current) return;
+    submitting.current = true;
     setSaving(true);
+    const session = captureRequestAuthSession();
     try {
-      const { added, removed } = diff;
-      await Promise.all([
-        added.length && RolePermissionAPI.batchAddFn({ data: { roleId, permissionIds: added } }),
-        removed.length &&
-          RolePermissionAPI.batchDeleteFn({ data: { roleId, permissionIds: removed } }),
-      ]);
-      showSnackbar({ message: t('dialog.operationSuccess'), type: 'success' });
+      const pending = await savePermissions(roleId, diff, {
+        add: async (data) => (await RolePermissionAPI.batchAddFn({ data })).data,
+        remove: async (data) => (await RolePermissionAPI.batchDeleteFn({ data })).data,
+      });
+      if (!submitting.current || !isCurrentAuthSession(session)) return;
+      if (!pending) showSnackbar({ message: t('dialog.operationSuccess'), type: 'success' });
       setSelection(undefined);
-      setRevision((value) => value + 1);
-    } catch {
-      // 保留待保存的选择，请求层已提示。
+      setReload({ pending });
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   }
@@ -123,7 +126,8 @@ function RolePermissions({ initialRole }: { initialRole: number | null }) {
             if (next === roleId) return;
             setRoleId(next);
             setSelection(undefined);
-            setError('');
+            setLoadFailed(false);
+            setReload({});
           }}
         >
           <MenuItem value="">
@@ -136,13 +140,32 @@ function RolePermissions({ initialRole }: { initialRole: number | null }) {
           ))}
         </TextField>
       </Box>
+      {selection && reload.pending && (
+        <Alert severity="warning" sx={{ mx: 2 }}>
+          {t('rolePermission.reconciled')}
+        </Alert>
+      )}
       {!roleId ? (
         <Typography color="text.secondary" sx={{ p: 4, textAlign: 'center' }}>
           {t('system.rolePermission.tree.selectRole')}
         </Typography>
-      ) : error ? (
-        <Alert severity="error" sx={{ m: 2 }}>
-          {error}
+      ) : loadFailed ? (
+        <Alert
+          severity="error"
+          sx={{ m: 2 }}
+          action={
+            <Button
+              color="inherit"
+              onClick={() => {
+                setLoadFailed(false);
+                setReload({ ...reload });
+              }}
+            >
+              {t('common.refresh')}
+            </Button>
+          }
+        >
+          {t('rolePermission.reloadFailed')}
         </Alert>
       ) : selection ? (
         <TheTree

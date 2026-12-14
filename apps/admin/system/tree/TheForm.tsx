@@ -17,7 +17,7 @@ import { Close } from '@mui/icons-material';
 import { showSnackbar } from '@/components/Notification';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useTranslation } from '@/hooks/useTranslation';
-import { parentOptions, type TreeRecord } from './tree';
+import { parentOptions, type TreeRecord, type TreeValues } from './tree';
 
 interface Fields extends TreeRecord {
   remark?: string | null;
@@ -30,20 +30,13 @@ export interface EditorProps<T extends Fields> {
   onSaved: () => void;
 }
 
-interface Values {
-  name: string;
-  parentId: number | null;
-  isEnabled: boolean;
-  remark: string | null;
-}
-
 interface Props extends EditorProps<Fields> {
   nameLabel: string;
   parentLabel: string;
   rootLabel: string;
   parentName: (name: string, depth: number) => string;
   loadParents: () => Promise<TreeRecord[]>;
-  save: (values: Values) => Promise<unknown>;
+  save: (values: TreeValues) => Promise<unknown>;
   missingName?: string;
   autoFocus?: boolean;
   beforeParent?: ReactNode;
@@ -68,7 +61,7 @@ export default function TheForm({
 }: Props) {
   const t = useTranslation();
   const { isMobile } = useResponsive();
-  const [values, setValues] = useState<Values>({
+  const [values, setValues] = useState<TreeValues>({
     name: item?.name ?? '',
     isEnabled: item?.isEnabled ?? true,
     remark: item?.remark || null,

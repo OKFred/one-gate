@@ -4,8 +4,7 @@ import * as MenuAPI from '@/api/admin/system/menu';
 import type { ListAllMenuRes } from '@/api/admin/system/type';
 import { useTranslation } from '@/hooks/useTranslation';
 import TreeForm, { type EditorProps } from '../tree/TheForm';
-
-const defaultIcon = 'material-symbols:folder';
+import { defaultIcon, menuPayload } from './payload';
 
 async function loadParents() {
   return (await MenuAPI.listAllFn({ data: {} })).data.data ?? [];
@@ -55,13 +54,7 @@ export default function TheForm(props: EditorProps<ListAllMenuRes[number]>) {
         />
       }
       save={async (values) => {
-        const data = {
-          ...values,
-          icon: icon || defaultIcon,
-          path: path || null,
-          sort,
-          business: item?.business || null,
-        };
+        const data = menuPayload(values, { icon, path, sort }, item?.business);
         if (item) await MenuAPI.updateFn({ data: { ...data, id: item.id } });
         else await MenuAPI.addFn({ data });
       }}
