@@ -91,31 +91,31 @@ function routeMaker({
     const { valid, errors } = validate(bodyObj, reqSchema as object, '2020-12');
     if (!valid) {
       const t = await getTranslator(c);
-      const details = await Promise.all(
-        errors.map(async (err) => {
-          const rawField = err.instanceLocation?.replace(/^\//, '') || '';
-          let fieldName = rawField;
-          let i18nKey = 'errorHandler.validation.invalid';
+      // Translation lookups can share one PostgreSQL client with authorization.
+      const details = [];
+      for (const err of errors) {
+        const rawField = err.instanceLocation?.replace(/^\//, '') || '';
+        let fieldName = rawField;
+        let i18nKey = 'errorHandler.validation.invalid';
 
-          if (err.keyword === 'required') {
-            const reqMatch = err.error?.match(/property '([^']+)'/);
-            if (reqMatch) {
-              fieldName = rawField ? `${rawField}.${reqMatch[1]}` : reqMatch[1];
-            }
-            i18nKey = 'errorHandler.validation.required';
-          } else if (err.keyword === 'type') {
-            i18nKey = 'errorHandler.validation.type';
-          } else if (err.keyword === 'minLength') {
-            i18nKey = 'errorHandler.validation.minLength';
+        if (err.keyword === 'required') {
+          const reqMatch = err.error?.match(/property '([^']+)'/);
+          if (reqMatch) {
+            fieldName = rawField ? `${rawField}.${reqMatch[1]}` : reqMatch[1];
           }
+          i18nKey = 'errorHandler.validation.required';
+        } else if (err.keyword === 'type') {
+          i18nKey = 'errorHandler.validation.type';
+        } else if (err.keyword === 'minLength') {
+          i18nKey = 'errorHandler.validation.minLength';
+        }
 
-          const errorMsg = await t(i18nKey, { field: fieldName || 'value' });
-          return {
-            type: fieldName || 'value',
-            message: errorMsg,
-          };
-        }),
-      );
+        const errorMsg = await t(i18nKey, { field: fieldName || 'value' });
+        details.push({
+          type: fieldName || 'value',
+          message: errorMsg,
+        });
+      }
 
       throw new BusinessError(BusinessErrorCode.VALIDATION_FAILED, {
         details,

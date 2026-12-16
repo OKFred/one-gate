@@ -165,6 +165,31 @@ describe.skipIf(!postgresTestsConfigured)('real PostgreSQL transaction lifecycle
       expect(rows).toEqual([{ id: 1 }]);
     });
   });
+  it('enforces shared reads in PostgreSQL and releases the connection on failure', async () => {
+    await harness.run(async () => {
+      await expect(
+        withPostgresTransaction(
+          async (db) => {
+            const { rows } = await db.execute<{ mode: string }>(
+              sql`SELECT current_setting('transaction_read_only') AS mode`,
+            );
+            expect(rows[0].mode).toBe('on');
+            await db.execute(sql`UPDATE one_gate_write_guard SET id = id WHERE id = 1`);
+          },
+          { readOnly: true },
+        ),
+      ).rejects.toMatchObject({ cause: { code: '25006' } });
+      await withPostgresTransaction(
+        async (db) => {
+          const { rows } = await db.execute<{ mode: string }>(
+            sql`SELECT current_setting('transaction_read_only') AS mode`,
+          );
+          expect(rows[0].mode).toBe('off');
+        },
+        { write: true },
+      );
+    });
+  });
   it('rejects a nested read-to-write upgrade', async () => {
     await harness.run(() =>
       withPostgresTransaction(async () => {

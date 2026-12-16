@@ -180,13 +180,10 @@ export default function errorHandler(app: App) {
         }
       }
 
-      // 对 rawDetails 中的每一项异步做多语言插值翻译
-      const details = await Promise.all(
-        rawDetails.map(async (d) => ({
-          type: d.type,
-          message: await t(d.message, d.params),
-        })),
-      );
+      const details = [];
+      for (const d of rawDetails) {
+        details.push({ type: d.type, message: await t(d.message, d.params) });
+      }
 
       return c.json<ResJson>(
         {

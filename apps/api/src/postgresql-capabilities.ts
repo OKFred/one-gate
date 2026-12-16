@@ -1,5 +1,6 @@
-import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime.js';
-import type { App } from '@hodor/core/types/app.js';
+import { isPostgresBackend, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime.js';
+import type { App, Context } from '@hodor/core/types/app.js';
+import { tokenUtils } from '@hodor/core/utils/token.js';
 
 const supportedDomains = new Set([
   '/admin/system/user',
@@ -127,13 +128,55 @@ export function supportsPostgresPath(path: string): boolean {
   return action.length > 0 && supportedDomains.has(domain);
 }
 
+// Only reviewed, database-only reads. A read permission alone does not rule out
+// audit writes, deferred work, environment creation or calls to external services.
+const sharedReads = new Set([
+  ...['department', 'menu', 'user', 'role', 'permission', 'role_permission'].flatMap((resource) =>
+    ['list', 'listAll', 'get'].map((action) => `/admin/system/${resource}/${action}`),
+  ),
+  '/admin/system/department/tree',
+  '/admin/system/menu/tree',
+  '/admin/system/role_permission/getPermissionsByRole',
+  '/admin/system/api-token/list',
+  '/admin/system/api-token/get',
+  '/admin/system/auth/getButtonPermission',
+  '/admin/maintenance/cloudflare-usage/overview',
+  '/admin/mobile/device/list',
+  '/admin/mobile/client-release/list',
+  '/admin/mobile/client-release/get',
+  '/admin/mobile/client-deployment/list',
+  '/admin/mobile/client-deployment/get',
+  '/enterprise/tenant/list',
+  '/enterprise/asset/get',
+  '/enterprise/asset/list',
+]);
+
+async function runSharedRead(context: Context, next: () => Promise<void>) {
+  // Buffer before checking out a connection. Hono caches the text for req.json()
+  // so the usual authorization and JSON validation order remains unchanged.
+  await context.req.text();
+  try {
+    await withPostgresTransaction(
+      async () => {
+        await next();
+        // Hono may have rendered an error response instead of rejecting next().
+        if (context.error) throw context.error;
+      },
+      { readOnly: true },
+    );
+  } catch (error) {
+    if (!context.finalized || !context.error || error !== context.error) throw error;
+  }
+}
+
 export function registerPostgresCapabilities(app: App, baseApiPath: string): void {
   app.use('*', async (context, next) => {
     if (!isPostgresBackend() || context.req.method === 'OPTIONS') return next();
     const path = context.req.path;
     if (!path.startsWith(`${baseApiPath}/`)) return next();
     const apiPath = path.slice(baseApiPath.length);
-    const machine = /^Bearer\s+hdr_/.test(context.req.header('authorization') || '');
+    const authorization = context.req.header('authorization') || '';
+    const machine = /^Bearer\s+hdr_/.test(authorization);
     if (
       !supportsPostgresPath(apiPath) ||
       (machine &&
@@ -149,6 +192,18 @@ export function registerPostgresCapabilities(app: App, baseApiPath: string): voi
         },
         501,
       );
+    }
+    // Start before the TOTP middleware reads the identity. Its full authentication
+    // and permission checks still run, including token expiry after a slow upload.
+    if (
+      !machine &&
+      context.req.method === 'POST' &&
+      sharedReads.has(apiPath) &&
+      context.req.header('content-type') === 'application/json' &&
+      authorization.startsWith('Bearer ') &&
+      tokenUtils.verifyToken(authorization.slice(7))
+    ) {
+      return runSharedRead(context, next);
     }
     return next();
   });
