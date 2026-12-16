@@ -6,6 +6,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "preview_urls": false,
+  // Optional in private config. Pick the database region or use { "mode": "smart" }.
+  // "placement": { "region": "aws:us-east-1" },
   "assets": {
     "directory": "../../dist/web",
     "binding": "ASSETS",

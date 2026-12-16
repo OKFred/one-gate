@@ -125,6 +125,28 @@ export function startCompose(config, sha, version, recheck, exec = run) {
   );
 }
 
+function workerPlacement(placement) {
+  requireRelease(
+    placement &&
+      typeof placement === 'object' &&
+      !Array.isArray(placement) &&
+      Object.keys(placement).length === 1,
+    'Expected a single Worker placement choice',
+  );
+  if (Object.hasOwn(placement, 'mode') && placement.mode === 'smart') return { mode: 'smart' };
+  // Only cloud region hints are allowed. Endpoint hints would direct external probes to a host.
+  const { region } = placement;
+  requireRelease(
+    Object.hasOwn(placement, 'region') &&
+      typeof region === 'string' &&
+      /^(?:aws:[a-z]{2}(?:-[a-z]+)+-[1-9]\d*|gcp:[a-z]+(?:-[a-z]+)+[1-9]\d*|azure:[a-z][a-z0-9]*)$/.test(
+        region,
+      ),
+    'Expected Worker placement with smart mode or a cloud region',
+  );
+  return { region };
+}
+
 export function workerConfig(base, target, origin, version) {
   const vars = target.vars;
   const bound = (key, binding) => target[key]?.find((item) => item.binding === binding);
@@ -160,8 +182,10 @@ export function workerConfig(base, target, origin, version) {
     );
   }
   const dir = resolve(root, 'apps/api');
+  const { placement, ...config } = target;
   return {
-    ...target,
+    ...config,
+    ...(placement === undefined ? {} : { placement: workerPlacement(placement) }),
     workers_dev: false,
     preview_urls: false,
     main: resolve(dir, base.main),

@@ -227,7 +227,7 @@ test('Compose uses only a private network, explicit project and mounted files, w
     assert.throws(() => options(changes));
 });
 
-test('Worker keeps the tracked entry and existing remote PostgreSQL and namespace bindings', () => {
+function workerFixture() {
   const base = {
     main: 'worker.postgresql.ts',
     assets: { binding: 'ASSETS' },
@@ -262,6 +262,11 @@ test('Worker keeps the tracked entry and existing remote PostgreSQL and namespac
     },
   };
   const make = (changes) => workerConfig(base, { ...target, ...changes }, origin, version);
+  return { base, target, make };
+}
+
+test('Worker keeps the tracked entry and existing remote PostgreSQL and namespace bindings', () => {
+  const { base, target, make } = workerFixture();
   assert.equal(make({}).vars.VERSION, version);
   assert.equal(make({}).assets.directory, join(root, 'dist/web'));
   assert.equal(make({}).main, join(root, 'apps/api', base.main));
@@ -277,6 +282,37 @@ test('Worker keeps the tracked entry and existing remote PostgreSQL and namespac
     { vars: { ...target.vars, DATABASE_BACKEND: 'sqlite' } },
   ])
     assert.throws(() => make(changes));
+});
+
+test('Worker placement is opt-in and accepts only a region or smart mode', () => {
+  const { make } = workerFixture();
+  assert.equal(Object.hasOwn(make({}), 'placement'), false);
+  for (const placement of [
+    { region: 'aws:ap-southeast-1' },
+    { region: 'gcp:us-east4' },
+    { region: 'azure:westeurope' },
+    { mode: 'smart' },
+  ]) {
+    assert.deepEqual(make({ placement }), { ...make({}), placement });
+  }
+  for (const placement of [
+    null,
+    [],
+    {},
+    'smart',
+    { mode: 'targeted' },
+    { mode: 'smart', region: 'aws:us-west-2' },
+    { mode: 'smart', hint: 'other' },
+    { region: 'aws:us-west-2', extra: true },
+    { host: 'db.example.com:5432' },
+    { hostname: 'db.example.com' },
+    { region: ['aws:us-west-2'] },
+    { region: 'unknown:us-west-2' },
+    { region: 'aws:us-west' },
+    { region: 'aws:us-west-2 ' },
+  ]) {
+    assert.throws(() => make({ placement }), /placement/);
+  }
 });
 
 test('redirects, wrong target, stale versions and HTTP 200 negative envelopes fail closed', async () => {

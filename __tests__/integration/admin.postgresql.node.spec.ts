@@ -158,6 +158,18 @@ describe.skipIf(!postgresTestsConfigured)('real PostgreSQL admin and HTTP authen
     );
   }
 
+  function expectSingleReadTransaction(path: string) {
+    const boundaries = queries.filter((query) => /^\s*(begin|commit|rollback)\b/i.test(query));
+    expect(boundaries, path).toEqual([
+      expect.stringMatching(/^begin\b.*\bread only\b/i),
+      expect.stringMatching(/^commit\b/i),
+    ]);
+    expect(
+      queries.filter((query) => /\bset_config\(/i.test(query)),
+      path,
+    ).toHaveLength(1);
+  }
+
   it('logs in through HTTP, requires TOTP, returns profile and writes a PostgreSQL login audit', async () => {
     await harness.query(
       sql`INSERT INTO system_department (id, name, is_enabled, is_deleted, creator_id, create_time_utc)
@@ -173,6 +185,15 @@ describe.skipIf(!postgresTestsConfigured)('real PostgreSQL admin and HTTP authen
       ok: false,
       data: { code: BusinessErrorCode.TOTP_GATE_REQUIRED },
     });
+    queries.length = 0;
+    const blockedMenu = await post('/admin/system/menu/tree', {}, session);
+    expect(blockedMenu.status).toBe(401);
+    expect(blockedMenu.body).toMatchObject({
+      ok: false,
+      data: { code: BusinessErrorCode.TOTP_GATE_REQUIRED },
+    });
+    expect(queries.some((query) => /^rollback\b/i.test(query))).toBe(true);
+    expect(queries.some((query) => /from "system_menu"/i.test(query))).toBe(false);
     const gate = await post(
       '/admin/system/auth/gate/verify',
       { code: totpCode(gateTime) },
@@ -288,6 +309,9 @@ describe.skipIf(!postgresTestsConfigured)('real PostgreSQL admin and HTTP authen
       queries.length = 0;
       const response = await post(`/admin/system${path}`, {}, actor);
       expect(response.body.ok).toBe(true);
+      if (path === '/auth/getButtonPermission' || path === '/menu/tree') {
+        expectSingleReadTransaction(path);
+      }
       const reads = queries.filter((query) => /^\s*(?:SELECT|WITH)\b/i.test(query));
       const businessReads = reads.filter((query) =>
         /"system_(?:user|role|role_permission|permission|menu)"/i.test(query),
@@ -300,6 +324,49 @@ describe.skipIf(!postgresTestsConfigured)('real PostgreSQL admin and HTTP authen
         ).toBe(true);
       }
     }
+  });
+
+  it('shares department reads with JWT authorization and rolls back on revoked access', async () => {
+    const admin = await login(1);
+    const session = await login();
+    const created = await post<number>(
+      '/admin/system/department/add',
+      { name: 'Synthetic department', parentId: null, isEnabled: true, remark: null },
+      admin,
+    );
+    expect(created.body.ok).toBe(true);
+    const id = created.body.data;
+    await harness.query(
+      sql`WITH granted AS (
+            INSERT INTO system_permission(code,name,category,is_enabled,creator_id,create_time_utc)
+            VALUES ('admin.system.department:read','Department read','action',TRUE,1,1) RETURNING id
+          )
+          INSERT INTO system_role_permission(role_id,permission_id,creator_id,create_time_utc)
+          SELECT 2,id,1,1 FROM granted`,
+      true,
+    );
+    for (const [path, data] of [
+      ['/admin/system/department/tree', [{ id }]],
+      ['/admin/system/department/list', { total: 1, list: [{ id }] }],
+    ] as const) {
+      queries.length = 0;
+      const result = await post(path, {}, session);
+      expect(result.body).toMatchObject({ ok: true, data });
+      expectSingleReadTransaction(path);
+    }
+    await harness.query(
+      sql`UPDATE system_permission SET is_enabled=FALSE WHERE code='admin.system.department:read'`,
+      true,
+    );
+    queries.length = 0;
+    const denied = await post('/admin/system/department/tree', {}, session);
+    expect(denied.status).toBe(403);
+    expect(denied.body).toMatchObject({
+      ok: false,
+      data: { code: BusinessErrorCode.PERMISSION_DENIED },
+    });
+    expect(queries.find((query) => /^(commit|rollback)\b/i.test(query))).toMatch(/^rollback\b/i);
+    expect(queries.some((query) => /from "system_department"/i.test(query))).toBe(false);
   });
 
   it('installs the transaction search path and timeout and rejects write upgrades', async () => {
@@ -486,6 +553,8 @@ describe.skipIf(!postgresTestsConfigured)('real PostgreSQL admin and HTTP authen
       ok: true,
       data: { status: 'unmapped', mapping: null },
     });
+    const used = await harness.run(() => apiTokenRepository.findById(id));
+    expect(used?.lastUsedTimeUtc).toEqual(expect.any(Number));
     const foreignTenant = await post(
       '/enterprise/asset/mapping/resolve',
       { ...measurement, tenantId: 2 },

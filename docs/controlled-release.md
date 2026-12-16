@@ -34,7 +34,9 @@ Compose 另需 `ONEGATE_ENV_FILE`、`ONEGATE_PG_CA_FILE`、`ONEGATE_PRIVATE_BIND
 
 Worker 的私有配置基于 [PostgreSQL 模板](../apps/api/wrangler.postgresql.jsonc)。显式填写账号、已有 Worker 名、生产变量、Hyperdrive、KV、R2、AI 和已有协调服务绑定。核对 Hyperdrive 禁用缓存、后台任务归属、现有路由与外部命名空间，密钥按项目单独托管。入口、别名、静态资源和必需密钥名单由受检模板提供。拒绝 D1 绑定、迁移、构建钩子和环境选择，发布时保留现有变量。不要在发布配置中存储运行时密钥。
 
-部署后按配置的网络访问 `/readyz`、`/healthCheck` 和 `/version.json`，检查 HTTP、运行端和版本。探针失败或命令中断时，远端可能已经更新。先核对运行状态、发布记录及两端版本，再决定恢复动作。禁止自动重放发布或回切旧数据库。
+在私有 Worker JSONC 顶层可选配 [Placement](https://developers.cloudflare.com/workers/configuration/placement/)。主库区域已知时，按云厂商公布的区域代码设置，例如 `"placement": { "region": "aws:us-east-1" }`。需要 Cloudflare 根据流量自动选择时，改用 `"placement": { "mode": "smart" }`。省略该字段沿用默认调度。发布工具只接受上述两种格式，拒绝混用、探测地址和其他属性。区域提示由 Cloudflare 映射到邻近机房，仅影响 Worker 的 fetch 处理。
+
+部署后按配置的网络访问 `/readyz`、`/healthCheck` 和 `/version.json`，检查 HTTP、运行端和版本。配置了 Placement 时，回读部署设置，并按实际执行节点比较同一路径的请求耗时。探针失败或命令中断时，远端可能已经更新。先核对运行状态、发布记录及两端版本，再决定恢复动作。禁止自动重放发布或回切旧数据库。
 
 ## 登录与只读验收
 

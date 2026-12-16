@@ -96,12 +96,16 @@ export function getPostgresSchema(): string {
 /** Every operation has a transaction-local search_path, including pooled reads. */
 export async function withPostgresTransaction<T>(
   operation: (database: PostgresDatabase) => Promise<T>,
-  options: { readonly write?: boolean } = {},
+  options:
+    | { readonly write?: boolean; readonly readOnly?: never }
+    | { readonly readOnly: true; readonly write?: never } = {},
 ): Promise<T> {
   const scope = scopes.getStore();
   if (!scope || scope.lifetime.closed) throw new Error('PostgreSQL database scope is missing');
   const write = options.write === true;
   if (scope.transaction) {
+    if (options.readOnly)
+      throw new Error('A shared read must start its own PostgreSQL transaction');
     if (write && !scope.write)
       throw new Error('A read transaction cannot be upgraded to a write transaction');
     return operation(scope.database);
@@ -115,28 +119,32 @@ export async function withPostgresTransaction<T>(
   const pending = (async () => {
     await previous;
     try {
-      return await scope.database.transaction(async (transaction) => {
-        // Keep both settings local to the transaction when the connection is reused.
-        await transaction.execute(
-          sql`SELECT
+      return await scope.database.transaction(
+        async (transaction) => {
+          // Keep both settings local to the transaction when the connection is reused.
+          await transaction.execute(
+            sql`SELECT
             set_config('search_path', ${`"${scope.schema}", pg_catalog`}, true),
             set_config('statement_timeout', '30s', true)`,
-        );
-        if (write) {
-          // Deliberately serialize first-release writes, including identity revocation.
-          const guard = await transaction.execute<{ id: number }>(
-            sql`SELECT id FROM one_gate_write_guard WHERE id = 1 FOR UPDATE`,
           );
-          if (guard.rows.length !== 1) throw new Error('PostgreSQL write guard is not initialized');
-        }
-        return scopes.run(
-          { ...scope, database: transaction, transaction: true, write },
-          async () => {
-            if (write) await scope.writeCheck?.();
-            return operation(transaction);
-          },
-        );
-      });
+          if (write) {
+            // Deliberately serialize first-release writes, including identity revocation.
+            const guard = await transaction.execute<{ id: number }>(
+              sql`SELECT id FROM one_gate_write_guard WHERE id = 1 FOR UPDATE`,
+            );
+            if (guard.rows.length !== 1)
+              throw new Error('PostgreSQL write guard is not initialized');
+          }
+          return scopes.run(
+            { ...scope, database: transaction, transaction: true, write },
+            async () => {
+              if (write) await scope.writeCheck?.();
+              return operation(transaction);
+            },
+          );
+        },
+        options.readOnly ? { accessMode: 'read only' } : undefined,
+      );
     } finally {
       release();
     }
