@@ -13,8 +13,10 @@
 | Node 部门软删除升级    | `pnpm run db:migrate:department:node --database=<existing-local-sqlite-file>`      | 事务执行 0013、0014，校验数据及自增序列，保留成功标记           |
 | Node 角色软删除升级    | `pnpm run db:migrate:role:node --database=<existing-local-sqlite-file>`            | 事务执行 0015，检查引用、数据及自增序列                         |
 | Node 企业资产升级      | `pnpm run db:migrate:assets:node --database=<absolute-existing-local-sqlite-file>` | 事务执行 0016、0017 的结构和元数据                              |
+| Node 邮件读取升级      | `pnpm run db:migrate:mail-read:node --database=<absolute-existing-local-sqlite-file>` | 在已有 `mail_account` 的库上事务执行 0025，校验表结构并保留成功标记 |
 | SQLite 全量 DDL 生成   | `pnpm run db:generate`                                                             | 从模型更新新库建表文件；不连接数据库、不修改历史迁移            |
 | 资产 DDL 校验          | `pnpm run db:generate:assets`                                                      | 默认只读检查；显式 `--write` 才更新资产 DDL 和结构契约          |
+| 邮件读取 DDL 校验      | `pnpm run db:generate:mail-read`                                                   | 校验 SQLite 表、D1 结构契约与两种数据库的编号迁移，`--write` 不覆盖已有迁移 |
 | PostgreSQL DDL 校验    | `pnpm run db:generate:postgresql`                                                  | 默认只读检查；显式 `--write` 只更新新库 DDL                     |
 | PostgreSQL 迁移 / 种子 | `pnpm run db:migrate:postgresql` / `db:seed:postgresql`                            | 默认检查状态；显式 `--apply` 才写入，连接及 schema 必须单独配置 |
 
@@ -34,7 +36,7 @@ PostgreSQL 配置、TLS、权限、只补缺失种子及独立 schema 说明见 
 
 - `packages/core/db/sql/`：当前 SQLite / D1 新库 DDL，可由生成器维护，不是迁移账本。
 - `packages/core/db/migrations/`：25 份早期无账本 SQLite 升级 SQL，保留为版本资料与迁移回归测试输入；不再自动扫描执行，不再写入新迁移。
-- `apps/api/d1-migrations/`：26 份已发布或待发布的 D1 编号 SQL。文件名与内容保持稳定，不能因内容重复而删除、重命名或重编号。
+- `apps/api/d1-migrations/`：27 份已发布或待发布的 D1 编号 SQL。文件名与内容保持稳定，不能因内容重复而删除、重命名或重编号。
 - `apps/api/scripts/migrate-*.ts`：仍在使用的受控 Node 旧库升级工具，复用固定编号 SQL，事务和成功标记随迁移一起提交。
 - `apps/api/postgresql-migrations/`：PostgreSQL 独立编号历史，与 SQLite / D1 分开维护。
 

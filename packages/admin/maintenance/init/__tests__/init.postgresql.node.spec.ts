@@ -8,6 +8,7 @@ import {
 import { syncPostgresMetadata } from '../application.pg';
 import { getAllSchemas, registerSchema } from '@hodor/core/utils/schemaRegistry';
 import { initialTranslationData } from '@hodor/core/db/initTranslation';
+import { READY_MIGRATION_ID } from '@hodor/core/db/postgresql/runtime';
 import { BusinessErrorCode } from '@hodor/core/middleware/errorHandler/businessError';
 
 describe.skipIf(!postgresTestsConfigured)('PostgreSQL maintenance metadata synchronization', () => {
@@ -23,7 +24,7 @@ describe.skipIf(!postgresTestsConfigured)('PostgreSQL maintenance metadata synch
     );
     await harness.query(sql`DELETE FROM _one_gate_pg_migrations`, true);
     await harness.query(
-      sql`INSERT INTO _one_gate_pg_migrations VALUES ('0008_hybrid_runtime')`,
+      sql`INSERT INTO _one_gate_pg_migrations VALUES (${READY_MIGRATION_ID})`,
       true,
     );
     await harness.query(
@@ -90,10 +91,14 @@ describe.skipIf(!postgresTestsConfigured)('PostgreSQL maintenance metadata synch
     ).toBe('0');
   });
 
-  it('rejects reset and unmarked migrations before any metadata writes', async () => {
+  it('rejects reset, stale or unmarked migrations before any metadata writes', async () => {
     await expect(harness.run(() => syncPostgresMetadata({ reset: true }, 1))).rejects.toMatchObject(
       { code: BusinessErrorCode.INVALID_PARAMS },
     );
+    await harness.query(sql`UPDATE _one_gate_pg_migrations SET id='0008_hybrid_runtime'`, true);
+    await expect(harness.run(() => syncPostgresMetadata({}, 1))).rejects.toMatchObject({
+      code: BusinessErrorCode.INVALID_PARAMS,
+    });
     await harness.query(sql`DELETE FROM _one_gate_pg_migrations`, true);
     await expect(harness.run(() => syncPostgresMetadata({}, 1))).rejects.toThrow();
     expect(

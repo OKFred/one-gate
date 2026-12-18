@@ -11,14 +11,19 @@ import {
 } from '../../tooling/backend/postgresql/migrate';
 import { postgresTableNames } from '../../tooling/backend/postgresql/generate';
 import { userOauthTable } from '@hodor/admin/system/user/schema.pg';
-import { validatePostgresSchema } from '@hodor/core/db/postgresql/runtime';
+import { READY_MIGRATION_ID, validatePostgresSchema } from '@hodor/core/db/postgresql/runtime';
 
 const migration = postgresMigrations[6];
 const runtimeMigration = postgresMigrations[7];
+const mailMigration = postgresMigrations[8];
 const runtimeTables = ['one_gate_background_lease', 'one_gate_job_execution'];
 const configured = Boolean(process.env.ONE_GATE_TEST_POSTGRES_URL);
 
 describe('full-business PostgreSQL migration registration', () => {
+  it('keeps the runtime and metadata synchronization pinned to the latest migration', () => {
+    expect(READY_MIGRATION_ID).toBe(postgresMigrations.at(-1)?.id);
+  });
+
   it('preserves every prior migration checksum and adds exactly the missing tables', () => {
     expect(postgresMigrations.slice(0, 6).map(({ checksum }) => checksum)).toEqual([
       '1bf0cdcce6ca2a9d5888a96f243eeca079e79ad900a0b5c6c59cc742bea5a601',
@@ -38,7 +43,7 @@ describe('full-business PostgreSQL migration registration', () => {
     );
     expect(migration.tableNames).toHaveLength(72);
     expect(migration.tableNames).toEqual(
-      postgresTableNames.filter((name) => !runtimeTables.includes(name)),
+      runtimeMigration.tableNames.filter((name) => !runtimeTables.includes(name)),
     );
     expect(migration.sql).not.toMatch(/^(?:DROP|TRUNCATE|INSERT|UPDATE|DELETE)\b/m);
     for (const match of migration.sql.matchAll(/^ALTER TABLE "([a-z0-9_]+)"/gm)) {
@@ -46,7 +51,6 @@ describe('full-business PostgreSQL migration registration', () => {
     }
   });
   it('adds only runtime infrastructure in 0008 after the complete 0007 business contract', () => {
-    expect(postgresMigrations).toHaveLength(8);
     expect(runtimeMigration.id).toBe('0008_hybrid_runtime');
     const added = [...runtimeMigration.sql.matchAll(/^CREATE TABLE "([a-z0-9_]+)" \(/gm)]
       .map((match) => match[1])
@@ -55,7 +59,11 @@ describe('full-business PostgreSQL migration registration', () => {
     expect(
       runtimeMigration.tableNames.filter((name) => !migration.tableNames.includes(name)),
     ).toEqual(runtimeTables);
-    expect(runtimeMigration.tableNames).toEqual(postgresTableNames);
+    expect(runtimeMigration.tableNames).toEqual(
+      mailMigration.tableNames.filter(
+        (name) => !['mail_read_state', 'mail_read_message'].includes(name),
+      ),
+    );
     expect(runtimeMigration.tableNames).toHaveLength(74);
     expect(runtimeMigration.sql).not.toMatch(/^(?:DROP|TRUNCATE|INSERT|UPDATE|DELETE)\b/m);
   });
@@ -100,7 +108,7 @@ describe.skipIf(!configured)('full-business PostgreSQL upgrade safety', () => {
     await client.query(`SET search_path TO "${schema}", pg_catalog`);
   }
 
-  async function installPreviousSchema() {
+  async function installPreviousSchema(stages = 6) {
     await client.query('BEGIN');
     try {
       await client.query(`CREATE SCHEMA "${schema}"`);
@@ -109,7 +117,7 @@ describe.skipIf(!configured)('full-business PostgreSQL upgrade safety', () => {
         id text PRIMARY KEY NOT NULL, checksum text NOT NULL,
         contract_checksum text NOT NULL, applied_time_utc bigint NOT NULL
       )`);
-      for (const previous of postgresMigrations.slice(0, 6)) {
+      for (const previous of postgresMigrations.slice(0, stages)) {
         await client.query(previous.sql);
         await client.query('INSERT INTO _one_gate_pg_migrations VALUES($1,$2,$3,$4)', [
           previous.id,
@@ -131,6 +139,37 @@ describe.skipIf(!configured)('full-business PostgreSQL upgrade safety', () => {
     return (await client.query('SELECT * FROM _one_gate_pg_migrations ORDER BY id')).rows;
   }
 
+  it('adds mail cursors and deduplicated previews without changing existing accounts', async () => {
+    await installPreviousSchema(8);
+    await client.query(
+      "INSERT INTO mail_account(mail_address,password,nickname,host,port,is_enabled,scope,creator_id) VALUES('reader@example.test','synthetic','Reader','smtp.example.test',465,TRUE,'sys',7)",
+    );
+    const prior = await markers();
+    expect(await migratePostgres(client, { schema, apply: true })).toBe('applied');
+    expect((await markers()).slice(0, 8)).toEqual(prior);
+    expect((await client.query('SELECT id::int FROM mail_account')).rows).toEqual([{ id: 1 }]);
+    await client.query("INSERT INTO mail_read_state VALUES(1,'inbox',1,'{}')");
+    await client.query(
+      "INSERT INTO mail_read_message SELECT 1,'inbox',i,'mail-'||i,'{}' FROM generate_series(1,27) AS i",
+    );
+    await client.query("INSERT INTO mail_read_message VALUES(1,'sent',27,'mail-27','{}')");
+    await expect(
+      client.query("INSERT INTO mail_read_message VALUES(1,'inbox',28,'mail-27','{}')"),
+    ).rejects.toThrow();
+    await expect(
+      client.query("INSERT INTO mail_read_message VALUES(1,'inbox',27,'mail-28','{}')"),
+    ).rejects.toThrow();
+    await expect(
+      client.query("INSERT INTO mail_read_message VALUES(1,'inbox',0,'invalid','{}')"),
+    ).rejects.toThrow();
+    expect(
+      (await client.query('SELECT count(*)::int AS count FROM mail_read_message')).rows,
+    ).toEqual([{ count: 28 }]);
+    await client.query('DELETE FROM mail_account WHERE id=1');
+    expect((await client.query('SELECT account_id FROM mail_read_state')).rows).toEqual([]);
+    expect((await client.query('SELECT account_id FROM mail_read_message')).rows).toEqual([]);
+  });
+
   it('installs a fresh schema atomically and repeated apply keeps markers and data', async () => {
     expect(await migratePostgres(client, { schema })).toBe('pending');
     expect(await migratePostgres(client, { schema, apply: true })).toBe('applied');
@@ -150,8 +189,8 @@ describe.skipIf(!configured)('full-business PostgreSQL upgrade safety', () => {
       '["read","write"]',
     );
     const prior = await markers();
-    expect(prior).toHaveLength(8);
-    expect(prior.at(-1).id).toBe(runtimeMigration.id);
+    expect(prior).toHaveLength(postgresMigrations.length);
+    expect(prior.at(-1).id).toBe(postgresMigrations.at(-1)?.id);
     expect(prior.at(-1).contract_checksum).toBe(await postgresCatalogFingerprint(client, schema));
     expect(await migratePostgres(client, { schema, apply: true })).toBe('already_applied');
     expect(await markers()).toEqual(prior);
@@ -242,6 +281,6 @@ describe.skipIf(!configured)('full-business PostgreSQL upgrade safety', () => {
           [schema],
         )
       ).rows[0].count,
-    ).toBe(74);
+    ).toBe(postgresTableNames.length);
   });
 });

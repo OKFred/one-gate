@@ -128,6 +128,10 @@ export const permissions = {
         read: 'admin.mail.action:read',
         add: 'admin.mail.action:add',
       },
+      /** 只读邮件同步和预览 */
+      inbox: {
+        read: 'admin.mail.inbox:read',
+      },
     },
     /** 国际化 */
     i18n: {

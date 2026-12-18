@@ -84,6 +84,7 @@ export const sidebar = {
   'businessType.admin.mail.template': 'Mail Template',
   'businessType.admin.mail.log': 'Mail Log',
   'businessType.admin.mail.action': 'Mail Action',
+  'businessType.admin.mail.inbox': 'Mail Reading',
   'businessType.admin.i18n': 'Internationalization',
   'businessType.admin.i18n.language': 'Language',
   'businessType.admin.i18n.region': 'Region',

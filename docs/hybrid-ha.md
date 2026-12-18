@@ -130,10 +130,11 @@ No production migration or namespace transfer is implied by this document.
 
 ## Implementation and verification record
 
-The implemented PostgreSQL registry covers 71 business tables and three
-infrastructure tables. Its eight numbered migrations preserve the earlier six
-checksums. Explicit adapters keep SQLite/D1 behavior separate from PostgreSQL;
-unknown route domains remain closed and PostgreSQL cannot fall back to SQLite.
+The implemented PostgreSQL registry covers 73 business tables and three
+infrastructure tables. Migration `0009_mail_read_state` adds per-folder
+cursors and message previews and preserves the earlier eight migration checksums.
+Explicit adapters keep SQLite/D1 behavior separate from PostgreSQL.
+Unknown route domains remain closed and PostgreSQL cannot fall back to SQLite.
 Personal family, finance and social operations now enforce the authenticated
 owner in their final queries on both database families.
 

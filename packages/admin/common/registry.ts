@@ -1,5 +1,6 @@
 // 通用类型安全服务注册中心 (Service Registry)
 // 引入装配常量的推导类型，构建唯一的类型安全层，杜绝在开发环境下 IDE 类型缺失的问题
+import type { SQL } from 'drizzle-orm';
 import type {
   systemRegister,
   baseRegister,
@@ -53,6 +54,20 @@ export class ServiceRegistry {
 }
 
 let currentRegistry: ServiceRegistry | null = null;
+
+// Enterprise already depends on admin. Inject the guard at bootstrap to keep
+// admin independent of tenant tables and avoid a reverse package dependency.
+type TenantReadGuard = (tenantId: number, userId: number) => SQL;
+let readGuard: TenantReadGuard | undefined;
+
+export function registerTenantReadGuard(guard: TenantReadGuard) {
+  readGuard = guard;
+}
+
+export function tenantReadGuard(tenantId: number, userId: number): SQL {
+  if (!readGuard) throw new Error('Tenant read guard is not registered');
+  return readGuard(tenantId, userId);
+}
 
 /** Whether a registry is installed, including an explicitly supplied override. */
 export function isAdminRegistryInitialized(): boolean {

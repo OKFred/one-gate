@@ -77,8 +77,9 @@ describe('Mail Account Service 单元测试', () => {
         totalPage: 1,
         currentPage: 1,
         pageSize: 10,
-        list: mockList,
+        list: mockList.map(({ password: _password, ...item }) => item),
       });
+      expect(res.list[0]).not.toHaveProperty('password');
     });
   });
 
@@ -162,7 +163,7 @@ describe('Mail Account Service 单元测试', () => {
 
   describe('onGet', () => {
     it('应该正确获取账号详情', async () => {
-      const mockDetail = { id: 3, mailAddress: 'detail@example.com' };
+      const mockDetail = { id: 3, mailAddress: 'detail@example.com', password: 'private' };
       vi.mocked(mailAccountRepository.findById).mockResolvedValue(
         mockDetail as unknown as MailAccountRecord,
       );
@@ -170,7 +171,7 @@ describe('Mail Account Service 单元测试', () => {
       const res = await mailAccountService.get.service({ id: 3 });
 
       expect(mailAccountRepository.findById).toHaveBeenCalledWith(3);
-      expect(res).toEqual(mockDetail);
+      expect(res).toEqual({ id: 3, mailAddress: 'detail@example.com' });
     });
   });
 

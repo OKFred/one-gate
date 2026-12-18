@@ -91,14 +91,14 @@ export async function findPage(params: {
   }, {});
 }
 
-export async function findById(id: number) {
+export async function findById(id: number, guard?: SQL) {
   return withPostgresTransaction(async () => {
     const db = getPostgresDb();
 
     const rows = await db
       .select()
       .from(mailAccountTable)
-      .where(eq(mailAccountTable.id, id))
+      .where(and(eq(mailAccountTable.id, id), guard))
       .limit(1);
     return rows[0] || null;
   }, {});

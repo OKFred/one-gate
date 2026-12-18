@@ -100,8 +100,8 @@
     {
       "name": "password",
       "schema": { "type": "string", "description": "邮箱密码", "examples": ["jn7jnAPss4f63QBp6D"] },
-      "requiredOn": ["add", "list", "detail"],
-      "in": { "list": true, "detail": true, "add": true, "update": true, "listAll": true },
+      "requiredOn": ["add"],
+      "in": { "list": false, "detail": false, "add": true, "update": true, "listAll": false },
       "ui": {
         "labelKey": "account.table.password",
         "table": false,

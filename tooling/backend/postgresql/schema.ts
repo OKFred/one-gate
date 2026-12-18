@@ -25,6 +25,7 @@ export * from '../../../packages/admin/base/webhook_config/schema.pg';
 export * from '../../../packages/admin/data/schema_form/schema.pg';
 export * from '../../../packages/admin/data/schema_form_data/schema.pg';
 export * from '../../../packages/admin/mail/account/schema.pg';
+export * from '../../../packages/admin/mail/inbox/state/schema.pg';
 export * from '../../../packages/admin/mail/recipient/schema.pg';
 export * from '../../../packages/admin/mail/template/schema.pg';
 export * from '../../../packages/admin/maintenance/api-docs/schema.pg';

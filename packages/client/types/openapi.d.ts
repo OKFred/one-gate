@@ -1570,6 +1570,238 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/mail/inbox/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 验证 IMAP 只读访问，不取信或修改游标 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["admin.mail.inbox.verify.req"];
+                };
+            };
+            responses: {
+                /** @description 成功 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["admin.mail.inbox.verify.res"];
+                    };
+                };
+                /** @description 校验失败 */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+                /** @description 未知异常 */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/mail/inbox/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 建立起点或同步一批新邮件 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["admin.mail.inbox.sync.req"];
+                };
+            };
+            responses: {
+                /** @description 成功 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["admin.mail.inbox.sync.res"];
+                    };
+                };
+                /** @description 校验失败 */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+                /** @description 未知异常 */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/mail/inbox/backfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按邮箱存入时间手动补拉一批邮件 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["admin.mail.inbox.backfill.req"];
+                };
+            };
+            responses: {
+                /** @description 成功 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["admin.mail.inbox.backfill.res"];
+                    };
+                };
+                /** @description 校验失败 */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+                /** @description 未知异常 */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/mail/inbox/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按 UID 倒序分页读取邮件预览 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["admin.mail.inbox.list.req"];
+                };
+            };
+            responses: {
+                /** @description 成功 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["admin.mail.inbox.list.res"];
+                    };
+                };
+                /** @description 校验失败 */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+                /** @description 未知异常 */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/mail/log/list_all": {
         parameters: {
             query?: never;
@@ -23459,11 +23691,6 @@ export interface components {
                  */
                 port?: number;
                 /**
-                 * @description 邮箱密码
-                 * @example jn7jnAPss4f63QBp6D
-                 */
-                password?: string;
-                /**
                  * @description 作用域：sys(系统级)/biz(企业级)
                  * @default sys
                  * @enum {string}
@@ -23542,11 +23769,6 @@ export interface components {
                      * @example 465
                      */
                     port: number;
-                    /**
-                     * @description 邮箱密码
-                     * @example jn7jnAPss4f63QBp6D
-                     */
-                    password: string;
                     /**
                      * @description 作用域：sys(系统级)/biz(企业级)
                      * @default sys
@@ -23742,11 +23964,6 @@ export interface components {
                  */
                 port: number;
                 /**
-                 * @description 邮箱密码
-                 * @example jn7jnAPss4f63QBp6D
-                 */
-                password: string;
-                /**
                  * @description 作用域：sys(系统级)/biz(企业级)
                  * @default sys
                  * @enum {string}
@@ -23853,6 +24070,74 @@ export interface components {
             ok: boolean;
             /** @description 验证结果，true 表示验证成功 */
             data: boolean;
+            message: string;
+        };
+        "admin.mail.inbox.verify.req": {
+            accountId: number;
+            /** @enum {string} */
+            folder: "inbox" | "sent";
+        };
+        "admin.mail.inbox.verify.res": {
+            ok: boolean;
+            data: boolean;
+            message: string;
+        };
+        "admin.mail.inbox.sync.req": {
+            accountId: number;
+            /** @enum {string} */
+            folder: "inbox" | "sent";
+        };
+        "admin.mail.inbox.sync.res": {
+            ok: boolean;
+            data: {
+                /** @enum {string} */
+                status: "initialized" | "reset" | "synced";
+                scanned: number;
+                added: number;
+                hasMore: boolean;
+            };
+            message: string;
+        };
+        "admin.mail.inbox.backfill.req": {
+            accountId: number;
+            /** @enum {string} */
+            folder: "inbox" | "sent";
+            from: string;
+            to: string;
+            cursor?: string;
+        };
+        "admin.mail.inbox.backfill.res": {
+            ok: boolean;
+            data: {
+                scanned: number;
+                added: number;
+                hasMore: boolean;
+                nextCursor: string | null;
+                items: {
+                    uid: number;
+                    peer: string;
+                    subject: string;
+                    snippet: string;
+                    date: string | null;
+                }[];
+            };
+            message: string;
+        };
+        "admin.mail.inbox.list.req": {
+            accountId: number;
+            /** @enum {string} */
+            folder: "inbox" | "sent";
+            beforeUid?: number;
+        };
+        "admin.mail.inbox.list.res": {
+            ok: boolean;
+            data: {
+                uid: number;
+                peer: string;
+                subject: string;
+                snippet: string;
+                date: string | null;
+            }[];
             message: string;
         };
         "admin.mail.log.list_all.req": {

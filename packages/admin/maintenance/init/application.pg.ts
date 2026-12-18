@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import { withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
+import { READY_MIGRATION_ID, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 import { permissionSeeds } from '@hodor/core/constants/permissions';
 import { initialMenuData } from '@hodor/core/db/initMenu';
 import { initialLanguageData } from '@hodor/core/db/initLanguage';
@@ -84,7 +84,7 @@ export async function syncPostgresMetadata(
       const marker = await database.execute<{ latest: string }>(
         sql`SELECT max(id) AS latest FROM _one_gate_pg_migrations`,
       );
-      if (marker.rows[0]?.latest !== '0008_hybrid_runtime')
+      if (marker.rows[0]?.latest !== READY_MIGRATION_ID)
         throw new BusinessError(BusinessErrorCode.INVALID_PARAMS, {
           message: 'Apply the current PostgreSQL migration before synchronization',
         });

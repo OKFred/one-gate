@@ -19,6 +19,10 @@ import * as sqlite0 from '../../packages/admin/base/webhook_config/model';
 import * as sqlite1 from '../../packages/admin/data/schema_form/model';
 import * as sqlite2 from '../../packages/admin/data/schema_form_data/model';
 import * as sqlite3 from '../../packages/admin/mail/account/model';
+import {
+  mailReadMessageTable,
+  mailReadStateTable,
+} from '../../packages/admin/mail/inbox/state/model';
 import * as sqlite4 from '../../packages/admin/mail/recipient/model';
 import * as sqlite5 from '../../packages/admin/mail/template/model';
 import * as sqlite6 from '../../packages/admin/maintenance/api-docs/model';
@@ -53,6 +57,8 @@ const migratedTables = [
     postgres: postgres.schemaFormDataTable,
   },
   { sqlite: sqlite3.mailAccountTable, postgres: postgres.mailAccountTable },
+  { sqlite: mailReadStateTable, postgres: postgres.mailReadStateTable },
+  { sqlite: mailReadMessageTable, postgres: postgres.mailReadMessageTable },
   { sqlite: sqlite4.mailRecipientTable, postgres: postgres.mailRecipientTable },
   { sqlite: sqlite5.mailTemplateTable, postgres: postgres.mailTemplateTable },
   { sqlite: sqlite6.apiDocsTable, postgres: postgres.apiDocsTable },
@@ -342,6 +348,12 @@ describe('hybrid PostgreSQL schema coverage', () => {
     >();
     expectTypeOf<typeof postgres.mailAccountTable.$inferSelect>().toEqualTypeOf<
       typeof sqlite3.mailAccountTable.$inferSelect
+    >();
+    expectTypeOf<typeof postgres.mailReadStateTable.$inferSelect>().toEqualTypeOf<
+      typeof mailReadStateTable.$inferSelect
+    >();
+    expectTypeOf<typeof postgres.mailReadMessageTable.$inferSelect>().toEqualTypeOf<
+      typeof mailReadMessageTable.$inferSelect
     >();
     expectTypeOf<typeof postgres.mailRecipientTable.$inferSelect>().toEqualTypeOf<
       typeof sqlite4.mailRecipientTable.$inferSelect

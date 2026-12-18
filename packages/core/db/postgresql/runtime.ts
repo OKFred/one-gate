@@ -4,6 +4,9 @@ import type { PgDatabase } from 'drizzle-orm/pg-core';
 import type { NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
 import { getEnv } from '../../utils/env';
 
+/** Both readiness and metadata synchronization require this migration ledger head. */
+export const READY_MIGRATION_ID = '0009_mail_read_state';
+
 export type PostgresDatabase = PgDatabase<NodePgQueryResultHKT>;
 type TransactionScope = {
   readonly database: PostgresDatabase;

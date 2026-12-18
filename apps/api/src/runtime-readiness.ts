@@ -5,13 +5,14 @@ import { getEnv } from '@hodor/core/utils/env';
 import {
   getPostgresSchema,
   isPostgresBackend,
+  READY_MIGRATION_ID,
   validatePostgresSchema,
   withPostgresTransaction,
 } from '@hodor/core/db/postgresql/runtime';
 import { readBackplaneConfiguration } from '@hodor/core/runtime/backplane';
 import { desiredBackgroundRuntime } from './background-ownership';
 
-export const READY_MIGRATION_ID = '0008_hybrid_runtime';
+export { READY_MIGRATION_ID };
 
 function required(key: string): string {
   const value = getEnv(key);

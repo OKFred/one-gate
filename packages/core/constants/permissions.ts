@@ -70,6 +70,8 @@ export const permissionSeeds = {
     log: ["read", "view"],
     /** 邮件操作 */
     action: ["read", "add"],
+    /** 只读邮件同步和预览 */
+    inbox: ["read"],
   },
   /** 国际化 */
   "admin.i18n": {

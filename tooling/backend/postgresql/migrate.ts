@@ -80,6 +80,10 @@ const hybridRuntimeMigrationSql = readFileSync(
 const hybridRuntimeMigrationChecksum = createHash('sha256')
   .update(hybridRuntimeMigrationSql)
   .digest('hex');
+const mailReadMigrationSql = readFileSync(
+  new URL('../../../apps/api/postgresql-migrations/0009_mail_read_state.sql', import.meta.url),
+  'utf8',
+);
 
 function migrationTableNames(sql: string): string[] {
   return [...sql.matchAll(/^CREATE TABLE "([a-z0-9_]+)" \(/gm)].map((match) => match[1]).sort();
@@ -160,6 +164,17 @@ export const postgresMigrations = [
       ...assetPlacementTableNames,
       ...migrationTableNames(fullBusinessMigrationSql),
       ...migrationTableNames(hybridRuntimeMigrationSql),
+    ].sort(),
+  },
+  {
+    id: '0009_mail_read_state',
+    sql: mailReadMigrationSql,
+    checksum: createHash('sha256').update(mailReadMigrationSql).digest('hex'),
+    tableNames: [
+      ...assetPlacementTableNames,
+      ...migrationTableNames(fullBusinessMigrationSql),
+      ...migrationTableNames(hybridRuntimeMigrationSql),
+      ...migrationTableNames(mailReadMigrationSql),
     ].sort(),
   },
 ] as const;
