@@ -1,6 +1,8 @@
 import type { FromSchema } from 'json-schema-to-ts';
+import { sql } from 'drizzle-orm';
 import type { UserObj } from '@hodor/core/types/app';
 import mailAccountService from '../account/service';
+import { findById } from '../account/repository';
 import mailTemplateService from '../template/service';
 import mailLogService from '../log/service';
 import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
@@ -8,47 +10,38 @@ import { preventSendFailure } from './prevention';
 import type { sendReq, sendRes, verifyReq, verifyRes } from './model';
 import { createMailTransport } from './transport';
 
-type MailAccountSummary = Awaited<ReturnType<typeof mailAccountService.listAll.service>>[number];
-type MailAccountFull = NonNullable<Awaited<ReturnType<typeof mailAccountService.get.service>>>;
-type MailAccountRecord = MailAccountFull | (MailAccountSummary & { password?: string });
-
 type MailTemplateSummary = Awaited<ReturnType<typeof mailTemplateService.listAll.service>>[number];
 type MailTemplateFull = NonNullable<Awaited<ReturnType<typeof mailTemplateService.get.service>>>;
 type MailTemplateRecord = MailTemplateFull | MailTemplateSummary;
+
+async function defaultSender({ scope, tenantId }: FromSchema<typeof sendReq>) {
+  const accounts = await mailAccountService.listAll.service({ isEnabled: true });
+  const shared = accounts.filter((account) => account.isEnabled && account.userId === null);
+  const tenantAccount =
+    scope === 'biz' && tenantId
+      ? shared.find((account) => account.scope === 'biz' && account.tenantId === tenantId)
+      : undefined;
+  const selected =
+    tenantAccount ?? shared.find((account) => account.scope === 'sys' && account.tenantId === null);
+  preventEmpty(selected);
+
+  // Recheck the selected identity when accessing credentials in case ownership changed.
+  const owner = tenantAccount
+    ? sql`scope = 'biz' AND tenant_id = ${tenantId}`
+    : sql`scope = 'sys' AND tenant_id IS NULL`;
+  return findById(
+    selected.id,
+    sql`is_enabled AND user_id IS NULL AND mail_address = ${selected.mailAddress} AND ${owner}`,
+  );
+}
 
 export async function onSend(
   bodyObj: FromSchema<typeof sendReq>,
   userObj: UserObj,
 ): Promise<FromSchema<typeof sendRes>> {
-  const {
-    accountId,
-    templateId,
-    templateName,
-    scope,
-    tenantId,
-    receiverArr,
-    subject,
-    html,
-    templateParams,
-  } = bodyObj;
-
-  let accountObj: MailAccountRecord | null | undefined = null;
-  if (accountId) {
-    accountObj = await mailAccountService.get.service({ id: accountId });
-  } else {
-    const allAccounts = await mailAccountService.listAll.service({
-      isEnabled: true,
-    });
-    if (scope === 'biz' && tenantId) {
-      accountObj = allAccounts.find((a) => a.scope === 'biz' && a.tenantId === tenantId);
-    }
-    if (!accountObj) {
-      accountObj = allAccounts.find((a) => a.scope === 'sys');
-    }
-    if (!accountObj && allAccounts.length > 0) {
-      accountObj = allAccounts[0];
-    }
-  }
+  const { accountId, templateId, templateName, receiverArr, subject, html, templateParams } =
+    bodyObj;
+  const accountObj = accountId ? await findById(accountId) : await defaultSender(bodyObj);
   preventEmpty(accountObj);
 
   let finalSubject = subject || '';
@@ -116,7 +109,7 @@ export async function onVerify(
   bodyObj: FromSchema<typeof verifyReq>,
 ): Promise<FromSchema<typeof verifyRes>> {
   const { accountId } = bodyObj;
-  const accountObj = await mailAccountService.get.service({ id: accountId });
+  const accountObj = await findById(accountId);
   preventEmpty(accountObj);
   const transport = await createMailTransport(accountObj);
   await transport.verify();

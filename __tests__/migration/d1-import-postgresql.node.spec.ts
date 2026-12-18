@@ -236,7 +236,7 @@ describe('D1 import source boundary', () => {
           tables,
         )
       ).tables,
-    ).toHaveLength(71);
+    ).toHaveLength(73);
     for (const sql of [
       "ATTACH DATABASE ':memory:' AS escaped;",
       "SELECT writefile('escaped','private');",
@@ -347,7 +347,7 @@ describe.skipIf(!process.env.ONE_GATE_TEST_POSTGRES_URL)(
       const receipt = await runImport(client, input);
       expect(receipt.status).toBe('ready');
       expect(await exists()).toBe(false);
-      expect(receipt.tables).toHaveLength(71);
+      expect(receipt.tables).toHaveLength(73);
       const report = fs.readFileSync(path.join(input.archive, 'receipt.json'), 'utf8');
       expect(report).not.toContain('private-row-sentinel');
       expect(report).toContain('manual_precondition_not_verified');

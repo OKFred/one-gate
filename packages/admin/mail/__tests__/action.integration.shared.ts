@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import db from '@hodor/core/db/index';
 import { setupTestDb, clearTestData } from '@hodor/core/db/__tests__/testHelper';
 import mailActionService from '../action/service';
+import mailAccountService from '../account/service';
 import mailLogService from '../log/service';
 import * as mailAccountRepository from '../account/repository';
 import * as mailTemplateRepository from '../template/repository';
@@ -56,7 +57,9 @@ export function runMailActionIntegrationTests({
     await clearTestData(db, testTables);
   });
 
-  async function insertMockAccount() {
+  async function insertMockAccount(
+    overrides: Partial<Parameters<typeof mailAccountRepository.onInsert>[0]> = {},
+  ) {
     const accountId = await mailAccountRepository.onInsert({
       mailAddress: 'mock-sender@example.com',
       password: 'mock_password',
@@ -66,6 +69,7 @@ export function runMailActionIntegrationTests({
       scope: 'biz',
       isEnabled: true,
       creatorId: 1,
+      ...overrides,
     });
     return accountId!;
   }
@@ -74,6 +78,46 @@ export function runMailActionIntegrationTests({
   const userObj = { userId: 1 } as unknown as UserObj;
 
   describe('Mock 模式全链路测试', () => {
+    const automatic = { scope: 'biz', tenantId: 23, receiverArr, subject: 'Test' } as const;
+
+    it('prefers the matching tenant sender and falls back only to an unassigned system sender', async () => {
+      const tenant = await insertMockAccount({ tenantId: 23 });
+      await insertMockAccount({ scope: 'sys', mailAddress: 'system@example.com' });
+      await insertMockAccount({ tenantId: 99, mailAddress: 'other@example.com' });
+      const send = async () => {
+        const { logId } = await mailActionService.send.service(automatic, userObj);
+        return (await registry.base.log.biz.detail(logId))?.logValue;
+      };
+      expect(await send()).toMatchObject({ mailFrom: 'mock-sender@example.com' });
+      await mailAccountRepository.onUpdate(tenant, { isEnabled: false });
+      expect(await send()).toMatchObject({ mailFrom: 'system@example.com' });
+    });
+
+    it('never uses another tenant or a private mailbox as an automatic sender', async () => {
+      await insertMockAccount({ tenantId: 99 });
+      await insertMockAccount({ tenantId: 23, userId: 7, mailAddress: 'user@example.com' });
+      await insertMockAccount({ scope: 'sys', tenantId: 99, mailAddress: 'tenant@example.com' });
+      await insertMockAccount({ scope: 'sys', userId: 7, mailAddress: 'private@example.com' });
+      await expect(mailActionService.send.service(automatic, userObj)).rejects.toMatchObject({
+        code: 'NOT_EXIST_OR_DISABLED',
+      });
+      expect(mock.sendCount()).toBe(0);
+    });
+
+    it.each([{ tenantId: 99 }, { userId: 7 }, { isEnabled: false }])(
+      'rejects a stale automatic selection after an account change %j',
+      async (change) => {
+        const id = await insertMockAccount({ tenantId: 23 });
+        const stale = await mailAccountService.listAll.service({ isEnabled: true });
+        await mailAccountRepository.onUpdate(id, change);
+        vi.spyOn(mailAccountService.listAll, 'service').mockResolvedValueOnce(stale);
+        await expect(mailActionService.send.service(automatic, userObj)).rejects.toMatchObject({
+          code: 'NOT_EXIST_OR_DISABLED',
+        });
+        expect(mock.sendCount()).toBe(0);
+      },
+    );
+
     it('Mock 模式发送邮件，应该成功并将日志录入数据库', async () => {
       // 1. 插入 Mock 发信账户
       const mockPasswordBase64 = Buffer.from('mock_password').toString('base64');

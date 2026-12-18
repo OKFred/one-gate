@@ -8,6 +8,13 @@ import * as mailAccountRepository from './repository';
 
 const S = adminMailAccountBackendSchemas;
 
+function publicAccount({
+  password: _password,
+  ...account
+}: NonNullable<Awaited<ReturnType<typeof mailAccountRepository.findById>>>) {
+  return account;
+}
+
 async function onListAll(params: FromSchema<typeof S.listAllReq>) {
   return await mailAccountRepository.findPageAll(params);
 }
@@ -23,7 +30,7 @@ async function onList(params: FromSchema<typeof S.listReq>) {
     pageSize: finalPageSize,
   });
 
-  return buildPagedListResult(list, total, pageNo, finalPageSize);
+  return buildPagedListResult(list.map(publicAccount), total, pageNo, finalPageSize);
 }
 
 async function onAdd(obj: FromSchema<typeof S.addReq>, userObj: UserObj) {
@@ -65,7 +72,7 @@ async function onDelete(obj: FromSchema<typeof S.deleteReq>, _userObj: UserObj) 
 async function onGet(obj: FromSchema<typeof S.getReq>) {
   const row = await mailAccountRepository.findById(obj.id);
   preventEmpty(row);
-  return row;
+  return publicAccount(row);
 }
 
 async function getMailAccountsByIds(ids: number[]): Promise<{ value: number; label: string }[]> {

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RecycleBinResourceAdapter } from '@hodor/core/db/recycle-bin.js';
 
 const mocks = vi.hoisted(() => ({
+  registerEnterprise: vi.fn(),
+  mailRead: vi.fn(async () => undefined),
   cloudflareUsage: vi.fn(async () => undefined),
   cleanupDeviceOpsAudits: vi.fn(async () => undefined),
   cleanupExpiredDeviceEvents: vi.fn(async () => undefined),
@@ -43,6 +45,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../apps/api/src/index.js', () => ({ default: mocks.createApp }));
+vi.mock('@hodor/enterprise/register.js', () => ({
+  initEnterpriseRegistry: mocks.registerEnterprise,
+}));
+vi.mock('@hodor/admin/mail/inbox/application.js', () => ({ runScheduledMailRead: mocks.mailRead }));
 vi.mock('@hodor/admin/register.js', () => ({
   ensureAdminRegistry: mocks.ensureAdminRegistry,
 }));
@@ -192,6 +198,7 @@ describe('Worker scheduled bootstrap', () => {
     expect(mocks.createApp).not.toHaveBeenCalled();
     expect(mocks.ensureAdminRegistry).toHaveBeenCalledTimes(1);
     expect(mocks.runPendingJobs).toHaveBeenCalledTimes(1);
+    expect(mocks.mailRead).not.toHaveBeenCalled();
     expect(mocks.departmentCleanup).toHaveBeenCalledExactlyOnceWith({
       now: expect.any(Number),
       batchSize: 100,
@@ -225,6 +232,19 @@ describe('Worker scheduled bootstrap', () => {
       expect(maintenance).toHaveBeenCalledTimes(1);
     expect(waitUntil).toHaveBeenCalledTimes(1);
   });
+
+  it.each([false, true])(
+    'registers tenant access before a configured cold mail tick (PG %s)',
+    async (postgres) => {
+      const { tick } = await harness(postgres, { MAIL_READ_ACCOUNTS: '[]' });
+      await tick();
+      expect(mocks.mailRead).toHaveBeenCalledTimes(1);
+      expect(mocks.registerEnterprise.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.mailRead.mock.invocationCallOrder[0],
+      );
+      expect(mocks.createApp).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps repeated scheduled events lightweight and builds HTTP once on later fetch', async () => {
     const { worker, env, ctx, tick } = await harness();

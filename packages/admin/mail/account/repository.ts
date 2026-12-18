@@ -87,10 +87,14 @@ export async function findPage(params: {
   return { total, list };
 }
 
-export async function findById(id: number) {
-  if (isPostgresBackend()) return postgresRepository.findById(id);
+export async function findById(id: number, guard?: SQL) {
+  if (isPostgresBackend()) return postgresRepository.findById(id, guard);
 
-  const rows = await db.select().from(mailAccountTable).where(eq(mailAccountTable.id, id)).limit(1);
+  const rows = await db
+    .select()
+    .from(mailAccountTable)
+    .where(and(eq(mailAccountTable.id, id), guard))
+    .limit(1);
   return rows[0] || null;
 }
 

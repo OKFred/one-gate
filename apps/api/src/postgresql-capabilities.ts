@@ -33,6 +33,7 @@ const supportedDomains = new Set([
   '/admin/mail/recipient',
   '/admin/mail/log',
   '/admin/mail/action',
+  '/admin/mail/inbox',
   '/admin/data/schema_form',
   '/admin/data/schema_form_data',
   '/admin/oss/config',

@@ -88,6 +88,7 @@ export const sidebar = {
   'businessType.admin.mail.template': '邮件模板',
   'businessType.admin.mail.log': '邮件日志',
   'businessType.admin.mail.action': '邮件操作',
+  'businessType.admin.mail.inbox': '邮件读取',
   'businessType.admin.i18n': '国际化管理',
   'businessType.admin.i18n.language': '语言管理',
   'businessType.admin.i18n.region': '地区管理',

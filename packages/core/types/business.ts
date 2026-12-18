@@ -188,6 +188,8 @@ export const BUSINESS = {
   "admin.mobile.network_routing": "admin.mobile.network_routing",
   /** 自动生成: admin.mobile.tiktok_task */
   "admin.mobile.tiktok_task": "admin.mobile.tiktok_task",
+  /** 自动生成: admin.mail.inbox */
+  "admin.mail.inbox": "admin.mail.inbox",
 } as const;
 
 export type BusinessKey = keyof typeof BUSINESS;

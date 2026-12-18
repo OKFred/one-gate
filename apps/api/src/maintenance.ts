@@ -1,4 +1,5 @@
 import { runPendingJobs } from '@hodor/admin/maintenance/cron/scheduler.js';
+import { getEnv } from '@hodor/core/utils/env.js';
 import { runCloudflareUsageMaintenance } from '@hodor/admin/maintenance/cloudflare-usage/index.js';
 import { timeoutExpiredDeviceTasks } from '@hodor/admin/mobile/async-task/facade.js';
 import { timeoutExpiredClientDeployments } from '@hodor/admin/mobile/client-deployment/facade.js';
@@ -27,5 +28,20 @@ export async function runMaintenance(): Promise<void> {
     { name: 'device_ops_audits', run: cleanupDeviceOpsAudits },
     { name: 'retention', run: runRetentionMaintenance },
     { name: 'cloudflare_usage', run: runCloudflareUsageMaintenance },
+    ...(getEnv('MAIL_READ_ACCOUNTS')
+      ? [
+          {
+            name: 'mail_read' as const,
+            async run() {
+              // A scheduled event may precede the first HTTP request.
+              const { initEnterpriseRegistry } = await import('@hodor/enterprise/register.js');
+              initEnterpriseRegistry();
+              const { runScheduledMailRead } =
+                await import('@hodor/admin/mail/inbox/application.js');
+              await runScheduledMailRead();
+            },
+          },
+        ]
+      : []),
   ]);
 }

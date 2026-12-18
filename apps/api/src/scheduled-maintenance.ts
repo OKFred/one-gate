@@ -13,6 +13,7 @@ const taskNames = [
   'device_ops_audits',
   'retention',
   'cloudflare_usage',
+  'mail_read',
 ] as const;
 
 export type ScheduledMaintenanceTaskName = (typeof taskNames)[number];
