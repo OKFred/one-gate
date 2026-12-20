@@ -6,6 +6,7 @@ import { checkTokenFn, getProfileFn } from '@/api/admin/system/auth';
 import { CircularProgress, Box } from '@mui/material';
 import { useMenu } from '@/hooks/useMenu';
 import type { MenuNode } from '@/contexts/MenuContext';
+import { useOneGateShellConfig } from '@/contexts/ShellConfigContextCore';
 import { loginPath } from '@/routes';
 import { useUserInfo } from '@/hooks/useUserInfo';
 
@@ -18,6 +19,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
   const location = useLocation();
   const { userInfo } = useUserInfo();
+  const shellConfig = useOneGateShellConfig();
 
   const { navItems, loading: menuLoading } = useMenu();
 
@@ -126,8 +128,8 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 
   // 未认证，重定向到登录页
   if (!isAuthenticated) {
-    if (import.meta.env.VITE_APP_SCOPE !== 'admin') {
-      const adminUrl = import.meta.env.VITE_ADMIN_URL || '/admin';
+    if (!shellConfig.isHost) {
+      const adminUrl = shellConfig.hostLoginUrl || import.meta.env.VITE_ADMIN_URL || '/admin';
       const redirectUrl = encodeURIComponent(window.location.href);
       window.location.href = `${adminUrl}/#/login?redirect=${redirectUrl}`;
       return null;
@@ -146,10 +148,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     return false;
   };
 
-  const isAccountPath =
-    location.pathname === '/home' ||
-    location.pathname === '/me' ||
-    location.pathname === '/calendar';
+  const isAccountPath = shellConfig.publicAuthPaths.includes(location.pathname);
   if (!isAccountPath && !isValidPath(navItems, location.pathname)) {
     return <Navigate to="/error/NotFound" replace />;
   }

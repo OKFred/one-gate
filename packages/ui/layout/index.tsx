@@ -9,6 +9,7 @@ import ScrollTop from './components/ScrollTop';
 import { useResponsive } from '../hooks/useResponsive';
 import { LayoutConfigProvider } from '../contexts/LayoutConfigContext';
 import { useLayoutConfig } from '../contexts/LayoutConfigContextCore';
+import { OneGateShellConfigProvider } from '../contexts/ShellConfigContext';
 
 interface RouteHandle {
   hideSidebar?: boolean;
@@ -71,8 +72,10 @@ function ResponsiveLayoutInner() {
 
 export default React.memo(function ResponsiveLayout() {
   return (
-    <LayoutConfigProvider>
-      <ResponsiveLayoutInner />
-    </LayoutConfigProvider>
+    <OneGateShellConfigProvider>
+      <LayoutConfigProvider>
+        <ResponsiveLayoutInner />
+      </LayoutConfigProvider>
+    </OneGateShellConfigProvider>
   );
 });

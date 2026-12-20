@@ -7,6 +7,7 @@ import { readPage, createCrudApis } from '@hodor/core/middleware/encapsulation/c
 import { bodyUserAdapter } from '@hodor/core/middleware/encapsulation/adapter';
 import type { API } from '@hodor/core/middleware/encapsulation';
 import { preventEmpty } from '@hodor/core/middleware/auth/prevention';
+import { formatNewApiToken } from '@hodor/core/utils/env';
 import { apiTokenRepository } from './repository';
 
 const S = adminSystemApiTokenBackendSchemas;
@@ -54,12 +55,12 @@ async function onAdd(
 ): Promise<FromSchema<typeof addRes>> {
   const { userId: creatorId } = userObj;
 
-  // 生成随机令牌：hdr_ + 32字节随机值的 Base64URL 编码
-  const rawToken = 'hdr_' + crypto.randomBytes(32).toString('base64url');
+  // 委托 @this-time-tech/server-core 按当前品牌配置生成令牌（默认 hdr_ + 32字节随机值 Base64URL）
+  const { token: rawToken, tokenPrefix } = formatNewApiToken(
+    crypto.randomBytes(32).toString('base64url'),
+  );
   // 计算 SHA-256 哈希（入库存储）
   const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-  // 截取前缀用于列表展示
-  const tokenPrefix = rawToken.substring(0, 12);
 
   const insertedId = await apiTokenRepository.onInsert({
     name: obj.name,

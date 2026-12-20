@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@hodor/contracts": "workspace:*",
+    "@this-time-tech/contracts-core": "link:../../../../this-time-tech/infra-server/packages/contracts-core",
+    "@this-time-tech/web-core": "link:../../../../this-time-tech/infra-web/packages/web-core",
     "axios": "^1.11.0"
   }
 }

@@ -1,5 +1,8 @@
 type LangCode = string;
 type Translations = Record<string, string>;
+export declare const getPreferredLangCode: () => LangCode;
+export declare const setUiDefaultTranslations: (langCode: LangCode, map: Translations) => void;
+export declare const mergeRemoteTranslations: (langCode: LangCode, map: Translations) => void;
 export declare const setTranslations: (langCode: LangCode, map: Translations) => void;
 export declare const mergeTranslations: (langCode: LangCode, map: Translations) => void;
 export declare const clearTranslations: (langCode?: LangCode) => void;

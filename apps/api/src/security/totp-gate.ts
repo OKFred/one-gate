@@ -14,6 +14,7 @@ import {
   BusinessErrorCode,
 } from '@hodor/core/middleware/errorHandler/businessError/index.js';
 import type { App } from '@hodor/core/types/app.js';
+import { hasAcceptedApiTokenPrefix } from '@hodor/core/utils/env.js';
 
 export interface TotpGateMiddlewareOptions {
   readonly baseApiPath: string;
@@ -46,7 +47,7 @@ export function registerTotpGateMiddleware(app: App, options: TotpGateMiddleware
 
     await authMiddleware(context);
     const user = context.get('userObj');
-    if (user?.token.startsWith('hdr_')) return next();
+    if (hasAcceptedApiTokenPrefix(user?.token)) return next();
 
     const primary = await requireTotpGatePrimarySession(context);
     try {

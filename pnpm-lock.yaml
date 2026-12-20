@@ -206,6 +206,33 @@ importers:
       '@scalar/hono-api-reference':
         specifier: ^0.10.7
         version: 0.10.20(hono@4.13.19)
+      '@this-time-tech/auth-sdk':
+        specifier: link:../../this-time-tech/infra-server/packages/auth-sdk
+        version: link:../../this-time-tech/infra-server/packages/auth-sdk
+      '@this-time-tech/contracts-core':
+        specifier: link:../../this-time-tech/infra-server/packages/contracts-core
+        version: link:../../this-time-tech/infra-server/packages/contracts-core
+      '@this-time-tech/rpa-browser-engine':
+        specifier: link:../../this-time-tech/infra-rpa/packages/browser/engine
+        version: link:../../this-time-tech/infra-rpa/packages/browser/engine
+      '@this-time-tech/rpa-core':
+        specifier: link:../../this-time-tech/infra-rpa/packages/core
+        version: link:../../this-time-tech/infra-rpa/packages/core
+      '@this-time-tech/rpa-mobile-protocol':
+        specifier: link:../../this-time-tech/infra-rpa/packages/mobile/protocol
+        version: link:../../this-time-tech/infra-rpa/packages/mobile/protocol
+      '@this-time-tech/rpa-sdk':
+        specifier: link:../../this-time-tech/infra-rpa/packages/sdk
+        version: link:../../this-time-tech/infra-rpa/packages/sdk
+      '@this-time-tech/server-core':
+        specifier: link:../../this-time-tech/infra-server/packages/server-core
+        version: link:../../this-time-tech/infra-server/packages/server-core
+      '@this-time-tech/web-core':
+        specifier: link:../../this-time-tech/infra-web/packages/web-core
+        version: link:../../this-time-tech/infra-web/packages/web-core
+      '@this-time-tech/web-react':
+        specifier: link:../../this-time-tech/infra-web/packages/web-react
+        version: link:../../this-time-tech/infra-web/packages/web-react
       cache-manager:
         specifier: ^7.2.8
         version: 7.2.9
@@ -382,37 +409,6 @@ importers:
         specifier: ^4.100.0
         version: 4.165.0(@types/node@26.6.12)(vitest@4.1.12(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)))
 
-  packages/client:
-    dependencies:
-      '@hodor/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      axios:
-        specifier: ^1.11.0
-        version: 1.21.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
-
-  packages/contracts:
-    devDependencies:
-      '@cfworker/json-schema':
-        specifier: ^4.1.1
-        version: 4.1.6
-      '@types/node':
-        specifier: 26.6.12
-        version: 26.6.12
-      json-schema-to-ts:
-        specifier: ^3.1.1
-        version: 3.1.1
-      tsx:
-        specifier: ^4.21.0
-        version: 4.23.15
-      typescript:
-        specifier: ~5.8.3
-        version: 5.8.3
-      vitest:
-        specifier: ~4.1.8
-        version: 4.1.12(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
-
-
   apps/admin:
     dependencies:
       '@cloudflare/realtimekit-react':
@@ -457,6 +453,18 @@ importers:
       '@mui/x-tree-view':
         specifier: ^9.1.0
         version: 9.18.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mui/system@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@this-time-tech/rpa-core':
+        specifier: link:../../../../this-time-tech/infra-rpa/packages/core
+        version: link:../../../../this-time-tech/infra-rpa/packages/core
+      '@this-time-tech/rpa-mobile-protocol':
+        specifier: link:../../../../this-time-tech/infra-rpa/packages/mobile/protocol
+        version: link:../../../../this-time-tech/infra-rpa/packages/mobile/protocol
+      '@this-time-tech/web-core':
+        specifier: link:../../../../this-time-tech/infra-web/packages/web-core
+        version: link:../../../../this-time-tech/infra-web/packages/web-core
+      '@this-time-tech/web-react':
+        specifier: link:../../../../this-time-tech/infra-web/packages/web-react
+        version: link:../../../../this-time-tech/infra-web/packages/web-react
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -525,223 +533,6 @@ importers:
         specifier: ^8.0.14
         version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)
 
-  apps/enterprise:
-    dependencies:
-      '@emotion/react':
-        specifier: ^11.14.0
-        version: 11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
-      '@emotion/styled':
-        specifier: ^11.14.1
-        version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
-      '@hodor/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@hodor/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
-      '@mui/icons-material':
-        specifier: ^9.0.1
-        version: 9.5.0(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react@19.3.1)
-      '@mui/material':
-        specifier: ^9.0.1
-        version: 9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      dayjs:
-        specifier: ^1.11.21
-        version: 1.11.23
-      react:
-        specifier: ^19.2.3
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.2.3
-        version: 19.3.1(react@19.3.1)
-      react-markdown:
-        specifier: ^10.1.0
-        version: 10.1.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
-      react-router-dom:
-        specifier: ^7.16.0
-        version: 7.18.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react-syntax-highlighter:
-        specifier: ^16.1.1
-        version: 16.1.2(react@19.3.1)
-      reactflow:
-        specifier: ^11.11.4
-        version: 11.11.4(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      remark-gfm:
-        specifier: ^4.0.1
-        version: 4.0.1(supports-color@10.2.2)
-    devDependencies:
-      '@module-federation/vite':
-        specifier: 1.16.12
-        version: 1.16.12(node-fetch@3.3.2)(typescript@5.8.3)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
-      '@vitejs/plugin-react':
-        specifier: ^6.0.2
-        version: 6.3.0(@rolldown/plugin-babel@0.2.4(@babel/core@7.29.13(supports-color@10.2.2))(@babel/runtime@8.1.2)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)))(babel-plugin-react-compiler@1.0.0)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
-      typescript:
-        specifier: ~5.8.3
-        version: 5.8.3
-      vite:
-        specifier: ^8.0.14
-        version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)
-
-  apps/personal:
-    dependencies:
-      '@emotion/react':
-        specifier: ^11.14.0
-        version: 11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
-      '@emotion/styled':
-        specifier: ^11.14.1
-        version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
-      '@hodor/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@hodor/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
-      '@mui/icons-material':
-        specifier: ^9.0.1
-        version: 9.5.0(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react@19.3.1)
-      '@mui/lab':
-        specifier: ^9.0.0-beta.3
-        version: 9.0.0-beta.3(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mui/material':
-        specifier: ^9.0.1
-        version: 9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      dayjs:
-        specifier: ^1.11.21
-        version: 1.11.23
-      react:
-        specifier: ^19.2.3
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.2.3
-        version: 19.3.1(react@19.3.1)
-      react-router-dom:
-        specifier: ^7.16.0
-        version: 7.18.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      reactflow:
-        specifier: ^11.11.4
-        version: 11.11.4(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      three:
-        specifier: 0.187.0
-        version: 0.187.0
-    devDependencies:
-      '@module-federation/vite':
-        specifier: 1.16.12
-        version: 1.16.12(node-fetch@3.3.2)(typescript@5.8.3)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
-      '@types/three':
-        specifier: 0.187.0
-        version: 0.187.0
-      '@vitejs/plugin-react':
-        specifier: ^6.0.2
-        version: 6.3.0(@rolldown/plugin-babel@0.2.4(@babel/core@7.29.13(supports-color@10.2.2))(@babel/runtime@8.1.2)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)))(babel-plugin-react-compiler@1.0.0)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
-      typescript:
-        specifier: ~5.8.3
-        version: 5.8.3
-      vite:
-        specifier: ^8.0.14
-        version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)
-
-  packages/ui:
-    dependencies:
-      '@emotion/react':
-        specifier: ^11.14.0
-        version: 11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
-      '@emotion/styled':
-        specifier: ^11.14.1
-        version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
-      '@hodor/client':
-        specifier: workspace:*
-        version: link:../client
-      '@hodor/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@iconify-icons/material-symbols':
-        specifier: ^1.2.58
-        version: 1.2.59
-      '@iconify/react':
-        specifier: ^6.0.2
-        version: 6.0.4(react@19.3.1)
-      '@module-federation/enhanced':
-        specifier: 2.6.0
-        version: 2.6.0(@rspack/core@2.3.3(@module-federation/runtime-tools@2.6.0(node-fetch@3.3.2)))(node-fetch@3.3.2)(typescript@5.8.3)
-      '@mui/icons-material':
-        specifier: ^9.0.1
-        version: 9.5.0(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react@19.3.1)
-      '@mui/lab':
-        specifier: 9.0.0-beta.3
-        version: 9.0.0-beta.3(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mui/material':
-        specifier: ^9.0.1
-        version: 9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mui/x-data-grid':
-        specifier: ^9.2.0
-        version: 9.18.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mui/system@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mui/x-tree-view':
-        specifier: ^9.1.0
-        version: 9.18.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mui/system@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      ajv:
-        specifier: ^8.20.0
-        version: 8.20.0
-      ajv-errors:
-        specifier: ^3.0.0
-        version: 3.0.0(ajv@8.20.0)
-      ajv-formats:
-        specifier: ^2.1.1
-        version: 2.1.1(ajv@8.20.0)
-      ajv-i18n:
-        specifier: ^4.2.0
-        version: 4.2.0(ajv@8.20.0)
-      axios:
-        specifier: ^1.11.0
-        version: 1.21.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
-      dayjs:
-        specifier: ^1.11.18
-        version: 1.11.23
-      font-awesome:
-        specifier: ^4.7.0
-        version: 4.7.0
-      jodit-react:
-        specifier: ^5.2.38
-        version: 5.10.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react:
-        specifier: ^19.2.3
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.2.3
-        version: 19.3.1(react@19.3.1)
-      react-markdown:
-        specifier: ^10.1.0
-        version: 10.1.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
-      react-router:
-        specifier: ^7.8.2
-        version: 7.18.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react-router-dom:
-        specifier: ^7.8.2
-        version: 7.18.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react-syntax-highlighter:
-        specifier: ^16.1.1
-        version: 16.1.2(react@19.3.1)
-      reactflow:
-        specifier: ^11.11.4
-        version: 11.11.4(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      remark-gfm:
-        specifier: ^4.0.1
-        version: 4.0.1(supports-color@10.2.2)
-    devDependencies:
-      '@types/react':
-        specifier: ^19.1.10
-        version: 19.3.0
-      '@types/react-dom':
-        specifier: ^19.1.7
-        version: 19.3.0(@types/react@19.3.0)
-      typescript:
-        specifier: ~5.8.3
-        version: 5.8.3
-      vite:
-        specifier: ^8.0.14
-        version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)
-
-
   apps/api:
     dependencies:
       '@aws-sdk/client-s3':
@@ -780,6 +571,27 @@ importers:
       '@scalar/hono-api-reference':
         specifier: ^0.10.7
         version: 0.10.20(hono@4.13.19)
+      '@this-time-tech/auth-sdk':
+        specifier: link:../../../../this-time-tech/infra-server/packages/auth-sdk
+        version: link:../../../../this-time-tech/infra-server/packages/auth-sdk
+      '@this-time-tech/contracts-core':
+        specifier: link:../../../../this-time-tech/infra-server/packages/contracts-core
+        version: link:../../../../this-time-tech/infra-server/packages/contracts-core
+      '@this-time-tech/rpa-browser-engine':
+        specifier: link:../../../../this-time-tech/infra-rpa/packages/browser/engine
+        version: link:../../../../this-time-tech/infra-rpa/packages/browser/engine
+      '@this-time-tech/rpa-core':
+        specifier: link:../../../../this-time-tech/infra-rpa/packages/core
+        version: link:../../../../this-time-tech/infra-rpa/packages/core
+      '@this-time-tech/rpa-mobile-protocol':
+        specifier: link:../../../../this-time-tech/infra-rpa/packages/mobile/protocol
+        version: link:../../../../this-time-tech/infra-rpa/packages/mobile/protocol
+      '@this-time-tech/rpa-sdk':
+        specifier: link:../../../../this-time-tech/infra-rpa/packages/sdk
+        version: link:../../../../this-time-tech/infra-rpa/packages/sdk
+      '@this-time-tech/server-core':
+        specifier: link:../../../../this-time-tech/infra-server/packages/server-core
+        version: link:../../../../this-time-tech/infra-server/packages/server-core
       cache-manager:
         specifier: ^7.2.8
         version: 7.2.9
@@ -914,6 +726,122 @@ importers:
         specifier: ^4.100.0
         version: 4.165.0(@types/node@26.6.12)(vitest@4.1.12(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)))
 
+  apps/enterprise:
+    dependencies:
+      '@emotion/react':
+        specifier: ^11.14.0
+        version: 11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
+      '@emotion/styled':
+        specifier: ^11.14.1
+        version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
+      '@hodor/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@hodor/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@mui/icons-material':
+        specifier: ^9.0.1
+        version: 9.5.0(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react@19.3.1)
+      '@mui/material':
+        specifier: ^9.0.1
+        version: 9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      dayjs:
+        specifier: ^1.11.21
+        version: 1.11.23
+      react:
+        specifier: ^19.2.3
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.3
+        version: 19.3.1(react@19.3.1)
+      react-markdown:
+        specifier: ^10.1.0
+        version: 10.1.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
+      react-router-dom:
+        specifier: ^7.16.0
+        version: 7.18.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react-syntax-highlighter:
+        specifier: ^16.1.1
+        version: 16.1.2(react@19.3.1)
+      reactflow:
+        specifier: ^11.11.4
+        version: 11.11.4(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      remark-gfm:
+        specifier: ^4.0.1
+        version: 4.0.1(supports-color@10.2.2)
+    devDependencies:
+      '@module-federation/vite':
+        specifier: 1.16.12
+        version: 1.16.12(node-fetch@3.3.2)(typescript@5.8.3)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
+      '@vitejs/plugin-react':
+        specifier: ^6.0.2
+        version: 6.3.0(@rolldown/plugin-babel@0.2.4(@babel/core@7.29.13(supports-color@10.2.2))(@babel/runtime@8.1.2)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)))(babel-plugin-react-compiler@1.0.0)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
+      typescript:
+        specifier: ~5.8.3
+        version: 5.8.3
+      vite:
+        specifier: ^8.0.14
+        version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)
+
+  apps/personal:
+    dependencies:
+      '@emotion/react':
+        specifier: ^11.14.0
+        version: 11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
+      '@emotion/styled':
+        specifier: ^11.14.1
+        version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
+      '@hodor/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@hodor/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@mui/icons-material':
+        specifier: ^9.0.1
+        version: 9.5.0(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react@19.3.1)
+      '@mui/lab':
+        specifier: ^9.0.0-beta.3
+        version: 9.0.0-beta.3(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@mui/material':
+        specifier: ^9.0.1
+        version: 9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      dayjs:
+        specifier: ^1.11.21
+        version: 1.11.23
+      react:
+        specifier: ^19.2.3
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.3
+        version: 19.3.1(react@19.3.1)
+      react-router-dom:
+        specifier: ^7.16.0
+        version: 7.18.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      reactflow:
+        specifier: ^11.11.4
+        version: 11.11.4(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      three:
+        specifier: 0.187.0
+        version: 0.187.0
+    devDependencies:
+      '@module-federation/vite':
+        specifier: 1.16.12
+        version: 1.16.12(node-fetch@3.3.2)(typescript@5.8.3)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
+      '@types/three':
+        specifier: 0.187.0
+        version: 0.187.0
+      '@vitejs/plugin-react':
+        specifier: ^6.0.2
+        version: 6.3.0(@rolldown/plugin-babel@0.2.4(@babel/core@7.29.13(supports-color@10.2.2))(@babel/runtime@8.1.2)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)))(babel-plugin-react-compiler@1.0.0)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
+      typescript:
+        specifier: ~5.8.3
+        version: 5.8.3
+      vite:
+        specifier: ^8.0.14
+        version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)
+
   packages/admin:
     dependencies:
       '@hodor/contracts':
@@ -925,6 +853,15 @@ importers:
       '@hono/zod-openapi':
         specifier: ^1.3.0
         version: 1.6.3(hono@4.13.19)(zod@4.6.7)
+      '@this-time-tech/rpa-core':
+        specifier: link:../../../../this-time-tech/infra-rpa/packages/core
+        version: link:../../../../this-time-tech/infra-rpa/packages/core
+      '@this-time-tech/rpa-mobile-protocol':
+        specifier: link:../../../../this-time-tech/infra-rpa/packages/mobile/protocol
+        version: link:../../../../this-time-tech/infra-rpa/packages/mobile/protocol
+      '@this-time-tech/server-core':
+        specifier: link:../../../../this-time-tech/infra-server/packages/server-core
+        version: link:../../../../this-time-tech/infra-server/packages/server-core
       hono:
         specifier: ^4.12.12
         version: 4.13.19
@@ -941,6 +878,46 @@ importers:
         specifier: 4.2.1
         version: 4.2.1
 
+  packages/client:
+    dependencies:
+      '@hodor/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@this-time-tech/contracts-core':
+        specifier: link:../../../../this-time-tech/infra-server/packages/contracts-core
+        version: link:../../../../this-time-tech/infra-server/packages/contracts-core
+      '@this-time-tech/web-core':
+        specifier: link:../../../../this-time-tech/infra-web/packages/web-core
+        version: link:../../../../this-time-tech/infra-web/packages/web-core
+      axios:
+        specifier: ^1.11.0
+        version: 1.21.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+
+  packages/contracts:
+    dependencies:
+      '@this-time-tech/contracts-core':
+        specifier: link:../../../../this-time-tech/infra-server/packages/contracts-core
+        version: link:../../../../this-time-tech/infra-server/packages/contracts-core
+    devDependencies:
+      '@cfworker/json-schema':
+        specifier: ^4.1.1
+        version: 4.1.6
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      json-schema-to-ts:
+        specifier: ^3.1.1
+        version: 3.1.1
+      tsx:
+        specifier: ^4.21.0
+        version: 4.23.15
+      typescript:
+        specifier: ~5.8.3
+        version: 5.8.3
+      vitest:
+        specifier: ~4.1.8
+        version: 4.1.12(@types/node@26.6.12)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/core:
     dependencies:
       '@aws-sdk/client-s3':
@@ -954,7 +931,7 @@ importers:
         version: 4.1.6
       '@hodor/contracts':
         specifier: workspace:*
-        version: link:../../packages/contracts
+        version: link:../contracts
       '@hono/node-server':
         specifier: ^1.13.8
         version: 1.19.19(hono@4.13.19)
@@ -970,6 +947,15 @@ importers:
       '@scalar/hono-api-reference':
         specifier: ^0.10.7
         version: 0.10.20(hono@4.13.19)
+      '@this-time-tech/auth-sdk':
+        specifier: link:../../../../this-time-tech/infra-server/packages/auth-sdk
+        version: link:../../../../this-time-tech/infra-server/packages/auth-sdk
+      '@this-time-tech/contracts-core':
+        specifier: link:../../../../this-time-tech/infra-server/packages/contracts-core
+        version: link:../../../../this-time-tech/infra-server/packages/contracts-core
+      '@this-time-tech/server-core':
+        specifier: link:../../../../this-time-tech/infra-server/packages/server-core
+        version: link:../../../../this-time-tech/infra-server/packages/server-core
       cache-manager:
         specifier: ^7.2.8
         version: 7.2.9
@@ -1026,13 +1012,25 @@ importers:
         version: link:../admin
       '@hodor/contracts':
         specifier: workspace:*
-        version: link:../../packages/contracts
+        version: link:../contracts
       '@hodor/core':
         specifier: workspace:*
         version: link:../core
       '@hono/zod-openapi':
         specifier: ^1.3.0
         version: 1.6.3(hono@4.13.19)(zod@4.6.7)
+      '@this-time-tech/auth-sdk':
+        specifier: link:../../../../this-time-tech/infra-server/packages/auth-sdk
+        version: link:../../../../this-time-tech/infra-server/packages/auth-sdk
+      '@this-time-tech/rpa-browser-engine':
+        specifier: link:../../../../this-time-tech/infra-rpa/packages/browser/engine
+        version: link:../../../../this-time-tech/infra-rpa/packages/browser/engine
+      '@this-time-tech/rpa-core':
+        specifier: link:../../../../this-time-tech/infra-rpa/packages/core
+        version: link:../../../../this-time-tech/infra-rpa/packages/core
+      '@this-time-tech/rpa-sdk':
+        specifier: link:../../../../this-time-tech/infra-rpa/packages/sdk
+        version: link:../../../../this-time-tech/infra-rpa/packages/sdk
       hono:
         specifier: ^4.12.12
         version: 4.13.19
@@ -1044,7 +1042,7 @@ importers:
         version: link:../admin
       '@hodor/contracts':
         specifier: workspace:*
-        version: link:../../packages/contracts
+        version: link:../contracts
       '@hodor/core':
         specifier: workspace:*
         version: link:../core
@@ -1057,6 +1055,121 @@ importers:
       hono:
         specifier: ^4.12.12
         version: 4.13.19
+
+  packages/ui:
+    dependencies:
+      '@emotion/react':
+        specifier: ^11.14.0
+        version: 11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
+      '@emotion/styled':
+        specifier: ^11.14.1
+        version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
+      '@hodor/client':
+        specifier: workspace:*
+        version: link:../client
+      '@hodor/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@iconify-icons/material-symbols':
+        specifier: ^1.2.58
+        version: 1.2.59
+      '@iconify/react':
+        specifier: ^6.0.2
+        version: 6.0.4(react@19.3.1)
+      '@module-federation/enhanced':
+        specifier: 2.6.0
+        version: 2.6.0(@rspack/core@2.3.3(@module-federation/runtime-tools@2.6.0(node-fetch@3.3.2)))(node-fetch@3.3.2)(typescript@5.8.3)
+      '@mui/icons-material':
+        specifier: ^9.0.1
+        version: 9.5.0(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react@19.3.1)
+      '@mui/lab':
+        specifier: 9.0.0-beta.3
+        version: 9.0.0-beta.3(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@mui/material':
+        specifier: ^9.0.1
+        version: 9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@mui/x-data-grid':
+        specifier: ^9.2.0
+        version: 9.18.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mui/system@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@mui/x-tree-view':
+        specifier: ^9.1.0
+        version: 9.18.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mui/system@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@this-time-tech/contracts-core':
+        specifier: link:../../../../this-time-tech/infra-server/packages/contracts-core
+        version: link:../../../../this-time-tech/infra-server/packages/contracts-core
+      '@this-time-tech/rpa-core':
+        specifier: link:../../../../this-time-tech/infra-rpa/packages/core
+        version: link:../../../../this-time-tech/infra-rpa/packages/core
+      '@this-time-tech/rpa-mobile-protocol':
+        specifier: link:../../../../this-time-tech/infra-rpa/packages/mobile/protocol
+        version: link:../../../../this-time-tech/infra-rpa/packages/mobile/protocol
+      '@this-time-tech/web-core':
+        specifier: link:../../../../this-time-tech/infra-web/packages/web-core
+        version: link:../../../../this-time-tech/infra-web/packages/web-core
+      '@this-time-tech/web-react':
+        specifier: link:../../../../this-time-tech/infra-web/packages/web-react
+        version: link:../../../../this-time-tech/infra-web/packages/web-react
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      ajv-errors:
+        specifier: ^3.0.0
+        version: 3.0.0(ajv@8.20.0)
+      ajv-formats:
+        specifier: ^2.1.1
+        version: 2.1.1(ajv@8.20.0)
+      ajv-i18n:
+        specifier: ^4.2.0
+        version: 4.2.0(ajv@8.20.0)
+      axios:
+        specifier: ^1.11.0
+        version: 1.21.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+      dayjs:
+        specifier: ^1.11.18
+        version: 1.11.23
+      font-awesome:
+        specifier: ^4.7.0
+        version: 4.7.0
+      jodit-react:
+        specifier: ^5.2.38
+        version: 5.10.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: ^19.2.3
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.3
+        version: 19.3.1(react@19.3.1)
+      react-markdown:
+        specifier: ^10.1.0
+        version: 10.1.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2)
+      react-router:
+        specifier: ^7.8.2
+        version: 7.18.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react-router-dom:
+        specifier: ^7.8.2
+        version: 7.18.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react-syntax-highlighter:
+        specifier: ^16.1.1
+        version: 16.1.2(react@19.3.1)
+      reactflow:
+        specifier: ^11.11.4
+        version: 11.11.4(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      remark-gfm:
+        specifier: ^4.0.1
+        version: 4.0.1(supports-color@10.2.2)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.10
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.1.7
+        version: 19.3.0(@types/react@19.3.0)
+      typescript:
+        specifier: ~5.8.3
+        version: 5.8.3
+      vite:
+        specifier: ^8.0.14
+        version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.4.2)(tsx@4.23.15)(yaml@2.9.1)
 
 packages:
 

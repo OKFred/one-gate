@@ -13,6 +13,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { totpGateLogoutFn, totpGateStatusFn } from '@/api/admin/system/auth';
 import { TotpGateForm } from '@/components/TotpGateForm';
+import { OneGateShellConfigProvider } from '@/contexts/ShellConfigContext';
 import {
   TOTP_GATE_REQUIRED_EVENT,
   authUtils,
@@ -220,5 +221,15 @@ export function AuthenticationBoundary({
       />
     );
   }
-  return <Fragment key={session.revision}>{children}</Fragment>;
+  return (
+    <OneGateShellConfigProvider
+      config={{
+        appScope: scope,
+        isHost: scope === 'admin',
+        hostLoginUrl: import.meta.env.VITE_ADMIN_URL || '/admin',
+      }}
+    >
+      <Fragment key={session.revision}>{children}</Fragment>
+    </OneGateShellConfigProvider>
+  );
 }

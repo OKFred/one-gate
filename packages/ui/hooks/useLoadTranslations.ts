@@ -1,30 +1,30 @@
 import { useEffect, useState } from 'react';
 import { listAllFn } from '@/api/admin/i18n/translation';
-import { mergeTranslations } from './useTranslation';
+import { mergeRemoteTranslations, setUiDefaultTranslations } from './useTranslation';
 import zhCN from '../locales/zh-CN';
 import enUS from '../locales/en-US';
 
 /**
  * 应用启动时加载多语言数据（不依赖登录状态）
  *
- * 双层加载机制：
- *  ① 同步写入本地静态文案（立即可用，无需等待接口，消除白屏）
- *  ② 异步拉取数据库动态文案，通过 mergeTranslations 覆盖同名 key（后端热修复优先）
+ * 三层确定性优先级合并机制（委托 `@this-time-tech/web-core` `createI18nStore`）：
+ *  ① 同步写入 UI 共享默认词典层 `uiDefaultDict`（最低优先级，绝不覆盖各业务 App 静态注入的专属文案 `appStaticDict`）
+ *  ② 异步拉取数据库动态文案写入 `remoteDynamicDict`（最高优先级，实现后端热修复覆盖）
  *
- * @returns 是否已完成动态文案加载（本地文案写入后即为 true，不等待接口）
+ * @returns 是否已完成基础文案加载（本地文案写入后即为 true，不等待接口）
  */
 export function useLoadTranslations(): boolean {
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    // ① 同步写入本地共享文案（使用 merge 模式，避免覆盖各 App 注入的专属文案）
-    mergeTranslations('zh-CN', zhCN);
-    mergeTranslations('en-US', enUS);
+    // ① 同步写入 UI 共享默认词典层，严格保持 uiDefault < appStatic < remoteDynamic 优先级，不覆盖业务专属词典
+    setUiDefaultTranslations('zh-CN', zhCN);
+    setUiDefaultTranslations('en-US', enUS);
 
     // 本地文案写入后立即标记为已加载，避免白屏
     setIsLoaded(true);
 
-    // ② 异步拉取数据库动态文案（merge 覆盖，实现后端热修复）
+    // ② 异步拉取数据库动态文案，写入最高优先级 remoteDynamic 层实现后端热修复
     const loadDynamic = async () => {
       try {
         const response = await listAllFn({
@@ -39,7 +39,6 @@ export function useLoadTranslations(): boolean {
             tValue?: string;
           }>;
 
-          // 按语言聚合
           const grouped: Record<string, Record<string, string>> = {};
           i18nList.forEach((item) => {
             if (!item?.langCode || !item?.tKey || !item?.tValue) return;
@@ -47,8 +46,7 @@ export function useLoadTranslations(): boolean {
             grouped[item.langCode][item.tKey] = item.tValue;
           });
 
-          // mergeTranslations = { ...local, ...api }，接口数据优先覆盖本地
-          Object.entries(grouped).forEach(([lang, map]) => mergeTranslations(lang, map));
+          Object.entries(grouped).forEach(([lang, map]) => mergeRemoteTranslations(lang, map));
 
           const total = Object.values(grouped).reduce((acc, m) => acc + Object.keys(m).length, 0);
           console.log(
@@ -62,7 +60,7 @@ export function useLoadTranslations(): boolean {
       }
     };
 
-    loadDynamic();
+    void loadDynamic();
   }, []);
 
   return isLoaded;

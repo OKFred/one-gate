@@ -30,7 +30,9 @@ function allowed(file, specifier) {
     );
   }
   if (specifier === 'axios') return file.startsWith(client + 'api/');
-  return /^@hodor\/(?:contracts(?:\/[\w/-]+)?|client\/[\w/-]+)$/.test(specifier);
+  return /^(?:@hodor\/(?:contracts(?:\/[\w/-]+)?|client\/[\w/-]+)|@this-time-tech\/(?:contracts-core|web-core|rpa-core|rpa-mobile-protocol)(?:\/[\w/-]+)?)$/.test(
+    specifier,
+  );
 }
 
 /** Only the host owns framework objects, including types. Check all import forms. */

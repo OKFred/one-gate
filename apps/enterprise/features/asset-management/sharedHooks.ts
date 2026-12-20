@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import dayjs from 'dayjs';
 import * as TenantAPI from '@/api/enterprise/tenant';
-import { getTranslations, mergeTranslations } from '@/hooks/useTranslation';
+import { mergeTranslations } from '@/hooks/useTranslation';
 import {
   captureAuthSession,
   isCurrentAuthSession,
@@ -11,9 +11,9 @@ import {
 import { assetManagement as english } from '../../locales/en-US/assets';
 import { assetManagement as chinese } from '../../locales/zh-CN/assets';
 
-// Federated pages load independently of the standalone App. Already-loaded server overrides win.
-mergeTranslations('en-US', { ...english, ...getTranslations('en-US') });
-mergeTranslations('zh-CN', { ...chinese, ...getTranslations('zh-CN') });
+// Federated pages load independently of the standalone App. App layer overrides UI defaults; remote hotfixes stay on top.
+mergeTranslations('en-US', english);
+mergeTranslations('zh-CN', chinese);
 
 export type TenantRow = Awaited<
   ReturnType<typeof TenantAPI.listFn>

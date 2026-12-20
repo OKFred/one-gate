@@ -1,7 +1,7 @@
-import { getTranslations, mergeTranslations } from '@/hooks/useTranslation';
+import { mergeTranslations } from '@/hooks/useTranslation';
 import appLocales from './index';
 
-// Login can change the preferred language without reloading the app.
+// Register app-specific business dictionary into appStatic layer (overrides UI defaults; remote DB hotfixes remain on top).
 for (const [language, defaults] of Object.entries(appLocales)) {
-  mergeTranslations(language, { ...defaults, ...getTranslations(language) });
+  mergeTranslations(language, defaults);
 }
