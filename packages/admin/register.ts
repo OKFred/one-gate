@@ -158,6 +158,7 @@ export const mqttRegister = {
 };
 
 import { voiceConfigProvider } from './voice/driver.js';
+import { initializeMobileTaskResultHandlers } from './mobile/bootstrap.js';
 
 export const voiceRegister = {
   configProvider: voiceConfigProvider,
@@ -165,6 +166,7 @@ export const voiceRegister = {
 
 // 2. 初始化注册中心并绑定服务
 export function initAdminRegistry() {
+  initializeMobileTaskResultHandlers();
   const reg = new ServiceRegistry();
 
   reg.register('system', systemRegister);

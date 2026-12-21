@@ -493,11 +493,30 @@ describe('客户端版本、环境与部署 HTTP 契约', () => {
       },
     };
 
+    const mockUserContext = (activeUser?: UserObj) =>
+      ({
+        env: {},
+        get: (key: string) => {
+          if (key === 'userObj') return activeUser;
+          if (key === 'bodyObj') return {};
+          return undefined;
+        },
+      }) as unknown as Context;
+
+    // 未登录上下文调用 scenario/list 时由 withUserAuth 统一拒绝
+    await expect(
+      clientReleaseService.scenarioList.service(mockUserContext()),
+    ).rejects.toMatchObject({
+      meta: { message: '用户未登录或会话已失效' },
+    });
+
     // 未配置存储时 scenario/list 优雅返回空数组，不抛 500
     vi.spyOn(ossFileService, 'getStorageByConfigKey').mockRejectedValueOnce(
       new Error('storage not configured'),
     );
-    await expect(clientReleaseService.scenarioList.service({}, user, context)).resolves.toEqual([]);
+    await expect(clientReleaseService.scenarioList.service(mockUserContext(user))).resolves.toEqual(
+      [],
+    );
 
     vi.spyOn(ossFileService, 'getStorageConfigByKey').mockResolvedValue({
       provider: 'r2',
@@ -509,7 +528,9 @@ describe('客户端版本、环境与部署 HTTP 契约', () => {
     vi.spyOn(ossFileService, 'getStorageByConfigKey').mockResolvedValue(fakeStorage);
 
     // index.json 尚不存在时也优雅返回空数组
-    await expect(clientReleaseService.scenarioList.service({}, user, context)).resolves.toEqual([]);
+    await expect(clientReleaseService.scenarioList.service(mockUserContext(user))).resolves.toEqual(
+      [],
+    );
 
     const shaV1 = '1'.repeat(64);
     const shaV2 = '2'.repeat(64);
@@ -652,7 +673,7 @@ describe('客户端版本、环境与部署 HTTP 契约', () => {
     );
 
     // list 返回按发布时间倒序且无任何预签名 URL
-    const listed = await clientReleaseService.scenarioList.service({}, user, context);
+    const listed = await clientReleaseService.scenarioList.service(mockUserContext(user));
     expect(listed.map((item) => item.bundleVersion)).toEqual(['v1.1.0', 'v1.0.0']);
     expect(JSON.stringify(listed)).not.toContain('r2.example.com');
     expect(listed[0]?.manifest.scripts[0]?.scriptId).toBe('acme.demo.run');

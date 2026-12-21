@@ -1,4 +1,8 @@
 import {
+  executeTrackedDispatchUnitOfWork,
+  type TrackedDispatchAuditEvent,
+} from '../../common/dispatch-uow.js';
+import {
   AUTOJS6_PROTOCOL_VERSION,
   DeviceTask,
   isResultPayloadWithinLimit,
@@ -80,6 +84,7 @@ export interface DeviceTaskCenterDependencies {
   settings: DeviceTaskSettings;
   resultHandlers: DeviceTaskResultHandlerRegistry;
   scenarioScripts?: ScenarioScriptResolver;
+  onDispatchAudit?: (event: TrackedDispatchAuditEvent) => void | Promise<void>;
 }
 
 /** 设备任务应用服务，编排领域规则与外部端口。 */
@@ -186,31 +191,6 @@ export class DeviceTaskCenter {
       const traceId = this.dependencies.ids.next();
       const expiresAtUtc = createdAt + prepared.timeoutMs;
 
-      await this.dependencies.repository.add({
-        taskId,
-        clientId: input.clientId,
-        cat: 'autojs6-v2',
-        script: scriptId,
-        protocolVersion: AUTOJS6_PROTOCOL_VERSION,
-        scriptId,
-        scriptVersion: prepared.definition.version,
-        paramsJson: prepared.paramsJson,
-        timeoutMs: prepared.timeoutMs,
-        traceId,
-        priority: prepared.priority,
-        preemptRunning: prepared.preemptRunning,
-        preemptedByTaskId: null,
-        status: 'PENDING',
-        resultMessage: null,
-        resultCode: null,
-        resultDataJson: null,
-        startedAtUtc: null,
-        finishedAtUtc: null,
-        expiresAtUtc,
-        remark: input.remark ?? null,
-        creatorId: actor.id,
-      });
-
       const message: DeviceTaskDispatchMessage = {
         protocolVersion: AUTOJS6_PROTOCOL_VERSION,
         taskId,
@@ -227,23 +207,54 @@ export class DeviceTaskCenter {
         ...(prepared.callbackUrl ? { callbackUrl: prepared.callbackUrl } : {}),
       };
 
-      try {
-        await this.dependencies.publisher.publish(message, actor);
-      } catch (error) {
-        await this.dependencies.repository.completeByTaskId(taskId, input.clientId, {
-          status: 'FAILURE',
-          resultCode: 'MQTT_PUBLISH_FAILED',
-          resultMessage: error instanceof Error ? error.message : String(error),
-          resultDataJson: null,
-          startedAtUtc: null,
-          preemptedByTaskId: null,
-          finishedAtUtc: this.dependencies.clock.now(),
-          updaterId: actor.id,
-        });
-        throw error;
-      }
-
-      return { taskId, status: 'PENDING', traceId, expiresAtUtc };
+      return await executeTrackedDispatchUnitOfWork({
+        operation: 'mobile.async_task.dispatch',
+        clientId: input.clientId,
+        resolveEntityId: (record) => record.taskId,
+        deterministicFailureCode: 'MQTT_PUBLISH_FAILED',
+        now: () => this.dependencies.clock.now(),
+        onAudit: this.dependencies.onDispatchAudit,
+        persist: async (): Promise<DispatchTrustedTaskResult> => {
+          await this.dependencies.repository.add({
+            taskId,
+            clientId: input.clientId,
+            cat: 'autojs6-v2',
+            script: scriptId,
+            protocolVersion: AUTOJS6_PROTOCOL_VERSION,
+            scriptId,
+            scriptVersion: prepared.definition.version,
+            paramsJson: prepared.paramsJson,
+            timeoutMs: prepared.timeoutMs,
+            traceId,
+            priority: prepared.priority,
+            preemptRunning: prepared.preemptRunning,
+            preemptedByTaskId: null,
+            status: 'PENDING',
+            resultMessage: null,
+            resultCode: null,
+            resultDataJson: null,
+            startedAtUtc: null,
+            finishedAtUtc: null,
+            expiresAtUtc,
+            remark: input.remark ?? null,
+            creatorId: actor.id,
+          });
+          return { taskId, status: 'PENDING', traceId, expiresAtUtc };
+        },
+        publish: () => this.dependencies.publisher.publish(message, actor),
+        onDeterministicFailure: async (_record, failure) => {
+          await this.dependencies.repository.completeByTaskId(taskId, input.clientId, {
+            status: 'FAILURE',
+            resultCode: failure.errorCode,
+            resultMessage: failure.errorMessage,
+            resultDataJson: null,
+            startedAtUtc: null,
+            preemptedByTaskId: null,
+            finishedAtUtc: failure.occurredAtUtc,
+            updaterId: actor.id,
+          });
+        },
+      });
     } catch (error) {
       if (error instanceof DeviceTaskRuleViolation) {
         throw new DeviceTaskApplicationError(error.message);
