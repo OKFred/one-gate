@@ -65,26 +65,15 @@ export function resolveMqttConnectAsync(moduleValue: unknown = mqttModule): Mqtt
     const connectAsyncProp = safeGetProperty(candidate, 'connectAsync');
     if (typeof connectAsyncProp === 'function') {
       const rawConnectAsync = connectAsyncProp as MqttConnectAsyncFn;
-      return (brokerUrl: string, opts?: IClientOptions, allowRetries?: boolean) => {
-        if (allowRetries !== undefined) {
-          return rawConnectAsync(brokerUrl, opts, allowRetries);
-        }
-        if (opts?.reconnectPeriod === 0 && isEdgeWebSocketOnlyRuntime()) {
-          return rawConnectAsync(brokerUrl, opts, false);
-        }
-        return rawConnectAsync(brokerUrl, opts);
-      };
+      return (brokerUrl: string, opts?: IClientOptions, allowRetries?: boolean) =>
+        allowRetries !== undefined
+          ? rawConnectAsync(brokerUrl, opts, allowRetries)
+          : rawConnectAsync(brokerUrl, opts);
     }
   }
   const connectFn = resolveMqttConnect(moduleValue);
-  return (
-    brokerUrl: string,
-    opts?: IClientOptions,
-    allowRetries?: boolean,
-  ): Promise<MqttClient> => {
-    const effectiveAllowRetries =
-      allowRetries ?? !(opts?.reconnectPeriod === 0 && isEdgeWebSocketOnlyRuntime());
-    return new Promise<MqttClient>((resolve, reject) => {
+  return (brokerUrl: string, opts?: IClientOptions, allowRetries = true): Promise<MqttClient> =>
+    new Promise<MqttClient>((resolve, reject) => {
       const client = connectFn(brokerUrl, opts);
       const cleanup = () => {
         client.off('connect', onConnect);
@@ -101,17 +90,16 @@ export function resolveMqttConnectAsync(moduleValue: unknown = mqttModule): Mqtt
         reject(err);
       };
       const onClose = () => {
-        if (!effectiveAllowRetries) {
+        if (!allowRetries) {
           onError(new Error("Couldn't connect to server"));
         }
       };
       client.on('connect', onConnect);
       client.on('error', onError);
-      if (!effectiveAllowRetries) {
+      if (!allowRetries) {
         client.on('close', onClose);
       }
     });
-  };
 }
 
 /** 判断当前是否为 Cloudflare Workers 等仅支持原生 WebSocket 而不支持裸 TCP MQTT 的边缘运行时。 */
