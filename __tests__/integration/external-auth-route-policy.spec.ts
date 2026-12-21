@@ -15,5 +15,8 @@ describe('external authentication route policy', () => {
     expect(primaryAuthAnonymous).not.toContain('/admin/system/auth/wechat');
     expect(machineCredentialBypass).toContain('/admin/mobile/client-release/upload/prepare');
     expect(machineCredentialBypass).toContain('/admin/mobile/client-release/upload/finalize');
+    expect(machineCredentialBypass).toContain('/admin/mobile/client-release/scenario/prepare');
+    expect(machineCredentialBypass).toContain('/admin/mobile/client-release/scenario/finalize');
+    expect(machineCredentialBypass).not.toContain('/admin/mobile/client-release/scenario/list');
   });
 });

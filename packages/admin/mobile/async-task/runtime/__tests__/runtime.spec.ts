@@ -13,6 +13,7 @@ import {
 } from '@hodor/core/middleware/errorHandler/businessError';
 import errorHandler from '@hodor/core/middleware/errorHandler';
 import { setEnv } from '@hodor/core/utils/env';
+import type { ScenarioScriptDefinition } from '@this-time-tech/rpa-mobile-protocol';
 import { hashDeviceToken } from '../../../device/infrastructure/crypto.js';
 import { mobileDeviceTable } from '../../../device/model.js';
 import createDeviceApp from '../../../device/index.js';
@@ -26,6 +27,7 @@ const state = vi.hoisted(() => ({
   actor: undefined as UserObj | undefined,
   publish: vi.fn(),
   dispatchPublish: vi.fn(),
+  scenarioCatalog: new Map<string, ScenarioScriptDefinition>(),
 }));
 vi.mock('@hodor/core/middleware/auth', () => ({
   authMiddleware: async (context: Context) => {
@@ -40,6 +42,13 @@ vi.mock('../../../../mqtt/service.js', () => ({
   publishDeviceManagementCommand: state.publish,
   default: { publish: { service: state.dispatchPublish } },
 }));
+vi.mock('../../../client-deployment/facade.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../client-deployment/facade.js')>();
+  return {
+    ...actual,
+    resolvePublishedScenarioScript: async (scriptId: string) => state.scenarioCatalog.get(scriptId),
+  };
+});
 
 const clientId = 'synthetic-device-1';
 const token = 'synthetic-device-token';
@@ -156,6 +165,7 @@ describe('mobile task runtime HTTP and atomic storage (SQLite and D1)', () => {
     vi.clearAllMocks();
     state.dispatchPublish.mockReset();
     state.publish.mockReset();
+    state.scenarioCatalog.clear();
     state.publish.mockResolvedValue({ traceId: 'synthetic-control-trace' });
     state.actor = actor();
     await db.delete(mobileTaskRuntimeTable);
@@ -170,278 +180,139 @@ describe('mobile task runtime HTTP and atomic storage (SQLite and D1)', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('requires both permissions and uses one atomic insert for concurrent checkout requests', async () => {
-    const callbackUrl = 'https://callback.example.com/api/v1/admin/mobile/async-task/callback';
-    const scriptId = 'iph-order.preview';
-    const previewId = '11111111-1111-4111-8111-111111111111';
-    const input = {
+  it('dispatches built-in device.screen.lock and validates dynamic scenario scripts against R2 registry and fresh runtime', async () => {
+    state.dispatchPublish.mockResolvedValue({ traceId: 'mqtt-dispatch-trace' });
+
+    // Built-in device.screen.lock requires empty params
+    const badLock = await request('async-task/dispatch', {
       clientId,
-      scriptId,
-      params: {
-        previewId,
-        shop: 'Example shop',
-        items: ['Example item'],
-        budgetFen: 500,
+      scriptId: 'device.screen.lock',
+      params: { invalid: 1 },
+    });
+    expect(await badLock.json()).toMatchObject({ ok: false });
+    expect(state.dispatchPublish).not.toHaveBeenCalled();
+
+    const goodLock = await request('async-task/dispatch', {
+      clientId,
+      scriptId: 'device.screen.lock',
+      params: {},
+    });
+    expect(goodLock.status).toBe(200);
+    expect(await goodLock.json()).toMatchObject({
+      ok: true,
+      data: { status: 'PENDING', expiresAtUtc: now + 15_000 },
+    });
+    expect(state.dispatchPublish).toHaveBeenCalledTimes(1);
+
+    // Unregistered dynamic scenario script fails with HTTP 422 VALIDATION_FAILED
+    const unregistered = await request('async-task/dispatch', {
+      clientId,
+      scriptId: 'acme.demo.run',
+      params: { keyword: 'hello' },
+    });
+    expect(unregistered.status).toBe(422);
+    expect(await unregistered.json()).toMatchObject({
+      ok: false,
+      data: { code: 'VALIDATION_FAILED' },
+    });
+
+    // Register scenario script in catalog
+    state.scenarioCatalog.set('acme.demo.run', {
+      scriptId: 'acme.demo.run',
+      title: 'Demo Scenario',
+      kind: 'autojs',
+      entryFile: 'scripts/demo.js',
+      version: 1,
+      defaultTimeoutMs: 30_000,
+      maxTimeoutMs: 60_000,
+      paramsSchema: {
+        type: 'object',
+        required: ['keyword'],
+        additionalProperties: false,
+        properties: {
+          keyword: { type: 'string', minLength: 2 },
+        },
       },
-    };
-    setEnv({ AUTOJS6_CALLBACK_URL: callbackUrl });
-    try {
-      state.actor = actor(['dispatch']);
-      expect(await (await request('async-task/dispatch', input)).json()).toMatchObject({
-        data: { code: 'PERMISSION_DENIED' },
-      });
-      state.actor = actor();
-      await db
-        .update(mobileDeviceTable)
-        .set({
-          reportedStatus: 'ONLINE',
-          lastHeartbeatTimeUtc: now,
-          capabilitiesJson: JSON.stringify({
-            trustedScripts: [{ scriptId, version: 1 }],
-          }),
-        })
-        .where(eq(mobileDeviceTable.clientId, clientId));
-      await report(snapshot(), 'wrong-synthetic-token');
-      expect(await (await request('async-task/dispatch', input)).json()).toMatchObject({
-        data: { code: 'IPH_PREVIEW_RUNTIME_STALE' },
-      });
-      expect(state.publish).not.toHaveBeenCalled();
-      await report();
+    });
 
-      const responses = await Promise.all([
-        request('async-task/dispatch', input),
-        request('async-task/dispatch', input),
-      ]);
-      const accepted = responses.find((response) => response.status === 200);
-      const duplicate = responses.find((response) => response.status === 409);
-      expect(accepted).toBeDefined();
-      expect(duplicate).toBeDefined();
-      expect(await accepted?.json()).toMatchObject({
-        ok: true,
-        data: {
-          taskId: previewId,
-          status: 'PENDING',
-          expiresAtUtc: now + 300_000,
-        },
-      });
-      expect(await duplicate?.json()).toMatchObject({
-        ok: false,
-        data: { code: 'IPH_PREVIEW_ALREADY_REQUESTED' },
-      });
-      expect(state.dispatchPublish).not.toHaveBeenCalled();
-      expect(state.publish).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({
-          commandType: 'IPH_PREVIEW',
-          requireTls: true,
-          payload: expect.objectContaining({
-            taskId: previewId,
-            scriptId,
-            scriptVersion: 1,
-            timeoutMs: 300_000,
-            priority: 'LOW',
-            preemptRunning: false,
-            callbackUrl,
-          }),
+    await db
+      .update(mobileDeviceTable)
+      .set({
+        reportedStatus: 'ONLINE',
+        lastHeartbeatTimeUtc: now,
+        capabilitiesJson: JSON.stringify({
+          trustedScripts: [{ scriptId: 'acme.demo.run', version: 1 }],
         }),
-      );
-      const tasks = await db.select().from(mobileAsyncTaskTable);
-      expect(tasks).toHaveLength(1);
-      expect(tasks[0]).toMatchObject({ taskId: previewId, status: 'PENDING' });
-      const second = {
-        ...input,
-        params: {
-          ...input.params,
-          previewId: '22222222-2222-4222-8222-222222222222',
-        },
-      };
-      state.publish.mockRejectedValue(new Error('private publish error'));
-      const ambiguous = await request('async-task/dispatch', second);
-      expect(ambiguous.status).toBe(503);
-      expect(await ambiguous.json()).toMatchObject({
-        data: { code: 'IPH_PREVIEW_DISPATCH_OUTCOME_UNKNOWN' },
-      });
-      const [pending] = await db
-        .select()
-        .from(mobileAsyncTaskTable)
-        .where(eq(mobileAsyncTaskTable.taskId, second.params.previewId));
-      expect(pending).toMatchObject({ status: 'PENDING', resultCode: null });
+      })
+      .where(eq(mobileDeviceTable.clientId, clientId));
 
-      const result = {
-        protocolVersion: 2,
-        taskId: previewId,
-        deviceId: clientId,
-        scriptId,
-        status: 'SUCCESS',
-        code: 'IPH_PREVIEW_CHECKOUT_READY',
-        message: 'private text',
-        data: {
-          checkoutReached: true,
-          totalFen: 500,
-          itemCount: 1,
-          submitted: false,
-          paid: false,
-          privatePayload: 'ignored',
-        },
-        startedAt: now,
-        finishedAt: now + 100,
-        durationMs: 100,
-        traceId: tasks[0].traceId,
-      };
-      expect(await (await request('async-task/callback', result, token)).json()).toMatchObject({
-        ok: true,
-        data: true,
-      });
-      expect(await (await request('async-task/callback', result, token)).json()).toMatchObject({
-        ok: true,
-        data: false,
-      });
-      const [completed] = await db
-        .select()
-        .from(mobileAsyncTaskTable)
-        .where(eq(mobileAsyncTaskTable.taskId, previewId));
-      expect(completed).toMatchObject({
-        status: 'SUCCESS',
-        resultCode: 'IPH_PREVIEW_CHECKOUT_READY',
-        resultMessage: 'IPH_PREVIEW_CHECKOUT_READY',
-      });
-      expect(JSON.parse(completed.resultDataJson ?? 'null')).toEqual({
-        checkoutReached: true,
-        totalFen: 500,
-        itemCount: 1,
-        submitted: false,
-        paid: false,
-      });
-    } finally {
-      setEnv({ AUTOJS6_CALLBACK_URL: '' });
-    }
-  });
-
-  it('iPhone preflight requires both existing permissions while other dispatches still use dispatch alone', async () => {
-    const preflight = { clientId, scriptId: 'iph-order.preflight', params: {} };
-    state.actor = actor(['dispatch']);
-    expect(await (await request('async-task/dispatch', preflight)).json()).toMatchObject({
-      ok: false,
-      data: { code: 'PERMISSION_DENIED' },
+    // Fails closed without a fresh runtime report
+    const staleScenario = await request('async-task/dispatch', {
+      clientId,
+      scriptId: 'acme.demo.run',
+      params: { keyword: 'hello' },
     });
-    expect(await db.select().from(mobileAsyncTaskTable)).toEqual([]);
-    expect(state.dispatchPublish).not.toHaveBeenCalled();
-    state.actor = actor(['read']);
-    expect(await (await request('async-task/dispatch', preflight)).json()).toMatchObject({
+    expect(staleScenario.status).toBe(422);
+    expect(await staleScenario.json()).toMatchObject({
       ok: false,
-      data: { code: 'PERMISSION_DENIED' },
+      data: { code: 'VALIDATION_FAILED' },
     });
-    expect(state.dispatchPublish).not.toHaveBeenCalled();
 
-    state.actor = actor(['dispatch']);
-    expect(
-      await (
-        await request('async-task/dispatch', {
-          ...preflight,
-          scriptId: 'device.apps.list',
-        })
-      ).json(),
-    ).toMatchObject({
+    await report();
+
+    // Invalid params against scenario JSON Schema -> 422
+    const badParams = await request('async-task/dispatch', {
+      clientId,
+      scriptId: 'acme.demo.run',
+      params: { keyword: 'x' },
+    });
+    expect(badParams.status).toBe(422);
+
+    // Valid scenario dispatch succeeds and accepts v2 callback result
+    const acceptedResp = await request('async-task/dispatch', {
+      clientId,
+      scriptId: 'acme.demo.run',
+      params: { keyword: 'hello' },
+    });
+    expect(acceptedResp.status).toBe(200);
+    const acceptedBody = (await acceptedResp.json()) as {
+      ok: boolean;
+      data: { taskId: string; traceId: string; status: string };
+    };
+    expect(acceptedBody).toMatchObject({
       ok: true,
       data: { status: 'PENDING' },
     });
-    expect(state.dispatchPublish).toHaveBeenCalledOnce();
-    expect(state.publish).not.toHaveBeenCalled();
-  });
 
-  it('fails closed without a verified runtime receipt, and accepts a sanitized callback after ambiguous MQTT dispatch', async () => {
-    const callbackUrl = 'https://callback.example.com/api/v1/admin/mobile/async-task/callback';
-    const preflight = { clientId, scriptId: 'iph-order.preflight', params: {} };
-    setEnv({ AUTOJS6_CALLBACK_URL: callbackUrl });
-    try {
-      await db
-        .update(mobileDeviceTable)
-        .set({
-          reportedStatus: 'ONLINE',
-          lastHeartbeatTimeUtc: now,
-          capabilitiesJson: JSON.stringify({
-            trustedScripts: [{ scriptId: preflight.scriptId, version: 1 }],
-          }),
-        })
-        .where(eq(mobileDeviceTable.clientId, clientId));
-      await report(snapshot(), 'wrong-synthetic-token');
-      const stale = await request('async-task/dispatch', preflight);
-      expect(stale.status).toBe(409);
-      expect(await stale.json()).toMatchObject({
-        data: { code: 'IPH_PREFLIGHT_RUNTIME_STALE' },
-      });
-      expect(await db.select().from(mobileAsyncTaskTable)).toEqual([]);
-      expect(state.dispatchPublish).not.toHaveBeenCalled();
-      expect(state.publish).not.toHaveBeenCalled();
-
-      await report();
-      state.publish.mockRejectedValue(new Error('private broker detail'));
-      const ambiguous = await request('async-task/dispatch', preflight);
-      expect(ambiguous.status).toBe(503);
-      expect(await ambiguous.json()).toMatchObject({
-        data: { code: 'IPH_PREFLIGHT_DISPATCH_OUTCOME_UNKNOWN' },
-      });
-      expect(state.dispatchPublish).not.toHaveBeenCalled();
-      expect(state.publish).toHaveBeenCalledOnce();
-      expect(state.publish).toHaveBeenCalledWith({
-        actor: state.actor,
-        sessionId: expect.any(String),
-        clientId,
-        commandType: 'IPH_PREFLIGHT',
-        requireTls: true,
-        topic: `autojs6/v2/devices/${clientId}/tasks`,
-        payload: expect.objectContaining({
-          callbackUrl,
-          scriptVersion: 1,
-          priority: 'LOW',
-          timeoutMs: 30_000,
-          preemptRunning: false,
-        }),
-      });
-      const [pending] = await db.select().from(mobileAsyncTaskTable);
-      expect(pending).toMatchObject({
-        scriptId: preflight.scriptId,
-        status: 'PENDING',
-        resultCode: null,
-      });
-
-      const summary = {
-        nodeVersion: 'v24.18.0',
-        nodeSupported: true,
-        wrapperStatus: 'executable',
-        readyCount: 1,
-      };
-      const result = {
-        protocolVersion: 2,
-        taskId: pending.taskId,
-        deviceId: clientId,
-        scriptId: preflight.scriptId,
-        status: 'SUCCESS',
-        code: 'OK',
-        message: 'private-message',
-        data: { ...summary, privateField: 'private-detail' },
-        startedAt: now,
-        finishedAt: now + 100,
-        durationMs: 100,
-        traceId: pending.traceId,
-      };
-      expect(await (await request('async-task/callback', result, token)).json()).toMatchObject({
-        ok: true,
-        data: true,
-      });
-      expect(await (await request('async-task/callback', result, token)).json()).toMatchObject({
-        ok: true,
-        data: false,
-      });
-      const [completed] = await db.select().from(mobileAsyncTaskTable);
-      expect(completed).toMatchObject({
-        status: 'SUCCESS',
-        resultCode: 'OK',
-        resultMessage: 'OK',
-        resultDataJson: JSON.stringify(summary),
-      });
-    } finally {
-      setEnv({ AUTOJS6_CALLBACK_URL: '' });
-    }
+    const callbackPayload = {
+      protocolVersion: 2,
+      taskId: acceptedBody.data.taskId,
+      deviceId: clientId,
+      scriptId: 'acme.demo.run',
+      status: 'SUCCESS',
+      code: 'OK',
+      message: 'Scenario completed',
+      data: { matched: 3 },
+      startedAt: now,
+      finishedAt: now + 100,
+      durationMs: 100,
+      traceId: acceptedBody.data.traceId,
+    };
+    expect(
+      await (await request('async-task/callback', callbackPayload, token)).json(),
+    ).toMatchObject({
+      ok: true,
+      data: true,
+    });
+    const [completed] = await db
+      .select()
+      .from(mobileAsyncTaskTable)
+      .where(eq(mobileAsyncTaskTable.taskId, acceptedBody.data.taskId));
+    expect(completed).toMatchObject({
+      status: 'SUCCESS',
+      resultCode: 'OK',
+      resultDataJson: JSON.stringify({ matched: 3 }),
+    });
   });
 
   it('distinguishes no snapshot from a reported empty queue', async () => {

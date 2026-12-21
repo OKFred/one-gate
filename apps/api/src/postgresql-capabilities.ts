@@ -1,5 +1,6 @@
 import { isPostgresBackend, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime.js';
 import type { App, Context } from '@hodor/core/types/app.js';
+import { isAcceptedBearerApiTokenHeader } from '@hodor/core/utils/env.js';
 import { tokenUtils } from '@hodor/core/utils/token.js';
 
 const supportedDomains = new Set([
@@ -65,10 +66,9 @@ const supportedDomains = new Set([
   '/admin/mobile/device-ops',
   '/admin/mobile/device-ops/session',
   '/admin/mobile/device-ops/audit',
-  '/admin/mobile/tiktok-task',
-  '/admin/mobile/tiktok-task/v2',
   '/admin/mobile/client-release',
   '/admin/mobile/client-release/upload',
+  '/admin/mobile/client-release/scenario',
   '/admin/mobile/client-environment',
   '/admin/mobile/client-deployment',
   '/admin/mobile/network-routing',
@@ -177,7 +177,7 @@ export function registerPostgresCapabilities(app: App, baseApiPath: string): voi
     if (!path.startsWith(`${baseApiPath}/`)) return next();
     const apiPath = path.slice(baseApiPath.length);
     const authorization = context.req.header('authorization') || '';
-    const machine = /^Bearer\s+hdr_/.test(authorization);
+    const machine = isAcceptedBearerApiTokenHeader(authorization);
     if (
       !supportsPostgresPath(apiPath) ||
       (machine &&

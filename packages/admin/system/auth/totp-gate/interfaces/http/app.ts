@@ -7,7 +7,7 @@ import {
   BusinessErrorCode,
 } from '@hodor/core/middleware/errorHandler/businessError/index.js';
 import type { App, AppBindings, Context } from '@hodor/core/types/app.js';
-import { getEnv } from '@hodor/core/utils/env.js';
+import { getEnv, hasAcceptedApiTokenPrefix } from '@hodor/core/utils/env.js';
 import { tokenUtils } from '@hodor/core/utils/token.js';
 
 import { TotpGateApplicationError } from '../../application/error.js';
@@ -107,7 +107,7 @@ export async function requireTotpGatePrimarySession(
 ): Promise<TotpGatePrimarySession> {
   await authMiddleware(context);
   const user = context.get('userObj');
-  if (!user || user.token.startsWith('hdr_')) {
+  if (!user || hasAcceptedApiTokenPrefix(user.token)) {
     throw new BusinessError(BusinessErrorCode.NOT_AUTHENTICATED);
   }
   const payload = tokenUtils.verifyToken(user.token);

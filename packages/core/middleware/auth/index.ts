@@ -8,6 +8,7 @@ import { kv } from '../cache';
 import crypto from 'crypto';
 import { apiTokenRepository } from '../../../admin/system/api-token/repository';
 import { isPostgresBackend } from '../../db/postgresql/runtime';
+import { hasAcceptedApiTokenPrefix } from '../../utils/env';
 
 interface AuthBundle {
   schemaVersion: 2;
@@ -40,8 +41,8 @@ export const authMiddleware = async (c: Context) => {
 
   const token = authHeader.substring(7); // 移除 "Bearer " 前缀
 
-  // ====== API Token 鉴权分支（hdr_ 前缀） ======
-  if (token.startsWith('hdr_')) {
+  // ====== API Token 鉴权分支（hdr_ / inf_ 兼容前缀） ======
+  if (hasAcceptedApiTokenPrefix(token)) {
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     const apiToken = await apiTokenRepository.findByTokenHash(tokenHash);
 

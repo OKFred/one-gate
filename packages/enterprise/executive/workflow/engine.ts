@@ -1,8 +1,15 @@
-import { findWorkflowById, onLogInsert, onLogUpdate } from './repository';
+import {
+  createRpaClient,
+  type RpaClientConfig,
+  type RpaPlatformClient,
+  type RpaServiceBindingFetcher,
+} from '@this-time-tech/rpa-sdk';
+import type { AuthClient } from '@this-time-tech/auth-sdk';
 import { registry } from '@hodor/admin/common/registry.js';
 import { SUPER_ADMIN_ID } from '@hodor/core/db/init';
-import { openCdpSession, type CDPClient } from './engine/cdp-client';
+import { createInfraAuthClient, getAllEnv, getInfraEnv } from '@hodor/core/utils/env';
 import { executeCdpAction } from './engine/cdp-actions';
+import { openCdpSession, type CDPClient } from './engine/cdp-client';
 import { executeDockerNode } from './engine/docker-task';
 import {
   getErrorMessage,
@@ -11,8 +18,55 @@ import {
   type WorkflowGraph,
   type WorkflowNode,
 } from './engine/types';
+import { findWorkflowById, onLogInsert, onLogUpdate } from './repository';
 
 export type { LogStep };
+
+/**
+ * 构建桥接 `@this-time-tech/rpa-sdk` 的统一 RPA 服务客户端（自动识别 Cloudflare Service Binding 或环境变量 URL）。
+ */
+export function createWorkflowRpaClient(
+  overrides: Partial<RpaClientConfig> = {},
+): RpaPlatformClient {
+  const envBag = getAllEnv();
+  const browserBinding = envBag.BROWSER_RPA_SERVICE as RpaServiceBindingFetcher | undefined;
+  const mobileBinding = envBag.MOBILE_RPA_SERVICE as RpaServiceBindingFetcher | undefined;
+  const browserUrl = getInfraEnv('BROWSER_RPA_URL', { source: envBag });
+  const mobileUrl = getInfraEnv('MOBILE_RPA_URL', { source: envBag });
+  const defaultApiToken = getInfraEnv('RPA_API_TOKEN', { source: envBag });
+
+  return createRpaClient({
+    ...(browserBinding || browserUrl
+      ? {
+          browser: {
+            ...(browserBinding && typeof browserBinding.fetch === 'function'
+              ? { fetcher: browserBinding }
+              : {}),
+            ...(browserUrl ? { baseUrl: browserUrl } : {}),
+          },
+        }
+      : {}),
+    ...(mobileBinding || mobileUrl
+      ? {
+          mobile: {
+            ...(mobileBinding && typeof mobileBinding.fetch === 'function'
+              ? { fetcher: mobileBinding }
+              : {}),
+            ...(mobileUrl ? { baseUrl: mobileUrl } : {}),
+          },
+        }
+      : {}),
+    ...(defaultApiToken ? { defaultApiToken } : {}),
+    ...overrides,
+  });
+}
+
+/**
+ * 构建桥接 `@this-time-tech/auth-sdk` 的统一认证服务客户端。
+ */
+export function createWorkflowAuthClient(): AuthClient {
+  return createInfraAuthClient();
+}
 
 export async function runWorkflow(workflowId: number, triggerType: 'manual' | 'cron' = 'manual') {
   const workflow = await findWorkflowById(workflowId);
@@ -24,7 +78,6 @@ export async function runWorkflow(workflowId: number, triggerType: 'manual' | 'c
   const startTime = Date.now();
   const stepLogs: LogStep[] = [];
 
-  // 1. 初始化日志记录
   const logId = await onLogInsert({
     workflowId,
     status: 'running',
@@ -50,12 +103,10 @@ export async function runWorkflow(workflowId: number, triggerType: 'manual' | 'c
   let sessionId: string | null = null;
 
   try {
-    // 解析 nodes 与 edges
     const flow = JSON.parse(workflow.flowData) as WorkflowGraph;
     const nodes: WorkflowNode[] = flow.nodes || [];
     const edges: WorkflowEdge[] = flow.edges || [];
 
-    // 拓扑/执行排序：找出起点节点 (即没有输入连接的节点，或者触发器节点)
     const triggerNodes = nodes.filter(
       (n: WorkflowNode) =>
         n.type === 'start' || !edges.some((e: WorkflowEdge) => e.target === n.id),
@@ -64,11 +115,8 @@ export async function runWorkflow(workflowId: number, triggerType: 'manual' | 'c
       throw new Error('工作流缺乏起点节点(Start Node)。');
     }
 
-    // 依次执行节点链：从起点出发，每次寻找出度 edge 的下一个节点，线性串行执行
     let currentNode: WorkflowNode | null = triggerNodes[0] ?? null;
     const visited = new Set<string>();
-
-    // 获取激活的默认配置，用于 CDP 浏览器连接
     const activeConfig = await registry.rpa.findDefaultActiveConfig();
 
     while (currentNode && !visited.has(currentNode.id)) {
@@ -93,7 +141,6 @@ export async function runWorkflow(workflowId: number, triggerType: 'manual' | 'c
         message: `开始执行节点: ${nodeName}`,
       });
 
-      // 2. 根据节点类型执行相应逻辑
       if (normalizedType === 'start') {
         await appendStepLog({
           nodeId,
@@ -136,7 +183,6 @@ export async function runWorkflow(workflowId: number, triggerType: 'manual' | 'c
         });
       }
 
-      // 寻下一节点
       const nextEdge = edges.find((e: WorkflowEdge) => e.source === currentNode?.id);
       if (nextEdge) {
         currentNode = nodes.find((n: WorkflowNode) => n.id === nextEdge.target) ?? null;
@@ -145,7 +191,6 @@ export async function runWorkflow(workflowId: number, triggerType: 'manual' | 'c
       }
     }
 
-    // 运行成功，标志日志
     if (logId) {
       await onLogUpdate(logId, {
         status: 'success',
@@ -170,7 +215,6 @@ export async function runWorkflow(workflowId: number, triggerType: 'manual' | 'c
       });
     }
   } finally {
-    // 垃圾回收，关闭 CDP 连接
     if (cdpClient) {
       if (targetId) {
         try {

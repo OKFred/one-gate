@@ -5,7 +5,6 @@ import { and, desc, eq, inArray, like, lt, sql } from 'drizzle-orm';
 
 import { mobileAsyncTaskTable } from '../schema.pg.js';
 import type { DeviceTaskCompletion } from '../domain/task.js';
-import { IPHONE_PREVIEW_SCRIPT } from '../domain/iphone-task.js';
 import type {
   DeviceTaskCreateRecord,
   DeviceTaskListParams,
@@ -22,14 +21,10 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
       async () => {
         const db = getPostgresDb();
 
-        const insert = db.insert(mobileAsyncTaskTable).values(data);
-        const [result] = await (
-          data.scriptId === IPHONE_PREVIEW_SCRIPT
-            ? insert.onConflictDoNothing({
-                target: mobileAsyncTaskTable.taskId,
-              })
-            : insert
-        ).returning({ id: mobileAsyncTaskTable.id });
+        const [result] = await db
+          .insert(mobileAsyncTaskTable)
+          .values(data)
+          .returning({ id: mobileAsyncTaskTable.id });
         return result?.id;
       },
       { write: true },

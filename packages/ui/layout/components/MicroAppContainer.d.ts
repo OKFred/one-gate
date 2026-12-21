@@ -1,7 +1,8 @@
 import React from 'react';
-interface MicroAppContainerProps {
-  scope: 'enterprise' | 'personal';
+export interface MicroAppContainerProps {
+  scope: string;
   visible: boolean;
+  entryUrl?: string;
 }
 export declare const MicroAppContainer: React.FC<MicroAppContainerProps>;
 export {};

@@ -44,3 +44,9 @@ export async function processIncomingDeploymentEvent(
 export async function timeoutExpiredClientDeployments(): Promise<void> {
   await clientDeploymentRepository.timeoutExpiredDeployments(Date.now());
 }
+
+export {
+  type PublishedScenarioBundle,
+  listPublishedScenarioBundles,
+  resolvePublishedScenarioScript,
+} from './scenario-service.js';

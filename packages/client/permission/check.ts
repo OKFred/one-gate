@@ -1,9 +1,22 @@
+import {
+  createPermissionChecker,
+  type PermissionChecker,
+  type PermissionInput,
+  type PermissionItemLike,
+} from '@this-time-tech/web-core';
+
+export {
+  createPermissionChecker,
+  type PermissionChecker,
+  type PermissionInput,
+  type PermissionItemLike,
+};
+
 export function permissionChecks(items: readonly { code: string; isEnabled: boolean }[]) {
-  const permissionCodes = new Set(items.filter((item) => item.isEnabled).map((item) => item.code));
+  const checker = createPermissionChecker(items);
   return {
-    permissionCodes,
-    hasAnyPermission: (codes: readonly string[]) => codes.some((code) => permissionCodes.has(code)),
-    hasAllPermissions: (codes: readonly string[]) =>
-      codes.every((code) => permissionCodes.has(code)),
+    permissionCodes: new Set(checker.codes),
+    hasAnyPermission: (codes: readonly string[]) => codes.length > 0 && checker.hasAny(codes),
+    hasAllPermissions: (codes: readonly string[]) => checker.hasAll(codes),
   };
 }

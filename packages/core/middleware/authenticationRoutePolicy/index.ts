@@ -56,6 +56,8 @@ export const machineCredentialBypass = freezeRoutePaths([
   '/admin/mobile/device/report/task-state',
   '/admin/mobile/client-release/upload/prepare',
   '/admin/mobile/client-release/upload/finalize',
+  '/admin/mobile/client-release/scenario/prepare',
+  '/admin/mobile/client-release/scenario/finalize',
 ] as const);
 
 /** WebSocket sessions authenticate through their dedicated ticket or device credential. */

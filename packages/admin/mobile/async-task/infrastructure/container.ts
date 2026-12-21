@@ -1,4 +1,5 @@
 import { getEnv } from '@hodor/core/utils/env';
+import { resolvePublishedScenarioScript } from '../../client-deployment/facade.js';
 import { findDeviceTaskTarget } from '../../device/facade.js';
 import { DeviceTaskCenter } from '../application/task-center.js';
 import { DeviceTaskResultHandlerRegistry } from '../application/result-handler-registry.js';
@@ -22,4 +23,5 @@ export const deviceTaskCenter = new DeviceTaskCenter({
     getResultGraceMs: () => getEnv('AUTOJS6_RESULT_GRACE_MS'),
   },
   resultHandlers,
+  scenarioScripts: { resolve: resolvePublishedScenarioScript },
 });

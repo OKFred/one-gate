@@ -1,3 +1,4 @@
+import type { ScenarioScriptDefinition } from '@this-time-tech/rpa-mobile-protocol';
 import type {
   DeviceTaskCompletion,
   DeviceTaskDispatchMessage,
@@ -122,3 +123,11 @@ export interface DeviceTaskSettings {
 
 /** 按脚本扩展的终态结果后处理器。 */
 export type DeviceTaskResultHandler = (result: DeviceTaskResultPayload) => Promise<void>;
+
+/** 从私有 R2 场景包索引解析动态场景脚本定义的端口。 */
+export interface ScenarioScriptResolver {
+  resolve(
+    scriptId: string,
+    options?: { env?: unknown; preferredVersions?: readonly number[] },
+  ): Promise<ScenarioScriptDefinition | undefined>;
+}

@@ -63,7 +63,6 @@
 | `server/apps/server/src/mail-boundary.node.spec.ts` | `__tests__/architecture/mail-boundary.node.spec.ts` |
 | `server/apps/server/src/maintenance-mode.node.spec.ts` | `__tests__/integration/maintenance-mode.node.spec.ts` |
 | `server/apps/server/src/maintenance-worker.node.spec.ts` | `__tests__/integration/maintenance-worker.node.spec.ts` |
-| `server/apps/server/src/mobile-checkout-preview.postgresql.node.spec.ts` | `__tests__/integration/mobile-checkout-preview.postgresql.node.spec.ts` |
 | `server/apps/server/src/mobile-ops-persistence.postgresql.node.spec.ts` | `__tests__/integration/mobile-ops-persistence.postgresql.node.spec.ts` |
 | `server/apps/server/src/mobile-ops-session.node.spec.ts` | `__tests__/integration/mobile-ops-session.node.spec.ts` |
 | `server/apps/server/src/mobile-ops-session.workers.spec.ts` | `__tests__/integration/mobile-ops-session.workers.spec.ts` |
@@ -169,9 +168,6 @@
 | `server/packages/admin/src/mobile/device/interfaces/http/error.spec.ts` | `packages/admin/mobile/device/interfaces/http/__tests__/error.spec.ts` |
 | `server/packages/admin/src/mobile/device/service.spec.ts` | `packages/admin/mobile/device/__tests__/service.spec.ts` |
 | `server/packages/admin/src/mobile/network-routing/domain.spec.ts` | `packages/admin/mobile/network-routing/__tests__/domain.spec.ts` |
-| `server/packages/admin/src/mobile/tiktok-task/application/task-center.spec.ts` | `packages/admin/mobile/tiktok-task/application/__tests__/task-center.spec.ts` |
-| `server/packages/admin/src/mobile/tiktok-task/domain/contract.spec.ts` | `packages/admin/mobile/tiktok-task/domain/__tests__/contract.spec.ts` |
-| `server/packages/admin/src/mobile/tiktok-task/service.spec.ts` | `packages/admin/mobile/tiktok-task/__tests__/service.spec.ts` |
 | `server/packages/admin/src/mqtt/listener.node.spec.ts` | `packages/admin/mqtt/__tests__/listener.node.spec.ts` |
 | `server/packages/admin/src/mqtt/task-control-publish.spec.ts` | `packages/admin/mqtt/__tests__/task-control-publish.spec.ts` |
 | `server/packages/admin/src/oss/config/__test/config.integration.spec.ts` | `packages/admin/oss/config/__tests__/config.integration.spec.ts` |

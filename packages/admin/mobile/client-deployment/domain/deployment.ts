@@ -1,3 +1,5 @@
+import { parseScenarioBundleReference } from '@this-time-tech/rpa-mobile-protocol';
+
 /** 客户端部署切换模式。 */
 export const CLIENT_DEPLOYMENT_ACTIVATION_MODES = ['GRACEFUL', 'FORCE'] as const;
 export type ClientDeploymentActivationMode = (typeof CLIENT_DEPLOYMENT_ACTIVATION_MODES)[number];
@@ -98,6 +100,28 @@ export function assertEnvironmentConfig(value: Record<string, unknown>): void {
   for (const key of ['deviceId', 'mqtt', 'report']) {
     if (Object.hasOwn(value, key)) {
       throw new ClientDeploymentRuleViolation(`环境模板不能覆盖管理字段 ${key}`);
+    }
+  }
+  if (Object.hasOwn(value, 'scenarioBundles') && value.scenarioBundles !== undefined) {
+    if (!Array.isArray(value.scenarioBundles)) {
+      throw new ClientDeploymentRuleViolation('环境模板 scenarioBundles 必须是数组');
+    }
+    for (const item of value.scenarioBundles) {
+      let ref;
+      try {
+        ref = parseScenarioBundleReference(item);
+      } catch (error: unknown) {
+        throw new ClientDeploymentRuleViolation(
+          error instanceof Error ? error.message : '环境模板 scenarioBundles 引用无效',
+        );
+      }
+      if (ref.artifactUrl !== undefined) {
+        throw new ClientDeploymentRuleViolation('环境模板不能持久化临时预签名 artifactUrl');
+      }
+      const expectedArtifactKey = `mobile-client/scenarios/${ref.bundleId}/${ref.bundleVersion}/${ref.artifactSha256}.tar.gz`;
+      if (ref.artifactKey !== undefined && ref.artifactKey !== expectedArtifactKey) {
+        throw new ClientDeploymentRuleViolation('环境模板场景包 artifactKey 与版本或摘要不匹配');
+      }
     }
   }
   const visit = (candidate: unknown, depth: number): void => {

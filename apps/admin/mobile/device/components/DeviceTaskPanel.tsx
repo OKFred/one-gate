@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { Alert, Box, Chip, LinearProgress, Stack, Typography } from '@mui/material';
-import { Refresh } from '@mui/icons-material';
+import { Lock as LockIcon, Refresh } from '@mui/icons-material';
+import { DEVICE_SCREEN_LOCK_SCRIPT_ID } from '@this-time-tech/rpa-mobile-protocol';
 import * as TaskAPI from '@/api/admin/mobile/async-task';
 import type { DeviceTaskState } from '@/api/admin/mobile/async-task';
 import { classifyApiFailure } from '@/api/config';
@@ -10,8 +11,7 @@ import { ResponsiveButton } from '@/components/Responsive';
 import { permissions, usePermission } from '@/hooks/usePermission';
 import { useTranslation } from '@/hooks/useTranslation';
 import { captureAuthSession, isCurrentAuthSession, subscribeAuthChanges } from '@/utils/auth';
-import { IphonePreflightPanel } from './IphonePreflightPanel';
-import { IphonePreviewPanel } from './IphonePreviewPanel';
+import { ScenarioTaskPanel } from './ScenarioTaskPanel';
 
 type TaskSnapshot = NonNullable<DeviceTaskState['snapshot']>;
 type TaskItem = NonNullable<TaskSnapshot['running']>;
@@ -33,15 +33,15 @@ function isFresh(value: DeviceTaskState | null, observedAt: number) {
   );
 }
 
-/** Device-reported runtime and queue; dispatch acknowledgement is not a terminal result. */
+/** Device-reported runtime, built-in screen lock shortcut, and dynamic scenario task dispatch. */
 export function DeviceTaskPanel({
   clientId,
-  preflightAvailable = false,
-  previewAvailable = false,
+  deviceOnline = false,
+  reportedScripts = [],
 }: {
   clientId: string;
-  preflightAvailable?: boolean;
-  previewAvailable?: boolean;
+  deviceOnline?: boolean;
+  reportedScripts?: ReadonlyArray<{ scriptId: string; version: number }>;
 }) {
   const t = useTranslation();
   const { hasAllPermissions } = usePermission();
@@ -74,24 +74,15 @@ export function DeviceTaskPanel({
     [],
   );
 
-  const acquireIphoneAction = useCallback(
-    (scriptId: string, available: boolean) => {
+  const acquireDispatchAction = useCallback(
+    (scriptId: string) => {
       if (
         !current() ||
         !permission.current.canRead ||
         !permission.current.canDispatch ||
-        !available ||
-        failedRead.current ||
-        !isFresh(data.current, observedAt.current) ||
         document.visibilityState !== 'visible' ||
         actionLock.current ||
         reading.current
-      )
-        return false;
-      const snapshot = data.current?.snapshot;
-      if (
-        snapshot?.running?.scriptId.startsWith('iph-order.') ||
-        snapshot?.queued.some((task) => task.scriptId.startsWith('iph-order.'))
       )
         return false;
       actionLock.current = 'write';
@@ -100,6 +91,11 @@ export function DeviceTaskPanel({
     },
     [current],
   );
+
+  const releaseDispatchAction = useCallback(() => {
+    actionLock.current = null;
+    if (current()) setPending(null);
+  }, [current]);
 
   const cancellable = (taskId: string) =>
     current() &&
@@ -179,11 +175,6 @@ export function DeviceTaskPanel({
     [clientId, current],
   );
 
-  const releaseIphoneAction = useCallback(() => {
-    actionLock.current = null;
-    if (current()) setPending(null);
-  }, [current]);
-
   useEffect(() => {
     const session = scope.current;
     session.active = true;
@@ -255,6 +246,69 @@ export function DeviceTaskPanel({
     setConfirmation(null);
     if (actionLock.current === 'confirm') actionLock.current = null;
   }, [canDispatch, canRead]);
+
+  const screenLockSupported =
+    deviceOnline &&
+    reportedScripts.some(
+      (script) => script.scriptId === DEVICE_SCREEN_LOCK_SCRIPT_ID && script.version === 1,
+    );
+
+  const dispatchScreenLock = async () => {
+    if (
+      !screenLockSupported ||
+      loading ||
+      loadFailed ||
+      pending !== null ||
+      confirmation !== null ||
+      !acquireDispatchAction(DEVICE_SCREEN_LOCK_SCRIPT_ID)
+    ) {
+      return;
+    }
+    setNotice(null);
+    const view = generation.current;
+    const abort = new AbortController();
+    writeController.current = abort;
+    const live = () => current() && view === generation.current && !abort.signal.aborted;
+    let sent = false;
+    try {
+      const response = await TaskAPI.dispatchFn({
+        data: {
+          clientId,
+          scriptId: DEVICE_SCREEN_LOCK_SCRIPT_ID,
+          params: {},
+        },
+        signal: abort.signal,
+        ignoreAbort: true,
+        errorPresentation: 'local',
+        shouldPresentError: live,
+      });
+      if (!live()) return;
+      if (
+        response.data.ok !== true ||
+        response.data.data.status !== 'PENDING' ||
+        !response.data.data.taskId
+      ) {
+        setNotice({ key: 'mobile.screenLock.unknown', severity: 'warning' });
+        return;
+      }
+      setNotice({ key: 'mobile.screenLock.sent', severity: 'success' });
+      sent = true;
+    } catch (failure: unknown) {
+      if (!live()) return;
+      const classification = classifyApiFailure(failure);
+      if (classification.kind === 'session') return;
+      setNotice({
+        key:
+          classification.kind === 'unknown'
+            ? 'mobile.screenLock.unknown'
+            : 'mobile.screenLock.rejected',
+        severity: classification.kind === 'unknown' ? 'warning' : 'error',
+      });
+    } finally {
+      releaseDispatchAction();
+      if (sent && live()) refresh();
+    }
+  };
 
   const requestConfirmation = (task: TaskItem) => {
     const snapshot = data.current?.snapshot;
@@ -345,15 +399,8 @@ export function DeviceTaskPanel({
   const time = (value: number | null) =>
     value === null ? '—' : dayjs(value).format('YYYY-MM-DD HH:mm:ss');
 
-  const canStartIphoneAction =
-    current() &&
-    !loading &&
-    !loadFailed &&
-    pending === null &&
-    confirmation === null &&
-    isFresh(state, observedAt.current) &&
-    !state?.snapshot?.running?.scriptId.startsWith('iph-order.') &&
-    !state?.snapshot?.queued.some((task) => task.scriptId.startsWith('iph-order.'));
+  const runtimeFresh = !failedRead.current && isFresh(state, observedAt.current);
+  const busy = loading || loadFailed || pending !== null || confirmation !== null;
 
   const renderTask = (task: TaskItem) => (
     <Box
@@ -430,19 +477,41 @@ export function DeviceTaskPanel({
         <Alert severity="info">{t('mobile.taskRuntime.noSnapshot')}</Alert>
       )}
       {canRead && canDispatch && (
-        <IphonePreflightPanel
-          clientId={clientId}
-          canRun={canStartIphoneAction && preflightAvailable}
-          acquireAction={() => acquireIphoneAction('iph-order.preflight', preflightAvailable)}
-          releaseAction={releaseIphoneAction}
-        />
+        <Stack spacing={1} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}>
+          <Typography variant="subtitle1" component="h3">
+            {t('mobile.screenLock.title')}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {t('mobile.screenLock.description')}
+          </Typography>
+          <ResponsiveButton
+            variant="outlined"
+            startIcon={<LockIcon />}
+            permissionCodes={[TASK_PERMISSION.dispatch]}
+            disabled={!screenLockSupported || busy}
+            onClick={() => void dispatchScreenLock()}
+          >
+            {pending === DEVICE_SCREEN_LOCK_SCRIPT_ID
+              ? t('common.loading')
+              : t('mobile.screenLock.run')}
+          </ResponsiveButton>
+          {!screenLockSupported && (
+            <Typography variant="caption" color="text.secondary">
+              {t('mobile.screenLock.unavailable')}
+            </Typography>
+          )}
+        </Stack>
       )}
       {canRead && canDispatch && (
-        <IphonePreviewPanel
+        <ScenarioTaskPanel
           clientId={clientId}
-          canRun={canStartIphoneAction && previewAvailable}
-          acquireAction={() => acquireIphoneAction('iph-order.preview', previewAvailable)}
-          releaseAction={releaseIphoneAction}
+          deviceOnline={deviceOnline}
+          runtimeFresh={runtimeFresh}
+          reportedScripts={reportedScripts}
+          busy={busy}
+          acquireAction={acquireDispatchAction}
+          releaseAction={releaseDispatchAction}
+          onDispatched={() => refresh()}
         />
       )}
       {canRead && state?.snapshot && (

@@ -11,7 +11,7 @@ WORKDIR /app
 RUN npm install --global --allow-scripts=pnpm pnpm@12.29.0
 
 # 复制根级工作区与前端依赖清单并安装依赖
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY .npmrc package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY packages/contracts/package.json ./packages/contracts/
 COPY apps/admin/package.json ./apps/admin/
 COPY apps/enterprise/package.json ./apps/enterprise/
@@ -24,7 +24,12 @@ COPY packages/core/package.json ./packages/core/
 COPY packages/enterprise/package.json ./packages/enterprise/
 COPY packages/personal/package.json ./packages/personal/
 
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=secret,id=gh_packages_token,required=false \
+    if [ -s /run/secrets/gh_packages_token ]; then \
+      printf '//npm.pkg.github.com/:_authToken=%s\n' "$(tr -d '\r\n' < /run/secrets/gh_packages_token)" > /root/.npmrc; \
+    fi && \
+    pnpm install --frozen-lockfile && \
+    rm -f /root/.npmrc
 COPY packages ./packages
 COPY apps ./apps
 COPY public ./public

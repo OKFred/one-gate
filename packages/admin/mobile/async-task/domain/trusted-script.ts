@@ -1,32 +1,38 @@
+import {
+  DEVICE_SCREEN_LOCK_SCRIPT_ID,
+  validateScenarioParamsAgainstSchema,
+  type ScenarioScriptDefinition,
+} from '@this-time-tech/rpa-mobile-protocol';
 import { MOBILE_TASK_PRIORITIES, type MobileTaskPriority } from './task.js';
 import { normalizeNetworkRoutingConfig } from '../../network-routing/domain.js';
-import {
-  IPHONE_PREFLIGHT_SCRIPT,
-  IPHONE_PREVIEW_SCRIPT,
-  IPhoneTaskDispatchError,
-  isIPhoneTask,
-} from './iphone-task.js';
-import { IPHONE_PREFLIGHT_TIMEOUT_MS } from './iphone-preflight.js';
-import { IPHONE_PREVIEW_TIMEOUT_MS, parseIPhonePreviewParams } from './iphone-preview.js';
 
-/** 服务端与手机客户端共同支持的可信脚本标识。 */
+export { DEVICE_SCREEN_LOCK_SCRIPT_ID };
+
+/** 安全脚本标识正则（内置通用脚本与动态场景包脚本共用）。 */
+export const SAFE_MOBILE_SCRIPT_ID_PATTERN = '^[a-z0-9]+(?:[._-][a-z0-9]+)+$';
+export const SAFE_MOBILE_SCRIPT_ID_RE = /^[a-z0-9]+(?:[._-][a-z0-9]+)+$/;
+
+/** 判断脚本标识是否符合安全命名与长度约束。 */
+export function isSafeMobileScriptId(value: string): boolean {
+  return value.length > 0 && value.length <= 100 && SAFE_MOBILE_SCRIPT_ID_RE.test(value);
+}
+
+/** 服务端与手机客户端共同支持的内置通用可信脚本标识。 */
 export const MOBILE_TRUSTED_SCRIPT_IDS = [
   'device.apps.list',
+  DEVICE_SCREEN_LOCK_SCRIPT_ID,
   'app.install',
   'app.version.check',
   'app.update.store',
   'app.update.zip',
   'file.download',
-  'tiktok.post',
   'device.network.switch',
   'device.network.routing.apply',
   'device.network.routing.disable',
-  IPHONE_PREFLIGHT_SCRIPT,
-  IPHONE_PREVIEW_SCRIPT,
 ] as const;
 export type TrustedScriptId = (typeof MOBILE_TRUSTED_SCRIPT_IDS)[number];
 
-/** 判断未知脚本标识是否位于服务端可信目录。 */
+/** 判断未知脚本标识是否位于服务端内置通用可信目录。 */
 export function isTrustedScriptId(value: string): value is TrustedScriptId {
   return (MOBILE_TRUSTED_SCRIPT_IDS as readonly string[]).includes(value);
 }
@@ -38,12 +44,17 @@ export interface TrustedScriptDefinition {
   maxTimeoutMs: number;
 }
 
-/** 服务端允许调度的手机可信脚本目录。 */
+/** 服务端允许调度的手机内置通用可信脚本目录。 */
 export const TRUSTED_SCRIPT_CATALOG = {
   'device.apps.list': {
     version: 1,
     defaultTimeoutMs: 120_000,
     maxTimeoutMs: 300_000,
+  },
+  [DEVICE_SCREEN_LOCK_SCRIPT_ID]: {
+    version: 1,
+    defaultTimeoutMs: 15_000,
+    maxTimeoutMs: 30_000,
   },
   'app.install': {
     version: 1,
@@ -70,11 +81,6 @@ export const TRUSTED_SCRIPT_CATALOG = {
     defaultTimeoutMs: 300_000,
     maxTimeoutMs: 900_000,
   },
-  'tiktok.post': {
-    version: 1,
-    defaultTimeoutMs: 420_000,
-    maxTimeoutMs: 900_000,
-  },
   'device.network.switch': {
     version: 1,
     defaultTimeoutMs: 60_000,
@@ -89,16 +95,6 @@ export const TRUSTED_SCRIPT_CATALOG = {
     version: 1,
     defaultTimeoutMs: 60_000,
     maxTimeoutMs: 120_000,
-  },
-  [IPHONE_PREFLIGHT_SCRIPT]: {
-    version: 1,
-    defaultTimeoutMs: IPHONE_PREFLIGHT_TIMEOUT_MS,
-    maxTimeoutMs: IPHONE_PREFLIGHT_TIMEOUT_MS,
-  },
-  [IPHONE_PREVIEW_SCRIPT]: {
-    version: 1,
-    defaultTimeoutMs: IPHONE_PREVIEW_TIMEOUT_MS,
-    maxTimeoutMs: IPHONE_PREVIEW_TIMEOUT_MS,
   },
 } as const satisfies Record<TrustedScriptId, TrustedScriptDefinition>;
 
@@ -127,21 +123,20 @@ export function validateDeviceClientId(clientId: string): void {
   }
 }
 
-/** 对具有安全边界的脚本参数执行服务端前置校验。 */
+/** 对具有安全边界的内置通用脚本参数执行服务端前置校验。 */
 export function validateTrustedScriptParams(
   scriptId: TrustedScriptId,
   params: Record<string, unknown>,
 ): void {
-  if (
-    scriptId === IPHONE_PREFLIGHT_SCRIPT &&
-    (!params ||
+  if (scriptId === DEVICE_SCREEN_LOCK_SCRIPT_ID) {
+    if (
+      !params ||
       Object.getPrototypeOf(params) !== Object.prototype ||
-      Reflect.ownKeys(params).length > 0)
-  ) {
-    throw new IPhoneTaskDispatchError(scriptId, 'INVALID_REQUEST');
-  }
-  if (scriptId === IPHONE_PREVIEW_SCRIPT && !parseIPhonePreviewParams(params)) {
-    throw new IPhoneTaskDispatchError(scriptId, 'INVALID_REQUEST');
+      Reflect.ownKeys(params).length > 0
+    ) {
+      throw new DeviceTaskRuleViolation('device.screen.lock 仅接受空对象参数');
+    }
+    return;
   }
   const requireString = (key: string): string => {
     const value = params[key];
@@ -247,27 +242,19 @@ export function validateTrustedScriptParams(
 }
 
 /** 返回脚本未显式指定时的调度优先级。 */
-export function defaultTaskPriority(scriptId: TrustedScriptId): MobileTaskPriority {
-  if (isIPhoneTask(scriptId)) return 'LOW';
+export function defaultTaskPriority(scriptId: string): MobileTaskPriority {
   return scriptId === 'device.network.switch' || scriptId.startsWith('device.network.routing.')
     ? 'HIGH'
     : 'NORMAL';
 }
 
-/** 计算受脚本策略约束的设备执行超时。 */
+/** 计算受脚本策略约束的内置设备执行超时。 */
 export function calculateTaskTimeoutMs(
   scriptId: TrustedScriptId,
   params: Record<string, unknown>,
   requestedTimeoutMs?: number,
 ): number {
   const definition = TRUSTED_SCRIPT_CATALOG[scriptId];
-  if (
-    isIPhoneTask(scriptId) &&
-    requestedTimeoutMs !== undefined &&
-    requestedTimeoutMs !== definition.defaultTimeoutMs
-  ) {
-    throw new IPhoneTaskDispatchError(scriptId, 'INVALID_REQUEST');
-  }
   if (requestedTimeoutMs !== undefined && !Number.isFinite(requestedTimeoutMs)) {
     throw new DeviceTaskRuleViolation('任务超时必须是有限数值');
   }
@@ -284,24 +271,13 @@ export function calculateTaskTimeoutMs(
     : requested;
 }
 
-/** 校验并归一化一条可信脚本任务。 */
-export function prepareTrustedTask(input: {
-  scriptId: TrustedScriptId;
+function normalizeCommonTaskEnvelope(input: {
   params: Record<string, unknown>;
-  timeoutMs?: number;
   priority?: MobileTaskPriority;
-  preemptRunning?: boolean;
+  fallbackPriority: MobileTaskPriority;
   callbackUrl?: string;
-}): PreparedTrustedTask {
-  const definition = TRUSTED_SCRIPT_CATALOG[input.scriptId];
-  validateTrustedScriptParams(input.scriptId, input.params);
-  const priority = input.priority ?? defaultTaskPriority(input.scriptId);
-  if (
-    isIPhoneTask(input.scriptId) &&
-    (priority !== 'LOW' || (input.preemptRunning !== undefined && input.preemptRunning !== false))
-  ) {
-    throw new IPhoneTaskDispatchError(input.scriptId, 'INVALID_REQUEST');
-  }
+}): { paramsJson: string; priority: MobileTaskPriority; callbackUrl?: string } {
+  const priority = input.priority ?? input.fallbackPriority;
   if (!MOBILE_TASK_PRIORITIES.includes(priority)) {
     throw new DeviceTaskRuleViolation('任务优先级仅支持 LOW/NORMAL/HIGH');
   }
@@ -318,14 +294,84 @@ export function prepareTrustedTask(input: {
     }
     callbackUrl = parsedCallbackUrl.toString();
   }
+  return { paramsJson, priority, ...(callbackUrl ? { callbackUrl } : {}) };
+}
+
+/** 校验并归一化一条内置通用可信脚本任务。 */
+export function prepareTrustedTask(input: {
+  scriptId: TrustedScriptId;
+  params: Record<string, unknown>;
+  timeoutMs?: number;
+  priority?: MobileTaskPriority;
+  preemptRunning?: boolean;
+  callbackUrl?: string;
+}): PreparedTrustedTask {
+  const definition = TRUSTED_SCRIPT_CATALOG[input.scriptId];
+  validateTrustedScriptParams(input.scriptId, input.params);
+  const common = normalizeCommonTaskEnvelope({
+    params: input.params,
+    priority: input.priority,
+    fallbackPriority: defaultTaskPriority(input.scriptId),
+    callbackUrl: input.callbackUrl,
+  });
 
   return {
     definition,
-    paramsJson,
-    priority,
+    paramsJson: common.paramsJson,
+    priority: common.priority,
     preemptRunning: input.preemptRunning ?? false,
     timeoutMs: calculateTaskTimeoutMs(input.scriptId, input.params, input.timeoutMs),
-    ...(callbackUrl ? { callbackUrl } : {}),
+    ...(common.callbackUrl ? { callbackUrl: common.callbackUrl } : {}),
+  };
+}
+
+/** 按私有场景包脚本定义与 JSON Schema 校验并归一化一条动态场景脚本任务。 */
+export function prepareScenarioTask(input: {
+  scriptDef: ScenarioScriptDefinition;
+  params: Record<string, unknown>;
+  timeoutMs?: number;
+  priority?: MobileTaskPriority;
+  preemptRunning?: boolean;
+  callbackUrl?: string;
+}): PreparedTrustedTask {
+  const schemaError = validateScenarioParamsAgainstSchema(
+    input.scriptDef.paramsSchema,
+    input.params,
+  );
+  if (schemaError) {
+    throw new DeviceTaskRuleViolation(`场景脚本参数校验失败: ${schemaError}`);
+  }
+  let timeoutMs = input.scriptDef.defaultTimeoutMs;
+  if (input.timeoutMs !== undefined) {
+    if (
+      !Number.isSafeInteger(input.timeoutMs) ||
+      input.timeoutMs < 1_000 ||
+      input.timeoutMs > input.scriptDef.maxTimeoutMs
+    ) {
+      throw new DeviceTaskRuleViolation(
+        `任务超时必须介于 1000 与脚本上限 ${String(input.scriptDef.maxTimeoutMs)} 毫秒之间`,
+      );
+    }
+    timeoutMs = input.timeoutMs;
+  }
+  const common = normalizeCommonTaskEnvelope({
+    params: input.params,
+    priority: input.priority,
+    fallbackPriority: 'NORMAL',
+    callbackUrl: input.callbackUrl,
+  });
+
+  return {
+    definition: {
+      version: input.scriptDef.version,
+      defaultTimeoutMs: input.scriptDef.defaultTimeoutMs,
+      maxTimeoutMs: input.scriptDef.maxTimeoutMs,
+    },
+    paramsJson: common.paramsJson,
+    priority: common.priority,
+    preemptRunning: input.preemptRunning ?? false,
+    timeoutMs,
+    ...(common.callbackUrl ? { callbackUrl: common.callbackUrl } : {}),
   };
 }
 

@@ -1,17 +1,13 @@
-import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
-import { DeviceTaskApplicationError } from '../../application/error.js';
+import {
+  BusinessError,
+  BusinessErrorCode,
+} from '@hodor/core/middleware/errorHandler/businessError';
 import { HTTPException } from 'hono/http-exception';
+import { DeviceTaskApplicationError, DeviceTaskValidationError } from '../../application/error.js';
 import { TaskRuntimeError } from '../../runtime/domain.js';
-import { IPhoneTaskDispatchError } from '../../domain/iphone-task.js';
 
 /** 将设备任务应用异常映射为现有接口业务异常。 */
 export function throwDeviceTaskBusinessError(error: unknown): never {
-  if (error instanceof IPhoneTaskDispatchError) {
-    throw new HTTPException(error.status, {
-      message: error.code,
-      cause: { error: { code: error.code } },
-    });
-  }
   if (error instanceof TaskRuntimeError) {
     const status = {
       MOBILE_TASK_RUNTIME_INVALID: 422,
@@ -24,6 +20,9 @@ export function throwDeviceTaskBusinessError(error: unknown): never {
       message: error.code,
       cause: { error: { code: error.code } },
     });
+  }
+  if (error instanceof DeviceTaskValidationError) {
+    throw new BusinessError(BusinessErrorCode.VALIDATION_FAILED, { message: error.message });
   }
   if (error instanceof DeviceTaskApplicationError) {
     throw new BusinessError(error.message);

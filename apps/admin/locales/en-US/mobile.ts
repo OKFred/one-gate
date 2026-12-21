@@ -205,89 +205,42 @@ export const mobile = {
     'The termination request was rejected. Device state or permissions may have changed; refresh before trying again.',
   'mobile.taskRuntime.changed': 'Task state or permissions changed. Refresh and confirm again.',
 
-  'mobile.preflight.title': 'iPhone preflight',
-  'mobile.preflight.description':
-    'Check the host Node.js runtime, trusted wrapper and ready iPhones. This check does not place an order.',
-  'mobile.preflight.run': 'Run iPhone preflight',
-  'mobile.preflight.unavailable':
-    'Requires an online device with preflight capability and a fresh task report. Wait for any current preflight or action to finish.',
-  'mobile.preflight.accepted': 'Preflight request accepted. Waiting for the device result.',
-  'mobile.preflight.running': 'iPhone preflight is running.',
-  'mobile.preflight.completed': 'iPhone preflight completed.',
-  'mobile.preflight.failed': 'iPhone preflight did not complete successfully. Check task history.',
-  'mobile.preflight.unknown':
-    'The dispatch outcome is unknown. Check task history before sending another preflight.',
-  'mobile.preflight.rejected':
-    'The preflight request was not accepted. Refresh device state before trying again.',
-  'mobile.preflight.readFailed':
-    'Could not read the preflight result. Check task history before sending another preflight.',
-  'mobile.preflight.check': 'Check preflight result',
-  'mobile.preflight.nodeVersion': 'Node.js version: {{value}}',
-  'mobile.preflight.nodeSupported': 'Node.js support: {{value}}',
-  'mobile.preflight.wrapper': 'Trusted wrapper: {{value}}',
-  'mobile.preflight.readyCount': 'Ready iPhones: {{value}}',
-  'mobile.preflight.unknownValue': 'Unknown',
-  'mobile.preflight.supported': 'Supported',
-  'mobile.preflight.unsupported': 'Unsupported',
-  'mobile.preflight.wrapper.not_checked': 'Not checked',
-  'mobile.preflight.wrapper.missing': 'Missing',
-  'mobile.preflight.wrapper.unsafe': 'Unsafe',
-  'mobile.preflight.wrapper.unusable': 'Unusable',
-  'mobile.preflight.wrapper.executable': 'Executable',
-  'mobile.preflight.wrapper.unknown': 'Unknown',
+  'mobile.screenLock.title': 'Quick device actions',
+  'mobile.screenLock.description':
+    'Dispatch the built-in screen lock script (device.screen.lock) to an online device.',
+  'mobile.screenLock.run': 'Lock screen',
+  'mobile.screenLock.unavailable':
+    'Requires an online device advertising the device.screen.lock (v1) capability.',
+  'mobile.screenLock.sent': 'Screen lock task dispatched. Waiting for the device to execute.',
+  'mobile.screenLock.rejected':
+    'Screen lock request was not accepted. Refresh device state before trying again.',
+  'mobile.screenLock.unknown':
+    'Could not confirm whether the screen lock request arrived. Check async task logs.',
 
-  'mobile.preview.title': 'iPhone checkout preview',
-  'mobile.preview.description':
-    'This preview can open Alipay, add items and change the cart. It stops at checkout without submitting an order or paying. Review the final order and pay manually on the iPhone.',
-  'mobile.preview.shop': 'Shop',
-  'mobile.preview.shopHint': 'Use the exact shop name, 1–48 characters.',
-  'mobile.preview.shopError': 'Enter a shop name with 1–48 characters.',
-  'mobile.preview.items': 'Items (one per line)',
-  'mobile.preview.itemsHint': 'Enter 1–8 identifiable items, each with 1–48 characters.',
-  'mobile.preview.itemsError': 'Enter 1–8 nonempty item lines, each with 1–48 characters.',
-  'mobile.preview.pref': 'Identifiable option (optional)',
-  'mobile.preview.prefHint':
-    'Leave blank unless the option is separately identifiable. It is an extra add target, not a free-text note. Maximum 32 characters.',
-  'mobile.preview.prefError': 'Use at most 32 characters for one identifiable option.',
-  'mobile.preview.budget': 'Budget (CNY)',
-  'mobile.preview.budgetHint':
-    'CNY 0.01–500, including checkout charges. At most two decimal places.',
-  'mobile.preview.budgetError': 'Enter CNY 0.01–500 with at most two decimal places.',
-  'mobile.preview.review': 'Review checkout preview',
-  'mobile.preview.unavailable':
-    'Requires an online device with checkout preview capability and a fresh task report. Wait for any current iPhone task or action to finish.',
-  'mobile.preview.confirmTitle': 'Confirm checkout preview',
-  'mobile.preview.confirm':
-    'Shop: {{shop}}. Items: {{items}}. Option: {{option}}. Budget: CNY {{budget}}. The iPhone cart may change. This task will stop at checkout; final order submission and payment are manual. Send this preview once? If the result is uncertain, inspect the cart and look up this preview ID before taking another action.',
-  'mobile.preview.noOption': 'None',
-  'mobile.preview.start': 'Start checkout preview',
-  'mobile.preview.previewId': 'Preview ID',
-  'mobile.preview.accepted': 'Preview request accepted. Waiting for the device result.',
-  'mobile.preview.running': 'Checkout preview is running.',
-  'mobile.preview.completed':
-    'Checkout preview reached the checkout screen. Review and submit or pay manually on the iPhone.',
-  'mobile.preview.failed':
-    'Checkout preview did not finish safely. Inspect the iPhone cart and task history before taking another action.',
-  'mobile.preview.unknown':
-    'The preview may already have been sent. Check this preview ID and inspect the iPhone cart before taking another action.',
-  'mobile.preview.rejected':
-    'The preview request was not accepted. Refresh device state and inspect the cart before preparing another preview.',
-  'mobile.preview.readFailed':
-    'Could not read the preview result. Look up this preview ID and inspect the iPhone cart. Do not send it again.',
-  'mobile.preview.check': 'Check preview result',
-  'mobile.preview.checking': 'Checking the existing preview ID. No new preview is being sent.',
-  'mobile.preview.changed':
-    'Device state changed before confirmation. Refresh and review the preview again.',
-  'mobile.preview.total': 'Checkout total: CNY {{value}}',
-  'mobile.preview.cart': 'Cart changes: {{value}}',
-  'mobile.preview.cartPossible': 'Possible',
-  'mobile.preview.cartNotReported': 'Device reports no changes',
-  'mobile.preview.cartUnknown': 'Unknown',
-  'mobile.preview.inspect': 'Inspect the iPhone cart before starting another preview.',
-  'mobile.preview.prepare': 'Prepare another preview',
-  'mobile.preview.resetConfirm':
-    'Have you inspected the iPhone cart and checked task history? Preparing another preview creates a new ID and can add items again.',
-  'mobile.preview.inspected': 'I inspected the cart; prepare a new preview',
+  'mobile.scenario.title': 'Private scenario tasks',
+  'mobile.scenario.empty': 'No private scenario bundles installed.',
+  'mobile.scenario.loadFailed': 'Could not load private scenario bundles. Refresh and try again.',
+  'mobile.scenario.selectScript': 'Scenario script',
+  'mobile.scenario.capabilityReady': 'Installed on device',
+  'mobile.scenario.capabilityMissing': 'Not reported by device',
+  'mobile.scenario.jsonMode': 'JSON editor mode',
+  'mobile.scenario.rawJson': 'Task parameters JSON',
+  'mobile.scenario.arrayHint': 'Enter one string item per line',
+  'mobile.scenario.jsonFieldHint': 'Enter a valid JSON value',
+  'mobile.scenario.invalidJsonObject': 'Task parameters must be a valid JSON object',
+  'mobile.scenario.fieldRequired': 'This field is required',
+  'mobile.scenario.fieldInvalid': 'Invalid field value',
+  'mobile.scenario.fieldInteger': 'Enter a valid integer',
+  'mobile.scenario.fieldNumber': 'Enter a valid number',
+  'mobile.scenario.fieldInvalidJson': 'Enter valid JSON',
+  'mobile.scenario.dispatch': 'Dispatch scenario task',
+  'mobile.scenario.unavailable':
+    'Requires an online device with a fresh runtime snapshot and the selected script version.',
+  'mobile.scenario.accepted': 'Scenario task accepted. Waiting for the device result.',
+  'mobile.scenario.rejected':
+    'Scenario task request was not accepted. Check parameters or refresh device state.',
+  'mobile.scenario.unknown':
+    'The scenario task dispatch outcome is unknown. Check async task logs.',
 
   // Missing keys for precommit
   'column.keyword': 'Keyword',

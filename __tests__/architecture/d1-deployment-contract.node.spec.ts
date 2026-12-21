@@ -181,7 +181,11 @@ describe('D1 deployment contract', () => {
     expect(workflow).toContain('persist-credentials: false');
     expect(workflow).not.toContain('self-hosted');
     expect(workflow).not.toContain('pull_request_target');
-    expect(workflow).not.toMatch(/\$\{\{\s*secrets[.[]/);
+    expect(workflow).not.toMatch(/\$\{\{\s*secrets\[/);
+    const secretRefs = workflow.match(/\$\{\{\s*secrets\.[^}\s]+\s*\}\}/g) ?? [];
+    for (const ref of secretRefs) {
+      expect(ref).toMatch(/^\$\{\{\s*secrets\.GH_PACKAGES_TOKEN\s*\}\}$/);
+    }
     expect(workflow).not.toMatch(/--remote\b|cloudflare\/wrangler-action@/);
     expect(workflow).not.toMatch(/db:(?:migrate|check):worker:remote/);
     expect(workflow).not.toMatch(/wrangler\s+pages\s+deploy/);

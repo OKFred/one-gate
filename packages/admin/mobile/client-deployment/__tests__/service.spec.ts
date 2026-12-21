@@ -1,10 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Context, UserObj } from '@hodor/core/types/app';
+import { setEnv } from '@hodor/core/utils/env';
+import type { StorageObjectMetadata, StorageProvider } from '@hodor/core/utils/storage/types';
+import * as ossFileService from '../../../oss/file/service.js';
+import * as mqttService from '../../../mqtt/service.js';
 import type { MobileClientDeployment, MobileClientRelease } from '../model.js';
 import { clientDeploymentRepository, type EnvironmentRevisionView } from '../repository.js';
 
 import {
+  SCENARIO_BUNDLE_INDEX_KEY,
+  buildScenarioArtifactKey,
+  buildScenarioMetadataKey,
   classifyStorageConnectionError,
   clientDeploymentService,
   clientEnvironmentService,
@@ -15,7 +22,10 @@ import {
   MOBILE_CLIENT_RELEASE_STORAGE_CONFIG_KEY,
   parseReportedDeployment,
   RELEASE_UPLOAD_TICKET_MAX_LENGTH,
+  resolveDeploymentEnvironmentConfig,
+  resolvePublishedScenarioScript,
 } from '../service.js';
+import { signUploadTicket, verifyScenarioUploadTicket } from '../upload-ticket.js';
 
 const release = {
   id: 7,
@@ -86,6 +96,9 @@ describe('客户端版本、环境与部署 HTTP 契约', () => {
     ).toEqual([
       ['/upload/prepare', 'post'],
       ['/upload/finalize', 'post'],
+      ['/scenario/prepare', 'post'],
+      ['/scenario/finalize', 'post'],
+      ['/scenario/list', 'post'],
       ['/list', 'post'],
       ['/get', 'post'],
       ['/revoke', 'post'],
@@ -113,6 +126,11 @@ describe('客户端版本、环境与部署 HTTP 契约', () => {
   it('CI 上传端点仅用发布令牌，其余端点保留后台权限', () => {
     expect(clientReleaseService.uploadPrepare.permission).toBe(false);
     expect(clientReleaseService.uploadFinalize.permission).toBe(false);
+    expect(clientReleaseService.scenarioPrepare.permission).toBe(false);
+    expect(clientReleaseService.scenarioFinalize.permission).toBe(false);
+    expect(clientReleaseService.scenarioList.permission).toEqual({
+      action: 'read',
+    });
     expect(clientReleaseService.revoke.permission).toEqual({
       action: 'dispatch',
     });
@@ -424,5 +442,318 @@ describe('客户端版本、环境与部署 HTTP 契约', () => {
         expected,
       ),
     ).toBe('上传制品摘要元数据与票据不一致');
+  });
+
+  it('私有 R2 ScenarioBundle prepare/finalize/list 与部署预签名注入完整闭环', async () => {
+    setEnv({ MOBILE_RELEASE_PUBLISH_TOKEN: 'scenario-publish-secret' });
+    const objects = new Map<
+      string,
+      { body: string; contentType?: string; size: number; customMetadata?: Record<string, string> }
+    >();
+    const fakeStorage: StorageProvider = {
+      async getPresignedPutUrl(key) {
+        return `https://r2.example.com/put/${key}?sig=put`;
+      },
+      async getPresignedGetUrl(key, options) {
+        return `https://r2.example.com/get/${key}?ttl=${String(options?.expiresIn ?? 0)}`;
+      },
+      async get(key) {
+        const entry = objects.get(key);
+        return entry ? new TextEncoder().encode(entry.body) : null;
+      },
+      async put(key, body, options) {
+        const text =
+          typeof body === 'string'
+            ? body
+            : body instanceof Uint8Array
+              ? new TextDecoder().decode(body)
+              : await new Response(body).text();
+        objects.set(key, {
+          body: text,
+          contentType: options?.contentType,
+          size: new TextEncoder().encode(text).byteLength,
+          customMetadata: options?.customMetadata,
+        });
+      },
+      async delete(key) {
+        objects.delete(key);
+      },
+      async head(key): Promise<StorageObjectMetadata | null> {
+        const entry = objects.get(key);
+        if (!entry) return null;
+        return {
+          key,
+          size: entry.size,
+          contentType: entry.contentType,
+          customMetadata: entry.customMetadata,
+        };
+      },
+      async list() {
+        return { objects: [], isTruncated: false };
+      },
+    };
+
+    // 未配置存储时 scenario/list 优雅返回空数组，不抛 500
+    vi.spyOn(ossFileService, 'getStorageByConfigKey').mockRejectedValueOnce(
+      new Error('storage not configured'),
+    );
+    await expect(clientReleaseService.scenarioList.service({}, user, context)).resolves.toEqual([]);
+
+    vi.spyOn(ossFileService, 'getStorageConfigByKey').mockResolvedValue({
+      provider: 'r2',
+      bucket: 'mobile-client-releases',
+      accountId: 'acc-1',
+      accessKey: 'ak',
+      secretKey: 'sk',
+    });
+    vi.spyOn(ossFileService, 'getStorageByConfigKey').mockResolvedValue(fakeStorage);
+
+    // index.json 尚不存在时也优雅返回空数组
+    await expect(clientReleaseService.scenarioList.service({}, user, context)).resolves.toEqual([]);
+
+    const shaV1 = '1'.repeat(64);
+    const shaV2 = '2'.repeat(64);
+    const makeManifest = (bundleVersion: string) => ({
+      formatVersion: 1,
+      bundleId: 'acme-ops',
+      bundleVersion,
+      gitCommit: 'abcdef123456',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      scripts: [
+        {
+          scriptId: 'acme.demo.run',
+          title: 'Demo Scenario',
+          kind: 'autojs',
+          entryFile: 'scripts/demo.js',
+          version: bundleVersion === 'v1.0.0' ? 1 : 2,
+          defaultTimeoutMs: 30_000,
+          maxTimeoutMs: 60_000,
+          paramsSchema: {
+            type: 'object',
+            required: ['keyword'],
+            additionalProperties: false,
+            properties: {
+              keyword: { type: 'string', minLength: 1 },
+            },
+          },
+        },
+      ],
+      files: {
+        'scripts/demo.js': '3'.repeat(64),
+      },
+    });
+
+    const mockContext = (body: unknown, token = 'scenario-publish-secret') =>
+      ({
+        env: {},
+        req: {
+          header: (name: string) =>
+            name.toLowerCase() === 'authorization' ? `Bearer ${token}` : undefined,
+        },
+        get: (key: string) => (key === 'bodyObj' ? body : undefined),
+      }) as unknown as Context;
+
+    // 校验 manifest.bundleVersion 与请求不一致时拒绝
+    await expect(
+      clientReleaseService.scenarioPrepare.service(
+        mockContext({
+          bundleId: 'acme-ops',
+          bundleVersion: 'v1.0.0',
+          artifactSha256: shaV1,
+          artifactSize: 512,
+          manifest: makeManifest('v1.0.1'),
+        }),
+      ),
+    ).rejects.toMatchObject({
+      meta: { message: '场景包清单与请求 bundleId 或 bundleVersion 不一致' },
+    });
+
+    // 客户端发布票据不能混用于 scenario/finalize
+    const releaseTicket = await signUploadTicket(
+      {
+        releaseVersion: 'v1.0.0',
+        artifactKey: 'mobile-client/releases/v1.0.0/x.tar.gz',
+        artifactSha256: shaV1,
+        artifactSize: 512,
+        manifest: {},
+        expiresAt: Date.now() + 60_000,
+      },
+      'scenario-publish-secret',
+    );
+    await expect(
+      verifyScenarioUploadTicket(releaseTicket, 'scenario-publish-secret'),
+    ).rejects.toMatchObject({
+      meta: { message: '场景包上传票据内容无效' },
+    });
+
+    // 正常 prepare + 上传 + finalize v1.0.0 与 v1.1.0
+    vi.spyOn(Date, 'now').mockReturnValue(1_800_000_001_000);
+    const preparedV1 = await clientReleaseService.scenarioPrepare.service(
+      mockContext({
+        bundleId: 'acme-ops',
+        bundleVersion: 'v1.0.0',
+        artifactSha256: shaV1,
+        artifactSize: 512,
+        manifest: makeManifest('v1.0.0'),
+      }),
+    );
+    expect(preparedV1.artifactKey).toBe(buildScenarioArtifactKey('acme-ops', 'v1.0.0', shaV1));
+    objects.set(preparedV1.artifactKey, {
+      body: 'binary-tar-gz',
+      contentType: 'application/gzip',
+      size: 512,
+      customMetadata: { sha256: shaV1 },
+    });
+    const finalizedV1 = await clientReleaseService.scenarioFinalize.service(
+      mockContext({ uploadId: preparedV1.uploadId, releaseNotes: 'Initial bundle' }),
+    );
+    expect(finalizedV1.bundleVersion).toBe('v1.0.0');
+    expect(objects.has(buildScenarioMetadataKey('acme-ops', 'v1.0.0'))).toBe(true);
+    expect(objects.has(SCENARIO_BUNDLE_INDEX_KEY)).toBe(true);
+
+    // 重复 prepare 已存在版本必须拒绝覆盖
+    await expect(
+      clientReleaseService.scenarioPrepare.service(
+        mockContext({
+          bundleId: 'acme-ops',
+          bundleVersion: 'v1.0.0',
+          artifactSha256: shaV1,
+          artifactSize: 512,
+          manifest: makeManifest('v1.0.0'),
+        }),
+      ),
+    ).rejects.toMatchObject({
+      meta: { message: '场景包版本或制品路径已存在且不可覆盖' },
+    });
+
+    // 同票据重试 finalize 保持同 bundleId@bundleVersion 幂等去重
+    await clientReleaseService.scenarioFinalize.service(
+      mockContext({ uploadId: preparedV1.uploadId, releaseNotes: 'Initial bundle' }),
+    );
+
+    vi.spyOn(Date, 'now').mockReturnValue(1_800_000_002_000);
+    const preparedV2 = await clientReleaseService.scenarioPrepare.service(
+      mockContext({
+        bundleId: 'acme-ops',
+        bundleVersion: 'v1.1.0',
+        artifactSha256: shaV2,
+        artifactSize: 640,
+        manifest: makeManifest('v1.1.0'),
+      }),
+    );
+    objects.set(preparedV2.artifactKey, {
+      body: 'binary-tar-gz-v2',
+      contentType: 'application/gzip',
+      size: 640,
+      customMetadata: { sha256: shaV2 },
+    });
+    await clientReleaseService.scenarioFinalize.service(
+      mockContext({ uploadId: preparedV2.uploadId, releaseNotes: 'Second bundle' }),
+    );
+
+    // list 返回按发布时间倒序且无任何预签名 URL
+    const listed = await clientReleaseService.scenarioList.service({}, user, context);
+    expect(listed.map((item) => item.bundleVersion)).toEqual(['v1.1.0', 'v1.0.0']);
+    expect(JSON.stringify(listed)).not.toContain('r2.example.com');
+    expect(listed[0]?.manifest.scripts[0]?.scriptId).toBe('acme.demo.run');
+
+    // resolvePublishedScenarioScript 支持按设备已上报版本匹配或回退最新版本
+    await expect(resolvePublishedScenarioScript('acme.demo.run')).resolves.toMatchObject({
+      version: 2,
+    });
+    await expect(
+      resolvePublishedScenarioScript('acme.demo.run', { preferredVersions: [1] }),
+    ).resolves.toMatchObject({
+      version: 1,
+    });
+
+    // 部署命令为 scenarioBundles 注入 1 小时有效 artifactUrl，且不污染原配置对象
+    const persistedConfig: Record<string, unknown> = {
+      featureFlag: true,
+      scenarioBundles: [
+        {
+          bundleId: 'acme-ops',
+          bundleVersion: 'v1.0.0',
+          artifactSha256: shaV1,
+          artifactSize: 512,
+        },
+      ],
+    };
+    const resolvedConfig = await resolveDeploymentEnvironmentConfig(persistedConfig, fakeStorage);
+    expect(persistedConfig.scenarioBundles).toEqual([
+      {
+        bundleId: 'acme-ops',
+        bundleVersion: 'v1.0.0',
+        artifactSha256: shaV1,
+        artifactSize: 512,
+      },
+    ]);
+    expect(resolvedConfig.scenarioBundles).toEqual([
+      {
+        bundleId: 'acme-ops',
+        bundleVersion: 'v1.0.0',
+        artifactSha256: shaV1,
+        artifactSize: 512,
+        artifactKey: preparedV1.artifactKey,
+        artifactUrl: `https://r2.example.com/get/${preparedV1.artifactKey}?ttl=3600`,
+      },
+    ]);
+
+    // 通过 apply 全链路验证 MQTT 下发命令携带预签名 scenarioBundles URL
+    const publishSpy = vi
+      .spyOn(mqttService, 'publishDeviceManagementCommand')
+      .mockResolvedValue({ traceId: 'deploy-trace-1' });
+    vi.spyOn(clientDeploymentRepository, 'getDevice').mockResolvedValue({
+      isEnabled: true,
+      reportedExtraJson: '{}',
+    });
+    vi.spyOn(clientDeploymentRepository, 'getReleaseByVersion').mockResolvedValue(release);
+    vi.spyOn(clientDeploymentRepository, 'ensureEnvironments').mockResolvedValue();
+    vi.spyOn(clientDeploymentRepository, 'getActiveEnvironmentRevision').mockResolvedValue({
+      ...environment,
+      config: persistedConfig,
+    });
+    vi.spyOn(clientDeploymentRepository, 'getActiveDeploymentByClientId').mockResolvedValue(
+      undefined,
+    );
+    vi.spyOn(clientDeploymentRepository, 'addDeployment').mockImplementation(
+      async (row) =>
+        ({
+          id: 99,
+          updaterId: null,
+          createTimeUtc: 1_800_000_002_000,
+          updateTimeUtc: null,
+          ...row,
+        }) as MobileClientDeployment,
+    );
+
+    await clientDeploymentService.apply.service(
+      {
+        clientId: 'phone-001',
+        releaseVersion: release.releaseVersion,
+        environment: 'production',
+      },
+      { id: 1, userId: 1, username: 'admin' } as UserObj,
+      context,
+    );
+
+    expect(publishSpy).toHaveBeenCalledOnce();
+    expect(publishSpy.mock.calls[0]?.[0]?.payload).toMatchObject({
+      environment: {
+        config: {
+          featureFlag: true,
+          scenarioBundles: [
+            {
+              bundleId: 'acme-ops',
+              bundleVersion: 'v1.0.0',
+              artifactKey: preparedV1.artifactKey,
+              artifactUrl: `https://r2.example.com/get/${preparedV1.artifactKey}?ttl=3600`,
+            },
+          ],
+        },
+      },
+    });
+    expect(JSON.stringify(persistedConfig)).not.toContain('artifactUrl');
+    setEnv({ MOBILE_RELEASE_PUBLISH_TOKEN: '' });
   });
 });

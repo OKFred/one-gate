@@ -26,6 +26,44 @@ describe('client deployment domain', () => {
     expect(() => assertEnvironmentConfig({ mqtt: {} })).toThrow();
     expect(() => assertEnvironmentConfig({ apiToken: 'secret' })).toThrow();
     expect(() => assertEnvironmentConfig({ tasks: { queueLimit: 20 } })).not.toThrow();
+    expect(() =>
+      assertEnvironmentConfig({
+        scenarioBundles: [
+          {
+            bundleId: 'acme-ops',
+            bundleVersion: 'v1.0.0',
+            artifactSha256: 'a'.repeat(64),
+            artifactSize: 1024,
+          },
+        ],
+      }),
+    ).not.toThrow();
+    expect(() =>
+      assertEnvironmentConfig({
+        scenarioBundles: [
+          {
+            bundleId: 'acme-ops',
+            bundleVersion: 'v1.0.0',
+            artifactSha256: 'a'.repeat(64),
+            artifactSize: 1024,
+            artifactUrl: 'https://r2.example.com/signed.tar.gz',
+          },
+        ],
+      }),
+    ).toThrow(/artifactUrl/);
+    expect(() =>
+      assertEnvironmentConfig({
+        scenarioBundles: [
+          {
+            bundleId: 'acme-ops',
+            bundleVersion: 'v1.0.0',
+            artifactSha256: 'a'.repeat(64),
+            artifactSize: 1024,
+            artifactKey: 'mobile-client/scenarios/other/v1.0.0/wrong.tar.gz',
+          },
+        ],
+      }),
+    ).toThrow(/artifactKey/);
   });
 
   it('deduplicates local secret key declarations and protects management keys', () => {

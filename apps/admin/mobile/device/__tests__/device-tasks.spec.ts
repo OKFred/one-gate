@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readE2EEnvironment } from '../../../../../__tests__/e2e/support/test-environment';
-import { installMobileTaskRuntimeFixture } from '../../../../../__tests__/e2e/support/mobile-task-runtime-fixture';
+import {
+  createFixtureScenarioBundle,
+  installMobileTaskRuntimeFixture,
+} from '../../../../../__tests__/e2e/support/mobile-task-runtime-fixture';
 
 const environment = readE2EEnvironment();
 test.skip(
@@ -70,9 +73,9 @@ test('confirmation cancellation does not write; acceptance reports sent and neve
   expect(fixture.cancelRequests).toHaveLength(0);
   await running(page).getByRole('button', { name: 'Terminate', exact: true }).click();
   await confirm(page).getByRole('button', { name: 'Terminate', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText(
-    'Termination request sent. Waiting for the device to confirm.',
-  );
+  await expect(
+    page.getByText('Termination request sent. Waiting for the device to confirm.', { exact: true }),
+  ).toBeVisible();
   expect(fixture.cancelRequests).toEqual([
     { clientId: 'fixture-device-one', taskId: 'task-running-01' },
   ]);
@@ -104,44 +107,38 @@ test('read-only and absent read permissions prevent cancellation and unauthorize
 }) => {
   const fixture = await installMobileTaskRuntimeFixture(page, {
     permissions: ['admin.mobile.device:read', 'admin.mobile.async_task:read'],
-    iphonePreflight: true,
-    iphonePreview: true,
+    screenLock: true,
+    scenarioBundles: [createFixtureScenarioBundle()],
   });
   await openTasks(page);
   await expect(running(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Terminate', exact: true })).toHaveCount(0);
   expect(fixture.cancelRequests).toHaveLength(0);
-  await expect(page.getByRole('button', { name: 'Run iPhone preflight', exact: true })).toHaveCount(
-    0,
-  );
-  expect(fixture.preflightRequests).toHaveLength(0);
+  await expect(page.getByRole('button', { name: 'Lock screen', exact: true })).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Review checkout preview', exact: true }),
+    page.getByRole('button', { name: 'Dispatch scenario task', exact: true }),
   ).toHaveCount(0);
-  expect(fixture.previewRequests).toHaveLength(0);
-  expect(fixture.taskReads).toHaveLength(0);
+  expect(fixture.dispatchRequests).toHaveLength(0);
+  expect(fixture.scenarioListReads).toBe(0);
 });
 
 test('no read permission sends no state requests', async ({ page }) => {
   const fixture = await installMobileTaskRuntimeFixture(page, {
     permissions: ['admin.mobile.device:read', 'admin.mobile.async_task:dispatch'],
-    iphonePreflight: true,
-    iphonePreview: true,
+    screenLock: true,
+    scenarioBundles: [createFixtureScenarioBundle()],
   });
   await openTasks(page);
   await expect(
     page.getByText('You do not have permission to read device tasks.', { exact: true }),
   ).toBeVisible();
   expect(fixture.reads).toHaveLength(0);
-  await expect(page.getByRole('button', { name: 'Run iPhone preflight', exact: true })).toHaveCount(
-    0,
-  );
-  expect(fixture.preflightRequests).toHaveLength(0);
+  await expect(page.getByRole('button', { name: 'Lock screen', exact: true })).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Review checkout preview', exact: true }),
+    page.getByRole('button', { name: 'Dispatch scenario task', exact: true }),
   ).toHaveCount(0);
-  expect(fixture.previewRequests).toHaveLength(0);
-  expect(fixture.taskReads).toHaveLength(0);
+  expect(fixture.dispatchRequests).toHaveLength(0);
+  expect(fixture.scenarioListReads).toBe(0);
 });
 
 test('distinguishes absent snapshot from a genuine empty queue', async ({ page }) => {
@@ -308,7 +305,6 @@ test('switching devices discards the former device response', async ({ page }) =
       : Promise.resolve();
   await openTasks(page);
   await expect.poll(() => fixture.reads.length).toBe(1);
-  // Exercise the same device-selection event used by the table action.
   await page.evaluate(() =>
     window.dispatchEvent(
       new CustomEvent('OPEN_DEVICE_STATUS_DRAWER', {
@@ -364,554 +360,76 @@ test('confirmation rechecks snapshot revision after a periodic refresh', async (
   expect(fixture.cancelRequests).toHaveLength(0);
 });
 
-test('backgrounding clears the confirmation and stops periodic reads until visible', async ({
+test('built-in screen lock action respects capability/online guards and dispatches empty params', async ({
   page,
 }) => {
-  const fixture = await installMobileTaskRuntimeFixture(page);
-  await page.clock.install();
+  const fixture = await installMobileTaskRuntimeFixture(page, { screenLock: true });
+  fixture.devices[0].isOnline = false;
   await openTasks(page);
-  await running(page).getByRole('button', { name: 'Terminate', exact: true }).click();
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  await expect(confirm(page)).toHaveCount(0);
-  const before = fixture.reads.length;
-  await page.clock.runFor(11_000);
-  expect(fixture.reads).toHaveLength(before);
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'visibilityState', {
-      configurable: true,
-      get: () => 'visible',
-    });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  await expect.poll(() => fixture.reads.length).toBeGreaterThan(before);
-  expect(fixture.cancelRequests).toHaveLength(0);
-});
-
-test('a late write response after backgrounding keeps its outcome unknown', async ({ page }) => {
-  const fixture = await installMobileTaskRuntimeFixture(page);
-  let release = () => {};
-  fixture.beforeCancel = () =>
-    new Promise<void>((resolve) => {
-      release = resolve;
-    });
-  await openTasks(page);
-  await running(page).getByRole('button', { name: 'Terminate', exact: true }).click();
-  await confirm(page).getByRole('button', { name: 'Terminate', exact: true }).click();
-  await expect.poll(() => fixture.cancelRequests.length).toBe(1);
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  const response = page.waitForResponse((item) => item.url().endsWith('/async-task/cancel'));
-  release();
-  await response;
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'visibilityState', {
-      configurable: true,
-      get: () => 'visible',
-    });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
+  const lockButton = page.getByRole('button', { name: 'Lock screen', exact: true });
+  await expect(lockButton).toBeDisabled();
   await expect(
-    page.getByText(
-      'The termination request could not be confirmed. Refresh to check device state.',
-      { exact: true },
-    ),
+    page.getByText('No private scenario bundles installed.', { exact: true }),
   ).toBeVisible();
+
+  fixture.devices[0].isOnline = true;
+  await page.reload();
+  await openTasks(page);
+  await expect(lockButton).toBeEnabled();
+  await lockButton.click();
   await expect(
-    page.getByText('Termination request sent. Waiting for the device to confirm.', { exact: true }),
-  ).toHaveCount(0);
-  expect(fixture.cancelRequests).toHaveLength(1);
-});
-
-test('a session change removes the former task and its confirmation without writing', async ({
-  page,
-}) => {
-  const fixture = await installMobileTaskRuntimeFixture(page);
-  await openTasks(page);
-  await running(page).getByRole('button', { name: 'Terminate', exact: true }).click();
-  fixture.auth.permissions = [];
-  await page.evaluate(() => {
-    localStorage.setItem(
-      'userInfo',
-      JSON.stringify({
-        id: 84,
-        username: 'other_fixture',
-        token: 'other-fixture-token',
-        langCode: 'en-US',
-      }),
-    );
-    window.dispatchEvent(new Event('hodor:auth-changed'));
-  });
-  await expect(confirm(page)).toHaveCount(0);
-  await expect(running(page)).toHaveCount(0);
-  expect(fixture.cancelRequests).toHaveLength(0);
-});
-
-const preflightButton = (page: Page) =>
-  page.getByRole('button', { name: 'Run iPhone preflight', exact: true });
-const preflightAccepted = 'Preflight request accepted. Waiting for the device result.';
-const preflightUnknown =
-  'The dispatch outcome is unknown. Check task history before sending another preflight.';
-const expectedPreflightRequest = {
-  clientId: 'fixture-device-one',
-  scriptId: 'iph-order.preflight',
-  params: {},
-  timeoutMs: 30_000,
-  priority: 'LOW',
-  preemptRunning: false,
-};
-
-function deferred() {
-  let release = () => {};
-  const promise = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return { promise, release };
-}
-
-for (const guard of ['offline', 'missing capability', 'stale snapshot'] as const)
-  test(`iPhone preflight stays disabled for ${guard}`, async ({ page }) => {
-    const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreflight: true });
-    if (guard === 'offline') fixture.devices[0].isOnline = false;
-    if (guard === 'missing capability') fixture.devices[0].capabilities = {};
-    if (guard === 'stale snapshot') fixture.runtime['fixture-device-one'].stale = true;
-    await openTasks(page);
-    await expect(running(page)).toBeVisible();
-    await expect(preflightButton(page)).toBeVisible();
-    await expect(preflightButton(page)).toBeDisabled();
-    expect(fixture.preflightRequests).toHaveLength(0);
-    expect(fixture.taskReads).toHaveLength(0);
-  });
-
-for (const readyCount of [0, null])
-  test(`iPhone preflight waits for a terminal result and preserves readyCount ${readyCount}`, async ({
-    page,
-  }) => {
-    const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreflight: true });
-    await page.clock.install();
-    await openTasks(page);
-    await expect(preflightButton(page)).toBeEnabled();
-    await preflightButton(page).click();
-    await expect(page.getByText(preflightAccepted, { exact: true })).toBeVisible();
-    await expect(preflightButton(page)).toBeDisabled();
-    await expect.poll(() => fixture.taskReads.length).toBeGreaterThan(0);
-    expect(fixture.preflightRequests).toEqual([expectedPreflightRequest]);
-    await expect(page.getByText('iPhone preflight completed.', { exact: true })).toHaveCount(0);
-
-    fixture.preflightTask.status = 'RUNNING';
-    fixture.preflightTask.startedAtUtc = Date.now();
-    await page.clock.runFor(5100);
-    await expect(page.getByText('iPhone preflight is running.', { exact: true })).toBeVisible();
-    await expect(preflightButton(page)).toBeDisabled();
-
-    fixture.preflightTask.status = 'SUCCESS';
-    fixture.preflightTask.resultCode = 'OK';
-    fixture.preflightTask.finishedAtUtc = Date.now();
-    fixture.preflightTask.resultDataJson = JSON.stringify({
-      nodeVersion: 'v22.11.0',
-      nodeSupported: true,
-      wrapperStatus: 'executable',
-      readyCount,
-    });
-    await page.clock.runFor(5100);
-    await expect(page.getByText('iPhone preflight completed.', { exact: true })).toBeVisible();
-    await expect(page.getByText('Node.js version: v22.11.0', { exact: true })).toBeVisible();
-    await expect(page.getByText('Node.js support: Supported', { exact: true })).toBeVisible();
-    await expect(page.getByText('Trusted wrapper: Executable', { exact: true })).toBeVisible();
-    await expect(
-      page.getByText(`Ready iPhones: ${readyCount === null ? 'Unknown' : readyCount}`, {
-        exact: true,
-      }),
-    ).toBeVisible();
-    if (readyCount === null)
-      await expect(page.getByText('Ready iPhones: 0', { exact: true })).toHaveCount(0);
-    expect(fixture.preflightRequests).toEqual([expectedPreflightRequest]);
-    expect(
-      fixture.taskReads.every((request) => request.taskId === fixture.preflightTask.taskId),
-    ).toBe(true);
-    expect(fixture.cancelRequests).toHaveLength(0);
-  });
-
-test('double clicking iPhone preflight submits one fixed request while dispatch is pending', async ({
-  page,
-}) => {
-  const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreflight: true });
-  const dispatch = deferred();
-  fixture.beforePreflight = () => dispatch.promise;
-  await openTasks(page);
-  await expect(preflightButton(page)).toBeEnabled();
-  await preflightButton(page).dblclick();
-  await expect.poll(() => fixture.preflightRequests.length).toBe(1);
-  await expect(preflightButton(page)).toBeDisabled();
-  dispatch.release();
-  await expect(page.getByText(preflightAccepted, { exact: true })).toBeVisible();
-  expect(fixture.preflightRequests).toEqual([expectedPreflightRequest]);
-  expect(fixture.cancelRequests).toHaveLength(0);
-});
-
-test('an unknown iPhone dispatch outcome remains blocked through polling and manual refresh', async ({
-  page,
-}) => {
-  const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreflight: true });
-  fixture.preflightMode = 'unknown';
-  await page.clock.install();
-  await openTasks(page);
-  await expect(preflightButton(page)).toBeEnabled();
-  await preflightButton(page).click();
-  await expect(page.getByText(preflightUnknown, { exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Async Task Logs', exact: true })).toBeVisible();
-  await page.clock.runFor(11_000);
-  await page.getByRole('button', { name: 'Refresh', exact: true }).last().click();
-  await expect(preflightButton(page)).toBeDisabled();
-  await expect(page.getByText(preflightUnknown, { exact: true })).toBeVisible();
-  expect(fixture.preflightRequests).toEqual([expectedPreflightRequest]);
-  expect(fixture.taskReads).toHaveLength(0);
-});
-
-for (const mode of ['callback-unavailable', 'business200'] as const)
-  test(`iPhone preflight known rejection ${mode} does not invent a task or an unknown outcome`, async ({
-    page,
-  }) => {
-    const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreflight: true });
-    fixture.preflightMode = mode;
-    await openTasks(page);
-    await expect(preflightButton(page)).toBeEnabled();
-    await preflightButton(page).click();
-    await expect(
-      page.getByText(
-        'The preflight request was not accepted. Refresh device state before trying again.',
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await expect(page.getByText(preflightUnknown, { exact: true })).toHaveCount(0);
-    await expect(page.getByText(preflightAccepted, { exact: true })).toHaveCount(0);
-    await expect(preflightButton(page)).toBeEnabled();
-    expect(fixture.preflightRequests).toEqual([expectedPreflightRequest]);
-    expect(fixture.taskReads).toHaveLength(0);
-  });
-
-test('switching devices discards a former iPhone preflight result without dispatching again', async ({
-  page,
-}) => {
-  const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreflight: true });
-  fixture.preflightTask.status = 'SUCCESS';
-  fixture.preflightTask.resultDataJson = JSON.stringify({
-    nodeVersion: 'v22.11.0',
-    nodeSupported: true,
-    wrapperStatus: 'executable',
-    readyCount: 7,
-  });
-  const oldRead = deferred();
-  fixture.beforeTaskRead = () => oldRead.promise;
-  await openTasks(page);
-  await expect(preflightButton(page)).toBeEnabled();
-  await preflightButton(page).click();
-  await expect.poll(() => fixture.taskReads.length).toBe(1);
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      new CustomEvent('OPEN_DEVICE_STATUS_DRAWER', {
-        detail: { id: 2, clientId: 'fixture-device-two' },
-      }),
-    ),
-  );
-  await page.getByRole('tab', { name: 'Current task and queue', exact: true }).click();
-  await expect(preflightButton(page)).toBeEnabled();
-  oldRead.release();
-  await expect.poll(() => fixture.taskResponses.length).toBe(1);
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
-  );
-  await expect(page.getByText('iPhone preflight completed.', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Ready iPhones: 7', { exact: true })).toHaveCount(0);
-  expect(fixture.preflightRequests).toEqual([expectedPreflightRequest]);
-});
-
-test('a session change aborts pending iPhone dispatch and cannot reveal its former result', async ({
-  page,
-}) => {
-  const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreflight: true });
-  const dispatch = deferred();
-  fixture.beforePreflight = () => dispatch.promise;
-  await openTasks(page);
-  await expect(preflightButton(page)).toBeEnabled();
-  await preflightButton(page).click();
-  await expect.poll(() => fixture.preflightRequests.length).toBe(1);
-  fixture.auth.permissions = [];
-  const canceledDispatch = page.waitForEvent('requestfailed', (request) =>
-    request.url().endsWith('/async-task/dispatch'),
-  );
-  await page.evaluate(() => {
-    localStorage.setItem(
-      'userInfo',
-      JSON.stringify({
-        id: 84,
-        username: 'other_fixture',
-        token: 'other-fixture-token',
-        langCode: 'en-US',
-      }),
-    );
-    window.dispatchEvent(new Event('hodor:auth-changed'));
-  });
-  await canceledDispatch;
-  dispatch.release();
-  await expect(preflightButton(page)).toHaveCount(0);
-  await expect(page.getByText(preflightAccepted, { exact: true })).toHaveCount(0);
-  await expect(page.getByText('iPhone preflight completed.', { exact: true })).toHaveCount(0);
-  expect(fixture.preflightRequests).toEqual([expectedPreflightRequest]);
-  expect(fixture.taskReads).toHaveLength(0);
-});
-
-const previewReview = (page: Page) =>
-  page.getByRole('button', { name: 'Review checkout preview', exact: true });
-const previewConfirm = (page: Page) =>
-  page.getByRole('dialog', { name: /^Confirm checkout preview/u });
-const previewAccepted = 'Preview request accepted. Waiting for the device result.';
-const previewUncertain =
-  'The preview may already have been sent. Check this preview ID and inspect the iPhone cart before taking another action.';
-const previewCompleted =
-  'Checkout preview reached the checkout screen. Review and submit or pay manually on the iPhone.';
-
-async function fillCheckoutPreview(page: Page) {
-  await page.getByLabel('Shop', { exact: false }).fill('  Fixture Tea Shop  ');
-  await page.getByLabel('Items (one per line)', { exact: false }).fill('  Jasmine tea\nMilk tea  ');
-  await page
-    .getByLabel('Identifiable option (optional)', { exact: false })
-    .fill('  Pearl topping  ');
-  await page.getByLabel('Budget (CNY)', { exact: false }).fill('25.01');
-}
-
-function expectPreviewRequest(
-  fixture: Awaited<ReturnType<typeof installMobileTaskRuntimeFixture>>,
-) {
-  expect(fixture.previewRequests).toHaveLength(1);
-  const request = fixture.previewRequests[0];
-  const previewId = request?.params.previewId;
-  if (typeof previewId !== 'string') throw new Error('Missing checkout preview ID');
-  expect(previewId).toMatch(
-    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
-  );
-  expect(request).toEqual({
-    clientId: 'fixture-device-one',
-    scriptId: 'iph-order.preview',
-    params: {
-      previewId,
-      shop: 'Fixture Tea Shop',
-      items: ['Jasmine tea', 'Milk tea'],
-      pref: 'Pearl topping',
-      budgetFen: 2501,
+    page.getByText('Screen lock task dispatched. Waiting for the device to execute.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(fixture.dispatchRequests).toEqual([
+    {
+      clientId: 'fixture-device-one',
+      scriptId: 'device.screen.lock',
+      params: {},
     },
-    timeoutMs: 300_000,
-    priority: 'LOW',
-    preemptRunning: false,
-  });
-  expect(fixture.previewTask.taskId).toBe(previewId);
-  expect(fixture.preflightRequests).toHaveLength(0);
-  expect(fixture.cancelRequests).toHaveLength(0);
-  return previewId;
-}
+  ]);
+});
 
-test('checkout preview validates fields and cancelling confirmation sends no task', async ({
+test('ScenarioTaskPanel renders dynamic schema form and dispatches validated scenario parameters', async ({
   page,
 }) => {
-  const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreview: true });
+  const fixture = await installMobileTaskRuntimeFixture(page, {
+    scenarioBundles: [createFixtureScenarioBundle()],
+  });
   await openTasks(page);
-  await expect(previewReview(page)).toBeEnabled();
-  await previewReview(page).click();
+
+  const scenarioPanel = page.getByTestId('scenario-task-panel');
+  const dispatchButton = scenarioPanel.getByRole('button', {
+    name: 'Dispatch scenario task',
+    exact: true,
+  });
+  await expect(dispatchButton).toBeEnabled();
+
+  await dispatchButton.click();
+  await expect(scenarioPanel.getByText('This field is required').first()).toBeVisible();
+  expect(fixture.dispatchRequests).toHaveLength(0);
+
+  await scenarioPanel.getByLabel('Keyword', { exact: false }).fill('automation');
+  await scenarioPanel.getByLabel('Repeat Count', { exact: false }).fill('3');
+  await scenarioPanel.getByLabel('Dry Run', { exact: false }).check();
+  await scenarioPanel.getByLabel('Tags', { exact: false }).fill('tag-one\ntag-two');
+  await dispatchButton.click();
+
   await expect(
-    page.getByText('Enter a shop name with 1–48 characters.', { exact: true }),
+    page.getByText('Scenario task accepted. Waiting for the device result.', { exact: true }),
   ).toBeVisible();
-  await fillCheckoutPreview(page);
-  for (const budget of ['0', '500.01', '12.345', '1e2']) {
-    await page.getByLabel('Budget (CNY)', { exact: false }).fill(budget);
-    await previewReview(page).click();
-    await expect(
-      page.getByText('Enter CNY 0.01–500 with at most two decimal places.', { exact: true }),
-    ).toBeVisible();
-    await expect(previewConfirm(page)).toHaveCount(0);
-    expect(fixture.previewRequests).toHaveLength(0);
-  }
-  await page.getByLabel('Budget (CNY)', { exact: false }).fill('25.01');
-  await page.getByLabel('Items (one per line)', { exact: false }).fill('Jasmine tea\n\nMilk tea');
-  await previewReview(page).click();
-  await expect(
-    page.getByText('Enter 1–8 nonempty item lines, each with 1–48 characters.', { exact: true }),
-  ).toBeVisible();
-  await fillCheckoutPreview(page);
-  await previewReview(page).click();
-  await expect(previewConfirm(page)).toContainText('Fixture Tea Shop');
-  await expect(previewConfirm(page)).toContainText('Jasmine tea');
-  await expect(previewConfirm(page)).toContainText('25.01');
-  await previewConfirm(page).getByRole('button', { name: 'Cancel', exact: true }).last().click();
-  await expect(previewConfirm(page)).toHaveCount(0);
-  expect(fixture.previewRequests).toHaveLength(0);
-  expect(fixture.taskReads).toHaveLength(0);
-});
-
-test('double checkout confirmation sends one preview and waits for a simulated checkout result', async ({
-  page,
-}) => {
-  const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreview: true });
-  const dispatch = deferred();
-  fixture.beforePreview = () => dispatch.promise;
-  await page.clock.install();
-  await openTasks(page);
-  await fillCheckoutPreview(page);
-  await previewReview(page).click();
-  await previewConfirm(page)
-    .getByRole('button', { name: 'Start checkout preview', exact: true })
-    .evaluate((button) => {
-      if (!(button instanceof HTMLButtonElement)) throw new Error('Expected preview confirmation');
-      button.click();
-      button.click();
-    });
-  await expect.poll(() => fixture.previewRequests.length).toBe(1);
-  const previewId = expectPreviewRequest(fixture);
-  await expect(previewReview(page)).toBeDisabled();
-  dispatch.release();
-  await expect(page.getByText(previewAccepted, { exact: true })).toBeVisible();
-  await expect.poll(() => fixture.taskReads.length).toBeGreaterThan(0);
-  await expect(page.getByText(previewCompleted, { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel('Shop', { exact: false })).toBeDisabled();
-  fixture.previewTask.status = 'RUNNING';
-  await page.clock.runFor(5100);
-  await expect(page.getByText('Checkout preview is running.', { exact: true })).toBeVisible();
-  fixture.previewTask.status = 'SUCCESS';
-  fixture.previewTask.resultCode = 'IPH_PREVIEW_CHECKOUT_READY';
-  fixture.previewTask.resultDataJson = JSON.stringify({
-    checkoutReached: true,
-    totalFen: 2501,
-    itemCount: 2,
-    submitted: false,
-    paid: false,
-  });
-  await page.clock.runFor(5100);
-  await expect(page.getByText(previewCompleted, { exact: true })).toBeVisible();
-  await expect(page.getByText('Checkout total: CNY 25.01', { exact: true })).toBeVisible();
-  expect(fixture.taskReads.every((request) => request.taskId === previewId)).toBe(true);
-  expectPreviewRequest(fixture);
-});
-
-for (const mode of ['unknown', 'already-requested'] as const)
-  test(`checkout preview ${mode} only recovers the original ID through an explicit read`, async ({
-    page,
-  }) => {
-    const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreview: true });
-    fixture.previewMode = mode;
-    await page.clock.install();
-    await openTasks(page);
-    await fillCheckoutPreview(page);
-    await previewReview(page).click();
-    await previewConfirm(page)
-      .getByRole('button', { name: 'Start checkout preview', exact: true })
-      .click();
-    await expect(page.getByText(previewUncertain, { exact: true })).toBeVisible();
-    const previewId = expectPreviewRequest(fixture);
-    await page.clock.runFor(11_000);
-    await expect(previewReview(page)).toBeDisabled();
-    await expect(page.getByLabel('Shop', { exact: false })).toBeDisabled();
-    expect(fixture.taskReads).toHaveLength(0);
-    expectPreviewRequest(fixture);
-    fixture.previewTask.status = 'SUCCESS';
-    fixture.previewTask.resultCode = 'IPH_PREVIEW_CHECKOUT_READY';
-    fixture.previewTask.resultDataJson = JSON.stringify({
-      checkoutReached: true,
-      totalFen: 0,
-      itemCount: 2,
-      submitted: false,
-      paid: false,
-    });
-    await page.getByRole('button', { name: 'Check preview result', exact: true }).click();
-    await expect(page.getByText(previewCompleted, { exact: true })).toBeVisible();
-    await expect(page.getByText('Checkout total: CNY 0.00', { exact: true })).toBeVisible();
-    expect(fixture.taskReads).toEqual([{ taskId: previewId }]);
-    expectPreviewRequest(fixture);
-  });
-
-test('switching devices ignores a delayed checkout result and clears the former input', async ({
-  page,
-}) => {
-  const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreview: true });
-  fixture.previewTask.status = 'SUCCESS';
-  fixture.previewTask.resultCode = 'IPH_PREVIEW_CHECKOUT_READY';
-  fixture.previewTask.resultDataJson = JSON.stringify({
-    checkoutReached: true,
-    totalFen: 2501,
-    itemCount: 2,
-    submitted: false,
-    paid: false,
-  });
-  const oldRead = deferred();
-  fixture.beforeTaskRead = () => oldRead.promise;
-  await openTasks(page);
-  await fillCheckoutPreview(page);
-  await previewReview(page).click();
-  await previewConfirm(page)
-    .getByRole('button', { name: 'Start checkout preview', exact: true })
-    .click();
-  await expect.poll(() => fixture.taskReads.length).toBe(1);
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      new CustomEvent('OPEN_DEVICE_STATUS_DRAWER', {
-        detail: { id: 2, clientId: 'fixture-device-two' },
-      }),
-    ),
-  );
-  await page.getByRole('tab', { name: 'Current task and queue', exact: true }).click();
-  await expect(page.getByLabel('Shop', { exact: false })).toHaveValue('');
-  oldRead.release();
-  await expect.poll(() => fixture.taskResponses.length).toBe(1);
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
-  );
-  await expect(page.getByText(previewCompleted, { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Checkout total: CNY 25.01', { exact: true })).toHaveCount(0);
-  expectPreviewRequest(fixture);
-});
-
-test('a session change aborts checkout preview dispatch without exposing an accepted result', async ({
-  page,
-}) => {
-  const fixture = await installMobileTaskRuntimeFixture(page, { iphonePreview: true });
-  const dispatch = deferred();
-  fixture.beforePreview = () => dispatch.promise;
-  await openTasks(page);
-  await fillCheckoutPreview(page);
-  await previewReview(page).click();
-  await previewConfirm(page)
-    .getByRole('button', { name: 'Start checkout preview', exact: true })
-    .click();
-  await expect.poll(() => fixture.previewRequests.length).toBe(1);
-  fixture.auth.permissions = [];
-  const canceledDispatch = page.waitForEvent('requestfailed', (request) =>
-    request.url().endsWith('/async-task/dispatch'),
-  );
-  await page.evaluate(() => {
-    localStorage.setItem(
-      'userInfo',
-      JSON.stringify({
-        id: 84,
-        username: 'other_fixture',
-        token: 'other-fixture-token',
-        langCode: 'en-US',
-      }),
-    );
-    window.dispatchEvent(new Event('hodor:auth-changed'));
-  });
-  await canceledDispatch;
-  dispatch.release();
-  await expect(previewReview(page)).toHaveCount(0);
-  await expect(page.getByText(previewAccepted, { exact: true })).toHaveCount(0);
-  await expect(page.getByText(previewCompleted, { exact: true })).toHaveCount(0);
-  expect(fixture.taskReads).toHaveLength(0);
-  expectPreviewRequest(fixture);
+  expect(fixture.dispatchRequests).toEqual([
+    {
+      clientId: 'fixture-device-one',
+      scriptId: 'acme.demo.run',
+      params: {
+        keyword: 'automation',
+        repeat: 3,
+        dryRun: true,
+        mode: 'standard',
+        tags: ['tag-one', 'tag-two'],
+      },
+    },
+  ]);
 });

@@ -1,64 +1,32 @@
 import React, { useEffect, useState, Suspense } from 'react';
 import { registerRemotes, loadRemote } from '@module-federation/enhanced/runtime';
+import {
+  resolveOneGateSubAppBaseUrl,
+  useOneGateShellConfig,
+} from '@/contexts/ShellConfigContextCore';
 
-interface MicroAppContainerProps {
-  scope: 'enterprise' | 'personal';
+export interface MicroAppContainerProps {
+  scope: string;
   visible: boolean;
+  entryUrl?: string;
 }
 
 const componentCache: Record<string, React.ComponentType<Record<string, unknown>>> = {};
 
-export const MicroAppContainer: React.FC<MicroAppContainerProps> = ({ scope, visible }) => {
+export const MicroAppContainer: React.FC<MicroAppContainerProps> = ({
+  scope,
+  visible,
+  entryUrl,
+}) => {
   const [FederatedComponent, setFederatedComponent] = useState<React.ComponentType<
     Record<string, unknown>
   > | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const shellConfig = useOneGateShellConfig();
 
-  // 计算子系统的 Base URL
-  const getSubAppBaseUrl = (scopeName: string) => {
-    if (import.meta.env.DEV) {
-      const ports: Record<string, number> = {
-        admin: 5173,
-        enterprise: 5174,
-        personal: 5175,
-      };
-      const protocol = window.location.protocol;
-      const hostname = window.location.hostname;
-      return `${protocol}//${hostname}:${ports[scopeName] || 5173}`;
-    } else {
-      const metaEnv = (import.meta as unknown as { env: Record<string, string> }).env;
-      if (scopeName === 'enterprise' && metaEnv.VITE_ENTERPRISE_URL) {
-        return metaEnv.VITE_ENTERPRISE_URL;
-      }
-      if (scopeName === 'personal' && metaEnv.VITE_PERSONAL_URL) {
-        return metaEnv.VITE_PERSONAL_URL;
-      }
-
-      // 如果未配置环境变量，则根据当前访问的域名进行智能推导 (支持 Pages.dev 默认多项目域名或子域名切换)
-      const protocol = window.location.protocol;
-      const hostname = window.location.hostname;
-
-      // 匹配 Cloudflare Pages 默认多项目结构: e.g. gate-admin.pages.dev -> gate-enterprise.pages.dev
-      if (hostname.endsWith('.pages.dev')) {
-        const baseName = hostname.replace(/\.pages\.dev$/, '');
-        const cleanBase = baseName.replace(/-(admin|enterprise|personal)$/, '');
-        return `${protocol}//${cleanBase}-${scopeName}.pages.dev`;
-      }
-
-      // 匹配自定义二级域名结构: e.g. admin.example.com -> enterprise.example.com
-      if (hostname.includes('.')) {
-        const parts = hostname.split('.');
-        if (parts[0] === 'admin' || parts[0] === 'enterprise' || parts[0] === 'personal') {
-          parts[0] = scopeName;
-          return `${protocol}//${parts.join('.')}`;
-        }
-      }
-
-      return scopeName === 'admin' ? '/' : `/${scopeName}`;
-    }
-  };
-
-  const baseUrl = getSubAppBaseUrl(scope);
+  const configuredRemote = shellConfig.remotes.find((r) => r.name === scope);
+  const resolvedEntryUrl =
+    entryUrl ?? configuredRemote?.entry ?? `${resolveOneGateSubAppBaseUrl(scope)}/remoteEntry.js`;
 
   useEffect(() => {
     if (componentCache[scope]) {
@@ -68,14 +36,12 @@ export const MicroAppContainer: React.FC<MicroAppContainerProps> = ({ scope, vis
 
     const loadApp = async () => {
       try {
-        const entryUrl = `${baseUrl}/remoteEntry.js`;
-        console.log(`[ModuleFederation] Initializing remote app ${scope} at ${entryUrl}`);
+        console.log(`[ModuleFederation] Initializing remote app ${scope} at ${resolvedEntryUrl}`);
 
-        // 注册 Module Federation 运行时
         registerRemotes([
           {
             name: scope,
-            entry: entryUrl,
+            entry: resolvedEntryUrl,
             type: 'module',
           },
         ]);
@@ -92,8 +58,8 @@ export const MicroAppContainer: React.FC<MicroAppContainerProps> = ({ scope, vis
       }
     };
 
-    loadApp();
-  }, [scope, baseUrl]);
+    void loadApp();
+  }, [scope, resolvedEntryUrl]);
 
   if (error) {
     return (

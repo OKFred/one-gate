@@ -24,7 +24,7 @@ test('only business sources are fenced, not the view or its tests', () => {
   assert.deepEqual(
     boundaryViolations(
       rules,
-      "import type {paths} from '@hodor/client/types/openapi'; export * from '@hodor/contracts/frontend'; import '../tree/tree.ts';",
+      "import type {paths} from '@hodor/client/types/openapi'; export * from '@hodor/contracts/frontend'; export * from '@this-time-tech/web-core'; import '../tree/tree.ts';",
     ),
     [],
   );
@@ -39,6 +39,7 @@ test('rejects UI dependencies, including types, re-exports, relative escapes and
     "import x = require('react-router-dom')",
     "type T = import('vue').Ref",
     "require('@hodor/ui')",
+    "import '@this-time-tech/web-react'",
     'import(variable)',
   ])
     assert.equal(boundaryViolations(http, source).length, 1, source);

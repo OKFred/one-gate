@@ -1,6 +1,7 @@
 import React from 'react';
 import Box from '@mui/material/Box';
 import { Outlet, useLocation } from 'react-router-dom';
+import { useOneGateShellConfig } from '@/contexts/ShellConfigContextCore';
 import { useResponsive } from '@/hooks/useResponsive';
 import { MicroAppContainer } from './MicroAppContainer';
 
@@ -13,17 +14,17 @@ const drawerWidth = 240;
 const Content: React.FC<ContentProps> = ({ sidebarOpen }) => {
   const { isMobile } = useResponsive();
   const location = useLocation();
+  const shellConfig = useOneGateShellConfig();
+  const isHost = shellConfig.isHost;
 
-  const currentScope =
-    (import.meta as unknown as { env: Record<string, string> }).env.VITE_APP_SCOPE || 'admin';
-  const isHost = currentScope === 'admin';
+  const isRemoteRouteActive = (routePrefix: string): boolean =>
+    location.pathname === routePrefix || location.pathname.startsWith(`${routePrefix}/`);
 
-  // 识别当前路由属于哪一个子应用
-  const isEnterpriseActive =
-    isHost && (location.pathname.startsWith('/enterprise/') || location.pathname === '/enterprise');
-  const isPersonalActive =
-    isHost && (location.pathname.startsWith('/personal/') || location.pathname === '/personal');
-  const isMicroAppActive = isEnterpriseActive || isPersonalActive;
+  const isMicroAppActive =
+    isHost &&
+    shellConfig.remotes.some((remote) =>
+      isRemoteRouteActive(remote.routePrefix ?? `/${remote.name}`),
+    );
 
   return (
     <Box
@@ -42,15 +43,21 @@ const Content: React.FC<ContentProps> = ({ sidebarOpen }) => {
         transition: 'width 0.3s cubic-bezier(0.4,0,0.2,1)',
       }}
     >
-      {/* 如果是 Host 应用，我们把 MicroAppContainer 直接常驻渲染在这里，通过 visible 属性控制显隐，实现 keep-alive */}
-      {isHost && (
-        <>
-          <MicroAppContainer scope="enterprise" visible={isEnterpriseActive} />
-          <MicroAppContainer scope="personal" visible={isPersonalActive} />
-        </>
-      )}
+      {/* Host 应用根据 InfraShellConfigProvider 配置的 remotes 动态常驻挂载微应用容器（通过 visible 保持 keep-alive） */}
+      {isHost &&
+        shellConfig.remotes.map((remote) => {
+          const prefix = remote.routePrefix ?? `/${remote.name}`;
+          return (
+            <MicroAppContainer
+              key={remote.name}
+              scope={remote.name}
+              entryUrl={remote.entry}
+              visible={isRemoteRouteActive(prefix)}
+            />
+          );
+        })}
 
-      {/* 只有在非微前端子页面处于激活状态时才渲染当前的 Outlet（对于 Host 应用就是普通的 Admin 页面） */}
+      {/* 只有在非微前端子页面处于激活状态时才渲染当前的 Outlet */}
       <div style={{ display: isMicroAppActive ? 'none' : 'block', width: '100%', height: '100%' }}>
         <Outlet />
       </div>

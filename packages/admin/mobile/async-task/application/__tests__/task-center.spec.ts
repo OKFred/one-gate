@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ScenarioScriptDefinition } from '@this-time-tech/rpa-mobile-protocol';
 import type {
   DeviceTaskCompletion,
   DeviceTaskDispatchMessage,
   DeviceTaskResultPayload,
 } from '../../domain/task.js';
+import { DEVICE_SCREEN_LOCK_SCRIPT_ID } from '../../domain/trusted-script.js';
+import { DeviceTaskValidationError } from '../error.js';
 import type {
   Clock,
   DeviceReader,
@@ -17,10 +20,10 @@ import type {
   DeviceTaskSettings,
   DeviceTaskTarget,
   IdGenerator,
+  ScenarioScriptResolver,
 } from '../ports.js';
 import { DeviceTaskResultHandlerRegistry } from '../result-handler-registry.js';
 import { DeviceTaskCenter } from '../task-center.js';
-import { IPHONE_PREFLIGHT_SCRIPT, IPHONE_PREVIEW_SCRIPT } from '../../domain/iphone-task.js';
 
 const actor: DeviceTaskActor = {
   id: 42,
@@ -174,7 +177,7 @@ class FakeClock implements Clock {
 }
 
 class FakeIds implements IdGenerator {
-  values = ['task-12345678', 'trace-12345678'];
+  values = ['task-12345678', 'trace-12345678', 'task-87654321', 'trace-87654321'];
 
   next(): string {
     const value = this.values.shift();
@@ -196,6 +199,14 @@ class FakeSettings implements DeviceTaskSettings {
   }
 }
 
+class FakeScenarioScripts implements ScenarioScriptResolver {
+  readonly catalog = new Map<string, ScenarioScriptDefinition>();
+
+  async resolve(scriptId: string): Promise<ScenarioScriptDefinition | undefined> {
+    return this.catalog.get(scriptId);
+  }
+}
+
 interface TestContext {
   center: DeviceTaskCenter;
   repository: FakeRepository;
@@ -204,6 +215,7 @@ interface TestContext {
   clock: FakeClock;
   settings: FakeSettings;
   handlers: DeviceTaskResultHandlerRegistry;
+  scenarios: FakeScenarioScripts;
   runtime: { receivedTimeUtc?: number };
 }
 
@@ -214,6 +226,7 @@ function createTestContext(): TestContext {
   const clock = new FakeClock();
   const settings = new FakeSettings();
   const handlers = new DeviceTaskResultHandlerRegistry();
+  const scenarios = new FakeScenarioScripts();
   const runtime: TestContext['runtime'] = {};
   const center = new DeviceTaskCenter({
     repository,
@@ -224,6 +237,7 @@ function createTestContext(): TestContext {
     ids: new FakeIds(),
     settings,
     resultHandlers: handlers,
+    scenarioScripts: scenarios,
   });
   return {
     center,
@@ -233,6 +247,7 @@ function createTestContext(): TestContext {
     clock,
     settings,
     handlers,
+    scenarios,
     runtime,
   };
 }
@@ -535,18 +550,24 @@ describe('DeviceTaskCenter 应用服务', () => {
   });
 });
 
-describe('iPhone 预检调度与终态', () => {
-  const input = {
-    clientId: 'device-01',
-    scriptId: IPHONE_PREFLIGHT_SCRIPT,
-    params: {},
-  };
-  const callback = 'https://api.example.com/api/v1/admin/mobile/async-task/callback';
-  const summary = {
-    nodeVersion: 'v24.18.0',
-    nodeSupported: true,
-    wrapperStatus: 'executable',
-    readyCount: 1,
+describe('内置通用锁屏与私有场景包动态脚本调度', () => {
+  const scenarioScript: ScenarioScriptDefinition = {
+    scriptId: 'acme.demo.run',
+    title: 'Acme Demo Workflow',
+    kind: 'autojs',
+    entryFile: 'scripts/demo.js',
+    version: 2,
+    defaultTimeoutMs: 45_000,
+    maxTimeoutMs: 90_000,
+    paramsSchema: {
+      type: 'object',
+      required: ['target', 'repeat'],
+      additionalProperties: false,
+      properties: {
+        target: { type: 'string', minLength: 1 },
+        repeat: { type: 'integer', minimum: 1, maximum: 5 },
+      },
+    },
   };
   let context: TestContext;
   let target: DeviceTaskTarget;
@@ -555,326 +576,149 @@ describe('iPhone 预检调度与终态', () => {
     context = createTestContext();
     context.clock.value = 100_000;
     context.runtime.receivedTimeUtc = 40_000;
-    context.settings.callbackUrl = callback;
+    context.scenarios.catalog.set(scenarioScript.scriptId, scenarioScript);
     target = {
       isEnabled: true,
       isOnline: true,
-      trustedScripts: [{ scriptId: IPHONE_PREFLIGHT_SCRIPT, version: 1 }],
+      trustedScripts: [
+        { scriptId: DEVICE_SCREEN_LOCK_SCRIPT_ID, version: 1 },
+        { scriptId: scenarioScript.scriptId, version: 2 },
+      ],
     };
-    context.devices.devices.set(input.clientId, target);
+    context.devices.devices.set('device-01', target);
   });
 
-  it('固定版本、策略和部署回调，并允许正好 60 秒的设备报告', async () => {
+  it('下发内置锁屏脚本 device.screen.lock 并拒绝非空参数', async () => {
     await expect(
       context.center.dispatchTrustedTask(
-        { ...input, callbackUrl: 'https://request.example.com/callback' },
+        {
+          clientId: 'device-01',
+          scriptId: DEVICE_SCREEN_LOCK_SCRIPT_ID,
+          params: {},
+        },
         actor,
       ),
     ).resolves.toMatchObject({
       status: 'PENDING',
-      expiresAtUtc: 130_000,
-    });
-    expect(context.repository.addCalls[0]).toMatchObject({
-      scriptVersion: 1,
-      paramsJson: '{}',
-      timeoutMs: 30_000,
-      priority: 'LOW',
-      preemptRunning: false,
+      expiresAtUtc: 115_000,
     });
     expect(context.publisher.messages[0]).toMatchObject({
+      scriptId: DEVICE_SCREEN_LOCK_SCRIPT_ID,
       scriptVersion: 1,
+      timeoutMs: 15_000,
       params: {},
-      timeoutMs: 30_000,
-      priority: 'LOW',
-      preemptRunning: false,
-      callbackUrl: callback,
     });
+
+    await expect(
+      context.center.dispatchTrustedTask(
+        {
+          clientId: 'device-01',
+          scriptId: DEVICE_SCREEN_LOCK_SCRIPT_ID,
+          params: { delay: 1 },
+        },
+        actor,
+      ),
+    ).rejects.toThrow('仅接受空对象参数');
   });
 
-  it.each([
-    { params: { extra: true } },
-    { timeoutMs: 29_999 },
-    { timeoutMs: 30_001 },
-    { priority: 'NORMAL' },
-    { priority: 'HIGH' },
-    { preemptRunning: true },
-  ] as const)('拒绝固定策略之外的请求 %j', async (override) => {
+  it('拒绝非法脚本标识和未在私有场景包索引注册的脚本', async () => {
     await expect(
-      context.center.dispatchTrustedTask({ ...input, ...override }, actor),
-    ).rejects.toThrow('IPH_PREFLIGHT_INVALID_REQUEST');
+      context.center.dispatchTrustedTask(
+        { clientId: 'device-01', scriptId: 'BAD_SCRIPT', params: {} },
+        actor,
+      ),
+    ).rejects.toBeInstanceOf(DeviceTaskValidationError);
+
+    await expect(
+      context.center.dispatchTrustedTask(
+        { clientId: 'device-01', scriptId: 'acme.unregistered.job', params: {} },
+        actor,
+      ),
+    ).rejects.toThrow('未注册的场景脚本: acme.unregistered.job');
     expect(context.repository.addCalls).toHaveLength(0);
     expect(context.publisher.messages).toHaveLength(0);
   });
 
-  it.each([undefined, 39_999, 100_001])(
-    '拒绝缺失、陈旧或未来设备报告 %s',
-    async (receivedTimeUtc) => {
-      context.runtime.receivedTimeUtc = receivedTimeUtc;
-      await expect(context.center.dispatchTrustedTask(input, actor)).rejects.toThrow(
-        'IPH_PREFLIGHT_RUNTIME_STALE',
-      );
-      expect(context.repository.addCalls).toHaveLength(0);
-      expect(context.publisher.messages).toHaveLength(0);
-    },
-  );
-
-  it.each([
-    undefined,
-    'invalid',
-    'http://api.example.com/api/v1/admin/mobile/async-task/callback',
-    'https://api.example.com/callback',
-    `${callback}?key=test`,
-    callback.replace('https://', 'https://user@'),
-  ])('拒绝缺失或不合规的部署回调 %s', async (callbackUrl) => {
-    context.settings.callbackUrl = callbackUrl;
+  it('校验动态场景脚本参数 Schema 与 maxTimeoutMs 上界', async () => {
     await expect(
-      context.center.dispatchTrustedTask({ ...input, callbackUrl: callback }, actor),
-    ).rejects.toThrow('IPH_PREFLIGHT_CALLBACK_UNAVAILABLE');
+      context.center.dispatchTrustedTask(
+        {
+          clientId: 'device-01',
+          scriptId: scenarioScript.scriptId,
+          params: { target: 'feed', repeat: 99 },
+        },
+        actor,
+      ),
+    ).rejects.toThrow('场景脚本参数校验失败');
+
+    await expect(
+      context.center.dispatchTrustedTask(
+        {
+          clientId: 'device-01',
+          scriptId: scenarioScript.scriptId,
+          params: { target: 'feed', repeat: 2 },
+          timeoutMs: 90_001,
+        },
+        actor,
+      ),
+    ).rejects.toThrow('90000');
+
     expect(context.repository.addCalls).toHaveLength(0);
     expect(context.publisher.messages).toHaveLength(0);
   });
 
-  it('拒绝停用、离线和缺少准确脚本版本的设备', async () => {
-    target.isEnabled = false;
-    await expect(context.center.dispatchTrustedTask(input, actor)).rejects.toThrow(
-      'IPH_PREFLIGHT_DEVICE_UNAVAILABLE',
-    );
-    target.isEnabled = true;
+  it('要求目标设备在线、已上报准确 { scriptId, version } 且运行态快照位于有效窗口内', async () => {
+    const validInput = {
+      clientId: 'device-01',
+      scriptId: scenarioScript.scriptId,
+      params: { target: 'feed', repeat: 2 },
+    };
+
     target.isOnline = false;
-    await expect(context.center.dispatchTrustedTask(input, actor)).rejects.toThrow(
-      'IPH_PREFLIGHT_DEVICE_UNAVAILABLE',
+    await expect(context.center.dispatchTrustedTask(validInput, actor)).rejects.toThrow(
+      '目标设备当前离线',
     );
     target.isOnline = true;
-    target.trustedScripts = [{ scriptId: IPHONE_PREFLIGHT_SCRIPT, version: 2 }];
-    await expect(context.center.dispatchTrustedTask(input, actor)).rejects.toThrow(
-      'IPH_PREFLIGHT_CAPABILITY_MISSING',
+
+    target.trustedScripts = [{ scriptId: scenarioScript.scriptId, version: 1 }];
+    await expect(context.center.dispatchTrustedTask(validInput, actor)).rejects.toThrow(
+      '目标设备未上报场景脚本能力: acme.demo.run@v2',
     );
-    expect(context.repository.addCalls).toHaveLength(0);
-    expect(context.publisher.messages).toHaveLength(0);
-  });
+    target.trustedScripts = [{ scriptId: scenarioScript.scriptId, version: 2 }];
 
-  it('发布结果不明时保留已提交任务，允许设备补回终态', async () => {
-    context.publisher.error = new Error('Private broker detail');
-    await expect(context.center.dispatchTrustedTask(input, actor)).rejects.toThrow(
-      'IPH_PREFLIGHT_DISPATCH_OUTCOME_UNKNOWN',
-    );
-    expect(context.repository.addCalls[0]?.status).toBe('PENDING');
-    expect(context.repository.completeCalls).toHaveLength(0);
-    expect(context.publisher.messages).toHaveLength(1);
-  });
-
-  it('可信回调只保存白名单摘要，旧回调和错误关联不能写入', async () => {
-    const task = createTask({ scriptId: IPHONE_PREFLIGHT_SCRIPT });
-    context.repository.tasks.set(task.taskId, task);
-    const result = createResult({
-      scriptId: IPHONE_PREFLIGHT_SCRIPT,
-      message: 'private-message',
-      data: { ...summary, privateField: 'private-value' },
-    });
-    await expect(
-      context.center.completeLegacyDeviceTask({
-        taskId: task.taskId,
-        status: 'SUCCESS',
-        message: 'private-legacy',
-      }),
-    ).resolves.toMatchObject({ completed: false });
-    await expect(
-      context.center.processIncomingDeviceTaskResult({
-        ...result,
-        traceId: 'wrong-trace',
-      }),
-    ).resolves.toBe(false);
-    expect(context.repository.legacyCalls).toHaveLength(0);
-    expect(context.repository.completeCalls).toHaveLength(0);
-    await expect(context.center.processIncomingDeviceTaskResult(result)).resolves.toBe(true);
-    expect(context.repository.completeCalls[0]?.data).toMatchObject({
-      status: 'SUCCESS',
-      resultCode: 'OK',
-      resultMessage: 'OK',
-      resultDataJson: JSON.stringify(summary),
-    });
-  });
-
-  it.each([
-    {
-      code: 'OK',
-      status: 'SUCCESS',
-      readyCount: 0,
-      safeCode: 'IPH_PREFLIGHT_INVALID_RESULT',
-      safeReadyCount: undefined,
-    },
-    {
-      code: 'IPH_NO_READY_DEVICE',
-      status: 'FAILURE',
-      readyCount: 0,
-      safeCode: 'IPH_NO_READY_DEVICE',
-      safeReadyCount: 0,
-    },
-    {
-      code: 'IPH_UNSAFE_INSTALLATION',
-      status: 'FAILURE',
-      readyCount: 12,
-      safeCode: 'IPH_UNSAFE_INSTALLATION',
-      safeReadyCount: null,
-    },
-    {
-      code: 'private-code',
-      status: 'FAILURE',
-      readyCount: 1,
-      safeCode: 'IPH_PREFLIGHT_FAILED',
-      safeReadyCount: undefined,
-    },
-  ] as const)(
-    '分类并净化终态 $code',
-    async ({ code, status, readyCount, safeCode, safeReadyCount }) => {
-      const task = createTask({ scriptId: IPHONE_PREFLIGHT_SCRIPT });
-      context.repository.tasks.set(task.taskId, task);
-      await context.center.handleDeviceTaskResult(
-        createResult({
-          scriptId: IPHONE_PREFLIGHT_SCRIPT,
-          code,
-          status,
-          data: { ...summary, readyCount },
-        }),
+    for (const staleTime of [undefined, 39_999, 100_001]) {
+      context.runtime.receivedTimeUtc = staleTime;
+      await expect(context.center.dispatchTrustedTask(validInput, actor)).rejects.toThrow(
+        '目标设备任务运行态快照已过期',
       );
-      expect(context.repository.completeCalls[0]?.data).toMatchObject({
-        status: 'FAILURE',
-        resultCode: safeCode,
-        resultMessage: safeCode,
-        resultDataJson:
-          safeReadyCount === undefined
-            ? 'null'
-            : JSON.stringify({ ...summary, readyCount: safeReadyCount }),
-      });
-    },
-  );
-});
-
-describe('iPhone 结算预览', () => {
-  const params = {
-    previewId: '11111111-1111-4111-8111-111111111111',
-    shop: '店铺',
-    items: ['产品'],
-    budgetFen: 100,
-  };
-  const input = {
-    clientId: 'device-01',
-    scriptId: IPHONE_PREVIEW_SCRIPT,
-    params,
-  };
-  const summary = {
-    checkoutReached: true,
-    totalFen: 100,
-    itemCount: 1,
-    paid: false,
-    submitted: false,
-  };
-  let context: TestContext;
-
-  beforeEach(() => {
-    context = createTestContext();
-    context.settings.callbackUrl =
-      'https://api.example.com/api/v1/admin/mobile/async-task/callback';
-    context.runtime.receivedTimeUtc = context.clock.now();
-    context.devices.devices.set(input.clientId, {
-      isEnabled: true,
-      isOnline: true,
-      trustedScripts: [{ scriptId: IPHONE_PREVIEW_SCRIPT, version: 1 }],
-    });
-  });
-
-  it.each([
-    { params: { ...params, payment: true } },
-    {
-      params: { ...params, previewId: '11111111-1111-5111-8111-111111111111' },
-    },
-    { params: { ...params, shop: ' 店铺' } },
-    { params: { ...params, items: ['产\n品'] } },
-    { params: { ...params, items: [] } },
-    { params: { ...params, items: Array(9).fill('产品') } },
-    { params: { ...params, shop: 'A'.repeat(49) } },
-    { params: { ...params, pref: 'A'.repeat(33) } },
-    { params: { ...params, pref: '' } },
-    { params: { ...params, budgetFen: 0 } },
-    { params: { ...params, budgetFen: 50_001 } },
-    { timeoutMs: 29_999 },
-    { priority: 'HIGH' },
-    { preemptRunning: true },
-  ] as const)('拒绝超出手机协议的请求', async (override) => {
-    await expect(
-      context.center.dispatchTrustedTask({ ...input, ...override }, actor),
-    ).rejects.toThrow('IPH_PREVIEW_INVALID_REQUEST');
+    }
     expect(context.repository.addCalls).toHaveLength(0);
-    expect(context.publisher.messages).toHaveLength(0);
-  });
 
-  it.each([
-    { ...summary, itemCount: 2 },
-    { ...summary, totalFen: 101 },
-    { ...summary, totalFen: -1 },
-    { ...summary, checkoutReached: false },
-    { ...summary, paid: true },
-    { ...summary, submitted: true },
-  ])('拒绝不符合原请求、已付款或未确认的成功结果 %j', async (data) => {
-    const task = createTask({
-      scriptId: IPHONE_PREVIEW_SCRIPT,
-      paramsJson: JSON.stringify(params),
+    // 刚好 60 秒窗口内通过校验并正常下发
+    context.runtime.receivedTimeUtc = 40_000;
+    const accepted = await context.center.dispatchTrustedTask(validInput, actor);
+    expect(accepted).toEqual({
+      taskId: 'task-12345678',
+      status: 'PENDING',
+      traceId: 'trace-12345678',
+      expiresAtUtc: 145_000,
     });
-    context.repository.tasks.set(task.taskId, task);
-    await expect(
-      context.center.completeLegacyDeviceTask({
-        taskId: task.taskId,
-        status: 'SUCCESS',
-        message: 'private-legacy',
-      }),
-    ).resolves.toMatchObject({ completed: false });
-    await expect(
-      context.center.processIncomingDeviceTaskResult(
-        createResult({
-          scriptId: IPHONE_PREVIEW_SCRIPT,
-          code: 'IPH_PREVIEW_CHECKOUT_READY',
-          data,
-        }),
-      ),
-    ).resolves.toBe(true);
-    expect(context.repository.legacyCalls).toHaveLength(0);
-    expect(context.repository.completeCalls[0]?.data).toMatchObject({
-      status: 'FAILURE',
-      resultCode: 'IPH_PREVIEW_INVALID_RESULT',
-      resultMessage: 'IPH_PREVIEW_INVALID_RESULT',
-      resultDataJson: 'null',
-    });
-  });
-
-  it('保留已知失败类型和明确的购物车风险提示，移除原始响应', async () => {
-    const task = createTask({
-      scriptId: IPHONE_PREVIEW_SCRIPT,
-      paramsJson: JSON.stringify(params),
-    });
-    context.repository.tasks.set(task.taskId, task);
-    const data = {
-      submitted: false,
-      paid: false,
-      mayHaveChangedCart: true,
-      privateField: 'redacted',
-    };
-    const result = createResult({
-      scriptId: IPHONE_PREVIEW_SCRIPT,
-      status: 'FAILURE',
-      code: 'IPH_PREVIEW_STAGE_UNCONFIRMED',
-      data,
-      message: 'redacted',
-    });
-    await expect(context.center.processIncomingDeviceTaskResult(result)).resolves.toBe(true);
-    expect(context.repository.completeCalls[0]?.data).toMatchObject({
-      status: 'FAILURE',
-      resultCode: result.code,
-      resultMessage: result.code,
-      resultDataJson: JSON.stringify({
-        submitted: false,
-        paid: false,
-        mayHaveChangedCart: true,
-      }),
-    });
+    expect(context.publisher.messages).toEqual([
+      {
+        protocolVersion: 2,
+        taskId: 'task-12345678',
+        deviceId: 'device-01',
+        scriptId: 'acme.demo.run',
+        scriptVersion: 2,
+        params: { target: 'feed', repeat: 2 },
+        timeoutMs: 45_000,
+        createdAt: 100_000,
+        expiresAt: 145_000,
+        traceId: 'trace-12345678',
+        priority: 'NORMAL',
+        preemptRunning: false,
+        callbackUrl: 'https://api.example.com/callback',
+      },
+    ]);
   });
 });
