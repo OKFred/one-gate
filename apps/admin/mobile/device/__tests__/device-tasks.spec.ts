@@ -373,14 +373,8 @@ test('built-in screen lock action respects capability/online guards and dispatch
   ).toBeVisible();
 
   fixture.devices[0].isOnline = true;
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      new CustomEvent('OPEN_DEVICE_STATUS_DRAWER', {
-        detail: { id: 1, clientId: 'fixture-device-one' },
-      }),
-    ),
-  );
-  await page.getByRole('tab', { name: 'Current task and queue', exact: true }).click();
+  await page.reload();
+  await openTasks(page);
   await expect(lockButton).toBeEnabled();
   await lockButton.click();
   await expect(
@@ -405,17 +399,21 @@ test('ScenarioTaskPanel renders dynamic schema form and dispatches validated sce
   });
   await openTasks(page);
 
-  const dispatchButton = page.getByRole('button', { name: 'Dispatch scenario task', exact: true });
+  const scenarioPanel = page.getByTestId('scenario-task-panel');
+  const dispatchButton = scenarioPanel.getByRole('button', {
+    name: 'Dispatch scenario task',
+    exact: true,
+  });
   await expect(dispatchButton).toBeEnabled();
 
   await dispatchButton.click();
-  await expect(page.getByText('This field is required').first()).toBeVisible();
+  await expect(scenarioPanel.getByText('This field is required').first()).toBeVisible();
   expect(fixture.dispatchRequests).toHaveLength(0);
 
-  await page.getByLabel('Keyword', { exact: false }).fill('automation');
-  await page.getByLabel('Repeat Count', { exact: false }).fill('3');
-  await page.getByLabel('Dry Run', { exact: false }).check();
-  await page.getByLabel('Tags', { exact: false }).fill('tag-one\ntag-two');
+  await scenarioPanel.getByLabel('Keyword', { exact: false }).fill('automation');
+  await scenarioPanel.getByLabel('Repeat Count', { exact: false }).fill('3');
+  await scenarioPanel.getByLabel('Dry Run', { exact: false }).check();
+  await scenarioPanel.getByLabel('Tags', { exact: false }).fill('tag-one\ntag-two');
   await dispatchButton.click();
 
   await expect(
