@@ -1,3 +1,4 @@
+import type { ScenarioBundleManifest } from '@this-time-tech/rpa-mobile-protocol';
 import {
   BusinessError,
   BusinessErrorCode,
@@ -23,7 +24,7 @@ export interface ScenarioUploadTicket {
   artifactKey: string;
   artifactSha256: string;
   artifactSize: number;
-  manifest: Record<string, unknown>;
+  manifest: ScenarioBundleManifest | Record<string, unknown>;
   expiresAt: number;
 }
 

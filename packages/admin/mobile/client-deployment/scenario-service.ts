@@ -1,12 +1,14 @@
-import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import type { JSONSchema } from 'json-schema-to-ts';
 import {
   parseScenarioBundleManifest,
   type ScenarioBundleManifest,
 } from '@this-time-tech/rpa-mobile-protocol';
 
-import { bodyUserContextAdapter, rawAdapter } from '@hodor/core/middleware/encapsulation/adapter';
-import type { API } from '@hodor/core/middleware/encapsulation';
-import type { Context, UserObj } from '@hodor/core/types/app';
+import {
+  createHodorProcedure,
+  withPublishTokenAuth,
+  withUserAuth,
+} from '@hodor/core/middleware/procedure';
 import { getStorageByConfigKey, getStorageConfigByKey } from '../../oss/file/service.js';
 import {
   SCENARIO_BUNDLE_INDEX_KEY,
@@ -29,11 +31,7 @@ import {
   getReleaseArtifactMetadataValidationError,
   invalid,
 } from './storage-validation.js';
-import {
-  requirePublishToken,
-  signScenarioUploadTicket,
-  verifyScenarioUploadTicket,
-} from './upload-ticket.js';
+import { signScenarioUploadTicket, verifyScenarioUploadTicket } from './upload-ticket.js';
 
 export {
   type PublishedScenarioBundle,
@@ -160,19 +158,22 @@ const scenarioPrepareRes = {
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
+const publishTokenProcedure = createHodorProcedure().permission(false).use(withPublishTokenAuth());
+
+const authenticatedReadProcedure = createHodorProcedure()
+  .permission({ action: 'read' })
+  .use(withUserAuth());
+
 /** 为私有场景包准备不可覆盖的 R2/S3 预签名直传。 */
-export const scenarioPrepareApi = {
-  req: scenarioPrepareReq,
-  res: scenarioPrepareRes,
-  pathInfo: {
+export const scenarioPrepareApi = publishTokenProcedure
+  .route({
     path: '/scenario/prepare',
     method: 'post',
     summary: '准备私有场景包不可变发布上传',
-  },
-  adapter: rawAdapter,
-  service: async (context: Context): Promise<FromSchema<typeof scenarioPrepareRes>> => {
-    const secret = requirePublishToken(context);
-    const input = context.get('bodyObj') as FromSchema<typeof scenarioPrepareReq>;
+  })
+  .input(scenarioPrepareReq)
+  .output(scenarioPrepareRes)
+  .handle(async ({ ctx, input }) => {
     const manifest = parseValidatedManifest(input.bundleId, input.bundleVersion, input.manifest);
     const artifactKey = buildScenarioArtifactKey(
       input.bundleId,
@@ -185,10 +186,7 @@ export const scenarioPrepareApi = {
     if (missingStorageFields.length > 0) {
       invalid(`客户端发布对象存储配置缺少预签名字段: ${missingStorageFields.join(', ')}`);
     }
-    const storage = await getStorageByConfigKey(
-      context.env,
-      MOBILE_CLIENT_RELEASE_STORAGE_CONFIG_KEY,
-    );
+    const storage = await getStorageByConfigKey(ctx.env, MOBILE_CLIENT_RELEASE_STORAGE_CONFIG_KEY);
     const [existingArtifact, existingMetadata] = await Promise.all([
       storage.head(artifactKey),
       storage.head(metadataKey),
@@ -212,15 +210,13 @@ export const scenarioPrepareApi = {
         artifactKey,
         artifactSha256: input.artifactSha256,
         artifactSize: input.artifactSize,
-        manifest: manifest as unknown as Record<string, unknown>,
+        manifest,
         expiresAt,
       },
-      secret,
+      ctx.publishToken,
     );
     return { uploadId, uploadUrl, artifactKey, expiresAt };
-  },
-  permission: false,
-} satisfies API;
+  });
 
 const scenarioFinalizeReq = {
   type: 'object',
@@ -239,24 +235,30 @@ const scenarioFinalizeReq = {
 const publishedScenarioBundleSchema = {
   type: 'object',
   properties: PublishedScenarioBundleVO,
-  required: Object.keys(PublishedScenarioBundleVO),
+  required: [
+    'bundleId',
+    'bundleVersion',
+    'artifactKey',
+    'artifactSha256',
+    'artifactSize',
+    'releaseNotes',
+    'publishedAt',
+    'manifest',
+  ],
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
 /** 校验 R2 制品元数据后写入场景包 metadata.json 并幂等更新汇总 index.json。 */
-export const scenarioFinalizeApi = {
-  req: scenarioFinalizeReq,
-  res: publishedScenarioBundleSchema,
-  pathInfo: {
+export const scenarioFinalizeApi = publishTokenProcedure
+  .route({
     path: '/scenario/finalize',
     method: 'post',
     summary: '完成私有场景包不可变发布并更新索引',
-  },
-  adapter: rawAdapter,
-  service: async (context: Context) => {
-    const secret = requirePublishToken(context);
-    const input = context.get('bodyObj') as FromSchema<typeof scenarioFinalizeReq>;
-    const ticket = await verifyScenarioUploadTicket(input.uploadId, secret);
+  })
+  .input(scenarioFinalizeReq)
+  .output(publishedScenarioBundleSchema)
+  .handle(async ({ ctx, input }) => {
+    const ticket = await verifyScenarioUploadTicket(input.uploadId, ctx.publishToken);
     const manifest = parseValidatedManifest(ticket.bundleId, ticket.bundleVersion, ticket.manifest);
     const expectedArtifactKey = buildScenarioArtifactKey(
       ticket.bundleId,
@@ -266,10 +268,7 @@ export const scenarioFinalizeApi = {
     if (ticket.artifactKey !== expectedArtifactKey) {
       invalid('场景包上传票据制品路径无效');
     }
-    const storage = await getStorageByConfigKey(
-      context.env,
-      MOBILE_CLIENT_RELEASE_STORAGE_CONFIG_KEY,
-    );
+    const storage = await getStorageByConfigKey(ctx.env, MOBILE_CLIENT_RELEASE_STORAGE_CONFIG_KEY);
     const artifactMeta = await storage
       .head(ticket.artifactKey)
       .catch((error: unknown) => invalid(classifyStorageConnectionError(error)));
@@ -316,9 +315,7 @@ export const scenarioFinalizeApi = {
       invalid(classifyStorageConnectionError(error)),
     );
     return entry;
-  },
-  permission: false,
-} satisfies API;
+  });
 
 const scenarioListReq = {
   type: 'object',
@@ -326,25 +323,20 @@ const scenarioListReq = {
   additionalProperties: false,
 } as const satisfies JSONSchema;
 
+const scenarioListRes = {
+  type: 'array',
+  items: publishedScenarioBundleSchema,
+} as const satisfies JSONSchema;
+
 /** 读取私有 R2 中已发布的场景包清单及各自的 manifest.scripts（不含任何存储签名 URL）。 */
-export const scenarioListApi = {
-  req: scenarioListReq,
-  res: {
-    type: 'array',
-    items: publishedScenarioBundleSchema,
-  } as const satisfies JSONSchema,
-  pathInfo: {
+export const scenarioListApi = authenticatedReadProcedure
+  .route({
     path: '/scenario/list',
     method: 'post',
     summary: '列出已发布的私有场景包清单',
-  },
-  adapter: bodyUserContextAdapter,
-  service: async (
-    _params: FromSchema<typeof scenarioListReq>,
-    _user: UserObj,
-    context: Context,
-  ) => {
-    return listPublishedScenarioBundles(context.env);
-  },
-  permission: { action: 'read' },
-} satisfies API;
+  })
+  .input(scenarioListReq)
+  .output(scenarioListRes)
+  .handle(async ({ ctx }) => {
+    return listPublishedScenarioBundles(ctx.env);
+  });

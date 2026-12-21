@@ -15,6 +15,7 @@ import {
   type DeviceTaskResultPayload,
 } from '../async-task/facade.js';
 import { buildTaskCallbackUrl } from '../async-task/interfaces/http/callback-url.js';
+import { executeTrackedDispatchUnitOfWork } from '../common/dispatch-uow.js';
 import { findDeviceTaskTarget } from '../device/facade.js';
 import {
   normalizeNetworkRoutingConfig,
@@ -185,50 +186,61 @@ async function dispatchAction(input: {
   context: Context;
 }): Promise<FromSchema<typeof taskRes>> {
   await getOrCreate(input.clientId, input.actor.id);
-  const reserved = await networkRoutingRepository.beginAction(
-    input.clientId,
-    input.target,
-    input.actor.id,
-  );
-  if (!reserved) throw new BusinessError('同一设备已有未终结的网络分流任务');
   const scriptId = input.target ? 'device.network.routing.apply' : 'device.network.routing.disable';
-  const params = input.target
-    ? {
-        generation: reserved.generation,
-        policyRevision: reserved.policyRevision,
-        internetTarget: input.target,
-        lanCidrs: reserved.lanCidrs,
-        lanProbeUrls: reserved.lanProbeUrls,
-        internetProbeUrl: reserved.internetProbeUrl,
-        probeTimeoutMs: reserved.probeTimeoutMs,
-      }
-    : { generation: reserved.generation };
-  try {
-    const task = await dispatchTrustedTask(
-      {
-        clientId: input.clientId,
-        scriptId,
-        params,
-        timeoutMs: input.target ? 180_000 : 90_000,
-        priority: 'HIGH',
-        preemptRunning: false,
-        remark: input.target
-          ? `应用网络分流: ${input.target}`
-          : '停用网络分流并恢复 Android 默认路由',
-        callbackUrl: buildTaskCallbackUrl(input.context.req.url),
-      },
-      input.actor,
-    );
-    await networkRoutingRepository.attachTask(input.clientId, reserved.generation, task.taskId);
-    return { ...task, generation: reserved.generation };
-  } catch (error) {
-    await networkRoutingRepository.failDispatch(
-      input.clientId,
-      reserved.generation,
-      'ROUTING_DISPATCH_FAILED',
-    );
-    throw error;
-  }
+  return executeTrackedDispatchUnitOfWork({
+    operation: input.target ? 'mobile.network_routing.apply' : 'mobile.network_routing.disable',
+    clientId: input.clientId,
+    resolveEntityId: (reserved) => `${input.clientId}:gen-${String(reserved.generation)}`,
+    deterministicFailureCode: 'ROUTING_DISPATCH_FAILED',
+    persist: async () => {
+      const reserved = await networkRoutingRepository.beginAction(
+        input.clientId,
+        input.target,
+        input.actor.id,
+      );
+      if (!reserved) throw new BusinessError('同一设备已有未终结的网络分流任务');
+      return reserved;
+    },
+    publish: (reserved) => {
+      const params = input.target
+        ? {
+            generation: reserved.generation,
+            policyRevision: reserved.policyRevision,
+            internetTarget: input.target,
+            lanCidrs: reserved.lanCidrs,
+            lanProbeUrls: reserved.lanProbeUrls,
+            internetProbeUrl: reserved.internetProbeUrl,
+            probeTimeoutMs: reserved.probeTimeoutMs,
+          }
+        : { generation: reserved.generation };
+      return dispatchTrustedTask(
+        {
+          clientId: input.clientId,
+          scriptId,
+          params,
+          timeoutMs: input.target ? 180_000 : 90_000,
+          priority: 'HIGH',
+          preemptRunning: false,
+          remark: input.target
+            ? `应用网络分流: ${input.target}`
+            : '停用网络分流并恢复 Android 默认路由',
+          callbackUrl: buildTaskCallbackUrl(input.context.req.url),
+        },
+        input.actor,
+      );
+    },
+    finalize: async (reserved, task) => {
+      await networkRoutingRepository.attachTask(input.clientId, reserved.generation, task.taskId);
+      return { ...task, generation: reserved.generation };
+    },
+    onDeterministicFailure: async (reserved, failure) => {
+      await networkRoutingRepository.failDispatch(
+        input.clientId,
+        reserved.generation,
+        failure.errorCode,
+      );
+    },
+  });
 }
 
 const applyApi = {

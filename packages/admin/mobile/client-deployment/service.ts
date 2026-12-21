@@ -9,7 +9,10 @@ export { clientReleaseService } from './release-service.js';
 export { clientEnvironmentService } from './environment-service.js';
 export {
   type ClientDeploymentCombination,
+  type ClientDeploymentCommandPublishInput,
+  type ClientDeploymentPorts,
   clientDeploymentService,
+  createClientDeploymentService,
   isSameDeploymentCombination,
   parseReportedDeployment,
   resolveDeploymentEnvironmentConfig,

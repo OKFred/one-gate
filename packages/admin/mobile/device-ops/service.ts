@@ -19,6 +19,7 @@ import {
 } from '@hodor/core/runtime/backplane.js';
 import baseLogService from '../../base/log/service.js';
 import { publishDeviceManagementCommand } from '../../mqtt/service.js';
+import { executeTrackedDispatchUnitOfWork } from '../common/dispatch-uow.js';
 import { findDeviceTaskTarget } from '../device/facade.js';
 import { decryptSensitiveText, hashDeviceToken } from '../device/infrastructure/crypto.js';
 import { DeviceOpsAuditVO, DeviceOpsSessionVO } from './model.js';
@@ -138,64 +139,71 @@ async function onOpen(
   const ticketHash = await hashDeviceToken(operatorTicket);
   const wsUrl = sessionWebsocketUrl(context, sessionId);
 
-  await deviceOpsRepository.createSession({
-    sessionId,
-    clientId: params.clientId,
-    actorId: user.userId,
-    actorName: user.username,
-    expiresAtUtc: expiresAt,
-  });
   const stub = sessionStub(context, sessionId);
-  const initResponse = await stub.fetch('https://mobile-ops.internal/init', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-ops-internal': '1' },
-    body: JSON.stringify({
-      sessionId,
-      clientId: params.clientId,
-      actorId: user.userId,
-      ticketHash,
-      expiresAt,
-    }),
-  });
-  if (!initResponse.ok) throw new BusinessError('运维实时会话初始化失败');
-  try {
-    await publishDeviceManagementCommand({
-      topic: `autojs6/ops/v1/devices/${params.clientId}/commands`,
-      payload: {
-        protocolVersion: 1,
-        type: 'OPEN_SESSION',
+  return executeTrackedDispatchUnitOfWork({
+    operation: 'mobile.device_ops.open_session',
+    clientId: params.clientId,
+    resolveEntityId: (record) => record.sessionId,
+    deterministicFailureCode: 'OPS_MQTT_PUBLISH_FAILED',
+    persist: async (): Promise<FromSchema<typeof ticketRes>> => {
+      await deviceOpsRepository.createSession({
         sessionId,
-        deviceId: params.clientId,
+        clientId: params.clientId,
+        actorId: user.userId,
+        actorName: user.username,
+        expiresAtUtc: expiresAt,
+      });
+      const initResponse = await stub.fetch('https://mobile-ops.internal/init', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-ops-internal': '1' },
+        body: JSON.stringify({
+          sessionId,
+          clientId: params.clientId,
+          actorId: user.userId,
+          ticketHash,
+          expiresAt,
+        }),
+      });
+      if (!initResponse.ok) throw new BusinessError('运维实时会话初始化失败');
+      return {
+        sessionId,
+        status: 'PENDING_DEVICE',
         wsUrl,
-        nonce,
-        issuedAt,
-        expiresAt,
-      },
-      actor: { userId: user.userId, username: user.username },
-      sessionId,
-      clientId: params.clientId,
-      commandType: 'OPEN_SESSION',
-    });
-  } catch (error) {
-    await deviceOpsRepository.updateSession(sessionId, {
-      status: 'REJECTED',
-      code: 'OPS_MQTT_PUBLISH_FAILED',
-      message: error instanceof Error ? error.message : String(error),
-      terminal: true,
-    });
-    await stub.fetch('https://mobile-ops.internal/close', {
-      method: 'POST',
-      headers: { 'x-ops-internal': '1' },
-    });
-    throw error;
-  }
-  return {
-    sessionId,
-    status: 'PENDING_DEVICE',
-    wsUrl,
-    operatorTicket,
-    expiresAtUtc: expiresAt,
-  };
+        operatorTicket,
+        expiresAtUtc: expiresAt,
+      };
+    },
+    publish: () =>
+      publishDeviceManagementCommand({
+        topic: `autojs6/ops/v1/devices/${params.clientId}/commands`,
+        payload: {
+          protocolVersion: 1,
+          type: 'OPEN_SESSION',
+          sessionId,
+          deviceId: params.clientId,
+          wsUrl,
+          nonce,
+          issuedAt,
+          expiresAt,
+        },
+        actor: { userId: user.userId, username: user.username },
+        sessionId,
+        clientId: params.clientId,
+        commandType: 'OPEN_SESSION',
+      }),
+    onDeterministicFailure: async (_record, failure) => {
+      await deviceOpsRepository.updateSession(sessionId, {
+        status: 'REJECTED',
+        code: failure.errorCode,
+        message: failure.errorMessage,
+        terminal: true,
+      });
+      await stub.fetch('https://mobile-ops.internal/close', {
+        method: 'POST',
+        headers: { 'x-ops-internal': '1' },
+      });
+    },
+  });
 }
 
 const openApi = {
