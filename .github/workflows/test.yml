@@ -24,16 +24,19 @@ jobs:
     if: ${{ !cancelled() && needs.secrets.outputs.scope != 'docs' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      DOCKER_BUILDKIT: '1'
+      GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Build the Node image from public sources
         if: needs.secrets.outputs.scope != 'frontend'
-        run: docker build --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-backend:$GITHUB_SHA" --file tooling/deploy/backend.Dockerfile .
+        run: docker build --secret id=gh_packages_token,env=GH_PACKAGES_TOKEN --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-backend:$GITHUB_SHA" --file tooling/deploy/backend.Dockerfile .
       - name: Build the shared frontend image from public sources
         if: needs.secrets.outputs.scope != 'backend'
-        run: docker build --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-frontend:$GITHUB_SHA" --file tooling/deploy/frontend.Dockerfile .
+        run: docker build --secret id=gh_packages_token,env=GH_PACKAGES_TOKEN --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-frontend:$GITHUB_SHA" --file tooling/deploy/frontend.Dockerfile .
 
   postgresql:
     needs: secrets
@@ -69,6 +72,11 @@ jobs:
           node-version-file: .nvmrc
       - name: Enable pnpm
         run: npm install -g --allow-scripts=pnpm pnpm@12.29.0
+      - name: Configure GitHub Packages registry auth
+        env:
+          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+        run: |
+          printf '@this-time-tech:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=%s\n' "$GH_PACKAGES_TOKEN" >> "$HOME/.npmrc"
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
       - name: Build shared contracts
@@ -111,6 +119,11 @@ jobs:
           node-version-file: .nvmrc
       - name: Enable pnpm
         run: npm install -g --allow-scripts=pnpm pnpm@12.29.0
+      - name: Configure GitHub Packages registry auth
+        env:
+          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+        run: |
+          printf '@this-time-tech:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=%s\n' "$GH_PACKAGES_TOKEN" >> "$HOME/.npmrc"
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
       - name: Build shared contracts
@@ -175,6 +188,11 @@ jobs:
           node-version-file: .nvmrc
       - name: Enable pnpm
         run: npm install -g --allow-scripts=pnpm pnpm@12.29.0
+      - name: Configure GitHub Packages registry auth
+        env:
+          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+        run: |
+          printf '@this-time-tech:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=%s\n' "$GH_PACKAGES_TOKEN" >> "$HOME/.npmrc"
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
       - name: Build and validate shared contracts

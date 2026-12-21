@@ -17,9 +17,13 @@ export function registryPrefix(value) {
 }
 
 export function buildImages(sha, version, exec = run) {
+  const secretArgs = process.env.GH_PACKAGES_TOKEN
+    ? ['--secret', 'id=gh_packages_token,env=GH_PACKAGES_TOKEN']
+    : [];
   for (const part of parts) {
     exec('docker', [
       'build',
+      ...secretArgs,
       '--file',
       'tooling/deploy/' + part + '.Dockerfile',
       '--tag',

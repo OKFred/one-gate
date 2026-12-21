@@ -44,7 +44,7 @@
     "typecheck": "tsc -p tsconfig.check.json --noEmit"
   },
   "dependencies": {
-    "@this-time-tech/contracts-core": "link:../../../../this-time-tech/infra-server/packages/contracts-core"
+    "@this-time-tech/contracts-core": "0.1.0"
   },
   "devDependencies": {
     "@cfworker/json-schema": "^4.1.1",
