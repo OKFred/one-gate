@@ -81,13 +81,38 @@ export async function readStorageJson(storage: StorageProvider, key: string): Pr
   }
 }
 
+/** 判断存储层是否因 Bucket MIME 白名单（如仅允许 `application/gzip`）拒绝了 `application/json` 写入。 */
+export function isUnsupportedJsonMimeError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null || Array.isArray(error)) return false;
+  const record = error as Record<string, unknown>;
+  const codes = [record.name, record.code, record.Code].filter(hasText);
+  if (codes.some((code) => code === 'InvalidMimeType' || code === 'UnsupportedMediaType')) {
+    return true;
+  }
+  const metadata = record.$metadata;
+  const httpStatus =
+    typeof metadata === 'object' && metadata !== null && !Array.isArray(metadata)
+      ? (metadata as Record<string, unknown>).httpStatusCode
+      : record.statusCode;
+  if (httpStatus === 415) return true;
+  return typeof record.message === 'string' && /\bInvalidMimeType\b/i.test(record.message);
+}
+
 export async function writeStorageJson(
   storage: StorageProvider,
   key: string,
   value: unknown,
 ): Promise<void> {
-  const body: StoragePutBody = JSON.stringify(value, null, 2);
-  await storage.put(key, body, { contentType: 'application/json' });
+  const jsonText = JSON.stringify(value, null, 2);
+  try {
+    await storage.put(key, jsonText, { contentType: 'application/json' });
+  } catch (error: unknown) {
+    if (!isUnsupportedJsonMimeError(error)) {
+      throw error;
+    }
+    const utf8Bytes: StoragePutBody = new TextEncoder().encode(jsonText);
+    await storage.put(key, utf8Bytes, { contentType: 'application/gzip' });
+  }
 }
 
 function parsePublishedAt(value: unknown): number | null {

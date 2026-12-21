@@ -19,11 +19,38 @@ import {
   ClearAll as ClearIcon,
 } from '@mui/icons-material';
 import dayjs from 'dayjs';
-import mqtt, { type MqttClient } from 'mqtt';
+import mqttModule from 'mqtt';
+import type { IClientOptions, MqttClient } from 'mqtt';
 import { useTranslation } from '@/hooks/useTranslation';
 import { showSnackbar } from '@/components/Notification';
 import * as MqttAPI from '@/api/admin/mqtt';
 import type { LiveReceivedMessage } from '../types';
+
+function safeGetProp(target: unknown, key: string): unknown {
+  if ((typeof target !== 'object' && typeof target !== 'function') || target === null) {
+    return undefined;
+  }
+  try {
+    return (target as Record<string, unknown>)[key];
+  } catch {
+    return undefined;
+  }
+}
+
+function connectBrowserMqtt(brokerUrl: string, options: IClientOptions): MqttClient {
+  let current: unknown = mqttModule;
+  for (let depth = 0; depth < 5; depth += 1) {
+    if ((typeof current !== 'object' && typeof current !== 'function') || current === null) break;
+    const connectProp = safeGetProp(current, 'connect');
+    if (typeof connectProp === 'function') {
+      return (connectProp as (url: string, opts: IClientOptions) => MqttClient)(brokerUrl, options);
+    }
+    const nextDefault = safeGetProp(current, 'default');
+    if (nextDefault === undefined || nextDefault === current) break;
+    current = nextDefault;
+  }
+  throw new TypeError('Unable to resolve mqtt.connect in browser bundle');
+}
 
 export function MqttLiveListenerPanel() {
   const t = useTranslation();
@@ -76,13 +103,14 @@ export function MqttLiveListenerPanel() {
         wssUrl = `wss://${parsed.hostname}:8084/mqtt`;
       } catch {}
 
-      const client = mqtt.connect(wssUrl, {
+      const client = connectBrowserMqtt(wssUrl, {
         clientId: `${creds.clientId}_web_listener_${Math.random().toString(36).substring(2, 7)}`,
         username: creds.username || undefined,
         password: creds.password || undefined,
         clean: true,
         reconnectPeriod: 3000,
         connectTimeout: 5000,
+        timerVariant: 'native',
       });
 
       mqttClientRef.current = client;

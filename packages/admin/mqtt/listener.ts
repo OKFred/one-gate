@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import mqtt from 'mqtt';
+import type { MqttClient } from 'mqtt';
 import { DeviceApplicationError } from '../mobile/device/application/error.js';
 
 import {
@@ -29,6 +29,7 @@ import {
   type DevicePresenceInput,
 } from '../mobile/device/facade.js';
 import { getActiveCredentials } from './service.js';
+import { resolveMqttConnect } from './runtime.js';
 import { getEnv } from '@hodor/core/utils/env';
 import { initializeMobileTaskResultHandlers } from '../mobile/bootstrap.js';
 import { parseNetworkRoutingStatusEvent } from '../mobile/network-routing/domain.js';
@@ -45,7 +46,7 @@ export interface DeviceEventPayload {
 /** 设备事件总线，供其他服务订阅非敏感事件摘要与 Presence。 */
 export const deviceEventBus = new EventEmitter();
 
-let mqttClient: mqtt.MqttClient | null = null;
+let mqttClient: MqttClient | null = null;
 let started = false;
 let timeoutScanner: ReturnType<typeof setInterval> | null = null;
 let retentionScanner: ReturnType<typeof setInterval> | null = null;
@@ -346,7 +347,8 @@ export async function startMqttEventListener(
     if (!started || generation !== listenerGeneration) return false;
     const configuredClientId = String(getEnv('AUTOJS6_MQTT_RESULT_CLIENT_ID') || '').trim();
     const clientId = configuredClientId || `${credentials.clientId}_autojs6_result_listener`;
-    mqttClient = mqtt.connect(credentials.brokerUrl, {
+    const connectMqtt = resolveMqttConnect();
+    mqttClient = connectMqtt(credentials.brokerUrl, {
       protocolVersion: 5,
       clientId,
       username: credentials.username,
@@ -354,6 +356,7 @@ export async function startMqttEventListener(
       clean: false,
       properties: { sessionExpiryInterval: 86_400 },
       reconnectPeriod: 5000,
+      timerVariant: 'native',
     });
 
     mqttClient.on('connect', () => {

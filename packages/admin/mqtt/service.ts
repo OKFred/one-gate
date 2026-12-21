@@ -1,4 +1,4 @@
-import mqtt from 'mqtt';
+import type { MqttClient } from 'mqtt';
 import type { FromSchema } from 'json-schema-to-ts';
 import { bodyAdapter } from '@hodor/core/middleware/encapsulation/adapter';
 import type { API } from '@hodor/core/middleware/encapsulation';
@@ -17,6 +17,7 @@ import {
   type MqttBizLogItem,
 } from './model.js';
 import { getMqttConnectionInfo, type MqttConnectionCredentials } from './driver.js';
+import { isEdgeWebSocketOnlyRuntime, resolveMqttConnectAsync } from './runtime.js';
 
 /** MQTT 发布日志所需的最小操作者信息。 */
 interface MqttAuditActor {
@@ -58,8 +59,10 @@ async function connectMqttWithFallback(
     clientIdPrefix?: string;
     requireTls?: boolean;
   },
-): Promise<mqtt.MqttClient> {
+): Promise<MqttClient> {
   const { connectTimeout = 4000, timeoutMs = 5000, clientIdPrefix = '', requireTls = false } = opts;
+  const connectAsync = resolveMqttConnectAsync();
+  const edgeWebSocketOnly = isEdgeWebSocketOnlyRuntime();
   const clientId = `${credentials.clientId}_${clientIdPrefix}${Date.now().toString(36)}${requireTls ? `_${crypto.randomUUID()}` : ''}`;
 
   const urlsToTry: string[] = [];
@@ -68,12 +71,11 @@ async function connectMqttWithFallback(
       const parsed = new URL(
         credentials.brokerUrl.replace('mqtts://', 'https://').replace('mqtt://', 'http://'),
       );
-      // 在 Worker/Edge 环境下优先尝试 WSS (8084 / 443)，最后回退到原生 TCP mqtts (8883)
-      urlsToTry.push(
-        `wss://${parsed.hostname}:8084/mqtt`,
-        `wss://${parsed.hostname}:443/mqtt`,
-        credentials.brokerUrl,
-      );
+      // 在 Worker/Edge 环境下优先尝试 WSS (8084 / 443)；仅在支持裸 TCP 的运行时追加原生 mqtts/mqtt 回退
+      urlsToTry.push(`wss://${parsed.hostname}:8084/mqtt`, `wss://${parsed.hostname}:443/mqtt`);
+      if (!edgeWebSocketOnly) {
+        urlsToTry.push(credentials.brokerUrl);
+      }
     } catch {
       urlsToTry.push(credentials.brokerUrl);
     }
@@ -87,7 +89,7 @@ async function connectMqttWithFallback(
     : urlsToTry;
   for (const brokerUrl of candidates) {
     let timer: ReturnType<typeof setTimeout> | null = null;
-    let connection: ReturnType<typeof mqtt.connectAsync> | null = null;
+    let connection: Promise<MqttClient> | null = null;
     try {
       const timeoutPromise = new Promise<never>((_, reject) => {
         timer = setTimeout(
@@ -96,7 +98,7 @@ async function connectMqttWithFallback(
         );
       });
 
-      connection = mqtt.connectAsync(brokerUrl, {
+      connection = connectAsync(brokerUrl, {
         clientId,
         username: credentials.username || undefined,
         password: credentials.password || undefined,
@@ -105,6 +107,8 @@ async function connectMqttWithFallback(
         connectTimeout,
         reconnectPeriod: 0,
         rejectUnauthorized: requireTls,
+        timerVariant: 'native',
+        ...(edgeWebSocketOnly ? { forceNativeWebSocket: true } : {}),
       });
       const client = await Promise.race([connection, timeoutPromise]);
 
@@ -114,7 +118,7 @@ async function connectMqttWithFallback(
       }
     } catch (err) {
       if (timer) clearTimeout(timer);
-      if (requireTls && connection) {
+      if (connection) {
         void connection.then((client) => client.end(true)).catch(() => undefined);
       }
       lastError = err;
@@ -140,7 +144,7 @@ export async function publishDeviceManagementCommand(input: {
 }): Promise<{ traceId: string }> {
   const traceId = `mqtt_ops_${Date.now()}_${crypto.randomUUID().substring(0, 8)}`;
   const credentials = await getActiveCredentials();
-  let client: mqtt.MqttClient | null = null;
+  let client: MqttClient | null = null;
   let publishTimer: ReturnType<typeof setTimeout> | null = null;
   let errorMessage = '';
   try {
@@ -219,7 +223,7 @@ async function onPublish(
 
   let publishSuccess = false;
   let errorMsg = '';
-  let client: mqtt.MqttClient | null = null;
+  let client: MqttClient | null = null;
 
   try {
     client = await connectMqttWithFallback(credentials, {
@@ -238,7 +242,7 @@ async function onPublish(
   } finally {
     if (client) {
       try {
-        (client as mqtt.MqttClient).end(true);
+        (client as MqttClient).end(true);
       } catch {
         // 连接关闭属于尽力清理，不覆盖原始发布结果。
       }
@@ -316,7 +320,7 @@ async function onTestConnection(params: FromSchema<typeof MqttTestConnectionReqS
     credentials = await getActiveCredentials();
   }
 
-  let client: mqtt.MqttClient | null = null;
+  let client: MqttClient | null = null;
   try {
     client = await connectMqttWithFallback(credentials, {
       connectTimeout: 7000,
@@ -334,7 +338,7 @@ async function onTestConnection(params: FromSchema<typeof MqttTestConnectionReqS
   } finally {
     if (client) {
       try {
-        (client as mqtt.MqttClient).end(true);
+        (client as MqttClient).end(true);
       } catch {
         // 连接关闭属于尽力清理，不覆盖原始测试结果。
       }

@@ -9,7 +9,6 @@
     "resolveJsonModule": true,
     "lib": ["ESNext"],
     "types": ["node"],
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./*"],
       "@hodor/core/*": ["./*"]

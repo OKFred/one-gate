@@ -777,4 +777,176 @@ describe('客户端版本、环境与部署 HTTP 契约', () => {
     expect(JSON.stringify(persistedConfig)).not.toContain('artifactUrl');
     setEnv({ MOBILE_RELEASE_PUBLISH_TOKEN: '' });
   });
+
+  it('受限 MIME 存储桶拒绝 application/json (415 InvalidMimeType) 时自动回退 application/gzip 写入 UTF-8 JSON', async () => {
+    setEnv({ MOBILE_RELEASE_PUBLISH_TOKEN: 'scenario-mime-secret' });
+    const objects = new Map<
+      string,
+      { body: Uint8Array; contentType?: string; customMetadata?: Record<string, string> }
+    >();
+    const putContentTypes: Array<{ key: string; contentType?: string }> = [];
+
+    const gzipOnlyBucketStorage: StorageProvider = {
+      async getPresignedPutUrl(key) {
+        return `https://s3.supabase.example.com/put/${key}`;
+      },
+      async getPresignedGetUrl(key) {
+        return `https://s3.supabase.example.com/get/${key}`;
+      },
+      async get(key) {
+        return objects.get(key)?.body ?? null;
+      },
+      async put(key, body, options) {
+        putContentTypes.push({ key, contentType: options?.contentType });
+        if (options?.contentType === 'application/json') {
+          throw Object.assign(new Error('mime type application/json is not supported'), {
+            name: 'InvalidMimeType',
+            Code: 'InvalidMimeType',
+            $metadata: { httpStatusCode: 415 },
+          });
+        }
+        const bytes =
+          typeof body === 'string'
+            ? new TextEncoder().encode(body)
+            : body instanceof Uint8Array
+              ? body
+              : new Uint8Array(await new Response(body).arrayBuffer());
+        objects.set(key, {
+          body: bytes,
+          contentType: options?.contentType,
+          customMetadata: options?.customMetadata,
+        });
+      },
+      async delete(key) {
+        objects.delete(key);
+      },
+      async head(key): Promise<StorageObjectMetadata | null> {
+        const found = objects.get(key);
+        if (!found) return null;
+        return {
+          key,
+          size: found.body.byteLength,
+          contentType: found.contentType,
+          customMetadata: found.customMetadata,
+        };
+      },
+      async list() {
+        return { objects: [], isTruncated: false };
+      },
+    };
+
+    vi.spyOn(ossFileService, 'getStorageConfigByKey').mockResolvedValue({
+      provider: 'S3',
+      endpoint: 'https://s3.supabase.example.com/storage/v1/s3',
+      region: 'ap-southeast-1',
+      bucket: 'mobile-client-releases',
+      accessKey: 'ak',
+      secretKey: 'sk',
+    });
+    vi.spyOn(ossFileService, 'getStorageByConfigKey').mockResolvedValue(gzipOnlyBucketStorage);
+
+    const sha = '9'.repeat(64);
+    const manifest = {
+      formatVersion: 1,
+      bundleId: 'mime-test',
+      bundleVersion: 'v0.2.0',
+      gitCommit: '1234567890abcdef',
+      createdAt: '2026-12-21T00:00:00.000Z',
+      scripts: [
+        {
+          scriptId: 'mime.demo.run',
+          title: 'MIME Fallback Demo',
+          kind: 'autojs',
+          entryFile: 'scripts/run.js',
+          version: 1,
+          defaultTimeoutMs: 15_000,
+          maxTimeoutMs: 30_000,
+        },
+      ],
+      files: {
+        'scripts/run.js': '8'.repeat(64),
+      },
+    };
+
+    const makeAuthCtx = (body: unknown) =>
+      ({
+        env: {},
+        req: {
+          header: (name: string) =>
+            name.toLowerCase() === 'authorization' ? 'Bearer scenario-mime-secret' : undefined,
+        },
+        get: (key: string) => (key === 'bodyObj' ? body : key === 'userObj' ? user : undefined),
+      }) as unknown as Context;
+
+    const prepared = await clientReleaseService.scenarioPrepare.service(
+      makeAuthCtx({
+        bundleId: 'mime-test',
+        bundleVersion: 'v0.2.0',
+        artifactSha256: sha,
+        artifactSize: 256,
+        manifest,
+      }),
+    );
+
+    objects.set(prepared.artifactKey, {
+      body: new Uint8Array(256),
+      contentType: 'application/gzip',
+      customMetadata: { sha256: sha },
+    });
+
+    const finalized = await clientReleaseService.scenarioFinalize.service(
+      makeAuthCtx({ uploadId: prepared.uploadId, releaseNotes: 'Supabase gzip bucket compat' }),
+    );
+    expect(finalized.bundleId).toBe('mime-test');
+
+    // 验证 metadata.json 与 index.json 均先尝试 application/json 后回退 application/gzip 成功落盘
+    const metadataKey = buildScenarioMetadataKey('mime-test', 'v0.2.0');
+    expect(objects.get(metadataKey)?.contentType).toBe('application/gzip');
+    expect(objects.get(SCENARIO_BUNDLE_INDEX_KEY)?.contentType).toBe('application/gzip');
+    expect(
+      putContentTypes
+        .filter((entry) => entry.key === metadataKey)
+        .map((entry) => entry.contentType),
+    ).toEqual(['application/json', 'application/gzip']);
+
+    // 回读列表可无损解析 UTF-8 JSON 内容
+    const listed = await clientReleaseService.scenarioList.service(makeAuthCtx({}));
+    expect(listed).toHaveLength(1);
+    expect(listed[0]?.bundleId).toBe('mime-test');
+    expect(listed[0]?.releaseNotes).toBe('Supabase gzip bucket compat');
+
+    // 非 415 权限异常（如 403 AccessDenied）不得被吞掉或误回退
+    const deniedStorage: StorageProvider = {
+      ...gzipOnlyBucketStorage,
+      async put() {
+        throw Object.assign(new Error('Access Denied'), {
+          name: 'AccessDenied',
+          $metadata: { httpStatusCode: 403 },
+        });
+      },
+    };
+    vi.spyOn(ossFileService, 'getStorageByConfigKey').mockResolvedValueOnce(deniedStorage);
+    const prepared2 = await clientReleaseService.scenarioPrepare.service(
+      makeAuthCtx({
+        bundleId: 'mime-denied',
+        bundleVersion: 'v0.2.0',
+        artifactSha256: sha,
+        artifactSize: 256,
+        manifest: { ...manifest, bundleId: 'mime-denied' },
+      }),
+    );
+    objects.set(prepared2.artifactKey, {
+      body: new Uint8Array(256),
+      contentType: 'application/gzip',
+      customMetadata: { sha256: sha },
+    });
+    vi.spyOn(ossFileService, 'getStorageByConfigKey').mockResolvedValueOnce(deniedStorage);
+    await expect(
+      clientReleaseService.scenarioFinalize.service(makeAuthCtx({ uploadId: prepared2.uploadId })),
+    ).rejects.toMatchObject({
+      meta: { message: '对象存储连接检查失败: S3 Access Key 无效或权限不足' },
+    });
+
+    setEnv({ MOBILE_RELEASE_PUBLISH_TOKEN: '' });
+  });
 });
