@@ -4,7 +4,7 @@
 
 The root pnpm workspace contains React applications in `apps/admin`,
 `apps/enterprise` and `apps/personal`, plus shared components and API clients in
-`packages/ui`. Run the commands below from the repository root with Node.js 26.15.0 and pnpm 12.29.0.
+`packages/ui`. Run the commands below from the repository root with Node.js 26.15.1 and pnpm 12.29.0.
 
 ```sh
 pnpm install --frozen-lockfile

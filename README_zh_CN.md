@@ -14,7 +14,7 @@ Node 与 Worker 也支持 PostgreSQL，可在[混合部署](docs/hybrid-ha.md)�
 
 ## 本地启动
 
-使用 [.nvmrc](.nvmrc) 指定的 Node.js 26.15.0 和 pnpm 12.29.0。
+使用 [.nvmrc](.nvmrc) 指定的 Node.js 26.15.1 和 pnpm 12.29.0。
 应用与共享包共用一个 pnpm 工作区和一个锁文件。以下命令均在仓库根目录执行。
 
 ```sh

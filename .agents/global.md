@@ -2,7 +2,7 @@
 
 ## 1. 核心架构与 Monorepo 包职责
 
-项目在根目录维护一个 pnpm 工作区和一份 `pnpm-lock.yaml`。Node.js 跟踪 LTS，pnpm 跟踪最新稳定版。当前使用 Node.js 26.15.0 与 pnpm 12.29.0，版本依据 [根清单](../package.json) 和 [.nvmrc](../.nvmrc)。升级时同步 CI、Docker 与 Node 类型，并验证冻结安装。
+项目在根目录维护一个 pnpm 工作区和一份 `pnpm-lock.yaml`。Node.js 跟踪 LTS，pnpm 跟踪最新稳定版。当前使用 Node.js 26.15.1 与 pnpm 12.29.0，版本依据 [根清单](../package.json) 和 [.nvmrc](../.nvmrc)。升级时同步 CI、Docker 与 Node 类型，并验证冻结安装。
 
 - **顶层共享契约** (`packages/contracts/`, `@hodor/contracts`)：CRUD 单点真相 JSON 契约，经生成产物向后端导出 `compileBackendSchemas`，向前端导出路由清单（`@hodor/contracts/manifest`）与视图投影（`@hodor/contracts/frontend`）。
 - **后端领域包与宿主**：`@hodor/core`（数据库连接、中间件、`createCrudApis`）、`@hodor/admin`、`@hodor/enterprise`、`@hodor/personal`；业务包维护各自的 `ServiceRegistry`，由 `apps/api`（`@hodor/server`）承载 Node.js / Cloudflare Workers（D1 + PostgreSQL）双运行时。

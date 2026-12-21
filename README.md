@@ -19,7 +19,7 @@ moves and retirement; installation and measurement history use UTC intervals.
 
 ## Local development
 
-Use Node.js 26.15.0 from [.nvmrc](.nvmrc) and pnpm 12.29.0. The applications and
+Use Node.js 26.15.1 from [.nvmrc](.nvmrc) and pnpm 12.29.0. The applications and
 shared packages use one pnpm workspace and one lockfile. Run all commands from
 the repository root.
 
