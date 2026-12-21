@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@hodor/contracts": "workspace:*",
-    "@this-time-tech/contracts-core": "0.1.0",
+    "@this-time-tech/contracts-core": "0.2.0",
     "@this-time-tech/web-core": "0.1.0",
     "axios": "^1.11.0"
   }

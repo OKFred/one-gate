@@ -207,26 +207,26 @@ importers:
         specifier: ^0.10.7
         version: 0.10.20(hono@4.13.19)
       '@this-time-tech/auth-sdk':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/contracts-core':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-browser-engine':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-core':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-mobile-protocol':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-sdk':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/server-core':
-        specifier: 0.1.0
-        version: 0.1.0(@libsql/client@0.15.15)(@types/pg@8.23.1)
+        specifier: 0.2.0
+        version: 0.2.0(@libsql/client@0.15.15)(@types/pg@8.23.1)
       '@this-time-tech/web-core':
         specifier: 0.1.0
         version: 0.1.0
@@ -454,11 +454,11 @@ importers:
         specifier: ^9.1.0
         version: 9.18.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mui/system@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@this-time-tech/rpa-core':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-mobile-protocol':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/web-core':
         specifier: 0.1.0
         version: 0.1.0
@@ -572,26 +572,26 @@ importers:
         specifier: ^0.10.7
         version: 0.10.20(hono@4.13.19)
       '@this-time-tech/auth-sdk':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/contracts-core':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-browser-engine':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-core':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-mobile-protocol':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-sdk':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/server-core':
-        specifier: 0.1.0
-        version: 0.1.0(@libsql/client@0.15.15)(@types/pg@8.23.1)
+        specifier: 0.2.0
+        version: 0.2.0(@libsql/client@0.15.15)(@types/pg@8.23.1)
       cache-manager:
         specifier: ^7.2.8
         version: 7.2.9
@@ -854,14 +854,14 @@ importers:
         specifier: ^1.3.0
         version: 1.6.3(hono@4.13.19)(zod@4.6.7)
       '@this-time-tech/rpa-core':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-mobile-protocol':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/server-core':
-        specifier: 0.1.0
-        version: 0.1.0(@libsql/client@0.15.15)(@types/pg@8.23.1)
+        specifier: 0.2.0
+        version: 0.2.0(@libsql/client@0.15.15)(@types/pg@8.23.1)
       hono:
         specifier: ^4.12.12
         version: 4.13.19
@@ -884,8 +884,8 @@ importers:
         specifier: workspace:*
         version: link:../contracts
       '@this-time-tech/contracts-core':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/web-core':
         specifier: 0.1.0
         version: 0.1.0
@@ -896,8 +896,8 @@ importers:
   packages/contracts:
     dependencies:
       '@this-time-tech/contracts-core':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
     devDependencies:
       '@cfworker/json-schema':
         specifier: ^4.1.1
@@ -948,14 +948,14 @@ importers:
         specifier: ^0.10.7
         version: 0.10.20(hono@4.13.19)
       '@this-time-tech/auth-sdk':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/contracts-core':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/server-core':
-        specifier: 0.1.0
-        version: 0.1.0(@libsql/client@0.15.15)(@types/pg@8.23.1)
+        specifier: 0.2.0
+        version: 0.2.0(@libsql/client@0.15.15)(@types/pg@8.23.1)
       cache-manager:
         specifier: ^7.2.8
         version: 7.2.9
@@ -1020,17 +1020,17 @@ importers:
         specifier: ^1.3.0
         version: 1.6.3(hono@4.13.19)(zod@4.6.7)
       '@this-time-tech/auth-sdk':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-browser-engine':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-core':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-sdk':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       hono:
         specifier: ^4.12.12
         version: 4.13.19
@@ -1095,14 +1095,14 @@ importers:
         specifier: ^9.1.0
         version: 9.18.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@mui/material@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mui/system@9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@this-time-tech/contracts-core':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-core':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/rpa-mobile-protocol':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@this-time-tech/web-core':
         specifier: 0.1.0
         version: 0.1.0
@@ -3378,29 +3378,32 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
-  '@this-time-tech/auth-sdk@0.1.0':
-    resolution: {integrity: sha512-79Rsy0cflEan2JVxFcvEExj5QyoAdW985DIWLEhshnrvSnXcR8Y8g780zkcgluifroCokino3TjpTdHAA10/aQ==, tarball: https://npm.pkg.github.com/download/@this-time-tech/auth-sdk/0.1.0/bf1009258ccd25acb23ac927673e0efe07b91990}
+  '@this-time-tech/auth-sdk@0.2.0':
+    resolution: {integrity: sha512-pUDyG/sRBZoC3ifVeuDNgerSXCYU6m+i/KUEHN4tlt30aHiUA8l/7sj7uZkeb1KPeIH2tOczugZIED4IjYIN9g==, tarball: https://npm.pkg.github.com/download/@this-time-tech/auth-sdk/0.2.0/6b304efc91a467d129a8dad149e9cee89b822a81}
 
   '@this-time-tech/contracts-core@0.1.0':
     resolution: {integrity: sha512-rKHihDQp/y6pndZwyJltw+KvHZAC6GnyLoXSwur6i1DdMln4bGiz1PyVAFQ/3cKE/w3QhmcP/BNJmfPaQNKHRA==, tarball: https://npm.pkg.github.com/download/@this-time-tech/contracts-core/0.1.0/2e103c417cc6128b019822a85e79338b192faa37}
 
-  '@this-time-tech/rpa-browser-engine@0.1.0':
-    resolution: {integrity: sha512-zMVR4bpjBnu/duuUnXMr/ZlhuHMx9Z/1/tr98MAFe1wtbpRMjckv7W2j8l0TxGn4O6pGRKeyT0e78dx0NVsvSw==, tarball: https://npm.pkg.github.com/download/@this-time-tech/rpa-browser-engine/0.1.0/f9abf6ad70f78982d0d02533387a0a118f44b3e4}
+  '@this-time-tech/contracts-core@0.2.0':
+    resolution: {integrity: sha512-HJh3+czN+guD6TGu6uD7enku3ZN6U2VkWt0z7xdDfA6OuLr/UmRW5Gyg6OC4zyrBbEK+n0AxtE8hogDz+wrPLg==, tarball: https://npm.pkg.github.com/download/@this-time-tech/contracts-core/0.2.0/9c83dd3d23f0c7b4e420acbe8aa5bb0419a1fc25}
 
-  '@this-time-tech/rpa-browser-protocol@0.1.0':
-    resolution: {integrity: sha512-co5T+vl/TXwSFcowRuvWishfjpkhqa0FP/XpHfXs86FiYJWfwvRqws0qZgEuFtIH7CvAPYQ6LUh25a5vn2SYCw==, tarball: https://npm.pkg.github.com/download/@this-time-tech/rpa-browser-protocol/0.1.0/d6fcf5e63ec614df65881607508cf5014159b805}
+  '@this-time-tech/rpa-browser-engine@0.2.0':
+    resolution: {integrity: sha512-fDOpIIEHR0C6xFJcgWWCSVO84OuIYZjtz+nK6LVzobD96gHH681pODHGk+12D0zXHhKD8L8DYbrC6NZxC8edHQ==, tarball: https://npm.pkg.github.com/download/@this-time-tech/rpa-browser-engine/0.2.0/1cd893705279b552c004810ee3e4b773a9050318}
 
-  '@this-time-tech/rpa-core@0.1.0':
-    resolution: {integrity: sha512-W0v9p9v8bcFr4uEhmofAe3oEFmxkECIbPj5wSaucOoOnKiblOEW6+jy+y92l3oGy9MQv1X+mIiolb+VJ8MAPlg==, tarball: https://npm.pkg.github.com/download/@this-time-tech/rpa-core/0.1.0/07ec8557fd24fe8ec127b40d486e427ddc622a06}
+  '@this-time-tech/rpa-browser-protocol@0.2.0':
+    resolution: {integrity: sha512-R5b40QDpH5dxH8Szu1J2czc8X4aPWPU++a42hSy8YPJ72RQgNGPeanDXZDDk0b/bO3JDb5Kk0tI9wDOw4skBVQ==, tarball: https://npm.pkg.github.com/download/@this-time-tech/rpa-browser-protocol/0.2.0/fd7fea204f8d5a8a3775c3723e75cbca3b978ec6}
 
-  '@this-time-tech/rpa-mobile-protocol@0.1.0':
-    resolution: {integrity: sha512-TClmBH2dPlbxX2OQb4FgkrocknLa4ERrW0f8YHvIHdHPrPsOcImubBwRPZ4mzPRMpD6RUXTSvn4XuM1CGY3Dww==, tarball: https://npm.pkg.github.com/download/@this-time-tech/rpa-mobile-protocol/0.1.0/acba66e9680a5cbbd2792c887679fd051e9364d0}
+  '@this-time-tech/rpa-core@0.2.0':
+    resolution: {integrity: sha512-eXsu6adOTCu9VX95kII/dcK5yChdbIgjWrbmfTa5KkyqW7OqBthnuDPq1L2mfN9W6GbgIz0Ug5LO71KPBf3Bpw==, tarball: https://npm.pkg.github.com/download/@this-time-tech/rpa-core/0.2.0/1c86104b484bf27aad0e2e8315103e92c81c33c1}
 
-  '@this-time-tech/rpa-sdk@0.1.0':
-    resolution: {integrity: sha512-SbjgbhLR4tpqB67xJASOkfO8usCzrasoSaO2AfqrGFk3U1xqMvmFH/uos0eFPB0Qdug6W1F4MIJusoeRkQ4otQ==, tarball: https://npm.pkg.github.com/download/@this-time-tech/rpa-sdk/0.1.0/3e03aa571e01e9c6aae5648ee11b98dfa15bafb6}
+  '@this-time-tech/rpa-mobile-protocol@0.2.0':
+    resolution: {integrity: sha512-+/NnYwpPsmCHX4LAUQU6bozfLFVI8xKOlw1TNDj5pLZnFqw1S9vxIfNHbfmxZm0jf87nfhbTtzvh4+X/k7iPXg==, tarball: https://npm.pkg.github.com/download/@this-time-tech/rpa-mobile-protocol/0.2.0/2e5228a7860c3834d9d2a0021374be4df9fe29b2}
 
-  '@this-time-tech/server-core@0.1.0':
-    resolution: {integrity: sha512-/9+0XsbJHy1h8g2SlYmcvMMPUwY8oTQY8SbAghy3DrcO2ZVPGq79iU/IsgrTTLB0UOUOcp9zO8erDaNQVbpMDw==, tarball: https://npm.pkg.github.com/download/@this-time-tech/server-core/0.1.0/697ac250965b94c1b42a24dbb48a843eaa07ae14}
+  '@this-time-tech/rpa-sdk@0.2.0':
+    resolution: {integrity: sha512-vmQQ3wUfW97HZbFXishjMajio00rLIunkcSYafJNAQcunkXwsppKDeq4jX84p/ALBCAAjvR2pu6mV+IrnsltUQ==, tarball: https://npm.pkg.github.com/download/@this-time-tech/rpa-sdk/0.2.0/8a82d34fdf1c246abf52dc4826941beb7db55a5b}
+
+  '@this-time-tech/server-core@0.2.0':
+    resolution: {integrity: sha512-B2V3H2ms43i3AyERlmojmIbW9HjdVMxFcrNqhmy5X/Zp+gH3O5cdOWup3sSVZOOMtYyrPUvdj9v/655l1BuQ9g==, tarball: https://npm.pkg.github.com/download/@this-time-tech/server-core/0.2.0/8171239651d7861eb4f490b228e66b661a859c24}
 
   '@this-time-tech/web-core@0.1.0':
     resolution: {integrity: sha512-SD8+O6AN+EkUviDzzvGkieJQHJLunsbzb5GFGo8QNnN96OWL4vrcIIJ8kv3D7wyzHe+e6q43FgDu9ccU6dYLyg==, tarball: https://npm.pkg.github.com/download/@this-time-tech/web-core/0.1.0/510280df65967877f7823ff26311101bc53d3b5e}
@@ -8289,40 +8292,42 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@this-time-tech/auth-sdk@0.1.0':
+  '@this-time-tech/auth-sdk@0.2.0':
     dependencies:
-      '@this-time-tech/contracts-core': 0.1.0
+      '@this-time-tech/contracts-core': 0.2.0
       hono: 5.0.3
       jose: 6.3.1
 
   '@this-time-tech/contracts-core@0.1.0': {}
 
-  '@this-time-tech/rpa-browser-engine@0.1.0':
+  '@this-time-tech/contracts-core@0.2.0': {}
+
+  '@this-time-tech/rpa-browser-engine@0.2.0':
     dependencies:
-      '@this-time-tech/rpa-browser-protocol': 0.1.0
-      '@this-time-tech/rpa-core': 0.1.0
+      '@this-time-tech/rpa-browser-protocol': 0.2.0
+      '@this-time-tech/rpa-core': 0.2.0
 
-  '@this-time-tech/rpa-browser-protocol@0.1.0':
+  '@this-time-tech/rpa-browser-protocol@0.2.0':
     dependencies:
-      '@this-time-tech/rpa-core': 0.1.0
+      '@this-time-tech/rpa-core': 0.2.0
 
-  '@this-time-tech/rpa-core@0.1.0': {}
+  '@this-time-tech/rpa-core@0.2.0': {}
 
-  '@this-time-tech/rpa-mobile-protocol@0.1.0':
+  '@this-time-tech/rpa-mobile-protocol@0.2.0':
     dependencies:
-      '@this-time-tech/rpa-core': 0.1.0
+      '@this-time-tech/rpa-core': 0.2.0
 
-  '@this-time-tech/rpa-sdk@0.1.0':
+  '@this-time-tech/rpa-sdk@0.2.0':
     dependencies:
-      '@this-time-tech/contracts-core': 0.1.0
-      '@this-time-tech/rpa-browser-protocol': 0.1.0
-      '@this-time-tech/rpa-core': 0.1.0
-      '@this-time-tech/rpa-mobile-protocol': 0.1.0
+      '@this-time-tech/contracts-core': 0.2.0
+      '@this-time-tech/rpa-browser-protocol': 0.2.0
+      '@this-time-tech/rpa-core': 0.2.0
+      '@this-time-tech/rpa-mobile-protocol': 0.2.0
 
-  '@this-time-tech/server-core@0.1.0(@libsql/client@0.15.15)(@types/pg@8.23.1)':
+  '@this-time-tech/server-core@0.2.0(@libsql/client@0.15.15)(@types/pg@8.23.1)':
     dependencies:
       '@cfworker/json-schema': 4.1.1
-      '@this-time-tech/contracts-core': 0.1.0
+      '@this-time-tech/contracts-core': 0.2.0
       drizzle-orm: 0.45.4(@libsql/client@0.15.15)(@types/pg@8.23.1)(pg@8.23.1)
       hono: 5.0.3
       pg: 8.23.1
