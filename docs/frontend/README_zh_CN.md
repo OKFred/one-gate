@@ -3,7 +3,7 @@
 [English](README.md) · [完整启动说明](../../README_zh_CN.md)
 
 此 pnpm 工作区包含 `apps/admin`、`apps/enterprise`、`apps/personal` 三个 React 应用，
-以及 `packages/ui` 中的共享组件与 API 客户端。在仓库根目录使用 Node.js 26.15.0 及 pnpm 12.29.0 执行以下命令。
+以及 `packages/ui` 中的共享组件与 API 客户端。在仓库根目录使用 Node.js 26.15.1 及 pnpm 12.29.0 执行以下命令。
 
 ```sh
 pnpm install --frozen-lockfile

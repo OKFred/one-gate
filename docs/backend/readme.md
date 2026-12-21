@@ -5,7 +5,7 @@
 This pnpm workspace contains the Hono host in `apps/api/` and the shared
 `core`, `admin`, `enterprise` and `personal` packages under `packages/`.
 Node.js supports SQLite and Workers support D1. Both runtimes also support
-PostgreSQL. Use Node.js 26.15.0 and pnpm 12.29.0 from the repository root.
+PostgreSQL. Use Node.js 26.15.1 and pnpm 12.29.0 from the repository root.
 
 Follow the root README to create private local configuration and initialize a
 new database. Load `apps/api/.dev.vars` when initializing a fresh local SQLite database.

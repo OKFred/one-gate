@@ -4,7 +4,7 @@
 
 此 pnpm 工作区包含 `apps/api/` 中的 Hono 宿主，以及 `packages/` 下的
 `core`、`admin`、`enterprise`、`personal` 包。支持 Node.js/SQLite 和 Workers/D1，两个运行时均支持 PostgreSQL。
-在仓库根目录使用 Node.js 26.15.0 及 pnpm 12.29.0 执行以下命令。
+在仓库根目录使用 Node.js 26.15.1 及 pnpm 12.29.0 执行以下命令。
 
 按根目录说明创建 `apps/api/.dev.vars`，只对新的本地 SQLite 数据库执行初始化。
 
