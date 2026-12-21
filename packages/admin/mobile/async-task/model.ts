@@ -20,7 +20,10 @@ import {
   MOBILE_TASK_TERMINAL_STATUSES,
   type MobileTaskPriority,
 } from './domain/task.js';
-import { MOBILE_TRUSTED_SCRIPT_IDS } from './domain/trusted-script.js';
+import {
+  MOBILE_TRUSTED_SCRIPT_IDS,
+  SAFE_MOBILE_SCRIPT_ID_PATTERN,
+} from './domain/trusted-script.js';
 
 export { MOBILE_TASK_PRIORITIES, type MobileTaskPriority } from './domain/task.js';
 
@@ -258,7 +261,7 @@ export const MobileAsyncTaskSortableKeys = [
   'createTimeUtc',
 ] as const satisfies RequiredKeys<MobileAsyncTaskPOLike>[];
 
-/** 服务端与手机客户端共同支持的可信脚本标识。 */
+/** 服务端与手机客户端共同支持的内置通用可信脚本标识。 */
 export const MobileTrustedScriptIds = MOBILE_TRUSTED_SCRIPT_IDS;
 
 /** 可信设备任务下发请求字段。 */
@@ -266,30 +269,29 @@ export const MobileAsyncTaskDispatchReqVO = {
   clientId: { type: 'string', minLength: 1, maxLength: 100 },
   scriptId: {
     type: 'string',
-    enum: MobileTrustedScriptIds,
-    description: '手机端可信脚本标识',
+    maxLength: 100,
+    pattern: SAFE_MOBILE_SCRIPT_ID_PATTERN,
+    description: '手机端内置通用脚本标识或已注册私有场景包脚本标识',
   },
   params: {
     type: 'object',
     additionalProperties: true,
-    description:
-      '传递给本地可信脚本的结构化参数；iph-order.preflight 仅接受空对象，iph-order.preview 仅接受 previewId、shop、items、可选 pref 和 budgetFen',
+    description: '传递给设备脚本的结构化 JSON 参数',
   },
   timeoutMs: {
     type: 'integer',
     minimum: 1000,
-    maximum: 900000,
-    description: '毫秒；iph-order.preflight 固定为 30000，iph-order.preview 固定为 300000',
+    maximum: 3600000,
+    description: '设备执行超时时间（毫秒）；受内置脚本目录或场景包 maxTimeoutMs 约束',
   },
   priority: {
     type: 'string',
     enum: MOBILE_TASK_PRIORITIES,
-    description:
-      '可选任务优先级；网络切换默认 HIGH，iPhone 预检和结算预览固定 LOW，其余默认 NORMAL',
+    description: '可选任务优先级；网络切换与网络分流默认 HIGH，其余默认 NORMAL',
   },
   preemptRunning: {
     type: 'boolean',
-    description: '是否抢占同级或更低优先级运行任务；默认 false，iPhone 预检和结算预览固定 false',
+    description: '是否抢占同级或更低优先级运行任务；默认 false',
   },
   remark: { type: ['string', 'null'], nullable: true, maxLength: 500 },
 } as const satisfies Record<string, JSONSchema>;

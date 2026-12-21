@@ -345,13 +345,6 @@ export const permissions = {
     /** 移动端管理 */
     mobile: {
       read: 'admin.mobile:read',
-      /** 自动生成: tiktok_task */
-      tiktok_task: {
-        read: 'admin.mobile.tiktok_task:read',
-        add: 'admin.mobile.tiktok_task:add',
-        edit: 'admin.mobile.tiktok_task:edit',
-        delete: 'admin.mobile.tiktok_task:delete',
-      },
       /** device */
       device: {
         read: 'admin.mobile.device:read',

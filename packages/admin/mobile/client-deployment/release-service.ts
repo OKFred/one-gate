@@ -25,6 +25,7 @@ import {
   validateManifest,
   verifyUploadTicket,
 } from './upload-ticket.js';
+import { scenarioFinalizeApi, scenarioListApi, scenarioPrepareApi } from './scenario-service.js';
 
 const SHA256_PATTERN = '^[0-9a-f]{64}$';
 export const releaseVersionSchema = {
@@ -267,6 +268,9 @@ const releaseRevokeApi = {
 export const clientReleaseService = {
   uploadPrepare: uploadPrepareApi,
   uploadFinalize: uploadFinalizeApi,
+  scenarioPrepare: scenarioPrepareApi,
+  scenarioFinalize: scenarioFinalizeApi,
+  scenarioList: scenarioListApi,
   list: releaseListApi,
   get: releaseGetApi,
   revoke: releaseRevokeApi,

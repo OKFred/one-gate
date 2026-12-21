@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEVICE_SCREEN_LOCK_SCRIPT_ID,
   DeviceTaskRuleViolation,
   calculateTaskTimeoutMs,
   defaultTaskPriority,
+  isSafeMobileScriptId,
   normalizeResultGraceMs,
+  prepareScenarioTask,
   prepareTrustedTask,
   validateDeviceClientId,
   validateTrustedScriptParams,
@@ -211,5 +214,78 @@ describe('可信设备脚本领域规则', () => {
     { input: 'not-a-number', expected: 30_000 },
   ])('裁剪结果宽限值 $input 为 $expected', ({ input, expected }) => {
     expect(normalizeResultGraceMs(input)).toBe(expected);
+  });
+
+  it('校验内置锁屏脚本 device.screen.lock 仅接受空对象参数并约束超时', () => {
+    expect(
+      prepareTrustedTask({
+        scriptId: DEVICE_SCREEN_LOCK_SCRIPT_ID,
+        params: {},
+      }),
+    ).toMatchObject({
+      definition: { version: 1, defaultTimeoutMs: 15_000, maxTimeoutMs: 30_000 },
+      paramsJson: '{}',
+      priority: 'NORMAL',
+      preemptRunning: false,
+      timeoutMs: 15_000,
+    });
+    expect(calculateTaskTimeoutMs(DEVICE_SCREEN_LOCK_SCRIPT_ID, {}, 60_000)).toBe(30_000);
+    expect(() =>
+      validateTrustedScriptParams(DEVICE_SCREEN_LOCK_SCRIPT_ID, { force: true }),
+    ).toThrow('仅接受空对象参数');
+  });
+
+  it('校验安全脚本标识正则与私有场景包脚本 Schema 参数/超时约束', () => {
+    expect(isSafeMobileScriptId('acme.demo.run')).toBe(true);
+    expect(isSafeMobileScriptId('device.screen.lock')).toBe(true);
+    expect(isSafeMobileScriptId('UPPERCASE.script')).toBe(false);
+    expect(isSafeMobileScriptId('singleword')).toBe(false);
+    expect(isSafeMobileScriptId('../escape')).toBe(false);
+
+    const scriptDef = {
+      scriptId: 'acme.demo.run',
+      title: 'Demo Run',
+      kind: 'autojs' as const,
+      entryFile: 'scripts/run.js',
+      version: 2,
+      defaultTimeoutMs: 25_000,
+      maxTimeoutMs: 90_000,
+      paramsSchema: {
+        type: 'object',
+        required: ['keyword', 'count'],
+        additionalProperties: false,
+        properties: {
+          keyword: { type: 'string', minLength: 2 },
+          count: { type: 'integer', minimum: 1, maximum: 10 },
+          tags: { type: 'array', items: { type: 'string' } },
+        },
+      },
+    };
+
+    expect(
+      prepareScenarioTask({
+        scriptDef,
+        params: { keyword: 'hello', count: 3, tags: ['a', 'b'] },
+      }),
+    ).toMatchObject({
+      definition: { version: 2, defaultTimeoutMs: 25_000, maxTimeoutMs: 90_000 },
+      timeoutMs: 25_000,
+      priority: 'NORMAL',
+    });
+
+    expect(() =>
+      prepareScenarioTask({
+        scriptDef,
+        params: { keyword: 'x', count: 3 },
+      }),
+    ).toThrow('场景脚本参数校验失败');
+
+    expect(() =>
+      prepareScenarioTask({
+        scriptDef,
+        params: { keyword: 'hello', count: 3 },
+        timeoutMs: 90_001,
+      }),
+    ).toThrow('90000');
   });
 });

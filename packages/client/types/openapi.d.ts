@@ -16332,64 +16332,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/mobile/tiktok-task/v2/dispatch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 下发 TikTok v2 预检、发布、补链或状态任务 */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["admin.mobile.async_task.v2.dispatch.req"];
-                };
-            };
-            responses: {
-                /** @description 成功 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["admin.mobile.async_task.v2.dispatch.res"];
-                    };
-                };
-                /** @description 校验失败 */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorInvalidRequest"];
-                    };
-                };
-                /** @description 未知异常 */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorInvalidRequest"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/admin/mobile/client-release/upload/prepare": {
         parameters: {
             query?: never;
@@ -16478,6 +16420,180 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["admin.mobile.client_release.upload.finalize.res"];
+                    };
+                };
+                /** @description 校验失败 */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+                /** @description 未知异常 */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/mobile/client-release/scenario/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 准备私有场景包不可变发布上传 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["admin.mobile.client_release.scenario.prepare.req"];
+                };
+            };
+            responses: {
+                /** @description 成功 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["admin.mobile.client_release.scenario.prepare.res"];
+                    };
+                };
+                /** @description 校验失败 */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+                /** @description 未知异常 */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/mobile/client-release/scenario/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 完成私有场景包不可变发布并更新索引 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["admin.mobile.client_release.scenario.finalize.req"];
+                };
+            };
+            responses: {
+                /** @description 成功 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["admin.mobile.client_release.scenario.finalize.res"];
+                    };
+                };
+                /** @description 校验失败 */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+                /** @description 未知异常 */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/mobile/client-release/scenario/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 列出已发布的私有场景包清单 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["admin.mobile.client_release.scenario.list.req"];
+                };
+            };
+            responses: {
+                /** @description 成功 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["admin.mobile.client_release.scenario.list.res"];
                     };
                 };
                 /** @description 校验失败 */
@@ -33151,23 +33267,20 @@ export interface components {
         };
         "admin.mobile.async_task.dispatch.req": {
             clientId: string;
-            /**
-             * @description 手机端可信脚本标识
-             * @enum {string}
-             */
-            scriptId: "device.apps.list" | "app.install" | "app.version.check" | "app.update.store" | "app.update.zip" | "file.download" | "tiktok.post" | "device.network.switch" | "device.network.routing.apply" | "device.network.routing.disable" | "iph-order.preflight" | "iph-order.preview";
-            /** @description 传递给本地可信脚本的结构化参数；iph-order.preflight 仅接受空对象，iph-order.preview 仅接受 previewId、shop、items、可选 pref 和 budgetFen */
+            /** @description 手机端内置通用脚本标识或已注册私有场景包脚本标识 */
+            scriptId: string;
+            /** @description 传递给设备脚本的结构化 JSON 参数 */
             params: {
                 [key: string]: unknown;
             };
-            /** @description 毫秒；iph-order.preflight 固定为 30000，iph-order.preview 固定为 300000 */
+            /** @description 设备执行超时时间（毫秒）；受内置脚本目录或场景包 maxTimeoutMs 约束 */
             timeoutMs?: number;
             /**
-             * @description 可选任务优先级；网络切换默认 HIGH，iPhone 预检和结算预览固定 LOW，其余默认 NORMAL
+             * @description 可选任务优先级；网络切换与网络分流默认 HIGH，其余默认 NORMAL
              * @enum {string}
              */
             priority?: "LOW" | "NORMAL" | "HIGH";
-            /** @description 是否抢占同级或更低优先级运行任务；默认 false，iPhone 预检和结算预览固定 false */
+            /** @description 是否抢占同级或更低优先级运行任务；默认 false */
             preemptRunning?: boolean;
             remark?: ((string | null) | null) | null;
         };
@@ -33515,69 +33628,6 @@ export interface components {
             };
             message: string;
         };
-        "admin.mobile.async_task.v2.dispatch.req": {
-            clientId: string;
-            /** @enum {integer} */
-            contractVersion: 2;
-            /** @enum {string} */
-            action: "publish" | "preflight" | "recover" | "status";
-            /** @description publish/preflight 可省略；recover/status 必须复用原 UUID */
-            publicationId?: string;
-            expectedHandle?: string;
-            media?: {
-                /** @enum {string} */
-                mode: "direct" | "pool";
-                /** @enum {string} */
-                kind: "image" | "video" | "auto";
-                path?: string;
-                paths?: string[];
-                directory?: string;
-            };
-            content?: {
-                title?: string;
-                details?: string;
-                titles?: string[];
-                detailsPool?: string[];
-            };
-            policy?: {
-                /** @description 最小发布间隔；手机端本地策略可进一步收紧 */
-                minIntervalSeconds?: number;
-                /** @description 每日发布上限；手机端本地策略可进一步收紧 */
-                maxPostsPerDay?: number;
-                materialReuseSeconds?: number;
-                captionReuseSeconds?: number;
-            };
-            link?: {
-                maxAttempts?: number;
-                retrySeconds?: number;
-            };
-            /** @description 手机端任务超时秒数，默认 420 */
-            timeout?: number;
-            /**
-             * @description 可选任务优先级，默认 NORMAL
-             * @enum {string}
-             */
-            priority?: "LOW" | "NORMAL" | "HIGH";
-            /** @description 是否抢占同级或更低优先级运行任务，默认 false */
-            preemptRunning?: boolean;
-            remark?: ((string | null) | null) | null;
-        };
-        "admin.mobile.async_task.v2.dispatch.res": {
-            ok: boolean;
-            data: {
-                taskId: string;
-                /** @enum {string} */
-                status: "PENDING";
-                traceId: string;
-                expiresAtUtc: number;
-                /** @enum {integer} */
-                contractVersion: 2;
-                /** @enum {string} */
-                action: "publish" | "preflight" | "recover" | "status";
-                publicationId: string;
-            };
-            message: string;
-        };
         "admin.mobile.client_release.upload.prepare.req": {
             releaseVersion: string;
             artifactSha256: string;
@@ -33619,6 +33669,110 @@ export interface components {
                 createTimeUtc: number;
                 updateTimeUtc: ((number | null) | null) | null;
             };
+            message: string;
+        };
+        "admin.mobile.client_release.scenario.prepare.req": {
+            bundleId: string;
+            bundleVersion: string;
+            artifactSha256: string;
+            artifactSize: number;
+            manifest: {
+                [key: string]: unknown;
+            };
+        };
+        "admin.mobile.client_release.scenario.prepare.res": {
+            ok: boolean;
+            data: {
+                uploadId: string;
+                uploadUrl: string;
+                artifactKey: string;
+                expiresAt: number;
+            };
+            message: string;
+        };
+        "admin.mobile.client_release.scenario.finalize.req": {
+            uploadId: string;
+            releaseNotes?: ((string | null) | null) | null;
+        };
+        "admin.mobile.client_release.scenario.finalize.res": {
+            ok: boolean;
+            data: {
+                bundleId: string;
+                bundleVersion: string;
+                artifactKey: string;
+                artifactSha256: string;
+                artifactSize: number;
+                releaseNotes: ((string | null) | null) | null;
+                publishedAt: number;
+                manifest: {
+                    /** @enum {integer} */
+                    formatVersion: 1;
+                    bundleId: string;
+                    bundleVersion: string;
+                    gitCommit: string;
+                    createdAt: string;
+                    scripts: {
+                        scriptId: string;
+                        title: string;
+                        description?: string;
+                        /** @enum {string} */
+                        kind: "autojs" | "client";
+                        entryFile: string;
+                        version: number;
+                        defaultTimeoutMs: number;
+                        maxTimeoutMs: number;
+                        cancellable?: boolean;
+                        paramsSchema?: {
+                            [key: string]: unknown;
+                        };
+                        uiCategory?: string;
+                    }[];
+                    files: {
+                        [key: string]: string;
+                    };
+                };
+            };
+            message: string;
+        };
+        "admin.mobile.client_release.scenario.list.req": Record<string, never>;
+        "admin.mobile.client_release.scenario.list.res": {
+            ok: boolean;
+            data: {
+                bundleId: string;
+                bundleVersion: string;
+                artifactKey: string;
+                artifactSha256: string;
+                artifactSize: number;
+                releaseNotes: ((string | null) | null) | null;
+                publishedAt: number;
+                manifest: {
+                    /** @enum {integer} */
+                    formatVersion: 1;
+                    bundleId: string;
+                    bundleVersion: string;
+                    gitCommit: string;
+                    createdAt: string;
+                    scripts: {
+                        scriptId: string;
+                        title: string;
+                        description?: string;
+                        /** @enum {string} */
+                        kind: "autojs" | "client";
+                        entryFile: string;
+                        version: number;
+                        defaultTimeoutMs: number;
+                        maxTimeoutMs: number;
+                        cancellable?: boolean;
+                        paramsSchema?: {
+                            [key: string]: unknown;
+                        };
+                        uiCategory?: string;
+                    }[];
+                    files: {
+                        [key: string]: string;
+                    };
+                };
+            }[];
             message: string;
         };
         "admin.mobile.client_release.list.req": {

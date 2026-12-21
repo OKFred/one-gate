@@ -12,4 +12,15 @@ export {
   clientDeploymentService,
   isSameDeploymentCombination,
   parseReportedDeployment,
+  resolveDeploymentEnvironmentConfig,
 } from './deployment-service.js';
+export {
+  type PublishedScenarioBundle,
+  SCENARIO_BUNDLE_INDEX_KEY,
+  buildScenarioArtifactKey,
+  buildScenarioMetadataKey,
+  listPublishedScenarioBundles,
+  mergePublishedScenarioBundles,
+  readScenarioIndexFromStorage,
+  resolvePublishedScenarioScript,
+} from './scenario-service.js';

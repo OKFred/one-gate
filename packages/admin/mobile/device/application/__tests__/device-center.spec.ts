@@ -354,7 +354,7 @@ describe('设备注册与上报应用用例', () => {
         reportedStatus: 'ONLINE',
         lastHeartbeatTimeUtc: now,
         capabilitiesJson: JSON.stringify({
-          trustedScripts: [{ scriptId: 'iph-order.preflight', version: 1 }, null],
+          trustedScripts: [{ scriptId: 'device.screen.lock', version: 1 }, null],
         }),
       }),
     );
@@ -367,7 +367,7 @@ describe('设备注册与上报应用用例', () => {
     await expect(center.findDeviceTaskTarget('device-01')).resolves.toEqual({
       isEnabled: true,
       isOnline: true,
-      trustedScripts: [{ scriptId: 'iph-order.preflight', version: 1 }],
+      trustedScripts: [{ scriptId: 'device.screen.lock', version: 1 }],
     });
     await expect(center.getDeviceLogLabel('device-01')).resolves.toBe('hashed-devic');
   });

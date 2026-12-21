@@ -18,8 +18,13 @@ export {
   type MobileTaskTerminalStatus,
 } from './domain/task.js';
 export {
+  DEVICE_SCREEN_LOCK_SCRIPT_ID,
   MOBILE_TRUSTED_SCRIPT_IDS,
+  SAFE_MOBILE_SCRIPT_ID_PATTERN,
+  SAFE_MOBILE_SCRIPT_ID_RE,
   TRUSTED_SCRIPT_CATALOG,
+  isSafeMobileScriptId,
+  isTrustedScriptId,
   type TrustedScriptId,
 } from './domain/trusted-script.js';
 export type {
@@ -28,8 +33,8 @@ export type {
   LegacyDeviceTaskResult,
   LegacyDeviceTaskCompletion,
 } from './application/task-center.js';
-export { DeviceTaskApplicationError } from './application/error.js';
-export type { DeviceTaskResultHandler } from './application/ports.js';
+export { DeviceTaskApplicationError, DeviceTaskValidationError } from './application/error.js';
+export type { DeviceTaskResultHandler, ScenarioScriptResolver } from './application/ports.js';
 
 /** 注册或幂等替换一个可信脚本结果后处理器。 */
 export const registerDeviceTaskResultHandler =

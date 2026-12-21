@@ -16,6 +16,17 @@ export interface ReleaseUploadTicket {
   expiresAt: number;
 }
 
+export interface ScenarioUploadTicket {
+  kind: 'scenario-bundle';
+  bundleId: string;
+  bundleVersion: string;
+  artifactKey: string;
+  artifactSha256: string;
+  artifactSize: number;
+  manifest: Record<string, unknown>;
+  expiresAt: number;
+}
+
 /** 编码不带填充的 URL-safe Base64。 */
 function encodeBase64Url(bytes: Uint8Array): string {
   let text = '';
@@ -44,11 +55,7 @@ export function requirePublishToken(context: Context): string {
   return expected;
 }
 
-/** 使用发布令牌签发短期上传票据，避免服务端接收制品内容。 */
-export async function signUploadTicket(
-  ticket: ReleaseUploadTicket,
-  secret: string,
-): Promise<string> {
+async function signHmacPayload(ticket: object, secret: string): Promise<string> {
   const payload = new TextEncoder().encode(JSON.stringify(ticket));
   const key = await crypto.subtle.importKey(
     'raw',
@@ -61,15 +68,20 @@ export async function signUploadTicket(
   return `${encodeBase64Url(payload)}.${encodeBase64Url(signature)}`;
 }
 
-/** 校验并读取 CI 上传票据。 */
-export async function verifyUploadTicket(
+async function verifyHmacPayload(
   uploadId: string,
   secret: string,
-): Promise<ReleaseUploadTicket> {
+): Promise<Record<string, unknown>> {
   const [payloadPart, signaturePart, extra] = uploadId.split('.');
   if (!payloadPart || !signaturePart || extra) invalid('上传票据格式无效');
-  const payload = decodeBase64Url(payloadPart);
-  const signature = decodeBase64Url(signaturePart);
+  let payload: Uint8Array;
+  let signature: Uint8Array;
+  try {
+    payload = decodeBase64Url(payloadPart);
+    signature = decodeBase64Url(signaturePart);
+  } catch {
+    invalid('上传票据编码无效');
+  }
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(secret),
@@ -80,13 +92,79 @@ export async function verifyUploadTicket(
   if (!(await crypto.subtle.verify('HMAC', key, signature, payload))) {
     invalid('上传票据签名无效');
   }
-  const parsed: unknown = JSON.parse(new TextDecoder().decode(payload));
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(payload));
+  } catch {
+    invalid('上传票据内容无效');
+  }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     invalid('上传票据内容无效');
   }
-  const ticket = parsed as ReleaseUploadTicket;
-  if (ticket.expiresAt < Date.now()) invalid('上传票据已过期');
-  return ticket;
+  const record = parsed as Record<string, unknown>;
+  if (typeof record.expiresAt !== 'number' || record.expiresAt < Date.now()) {
+    invalid('上传票据已过期');
+  }
+  return record;
+}
+
+/** 使用发布令牌签发短期上传票据，避免服务端接收制品内容。 */
+export async function signUploadTicket(
+  ticket: ReleaseUploadTicket,
+  secret: string,
+): Promise<string> {
+  return signHmacPayload(ticket, secret);
+}
+
+/** 校验并读取 CI 上传票据。 */
+export async function verifyUploadTicket(
+  uploadId: string,
+  secret: string,
+): Promise<ReleaseUploadTicket> {
+  const record = await verifyHmacPayload(uploadId, secret);
+  if (
+    record.kind === 'scenario-bundle' ||
+    typeof record.releaseVersion !== 'string' ||
+    typeof record.artifactKey !== 'string' ||
+    typeof record.artifactSha256 !== 'string' ||
+    typeof record.artifactSize !== 'number' ||
+    typeof record.manifest !== 'object' ||
+    record.manifest === null ||
+    Array.isArray(record.manifest)
+  ) {
+    invalid('上传票据内容无效');
+  }
+  return record as unknown as ReleaseUploadTicket;
+}
+
+/** 使用发布令牌签发场景包短期上传票据。 */
+export async function signScenarioUploadTicket(
+  ticket: ScenarioUploadTicket,
+  secret: string,
+): Promise<string> {
+  return signHmacPayload(ticket, secret);
+}
+
+/** 校验并读取场景包 CI 上传票据。 */
+export async function verifyScenarioUploadTicket(
+  uploadId: string,
+  secret: string,
+): Promise<ScenarioUploadTicket> {
+  const record = await verifyHmacPayload(uploadId, secret);
+  if (
+    record.kind !== 'scenario-bundle' ||
+    typeof record.bundleId !== 'string' ||
+    typeof record.bundleVersion !== 'string' ||
+    typeof record.artifactKey !== 'string' ||
+    typeof record.artifactSha256 !== 'string' ||
+    typeof record.artifactSize !== 'number' ||
+    typeof record.manifest !== 'object' ||
+    record.manifest === null ||
+    Array.isArray(record.manifest)
+  ) {
+    invalid('场景包上传票据内容无效');
+  }
+  return record as unknown as ScenarioUploadTicket;
 }
 
 /** 校验构建清单与 Tag 版本完全一致。 */

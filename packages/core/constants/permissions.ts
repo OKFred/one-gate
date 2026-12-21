@@ -224,8 +224,6 @@ export const permissionSeeds = {
   },
   /** 移动端管理 */
   "admin.mobile": {
-    /** 自动生成: tiktok_task */
-    tiktok_task: ["read", "add", "edit", "delete"],
     "": ["read"],
     device: ["read", "add", "edit", "delete", "sync", "view"],
     app: ["read", "add", "edit", "delete"],

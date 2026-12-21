@@ -498,29 +498,20 @@ export function DeviceStatusDrawer({ open, deviceId, clientId, onClose }: Device
             <DeviceTaskPanel
               key={clientId}
               clientId={clientId}
-              preflightAvailable={
-                detail?.id === deviceId &&
-                detail.clientId === clientId &&
-                detail.isOnline &&
-                Array.isArray(detail.capabilities.trustedScripts) &&
-                detail.capabilities.trustedScripts.some(
-                  (script: unknown) =>
-                    isRecord(script) &&
-                    script.scriptId === 'iph-order.preflight' &&
-                    script.version === 1,
-                )
+              deviceOnline={
+                detail?.id === deviceId && detail.clientId === clientId && detail.isOnline
               }
-              previewAvailable={
+              reportedScripts={
                 detail?.id === deviceId &&
                 detail.clientId === clientId &&
-                detail.isOnline &&
-                Array.isArray(detail.capabilities.trustedScripts) &&
-                detail.capabilities.trustedScripts.some(
-                  (script: unknown) =>
-                    isRecord(script) &&
-                    script.scriptId === 'iph-order.preview' &&
-                    script.version === 1,
-                )
+                Array.isArray(detail.capabilities.trustedScripts)
+                  ? detail.capabilities.trustedScripts.filter(
+                      (script: unknown): script is { scriptId: string; version: number } =>
+                        isRecord(script) &&
+                        typeof script.scriptId === 'string' &&
+                        typeof script.version === 'number',
+                    )
+                  : []
               }
             />
           )}

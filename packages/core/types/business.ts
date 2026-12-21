@@ -186,8 +186,6 @@ export const BUSINESS = {
   "admin.mobile.client_deployment": "admin.mobile.client_deployment",
   /** 每设备网络分流 */
   "admin.mobile.network_routing": "admin.mobile.network_routing",
-  /** 自动生成: admin.mobile.tiktok_task */
-  "admin.mobile.tiktok_task": "admin.mobile.tiktok_task",
   /** 自动生成: admin.mail.inbox */
   "admin.mail.inbox": "admin.mail.inbox",
 } as const;

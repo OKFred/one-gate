@@ -8,22 +8,17 @@ import {
 } from '../domain/task.js';
 import {
   DeviceTaskRuleViolation,
+  isSafeMobileScriptId,
+  isTrustedScriptId,
   normalizeResultGraceMs,
+  prepareScenarioTask,
   prepareTrustedTask,
   validateDeviceClientId,
+  type PreparedTrustedTask,
   type TrustedScriptId,
 } from '../domain/trusted-script.js';
-import {
-  IPHONE_PREFLIGHT_SCRIPT,
-  IPHONE_PREVIEW_SCRIPT,
-  IPhoneTaskDispatchError,
-  isIPhoneTask,
-  requireIPhoneTaskCallback,
-} from '../domain/iphone-task.js';
-import { sanitizeIPhonePreflightResult } from '../domain/iphone-preflight.js';
-import { parseIPhonePreviewParams, sanitizeIPhonePreviewResult } from '../domain/iphone-preview.js';
 import { TASK_RUNTIME_TTL_MS } from '../runtime/domain.js';
-import { DeviceTaskApplicationError } from './error.js';
+import { DeviceTaskApplicationError, DeviceTaskValidationError } from './error.js';
 import type {
   Clock,
   DeviceReader,
@@ -31,24 +26,26 @@ import type {
   DeviceTaskListParams,
   DeviceTaskPage,
   DeviceTaskPublisher,
+  DeviceTaskRecord,
   DeviceTaskRepository,
   DeviceTaskResultHandler,
   DeviceTaskSettings,
-  DeviceTaskRecord,
   IdGenerator,
+  ScenarioScriptResolver,
 } from './ports.js';
 import { DeviceTaskResultHandlerRegistry } from './result-handler-registry.js';
 
 /** 创建可信手机脚本任务所需参数。 */
 export interface DispatchTrustedTaskParams {
   clientId: string;
-  scriptId: TrustedScriptId;
+  scriptId: TrustedScriptId | (string & {});
   params: Record<string, unknown>;
   timeoutMs?: number;
   remark?: string | null;
   callbackUrl?: string;
   priority?: MobileTaskPriority;
   preemptRunning?: boolean;
+  env?: unknown;
 }
 
 /** 可信任务下发结果。 */
@@ -82,6 +79,7 @@ export interface DeviceTaskCenterDependencies {
   ids: IdGenerator;
   settings: DeviceTaskSettings;
   resultHandlers: DeviceTaskResultHandlerRegistry;
+  scenarioScripts?: ScenarioScriptResolver;
 }
 
 /** 设备任务应用服务，编排领域规则与外部端口。 */
@@ -111,19 +109,11 @@ export class DeviceTaskCenter {
     try {
       validateDeviceClientId(input.clientId);
       const { scriptId } = input;
-      const iPhoneTask = isIPhoneTask(scriptId);
-      const preview =
-        scriptId === IPHONE_PREVIEW_SCRIPT ? parseIPhonePreviewParams(input.params) : null;
-      if (scriptId === IPHONE_PREVIEW_SCRIPT && !preview) {
-        throw new IPhoneTaskDispatchError(scriptId, 'INVALID_REQUEST');
+      if (!isSafeMobileScriptId(scriptId)) {
+        throw new DeviceTaskValidationError(`脚本标识格式无效: ${scriptId}`);
       }
-      if (preview && (await this.dependencies.repository.getByTaskId(preview.previewId))) {
-        throw new IPhoneTaskDispatchError(IPHONE_PREVIEW_SCRIPT, 'ALREADY_REQUESTED');
-      }
+
       const device = await this.dependencies.devices.getByClientId(input.clientId);
-      if (iPhoneTask && (!device?.isEnabled || !device.isOnline)) {
-        throw new IPhoneTaskDispatchError(scriptId, 'DEVICE_UNAVAILABLE');
-      }
       if (!device) {
         throw new DeviceTaskApplicationError(`设备不存在: ${input.clientId}`);
       }
@@ -131,45 +121,72 @@ export class DeviceTaskCenter {
         throw new DeviceTaskApplicationError(`设备已停用: ${input.clientId}`);
       }
 
-      const prepared = prepareTrustedTask({
-        scriptId,
-        params: preview ?? input.params,
-        timeoutMs: input.timeoutMs,
-        priority: input.priority,
-        preemptRunning: input.preemptRunning,
-        callbackUrl: iPhoneTask
-          ? undefined
-          : (input.callbackUrl ?? this.dependencies.settings.getCallbackUrl()),
-      });
-      if (
-        iPhoneTask &&
-        !device.trustedScripts.some(
-          ({ scriptId: advertisedId, version }) =>
-            advertisedId === scriptId && version === prepared.definition.version,
-        )
-      ) {
-        throw new IPhoneTaskDispatchError(scriptId, 'CAPABILITY_MISSING');
-      }
-      const callbackUrl = iPhoneTask
-        ? requireIPhoneTaskCallback(scriptId, this.dependencies.settings.getCallbackUrl())
-        : prepared.callbackUrl;
-      const receivedTimeUtc = iPhoneTask
-        ? await this.dependencies.getRuntimeReceivedTimeUtc(input.clientId)
-        : undefined;
       const createdAt = this.dependencies.clock.now();
-      if (
-        iPhoneTask &&
-        (receivedTimeUtc === undefined ||
+      const callbackUrl = input.callbackUrl ?? this.dependencies.settings.getCallbackUrl();
+      let prepared: PreparedTrustedTask;
+
+      if (isTrustedScriptId(scriptId)) {
+        prepared = prepareTrustedTask({
+          scriptId,
+          params: input.params,
+          timeoutMs: input.timeoutMs,
+          priority: input.priority,
+          preemptRunning: input.preemptRunning,
+          callbackUrl,
+        });
+      } else {
+        const reportedVersions = device.trustedScripts
+          .filter((item) => item.scriptId === scriptId)
+          .map((item) => item.version);
+        const scriptDef = await this.dependencies.scenarioScripts?.resolve(scriptId, {
+          env: input.env,
+          preferredVersions: reportedVersions,
+        });
+        if (!scriptDef) {
+          throw new DeviceTaskValidationError(`未注册的场景脚本: ${scriptId}`);
+        }
+        try {
+          prepared = prepareScenarioTask({
+            scriptDef,
+            params: input.params,
+            timeoutMs: input.timeoutMs,
+            priority: input.priority,
+            preemptRunning: input.preemptRunning,
+            callbackUrl,
+          });
+        } catch (error) {
+          if (error instanceof DeviceTaskRuleViolation) {
+            throw new DeviceTaskValidationError(error.message);
+          }
+          throw error;
+        }
+        if (!device.isOnline) {
+          throw new DeviceTaskValidationError(`目标设备当前离线: ${input.clientId}`);
+        }
+        const hasCapability = device.trustedScripts.some(
+          ({ scriptId: advertisedId, version }) =>
+            advertisedId === scriptId && version === scriptDef.version,
+        );
+        if (!hasCapability) {
+          throw new DeviceTaskValidationError(
+            `目标设备未上报场景脚本能力: ${scriptId}@v${String(scriptDef.version)}`,
+          );
+        }
+        const receivedTimeUtc = await this.dependencies.getRuntimeReceivedTimeUtc(input.clientId);
+        if (
+          receivedTimeUtc === undefined ||
           receivedTimeUtc > createdAt ||
-          createdAt - receivedTimeUtc > TASK_RUNTIME_TTL_MS)
-      ) {
-        throw new IPhoneTaskDispatchError(scriptId, 'RUNTIME_STALE');
+          createdAt - receivedTimeUtc > TASK_RUNTIME_TTL_MS
+        ) {
+          throw new DeviceTaskValidationError(`目标设备任务运行态快照已过期: ${input.clientId}`);
+        }
       }
-      const taskId = preview?.previewId ?? this.dependencies.ids.next();
+
+      const taskId = this.dependencies.ids.next();
       const traceId = this.dependencies.ids.next();
       const expiresAtUtc = createdAt + prepared.timeoutMs;
 
-      const addedId = await this.dependencies.repository.add({
+      await this.dependencies.repository.add({
         taskId,
         clientId: input.clientId,
         cat: 'autojs6-v2',
@@ -193,9 +210,6 @@ export class DeviceTaskCenter {
         remark: input.remark ?? null,
         creatorId: actor.id,
       });
-      if (preview && addedId === undefined) {
-        throw new IPhoneTaskDispatchError(IPHONE_PREVIEW_SCRIPT, 'ALREADY_REQUESTED');
-      }
 
       const message: DeviceTaskDispatchMessage = {
         protocolVersion: AUTOJS6_PROTOCOL_VERSION,
@@ -203,23 +217,19 @@ export class DeviceTaskCenter {
         deviceId: input.clientId,
         scriptId,
         scriptVersion: prepared.definition.version,
-        params: preview ?? input.params,
+        params: input.params,
         timeoutMs: prepared.timeoutMs,
         createdAt,
         expiresAt: expiresAtUtc,
         traceId,
         priority: prepared.priority,
         preemptRunning: prepared.preemptRunning,
-        ...(callbackUrl ? { callbackUrl } : {}),
+        ...(prepared.callbackUrl ? { callbackUrl: prepared.callbackUrl } : {}),
       };
 
       try {
         await this.dependencies.publisher.publish(message, actor);
       } catch (error) {
-        if (iPhoneTask) {
-          // The device may already have received a command whose publish acknowledgement was lost.
-          throw new IPhoneTaskDispatchError(scriptId, 'DISPATCH_OUTCOME_UNKNOWN');
-        }
         await this.dependencies.repository.completeByTaskId(taskId, input.clientId, {
           status: 'FAILURE',
           resultCode: 'MQTT_PUBLISH_FAILED',
@@ -253,16 +263,7 @@ export class DeviceTaskCenter {
     task: DeviceTaskRecord,
     result: DeviceTaskResultPayload,
   ): Promise<boolean> {
-    let projected = result;
-    if (task.scriptId === IPHONE_PREFLIGHT_SCRIPT) {
-      projected = sanitizeIPhonePreflightResult(result);
-    } else if (task.scriptId === IPHONE_PREVIEW_SCRIPT) {
-      projected = sanitizeIPhonePreviewResult(result, task.paramsJson);
-    }
-    const completion = DeviceTask.rehydrate(task).complete(
-      projected,
-      this.dependencies.clock.now(),
-    );
+    const completion = DeviceTask.rehydrate(task).complete(result, this.dependencies.clock.now());
     if (!completion) return false;
     return this.dependencies.repository.completeByTaskId(
       result.taskId,
@@ -277,7 +278,6 @@ export class DeviceTaskCenter {
     if (!task || !DeviceTask.rehydrate(task).canAcceptResult(result)) {
       return false;
     }
-    if (isIPhoneTask(task.scriptId)) return this.persistResult(task, result);
 
     let resultToPersist = result;
     if (!isResultPayloadWithinLimit(result)) {
@@ -310,7 +310,6 @@ export class DeviceTaskCenter {
   ): Promise<LegacyDeviceTaskCompletion> {
     const task = await this.dependencies.repository.getByTaskId(result.taskId);
     if (!task) throw new DeviceTaskApplicationError('Task not found');
-    if (isIPhoneTask(task.scriptId)) return { completed: false, task };
     if (task.status !== 'PENDING' && result.status !== 'PROGRESS') {
       return { completed: false, task };
     }

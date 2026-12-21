@@ -1,3 +1,4 @@
+import type { AxiosConfig } from '../../config';
 import { axiosPlus } from '../../config';
 
 export type ClientEnvironmentName = 'development' | 'staging' | 'production';
@@ -133,3 +134,22 @@ export const rollbackClientDeployment = (data: {
     method: 'post',
     data: { activationMode: 'GRACEFUL', forceConfirmed: false, ...data },
   });
+
+/** 查询私有 R2 中已发布的场景包清单及脚本定义。 */
+export const listScenarioBundles = (
+  axiosConfig?: Omit<
+    AxiosConfig<'/api/v1/admin/mobile/client-release/scenario/list', 'post'>,
+    'url' | 'method' | 'data'
+  >,
+) =>
+  axiosPlus({
+    url: '/api/v1/admin/mobile/client-release/scenario/list',
+    method: 'post',
+    data: {},
+    ...axiosConfig,
+  });
+
+export type PublishedScenarioBundle = Awaited<
+  ReturnType<typeof listScenarioBundles>
+>['data']['data'][number];
+export type ScenarioScriptItem = PublishedScenarioBundle['manifest']['scripts'][number];

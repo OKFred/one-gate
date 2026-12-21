@@ -7,8 +7,8 @@ type Snapshot = NonNullable<DeviceTaskState['snapshot']>;
 type Item = NonNullable<Snapshot['running']>;
 type Device = components['schemas']['admin.mobile.device.get.res']['data'];
 type DispatchRequest = components['schemas']['admin.mobile.async_task.dispatch.req'];
-type TaskResult = components['schemas']['admin.mobile.async_task.get.res']['data'];
-type TaskReadRequest = components['schemas']['admin.mobile.async_task.get.req'];
+type ScenarioBundleItem =
+  components['schemas']['admin.mobile.client_release.scenario.list.res']['data'][number];
 type CancelRequest = NonNullable<
   paths['/api/v1/admin/mobile/async-task/cancel']['post']['requestBody']
 >['content']['application/json'];
@@ -17,7 +17,60 @@ export const runtimePermissions = [
   'admin.mobile.device:read',
   'admin.mobile.async_task:read',
   'admin.mobile.async_task:dispatch',
+  'admin.mobile.client_release:read',
 ];
+
+export function createFixtureScenarioBundle(): ScenarioBundleItem {
+  return {
+    bundleId: 'acme-ops',
+    bundleVersion: 'v1.0.0',
+    artifactKey: `mobile-client/scenarios/acme-ops/v1.0.0/${'a'.repeat(64)}.tar.gz`,
+    artifactSha256: 'a'.repeat(64),
+    artifactSize: 1024,
+    releaseNotes: 'Fixture scenario bundle',
+    publishedAt: 1_800_000_000_000,
+    manifest: {
+      formatVersion: 1,
+      bundleId: 'acme-ops',
+      bundleVersion: 'v1.0.0',
+      gitCommit: 'abcdef123456',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      scripts: [
+        {
+          scriptId: 'acme.demo.run',
+          title: 'Demo Workflow',
+          description: 'Execute generic demo automation workflow',
+          kind: 'autojs',
+          entryFile: 'scripts/demo.js',
+          version: 1,
+          defaultTimeoutMs: 30_000,
+          maxTimeoutMs: 60_000,
+          paramsSchema: {
+            type: 'object',
+            required: ['keyword', 'repeat', 'mode', 'tags'],
+            additionalProperties: false,
+            properties: {
+              keyword: { type: 'string', title: 'Keyword', minLength: 2 },
+              repeat: {
+                type: 'integer',
+                title: 'Repeat Count',
+                minimum: 1,
+                maximum: 5,
+                default: 2,
+              },
+              dryRun: { type: 'boolean', title: 'Dry Run', default: false },
+              mode: { type: 'string', title: 'Run Mode', enum: ['standard', 'strict'] },
+              tags: { type: 'array', title: 'Tags', items: { type: 'string' }, minItems: 1 },
+            },
+          },
+        },
+      ],
+      files: {
+        'scripts/demo.js': 'b'.repeat(64),
+      },
+    },
+  };
+}
 
 export function runtimeState(clientId = 'fixture-device-one'): DeviceTaskState {
   const now = Date.now();
@@ -104,46 +157,15 @@ function device(id: number, clientId: string): Device {
   };
 }
 
-function preflightTask(): TaskResult {
-  const now = Date.now();
-  return {
-    id: 101,
-    taskId: '00000000-0000-4000-8000-000000000101',
-    clientId: 'fixture-device-one',
-    cat: 'iph',
-    script: 'iph-order.preflight',
-    protocolVersion: 2,
-    scriptId: 'iph-order.preflight',
-    scriptVersion: 1,
-    paramsJson: '{}',
-    timeoutMs: 30_000,
-    traceId: 'fixture-preflight-trace',
-    priority: 'LOW',
-    preemptRunning: false,
-    preemptedByTaskId: null,
-    status: 'PENDING',
-    resultMessage: null,
-    resultCode: null,
-    resultDataJson: null,
-    startedAtUtc: null,
-    finishedAtUtc: null,
-    expiresAtUtc: now + 30_000,
-    remark: null,
-    creatorId: 42,
-    createTimeUtc: now,
-    updaterId: null,
-    updateTimeUtc: null,
-  };
-}
-
 /** Device reads and task writes remain inside the blocked-network fixture. */
 export async function installMobileTaskRuntimeFixture(
   page: Page,
   options: {
     permissions?: string[];
     langCode?: 'en-US' | 'zh-CN';
-    iphonePreflight?: boolean;
-    iphonePreview?: boolean;
+    screenLock?: boolean;
+    scenarioBundles?: ScenarioBundleItem[];
+    advertiseScenarioCapabilities?: boolean;
   } = {},
 ) {
   const auth = await installCloudflareHomeFixture(page, {
@@ -151,50 +173,45 @@ export async function installMobileTaskRuntimeFixture(
     langCode: options.langCode,
   });
   const devices = [device(1, 'fixture-device-one'), device(2, 'fixture-device-two')];
-  if (options.iphonePreflight || options.iphonePreview) {
-    for (const item of devices)
-      item.capabilities = {
-        trustedScripts: [
-          ...(options.iphonePreflight ? [{ scriptId: 'iph-order.preflight', version: 1 }] : []),
-          ...(options.iphonePreview ? [{ scriptId: 'iph-order.preview', version: 1 }] : []),
-        ],
-      };
+  const scenarioBundles = options.scenarioBundles ?? [];
+  const trustedScripts: Array<{ scriptId: string; version: number }> = [];
+  if (options.screenLock) {
+    trustedScripts.push({ scriptId: 'device.screen.lock', version: 1 });
   }
+  if (options.advertiseScenarioCapabilities !== false) {
+    for (const bundle of scenarioBundles) {
+      for (const script of bundle.manifest.scripts) {
+        trustedScripts.push({ scriptId: script.scriptId, version: script.version });
+      }
+    }
+  }
+  if (trustedScripts.length > 0) {
+    for (const item of devices) {
+      item.capabilities = { trustedScripts: structuredClone(trustedScripts) };
+    }
+  }
+
   const state = {
     auth,
     devices,
+    scenarioBundles,
+    scenarioListReads: 0,
     runtime: {
       'fixture-device-one': runtimeState(),
       'fixture-device-two': runtimeState('fixture-device-two'),
     } as Record<string, DeviceTaskState>,
     reads: [] as string[],
     cancelRequests: [] as CancelRequest[],
-    preflightRequests: [] as DispatchRequest[],
-    previewRequests: [] as DispatchRequest[],
-    taskReads: [] as TaskReadRequest[],
-    taskResponses: [] as string[],
-    preflightTask: preflightTask(),
-    previewTask: {
-      ...preflightTask(),
-      id: 102,
-      taskId: '00000000-0000-4000-8000-000000000102',
-      script: 'iph-order.preview',
-      scriptId: 'iph-order.preview',
-      timeoutMs: 300_000,
-      traceId: 'fixture-preview-trace',
-      expiresAtUtc: Date.now() + 300_000,
-    },
-    preflightMode: 'accepted' as 'accepted' | 'unknown' | 'callback-unavailable' | 'business200',
-    previewMode: 'accepted' as 'accepted' | 'unknown' | 'already-requested',
+    dispatchRequests: [] as DispatchRequest[],
+    dispatchMode: 'accepted' as 'accepted' | 'unknown' | 'rejected',
     failure: false,
     failReadAfterCancel: false,
     cancelMode: 'accepted' as 'accepted' | 'unknown' | 'business' | 'business200',
     beforeRead: null as ((clientId: string, sequence: number) => Promise<void>) | null,
     beforeCancel: null as (() => Promise<void>) | null,
-    beforePreflight: null as (() => Promise<void>) | null,
-    beforePreview: null as (() => Promise<void>) | null,
-    beforeTaskRead: null as ((taskId: string, sequence: number) => Promise<void>) | null,
+    beforeDispatch: null as (() => Promise<void>) | null,
   };
+
   await page.route('**/api/v1/admin/system/menu/tree', (route) =>
     route.fulfill(
       fulfillOk([
@@ -226,6 +243,10 @@ export async function installMobileTaskRuntimeFixture(
     const id =
       typeof request === 'object' && request !== null && 'id' in request ? request.id : null;
     return route.fulfill(fulfillOk(devices.find((item) => item.id === id) ?? devices[0]));
+  });
+  await page.route('**/api/v1/admin/mobile/client-release/scenario/list', async (route) => {
+    state.scenarioListReads += 1;
+    await route.fulfill(fulfillOk(state.scenarioBundles));
   });
   await page.route('**/api/v1/admin/mobile/async-task/state', async (route) => {
     const request: unknown = route.request().postDataJSON();
@@ -278,79 +299,33 @@ export async function installMobileTaskRuntimeFixture(
   });
   await page.route('**/api/v1/admin/mobile/async-task/dispatch', async (route) => {
     const request = route.request().postDataJSON() as DispatchRequest;
-    if (typeof request.params.previewId === 'string') {
-      state.previewRequests.push(request);
-      state.previewTask.taskId = request.params.previewId;
-      state.previewTask.clientId = request.clientId;
-      state.previewTask.paramsJson = JSON.stringify(request.params);
-      if (state.beforePreview) await state.beforePreview();
-      if (state.previewMode !== 'accepted') {
-        await route.fulfill({
-          status: state.previewMode === 'unknown' ? 503 : 409,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            ok: false,
-            data: {
-              code:
-                state.previewMode === 'unknown'
-                  ? 'IPH_PREVIEW_DISPATCH_OUTCOME_UNKNOWN'
-                  : 'IPH_PREVIEW_ALREADY_REQUESTED',
-            },
-            message: 'Fixture checkout preview outcome requires inspection',
-          }),
-        });
-        return;
-      }
-      await route.fulfill(
-        fulfillOk({
-          taskId: state.previewTask.taskId,
-          status: 'PENDING',
-          traceId: state.previewTask.traceId,
-          expiresAtUtc: state.previewTask.expiresAtUtc,
-        }),
-      );
+    state.dispatchRequests.push(request);
+    if (state.beforeDispatch) await state.beforeDispatch();
+    if (state.dispatchMode === 'unknown') {
+      await route.abort('failed');
       return;
     }
-    state.preflightRequests.push(request);
-    if (state.beforePreflight) await state.beforePreflight();
-    if (state.preflightMode !== 'accepted') {
-      const code =
-        state.preflightMode === 'unknown'
-          ? 'IPH_PREFLIGHT_DISPATCH_OUTCOME_UNKNOWN'
-          : state.preflightMode === 'callback-unavailable'
-            ? 'IPH_PREFLIGHT_CALLBACK_UNAVAILABLE'
-            : 'IPH_PREFLIGHT_CAPABILITY_MISSING';
+    if (state.dispatchMode === 'rejected') {
       await route.fulfill({
-        status: state.preflightMode === 'business200' ? 200 : 503,
+        status: 422,
         contentType: 'application/json',
-        body: JSON.stringify({ ok: false, data: { code }, message: 'Fixture preflight rejected' }),
+        body: JSON.stringify({
+          ok: false,
+          data: { code: 'VALIDATION_FAILED' },
+          message: 'Fixture dispatch rejected',
+        }),
       });
       return;
     }
-    state.preflightTask.clientId = request.clientId;
     await route.fulfill(
       fulfillOk({
-        taskId: state.preflightTask.taskId,
+        taskId: `00000000-0000-4000-8000-${String(state.dispatchRequests.length).padStart(12, '0')}`,
         status: 'PENDING',
-        traceId: state.preflightTask.traceId,
-        expiresAtUtc: state.preflightTask.expiresAtUtc,
+        traceId: 'fixture-dispatch-trace',
+        expiresAtUtc: Date.now() + 30_000,
       }),
     );
   });
-  await page.route('**/api/v1/admin/mobile/async-task/get', async (route) => {
-    const request = route.request().postDataJSON() as TaskReadRequest;
-    state.taskReads.push(request);
-    const task =
-      request.taskId === state.preflightTask.taskId
-        ? state.preflightTask
-        : request.taskId === state.previewTask.taskId
-          ? state.previewTask
-          : null;
-    if (!task) throw new Error('Unknown synthetic iPhone task');
-    const result = structuredClone(task);
-    if (state.beforeTaskRead) await state.beforeTaskRead(request.taskId, state.taskReads.length);
-    await route.fulfill(fulfillOk(result));
-    state.taskResponses.push(request.taskId);
-  });
+
   return state;
 }

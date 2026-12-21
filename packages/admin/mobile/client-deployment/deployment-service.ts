@@ -21,7 +21,10 @@ import {
 import { clientDeploymentRepository, type EnvironmentRevisionView } from './repository.js';
 import { environmentNameSchema } from './environment-service.js';
 import { releaseVersionSchema } from './release-service.js';
+import { resolveDeploymentEnvironmentConfig } from './scenario-storage.js';
 import { MOBILE_CLIENT_RELEASE_STORAGE_CONFIG_KEY, invalid } from './storage-validation.js';
+
+export { resolveDeploymentEnvironmentConfig };
 
 const deploymentIdSchema = {
   type: 'string',
@@ -136,6 +139,10 @@ async function createDeployment(
   if (await clientDeploymentRepository.getActiveDeploymentByClientId(input.clientId)) {
     invalid('目标设备已有未终结部署');
   }
+  const commandEnvironmentConfig = await resolveDeploymentEnvironmentConfig(
+    input.environment.config,
+    storage,
+  );
   const artifactUrl = await storage.getPresignedGetUrl(input.release.artifactKey, {
     expiresIn: 3600,
   });
@@ -176,7 +183,7 @@ async function createDeployment(
     environment: {
       name: input.environment.environment.name,
       revision: input.environment.revision.revision,
-      config: input.environment.config,
+      config: commandEnvironmentConfig,
       requiredSecretKeys: input.environment.requiredSecretKeys,
     },
     activationMode: input.activationMode,
