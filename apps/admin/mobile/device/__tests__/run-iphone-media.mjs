@@ -17,6 +17,7 @@ const session = join(dir, 'session');
 const html = join(dir, 'viewer.html');
 const out = join(root, 'dist/iphone-demo');
 const binary = join(dir, process.platform === 'win32' ? 'preview.exe' : 'preview');
+const relay = process.argv.includes('--relay');
 
 async function compile() {
   const bundle = await build({
@@ -44,7 +45,7 @@ async function compile() {
   <link rel="icon" href="data:,"><style>body{background:#edf2f6;margin:0;padding:2vw}</style>
   <main></main><script>${output[0].code.replaceAll('</script', '<\\/script')}</script></html>`,
   );
-  execFileSync('go', ['build', '-mod=readonly', '-o', binary, 'main.go'], {
+  execFileSync('go', ['build', '-mod=readonly', '-o', binary, '.'], {
     cwd: join(root, 'tooling/iphone-preview'),
     windowsHide: true,
   });
@@ -53,10 +54,14 @@ async function compile() {
 
 async function run() {
   await compile();
-  const gateway = spawn(binary, ['-session', session, '-page', html], {
-    windowsHide: true,
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
+  const gateway = spawn(
+    binary,
+    ['-session', session, '-page', html, ...(relay ? ['-relay'] : [])],
+    {
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  );
   let browser;
   const issues = [];
   try {
@@ -102,12 +107,13 @@ async function run() {
     );
     const frames = async () => Number(await viewer.getAttribute('data-frames'));
     const first = await frames();
-    await page.screenshot({ path: join(out, 'rtc-live.png') });
+    await page.screenshot({ path: join(out, relay ? 'rtc-relay.png' : 'rtc-live.png') });
     await page.getByTestId('rtc-shot').first().click();
     await delay(1000);
     assert.ok((await frames()) > first);
     await page.getByRole('button', { name: '返回实时' }).click();
     console.log({ decoded: await frames(), route: await viewer.getAttribute('data-route') });
+    assert.equal(await viewer.getAttribute('data-route'), relay ? 'relay' : 'host');
     await page.getByRole('button', { name: '断开并清除画面' }).click();
     await page.waitForFunction(() => document.querySelector('video')?.srcObject === null);
     assert.equal(await page.getByTestId('rtc-shot').count(), 0);

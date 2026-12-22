@@ -261,6 +261,7 @@ func certificate() (tls.Certificate, string, string, error) {
 func serve() error {
 	dir := flag.String("session", "", "new private session directory")
 	page := flag.String("page", "", "compiled one-gate media viewer")
+	relay := flag.Bool("relay", false, "restrict ICE to the private loopback TURN/TCP relay")
 	flag.Parse()
 	if *dir == "" || *page == "" {
 		return errors.New("missing session or page")
@@ -284,10 +285,22 @@ func serve() error {
 	address := listener.Addr().String()
 	r := newRoom("https://" + address)
 	defer r.close()
+	var turnPort int
+	if *relay {
+		port, user, credential, stop, err := startRelay()
+		if err != nil {
+			return err
+		}
+		defer stop()
+		turnPort = port
+		url := fmt.Sprintf("turn:127.0.0.1:%d?transport=tcp", port)
+		r.policy = ready{"ready", true, []server{{[]string{url}, user, credential}}}
+	}
 	for id, name := range []string{"view", "publish"} {
 		cfg := map[string]any{"port": listener.Addr().(*net.TCPAddr).Port, "ticket": r.tickets[id], "caPem": ca}
 		if id == 0 {
 			cfg["pin"] = pin
+			cfg["turnPort"] = turnPort
 		}
 		data, err := json.Marshal(cfg)
 		if err != nil {
