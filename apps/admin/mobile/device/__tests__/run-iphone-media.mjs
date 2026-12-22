@@ -4,7 +4,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from '@playwright/test';
@@ -19,6 +19,36 @@ const out = join(root, 'dist/iphone-demo');
 const binary = join(dir, process.platform === 'win32' ? 'preview.exe' : 'preview');
 const relay = process.argv.includes('--relay');
 const fallback = process.argv.includes('--frames');
+const fixture = process.argv.includes('--pixel-fixture');
+const expire = process.argv.includes('--expire');
+
+// Opt in only with a trusted local build and a verified synthetic MediaBridge sample.
+// Nothing in this runner connects to a device or grants the viewer access to a file.
+async function publishSample() {
+  assert.ok(!fallback && !expire, 'Fault injection requires the synthetic canvas publisher');
+  const base = process.env.IPHONE_FIXTURE_DIR;
+  assert.ok(base && isAbsolute(base));
+  const bytes = await readFile(join(base, 'encoded.bin'));
+  assert.ok(bytes.length > 0 && bytes.length <= 2 * 1024 * 1024);
+  const name = process.platform === 'win32' ? 'iphone-publish.exe' : 'iphone-publish';
+  const child = spawn(join(base, name), [join(session, 'publish.json')], {
+    windowsHide: true,
+    timeout: 20000,
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  let result = '';
+  child.stdout.on('data', (chunk) => {
+    result += chunk;
+  });
+  child.stdin.on('error', () => {});
+  child.stdin.end(bytes);
+  const [code] = await once(child, 'close');
+  assert.equal(code, 0, 'The local H.264 publisher failed');
+  const { frames, bytes: sent } = JSON.parse(result);
+  assert.equal(frames, 60);
+  assert.equal(sent + 12 * frames, bytes.length);
+  console.log({ sent: frames, payloadBytes: sent });
+}
 
 async function compile() {
   const bundle = await build({
@@ -97,23 +127,52 @@ async function run() {
     });
     await page.addInitScript(
       (grant) => {
-        window.previewGrant = grant;
+        const { loseLease, ...tickets } = grant;
+        window.previewGrant = tickets;
+        if (!loseLease) return;
+        let dropped = false;
+        window.addEventListener(
+          'expire-viewer',
+          () => {
+            dropped = true;
+          },
+          { once: true },
+        );
+        window.WebSocket = class extends WebSocket {
+          constructor(...args) {
+            super(...args);
+            if (new URL(this.url).pathname === '/view') {
+              this.addEventListener(
+                'message',
+                (event) => {
+                  if (dropped && JSON.parse(event.data).type === 'lease')
+                    event.stopImmediatePropagation();
+                },
+                true,
+              );
+            }
+          }
+        };
       },
       {
         viewer: ticket,
-        publisher,
+        publisher: fixture ? undefined : publisher,
         frameViewer,
         framePublisher,
         pauseMs: fallback ? 5500 : undefined,
+        loseLease: expire,
       },
     );
     await page.goto(origin);
+    const publication = fixture ? publishSample() : undefined;
     const viewer = page.getByTestId('rtc-viewer');
-    await page.waitForFunction(
+    const decoded = page.waitForFunction(
       () => Number(document.querySelector('[data-frames]')?.getAttribute('data-frames')) >= 24,
       null,
       { timeout: 16000 },
     );
+    if (publication) await Promise.race([decoded, publication.then(() => decoded)]);
+    else await decoded;
     assert.equal(await viewer.getAttribute('data-phase'), 'live');
     assert.equal(
       await page.locator('video').evaluate((v) => v.srcObject.getAudioTracks().length),
@@ -121,13 +180,23 @@ async function run() {
     );
     const frames = async () => Number(await viewer.getAttribute('data-frames'));
     const first = await frames();
-    await page.screenshot({ path: join(out, relay ? 'rtc-relay.png' : 'rtc-live.png') });
+    await page.screenshot({
+      path: join(out, fixture ? 'rtc-pixel.png' : relay ? 'rtc-relay.png' : 'rtc-live.png'),
+    });
     await page.getByTestId('rtc-shot').first().click();
-    await delay(1000);
+    await delay(fixture ? 580 : 1000);
     assert.ok((await frames()) > first);
     await page.getByRole('button', { name: '返回实时' }).click();
-    console.log({ decoded: await frames(), route: await viewer.getAttribute('data-route') });
-    assert.equal(await viewer.getAttribute('data-route'), relay ? 'relay' : 'host');
+    const route = await viewer.getAttribute('data-route');
+    console.log({ decoded: await frames(), route });
+    // The Pion peer may discover the browser's direct candidate during ICE checks.
+    if (relay) assert.equal(route, 'relay');
+    else assert.ok(route === 'host' || route === 'prflx');
+    if (publication) {
+      await publication;
+      await page.waitForFunction(() => document.querySelector('video')?.srcObject === null);
+      assert.equal(await page.getByTestId('rtc-shot').count(), 0);
+    }
     if (fallback) {
       const before = await frames();
       await page.evaluate(() => window.dispatchEvent(new Event('pause-synthetic-rtc')));
@@ -147,7 +216,17 @@ async function run() {
       assert.ok((await frames()) > before);
       console.log({ fallback: 'WebP', recovered: await frames() });
     }
-    await page.getByRole('button', { name: '断开并清除画面' }).click();
+    if (expire) {
+      await page.getByTestId('rtc-shot').first().click();
+      await page.evaluate(() => window.dispatchEvent(new Event('expire-viewer')));
+      await page.waitForFunction(
+        () => document.querySelector('[data-phase]')?.getAttribute('data-phase') === 'lost',
+        null,
+        { timeout: 5700 },
+      );
+      assert.equal(await viewer.locator('img').count(), 0);
+      console.log({ lease: 'lost', replay: 'cleared' });
+    } else if (!publication) await page.getByRole('button', { name: '断开并清除画面' }).click();
     await page.waitForFunction(() => document.querySelector('video')?.srcObject === null);
     assert.equal(await page.getByTestId('rtc-shot').count(), 0);
     assert.equal(await page.getByTestId('rtc-fallback').count(), 0);
