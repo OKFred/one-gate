@@ -18,6 +18,7 @@ const html = join(dir, 'viewer.html');
 const out = join(root, 'dist/iphone-demo');
 const binary = join(dir, process.platform === 'win32' ? 'preview.exe' : 'preview');
 const relay = process.argv.includes('--relay');
+const fallback = process.argv.includes('--frames');
 
 async function compile() {
   const bundle = await build({
@@ -56,7 +57,14 @@ async function run() {
   await compile();
   const gateway = spawn(
     binary,
-    ['-session', session, '-page', html, ...(relay ? ['-relay'] : [])],
+    [
+      '-session',
+      session,
+      '-page',
+      html,
+      ...(relay ? ['-relay'] : []),
+      ...(fallback ? ['-frames'] : []),
+    ],
     {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'inherit'],
@@ -72,8 +80,8 @@ async function run() {
       }),
     ]);
     const read = async (name) => JSON.parse(await readFile(join(session, name + '.json'), 'utf8'));
-    const { port, ticket, pin } = await read('view');
-    const publisher = (await read('publish')).ticket;
+    const { port, ticket, pin, frameTicket: frameViewer } = await read('view');
+    const { ticket: publisher, frameTicket: framePublisher } = await read('publish');
     const origin = 'https://127.0.0.1:' + port;
     browser = await chromium.launch({
       channel: 'chrome',
@@ -91,7 +99,13 @@ async function run() {
       (grant) => {
         window.previewGrant = grant;
       },
-      { viewer: ticket, publisher },
+      {
+        viewer: ticket,
+        publisher,
+        frameViewer,
+        framePublisher,
+        pauseMs: fallback ? 5500 : undefined,
+      },
     );
     await page.goto(origin);
     const viewer = page.getByTestId('rtc-viewer');
@@ -114,9 +128,29 @@ async function run() {
     await page.getByRole('button', { name: '返回实时' }).click();
     console.log({ decoded: await frames(), route: await viewer.getAttribute('data-route') });
     assert.equal(await viewer.getAttribute('data-route'), relay ? 'relay' : 'host');
+    if (fallback) {
+      const before = await frames();
+      await page.evaluate(() => window.dispatchEvent(new Event('pause-synthetic-rtc')));
+      const still = page.getByTestId('rtc-fallback');
+      await still.waitFor({ state: 'visible', timeout: 5100 });
+      assert.equal(await viewer.getAttribute('data-phase'), 'fallback');
+      const firstWebP = Number(await viewer.getAttribute('data-webp'));
+      await page.waitForFunction(
+        (n) => Number(document.querySelector('[data-webp]')?.getAttribute('data-webp')) > n,
+        firstWebP,
+        { timeout: 2100 },
+      );
+      await page.screenshot({ path: join(out, 'rtc-fallback.png') });
+      await still.waitFor({ state: 'detached', timeout: 7500 });
+      assert.equal(await viewer.getAttribute('data-phase'), 'live');
+      await delay(850);
+      assert.ok((await frames()) > before);
+      console.log({ fallback: 'WebP', recovered: await frames() });
+    }
     await page.getByRole('button', { name: '断开并清除画面' }).click();
     await page.waitForFunction(() => document.querySelector('video')?.srcObject === null);
     assert.equal(await page.getByTestId('rtc-shot').count(), 0);
+    assert.equal(await page.getByTestId('rtc-fallback').count(), 0);
     assert.deepEqual(issues, []);
   } finally {
     await browser?.close();

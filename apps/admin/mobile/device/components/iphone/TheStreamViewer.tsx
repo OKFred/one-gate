@@ -2,56 +2,79 @@ import { useEffect, useRef, useState } from 'react';
 import { Box, Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import { connectMedia, type MediaPhase, type VideoStats } from './media';
 
-type Shot = { frame: number; image: string };
-type Props = { ticket: string; label: (key: string) => string };
+type Shot = { frame: string; image: string };
+type Props = { ticket: string; frameTicket?: string; label: (key: string) => string };
 
 /** Only for explicitly authorized test patterns. No signal handler can start an RPA task. */
-export default function TheStreamViewer({ ticket, label }: Props) {
+export default function TheStreamViewer({ ticket, frameTicket, label }: Props) {
   const ref = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<MediaPhase>('connecting');
   const [stats, setStats] = useState<VideoStats>();
   const [shots, setShots] = useState<Shot[]>([]);
   const [cursor, setCursor] = useState<Shot>();
   const [closed, setClosed] = useState(false);
+  const [latest, setLatest] = useState<string>();
+  const [webp, setWebp] = useState(0);
   useEffect(() => {
     const video = ref.current;
     if (!video || closed) return;
     let alive = true;
+    let live = false;
     let last = -1;
     const canvas = document.createElement('canvas');
-    const disconnect = connectMedia(ticket, video, {
-      phase(next) {
-        if (!alive) return;
-        setPhase(next);
-        if (next === 'lost') {
-          setCursor(undefined);
-          setShots([]);
-        }
+    const remember = (shot: Shot) => setShots((s) => [...s.slice(-5), shot]);
+    const disconnect = connectMedia(
+      ticket,
+      video,
+      {
+        phase(next) {
+          if (!alive) return;
+          live = next === 'live';
+          setPhase(next);
+          if (next !== 'fallback') setLatest(undefined);
+          if (next === 'lost' || next === 'ended') {
+            canvas.width = 0;
+            setCursor(undefined);
+            setShots([]);
+            setClosed(true);
+          }
+        },
+        stats(sample) {
+          if (!alive) return;
+          setStats(sample);
+          if (
+            !live ||
+            !sample.frames ||
+            !video.videoWidth ||
+            video.readyState < 2 ||
+            (sample.frames - last < 10 && last !== -1)
+          )
+            return;
+          last = sample.frames;
+          canvas.width = 240;
+          canvas.height = Math.round((canvas.width * video.videoHeight) / video.videoWidth);
+          canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+          remember({ frame: String(last), image: canvas.toDataURL('image/webp', 0.9) });
+        },
       },
-      stats(sample) {
-        if (!alive) return;
-        setStats(sample);
-        if (
-          !sample.frames ||
-          !video.videoWidth ||
-          video.readyState < 2 ||
-          (sample.frames - last < 10 && last !== -1)
-        )
-          return;
-        last = sample.frames;
-        canvas.width = 240;
-        canvas.height = Math.round((canvas.width * video.videoHeight) / video.videoWidth);
-        canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const shot = { frame: last, image: canvas.toDataURL('image/webp', 0.9) };
-        setShots((s) => [...s.slice(-5), shot]);
-      },
-    });
+      frameTicket
+        ? {
+            ticket: frameTicket,
+            receive(image, count) {
+              if (!alive) return;
+              setLatest(image);
+              setWebp(count);
+              remember({ frame: 'W' + count, image });
+            },
+          }
+        : undefined,
+    );
     return () => {
       alive = false;
       disconnect();
       canvas.width = 0;
     };
-  }, [ticket, closed]);
+  }, [ticket, frameTicket, closed]);
 
   return (
     <Paper
@@ -60,6 +83,7 @@ export default function TheStreamViewer({ ticket, label }: Props) {
       data-testid="rtc-viewer"
       data-phase={phase}
       data-frames={stats?.frames ?? 0}
+      data-webp={webp}
       data-route={stats?.route}
       sx={{ maxWidth: 900, mx: 'auto', p: { xs: 1.5, sm: 3 }, borderRadius: 4 }}
     >
@@ -72,7 +96,7 @@ export default function TheStreamViewer({ ticket, label }: Props) {
           <Chip
             role="status"
             label={label(phase)}
-            color={phase === 'live' ? 'success' : 'default'}
+            color={phase === 'live' ? 'success' : phase === 'fallback' ? 'warning' : 'default'}
             sx={{ ml: 'auto' }}
           />
         </Stack>
@@ -108,6 +132,14 @@ export default function TheStreamViewer({ ticket, label }: Props) {
                 src={cursor.image}
                 sx={{ position: 'absolute', maxHeight: '100%', maxWidth: '100%' }}
               />
+            ) : phase === 'fallback' && latest ? (
+              <Box
+                component="img"
+                data-testid="rtc-fallback"
+                alt={label('fallback')}
+                src={latest}
+                sx={{ position: 'absolute', maxHeight: '100%', maxWidth: '100%' }}
+              />
             ) : (
               phase !== 'live' && (
                 <Typography sx={{ position: 'absolute' }}>{label(phase)}</Typography>
@@ -115,6 +147,11 @@ export default function TheStreamViewer({ ticket, label }: Props) {
             )}
           </Box>
           <Stack spacing={1.5}>
+            {phase === 'fallback' && (
+              <Typography role="status" color="warning.main" variant="body2">
+                {label('fallbackNotice')}
+              </Typography>
+            )}
             <Typography sx={{ fontWeight: 650 }}>{label('transport')}</Typography>
             {[
               ['codec', stats?.codec],
@@ -142,7 +179,7 @@ export default function TheStreamViewer({ ticket, label }: Props) {
             </Typography>
             {cursor && (
               <Button variant="contained" onClick={() => setCursor(undefined)}>
-                {label(phase === 'live' ? 'back' : 'result')}
+                {label('back')}
               </Button>
             )}
             <Button
@@ -151,6 +188,7 @@ export default function TheStreamViewer({ ticket, label }: Props) {
               onClick={() => {
                 setClosed(true);
                 setCursor(undefined);
+                setLatest(undefined);
                 setShots([]);
                 setPhase('ended');
               }}

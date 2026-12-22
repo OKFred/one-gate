@@ -3,6 +3,9 @@ export const mobile = {
   'mobile.iphone.media.lab': 'Synthetic patterns only',
   'mobile.iphone.media.connecting': 'Connecting',
   'mobile.iphone.media.live': 'Live video',
+  'mobile.iphone.media.fallback': 'Low-rate frames · WebP',
+  'mobile.iphone.media.fallbackNotice':
+    'Video has stalled. Showing up to two WebP frames per second over WSS until video resumes.',
   'mobile.iphone.media.ended': 'Stream ended',
   'mobile.iphone.media.lost': 'Video unavailable',
   'mobile.iphone.media.codec': 'Video codec',

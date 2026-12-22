@@ -3,6 +3,9 @@ export const mobile = {
   'mobile.iphone.media.lab': '仅限合成测试图',
   'mobile.iphone.media.connecting': '正在连接',
   'mobile.iphone.media.live': '实时视频',
+  'mobile.iphone.media.fallback': '低频画面 · WebP',
+  'mobile.iphone.media.fallbackNotice':
+    '视频暂时停顿，正在通过 WSS 接收独立画面，每秒最多两张。视频恢复后会自动切回。',
   'mobile.iphone.media.ended': '视频已结束',
   'mobile.iphone.media.lost': '画面不可用',
   'mobile.iphone.media.codec': '视频编码',

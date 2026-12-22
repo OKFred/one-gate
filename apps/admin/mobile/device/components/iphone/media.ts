@@ -1,5 +1,7 @@
+import { connectFrames, type FrameGrant } from './frames';
+
 /** Read-only video endpoint. A new connection never dispatches a business task. */
-export type MediaPhase = 'connecting' | 'live' | 'ended' | 'lost';
+export type MediaPhase = 'connecting' | 'live' | 'fallback' | 'ended' | 'lost';
 export type VideoStats = {
   frames: number;
   lost: number;
@@ -48,6 +50,7 @@ export function connectMedia(
   ticket: string,
   target: HTMLVideoElement | MediaStreamTrack,
   events: PeerEvents,
+  frames?: FrameGrant,
 ) {
   const viewer = target instanceof HTMLVideoElement;
   const role = viewer ? 'view' : 'publish';
@@ -56,16 +59,28 @@ export function connectMedia(
   let expiry = performance.now() + 5000;
   let closed = false;
   let querying = false;
-  let firstFrame = 0;
+  let videoCallback = 0;
+  let lastVideo = 0;
+  let lastWebP = 0;
+  let fallback = false;
+  let closeFrames: (() => void) | undefined;
   let receivedDescription = false;
+  let leaseTimer = window.setTimeout(() => stop('lost'), 5000);
+  const authorized = () =>
+    !closed &&
+    !document.hidden &&
+    socket.readyState === WebSocket.OPEN &&
+    performance.now() < expiry;
 
   const watchdog = window.setInterval(async () => {
     if (performance.now() >= expiry) return stop('lost');
+    if (fallback && performance.now() - lastWebP >= 1800) return stop('lost');
     if (!viewer || !peer || querying || peer.connectionState !== 'connected') return;
     querying = true;
     try {
       const sample = await statistics(peer);
-      if (!closed) events.stats(sample);
+      if (!authorized()) return stop('lost');
+      events.stats(sample);
     } catch {
       stop('lost');
     } finally {
@@ -77,8 +92,10 @@ export function connectMedia(
     if (closed) return;
     closed = true;
     clearInterval(watchdog);
+    clearTimeout(leaseTimer);
+    closeFrames?.();
     if (viewer) {
-      target.cancelVideoFrameCallback(firstFrame);
+      target.cancelVideoFrameCallback(videoCallback);
       target.srcObject = null;
     } else {
       target.stop();
@@ -109,6 +126,8 @@ export function connectMedia(
     if (msg.type === 'ended') return stop('ended');
     if (msg.type === 'lease' && peer) {
       expiry = performance.now() + 5000;
+      clearTimeout(leaseTimer);
+      leaseTimer = window.setTimeout(() => stop('lost'), 5000);
       return;
     }
     if (msg.type === 'ready' && !peer && Array.isArray(msg.iceServers)) {
@@ -117,6 +136,28 @@ export function connectMedia(
         iceTransportPolicy: msg.relay ? 'relay' : 'all',
       });
       peer = pc;
+      if (frames) {
+        const receiving = 'receive' in frames;
+        if (viewer !== receiving) return stop('lost');
+        closeFrames = connectFrames(
+          'source' in frames
+            ? frames
+            : {
+                ticket: frames.ticket,
+                receive(image, count) {
+                  lastWebP = performance.now();
+                  if (!lastVideo || (lastWebP - lastVideo < 1600 && !fallback)) return;
+                  if (!fallback) {
+                    fallback = true;
+                    events.phase('fallback');
+                  }
+                  frames.receive(image, count);
+                },
+              },
+          authorized,
+          () => stop('lost'),
+        );
+      }
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') stop('lost');
       };
@@ -125,9 +166,19 @@ export function connectMedia(
         if (!viewer || e.track.kind !== 'video' || target.srcObject) return stop('lost');
         target.srcObject = new MediaStream([e.track]);
         e.track.onended = () => stop('lost');
-        firstFrame = target.requestVideoFrameCallback(() => {
-          if (!closed) events.phase('live');
-        });
+        const presented = () => {
+          if (!authorized()) return stop('lost');
+          const now = performance.now();
+          // Require two adjacent presentations to recover. An isolated refresh
+          // of a frozen track must not bounce the viewer between transports.
+          if (!lastVideo || (fallback && now - lastVideo < 450)) {
+            fallback = false;
+            events.phase('live');
+          }
+          lastVideo = now;
+          if (frames) videoCallback = target.requestVideoFrameCallback(presented);
+        };
+        videoCallback = target.requestVideoFrameCallback(presented);
         void target.play().catch(() => stop('lost'));
       };
       if (viewer) {

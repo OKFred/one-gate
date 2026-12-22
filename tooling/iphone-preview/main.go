@@ -262,6 +262,7 @@ func serve() error {
 	dir := flag.String("session", "", "new private session directory")
 	page := flag.String("page", "", "compiled one-gate media viewer")
 	relay := flag.Bool("relay", false, "restrict ICE to the private loopback TURN/TCP relay")
+	enableFrames := flag.Bool("frames", false, "enable independent synthetic WebP fallback")
 	flag.Parse()
 	if *dir == "" || *page == "" {
 		return errors.New("missing session or page")
@@ -296,8 +297,16 @@ func serve() error {
 		url := fmt.Sprintf("turn:127.0.0.1:%d?transport=tcp", port)
 		r.policy = ready{"ready", true, []server{{[]string{url}, user, credential}}}
 	}
+	mux := http.NewServeMux()
+	var frames [2]string
+	if *enableFrames {
+		frames = r.registerFrames(mux)
+	}
 	for id, name := range []string{"view", "publish"} {
 		cfg := map[string]any{"port": listener.Addr().(*net.TCPAddr).Port, "ticket": r.tickets[id], "caPem": ca}
+		if frames[id] != "" {
+			cfg["frameTicket"] = frames[id]
+		}
 		if id == 0 {
 			cfg["pin"] = pin
 			cfg["turnPort"] = turnPort
@@ -312,7 +321,6 @@ func serve() error {
 		}
 		defer os.Remove(path)
 	}
-	mux := http.NewServeMux()
 	mux.Handle("/view", r.socket(view))
 	mux.Handle("/publish", r.socket(publish))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, req *http.Request) {
