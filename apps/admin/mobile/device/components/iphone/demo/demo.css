@@ -1,0 +1,635 @@
+@import './shop.css';
+
+.iphone-demo,
+:where(.iphone-demo) .sim *,
+:where(.iphone-demo) .sim *::before,
+:where(.iphone-demo) .sim *::after {
+  box-sizing: border-box;
+}
+:where(.iphone-demo) :where(.sim button:not(.MuiButton-root)) {
+  background: none;
+  border: 0;
+}
+
+.iphone-demo,
+.iphone-demo.MuiDialog-paper {
+  --paper: light-dark(#fff, #172127);
+  --soft: light-dark(#f5f8fa, #1c2b31);
+  --edge: light-dark(#dfe6eb, #34464f);
+  --ink: light-dark(#19293b, #f0f7f9);
+  --dim: light-dark(#607185, #a6b8c6);
+  --teal: light-dark(#00776e, #68e1cb);
+  --tint: light-dark(#e6f7f2, #153f3d);
+  --replay: light-dark(#a15307, #ffca85);
+  --replay-tint: light-dark(#fff6e6, #49341d);
+  container-type: inline-size;
+  color: var(--ink);
+  background: var(--paper);
+  width: 990px;
+  max-width: calc(100% - 36px);
+  max-height: none;
+  margin: auto;
+  border: none;
+  border-radius: 20px;
+  box-shadow: 0 16px 60px #10233a24;
+  padding: 0;
+  font:
+    14px/1.5 Inter,
+    system-ui,
+    'Microsoft YaHei',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.iphone-demo.MuiDialog-paper {
+  max-height: calc(100dvh - 28px);
+  overscroll-behavior: contain;
+}
+:where(.iphone-demo) .sim {
+  padding: 0 24px 24px;
+  flex: none;
+}
+:where(.iphone-demo) .sim :is(h3, h4, p, ol) {
+  margin: 0;
+  padding: 0;
+}
+:where(.iphone-demo) .sim h3 {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+:where(.iphone-demo) .sim h4 {
+  font-size: 16px;
+  font-weight: 650;
+}
+:where(.iphone-demo) .sim button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+:where(.iphone-demo) .sim button:disabled {
+  cursor: default;
+}
+:where(.iphone-demo) .sim button:focus-visible {
+  outline: 2px solid #36b3ff;
+  outline-offset: 2px;
+}
+:where(.iphone-demo) .sim .MuiButton-root {
+  min-height: 36px;
+  height: auto;
+  padding: 7px 12px;
+  border-radius: 9px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  gap: 6px;
+}
+:where(.iphone-demo) .sim .MuiButton-root.Mui-disabled {
+  opacity: 0.45;
+}
+:where(.iphone-demo) .sim .MuiButton-root.sim-icon {
+  width: 36px;
+  min-width: 36px;
+  padding: 6px;
+}
+:where(.iphone-demo) .sim-head,
+:where(.iphone-demo) .sim-id,
+:where(.iphone-demo) .sim-title,
+:where(.iphone-demo) .sim-actions,
+:where(.iphone-demo) .sim-row,
+:where(.iphone-demo) .sim-line,
+:where(.iphone-demo) .sim-badge,
+:where(.iphone-demo) .sim-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+:where(.iphone-demo) .sim-head,
+:where(.iphone-demo) .sim-row {
+  justify-content: space-between;
+}
+:where(.iphone-demo) .sim-head {
+  padding: 20px 0;
+  flex-wrap: wrap;
+}
+:where(.iphone-demo) .sim-id {
+  gap: 13px;
+}
+:where(.iphone-demo) .sim-logo {
+  display: grid;
+  place-items: center;
+  background: var(--tint);
+  color: var(--teal);
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+}
+:where(.iphone-demo) .sim-logo svg {
+  width: 28px;
+  height: 28px;
+}
+:where(.iphone-demo) .sim-title span {
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  background: light-dark(#fff1d6, #45361e);
+  color: light-dark(#935000, #ffd478);
+}
+:where(.iphone-demo) .sim-id p {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--dim);
+}
+:where(.iphone-demo) .sim .sim-run {
+  background: #00776e;
+  color: white;
+}
+:where(.iphone-demo) .sim-actions .MuiButton-outlined {
+  border-color: var(--edge);
+}
+:where(.iphone-demo) .sim-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.17fr) minmax(330px, 1fr);
+  gap: 20px;
+}
+:where(.iphone-demo) .sim-view {
+  background:
+    radial-gradient(#bdd5ec19 0.8px, transparent 1px) 0 0/15px 15px,
+    radial-gradient(ellipse at 50% 53%, #344a60 0%, #18293d 62%, #101e30);
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  color: white;
+  padding: 29px 0 43px;
+}
+:where(.iphone-demo) .sim-view .sim-phone {
+  box-shadow:
+    0 0 0 5px #0a0a0b,
+    0 0 0 6px #666b72,
+    0 0 0 7px #b2b4b9,
+    0 0 0 8px #363d47,
+    0 18px 34px #030914b3;
+}
+:where(.iphone-demo) .sim-badge,
+:where(.iphone-demo) .sim-controls,
+:where(.iphone-demo) .sim-rate,
+:where(.iphone-demo) .sim-view > time,
+:where(.iphone-demo) .sim .sim-zoom {
+  position: absolute;
+}
+:where(.iphone-demo) .sim-badge,
+:where(.iphone-demo) .sim-view > time,
+:where(.iphone-demo) .sim-rate {
+  font-size: 12px;
+  color: #d5dfee;
+  letter-spacing: 0.04em;
+  line-height: 24px;
+}
+:where(.iphone-demo) .sim-badge {
+  top: 15px;
+  left: 16px;
+  gap: 7px;
+  font-weight: 600;
+}
+:where(.iphone-demo) .sim-badge i {
+  width: 7px;
+  height: 7px;
+  background: #62edba;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #62edba20;
+}
+:where(.iphone-demo) .replay .sim-badge i {
+  background: #ffce83;
+  box-shadow: 0 0 0 4px #ffce8326;
+}
+:where(.iphone-demo) .sim-view > time {
+  right: 16px;
+  top: 15px;
+  font-family: ui-monospace, monospace;
+  font-size: 14px;
+}
+:where(.iphone-demo) .sim-rate {
+  bottom: 10px;
+  left: 16px;
+  color: #bfcfe2;
+}
+:where(.iphone-demo) .sim .sim-zoom {
+  bottom: 5px;
+  right: 7px;
+}
+:where(.iphone-demo) .sim-controls {
+  bottom: 1px;
+  gap: 2px;
+  font-size: 13px;
+}
+:where(.iphone-demo) .sim-controls > span {
+  min-width: 42px;
+  text-align: center;
+}
+:where(.iphone-demo) .sim-controls .MuiButton-root:last-child {
+  color: #83f4d5;
+}
+:where(.iphone-demo) .sim-stop {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  color: #cddae5;
+}
+:where(.iphone-demo) .sim-stop > svg {
+  width: 46px;
+  height: 46px;
+  color: #83f4d5;
+  margin-bottom: 6px;
+}
+:where(.iphone-demo) .sim-stop strong {
+  font-size: 20px;
+  color: white;
+}
+:where(.iphone-demo) .sim-stop .MuiButton-root {
+  margin-top: 16px;
+}
+:where(.iphone-demo) .sim-side {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+:where(.iphone-demo) .sim-track,
+:where(.iphone-demo) .sim-list {
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  padding: 16px 19px;
+}
+:where(.iphone-demo) .sim-track {
+  flex: 1;
+}
+:where(.iphone-demo) .sim-track .sim-row time,
+:where(.iphone-demo) .sim-list .sim-row span {
+  color: var(--dim);
+  font-size: 13px;
+}
+:where(.iphone-demo) .sim-track .sim-row time {
+  color: var(--teal);
+  font-weight: 600;
+}
+:where(.iphone-demo) .sim-track .sim-row time span {
+  color: var(--dim);
+  font-weight: 400;
+}
+:where(.iphone-demo) .sim-track ol {
+  list-style: none;
+  padding-top: 10px;
+}
+:where(.iphone-demo) .sim-track li {
+  position: relative;
+}
+:where(.iphone-demo) .sim-track li:not(:last-child)::after {
+  position: absolute;
+  content: '';
+  left: 17px;
+  top: calc(50% + 10px);
+  height: calc(100% - 20px);
+  width: 2px;
+  background: var(--edge);
+}
+:where(.iphone-demo) .sim-track .reached:not(.current)::after {
+  background: var(--teal);
+}
+:where(.iphone-demo) .sim-track button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px;
+  min-height: 39px;
+  color: var(--dim);
+  text-align: left;
+  border-radius: 8px;
+}
+:where(.iphone-demo) .sim-track .reached button {
+  color: var(--ink);
+}
+:where(.iphone-demo) .sim-track button:enabled:hover {
+  background: var(--soft);
+}
+:where(.iphone-demo) .sim-track .current button {
+  color: var(--teal);
+  font-weight: 650;
+  background: var(--tint);
+}
+:where(.iphone-demo) .sim-track .focused button {
+  color: var(--replay);
+  background: var(--replay-tint);
+  box-shadow: inset 0 0 0 1px var(--replay);
+}
+:where(.iphone-demo) .sim-track button time,
+:where(.iphone-demo) .sim-frames time {
+  margin-inline-start: auto;
+  font-size: 12px;
+  font-family: ui-monospace, monospace;
+  color: var(--dim);
+}
+:where(.iphone-demo) .sim-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+:where(.iphone-demo) .sim-mark svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+:where(.iphone-demo) .reached .sim-mark {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: var(--paper);
+}
+:where(.iphone-demo) .current .sim-mark {
+  border-color: var(--teal);
+  background: var(--paper);
+}
+:where(.iphone-demo) .current .sim-mark svg {
+  display: none;
+}
+:where(.iphone-demo) .current .sim-mark::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--teal);
+}
+:where(.iphone-demo) .sim-list {
+  background: var(--soft);
+}
+:where(.iphone-demo) .sim-list .sim-row:first-child {
+  margin-bottom: 9px;
+}
+:where(.iphone-demo) .sim-line {
+  gap: 8px;
+  font-size: 13px;
+  padding: 4px 0;
+}
+:where(.iphone-demo) .sim-line small {
+  font-size: 11px;
+  background: var(--tint);
+  color: var(--teal);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+:where(.iphone-demo) .sim-line + .sim-line small {
+  background: light-dark(#e5edff, #233659);
+  color: light-dark(#375999, #b3caff);
+}
+:where(.iphone-demo) .sim-line span:last-child {
+  margin-inline-start: auto;
+}
+:where(.iphone-demo) .sim-line.pending {
+  color: var(--dim);
+}
+:where(.iphone-demo) .sim-sum {
+  margin: 9px 0 6px;
+  border-top: 1px solid var(--edge);
+  padding-top: 8px;
+}
+:where(.iphone-demo) .sim-sum strong {
+  font-size: 21px;
+  color: var(--teal);
+}
+:where(.iphone-demo) .sim-meter {
+  background: var(--edge);
+  height: 5px;
+  border-radius: 5px;
+}
+:where(.iphone-demo) .sim-meter div {
+  height: 100%;
+  background: var(--teal);
+  border-radius: inherit;
+}
+:where(.iphone-demo) .sim-film > .sim-row {
+  margin: 15px 0 9px;
+}
+:where(.iphone-demo) .sim-film h4 span {
+  font-size: 12px;
+  color: var(--dim);
+  margin-left: 6px;
+  font-weight: 500;
+}
+:where(.iphone-demo) .sim-film .MuiButton-root {
+  color: var(--teal);
+}
+:where(.iphone-demo) .sim-frames {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+:where(.iphone-demo) .sim-frames button {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  display: flex;
+  padding: 9px;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+:where(.iphone-demo) .sim-frames .sim-phone,
+:where(.iphone-demo) .sim-frames button > svg {
+  flex: none;
+  width: 32px;
+  outline: 1px solid var(--edge);
+}
+:where(.iphone-demo) .sim-frames button > svg {
+  height: 68px;
+  padding: 5px;
+  border-radius: 5px;
+  outline: none;
+}
+:where(.iphone-demo) .sim-frames time {
+  display: block;
+  font-weight: normal;
+  margin-top: 3px;
+}
+:where(.iphone-demo) .sim-frames button:disabled {
+  border-style: dashed;
+  background: var(--soft);
+  color: var(--dim);
+  font-weight: 400;
+}
+:where(.iphone-demo) .sim-frames button:enabled:hover {
+  border-color: var(--teal);
+}
+:where(.iphone-demo) .sim-frames button.latest {
+  background: var(--tint);
+  color: var(--teal);
+  border-color: var(--teal);
+  box-shadow: inset 0 0 0 1px var(--teal);
+}
+:where(.iphone-demo) .sim-frames button[aria-pressed='true'] {
+  background: var(--replay-tint);
+  color: var(--replay);
+  border-color: var(--replay);
+  box-shadow: inset 0 0 0 1px var(--replay);
+}
+:where(.iphone-demo) .sim.enlarged .sim-side {
+  display: none;
+}
+:where(.iphone-demo) .sim.enlarged .sim-body {
+  grid-template-columns: 1fr;
+}
+:where(.iphone-demo) .sim.enlarged .sim-view .sim-phone {
+  width: min(87cqi, max(275px, 33dvh));
+}
+@media (max-height: 835px) {
+  @container (width > 870px) {
+    :where(.iphone-demo) .sim {
+      padding-bottom: 14px;
+    }
+    :where(.iphone-demo) .sim-head {
+      padding: 10px 0;
+    }
+    :where(.iphone-demo) .sim-view .sim-phone {
+      width: clamp(182px, 26dvh, 211px);
+    }
+    :where(.iphone-demo) .sim-track,
+    :where(.iphone-demo) .sim-list {
+      padding-block: 10px;
+    }
+    :where(.iphone-demo) .sim-track button {
+      padding-block: 6px;
+      min-height: 33px;
+    }
+    :where(.iphone-demo) .sim-side {
+      gap: 10px;
+    }
+    :where(.iphone-demo) .sim-film > .sim-row {
+      margin: 6px 0 4px;
+    }
+    :where(.iphone-demo) .sim-frames button {
+      padding-block: 6px;
+    }
+  }
+}
+@container (max-width: 870px) {
+  :where(.iphone-demo) .sim-frames {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  :where(.iphone-demo) .sim-view {
+    padding-top: 49px;
+  }
+}
+@container (max-width: 740px) {
+  :where(.iphone-demo) .sim {
+    padding: 0 14px 16px;
+  }
+  :where(.iphone-demo) .sim-body {
+    display: contents;
+  }
+  :where(.iphone-demo) .sim {
+    display: flex;
+    flex-direction: column;
+  }
+  :where(.iphone-demo) .sim-side {
+    order: 1;
+    margin-top: 16px;
+  }
+  :where(.iphone-demo) .sim-head {
+    padding: 16px 0 12px;
+  }
+  :where(.iphone-demo) .sim-view {
+    min-height: 475px;
+    padding: 45px 0 48px;
+  }
+  :where(.iphone-demo) .sim-view .sim-phone {
+    width: min(69cqi, 202px);
+  }
+  :where(.iphone-demo) .sim-film > .sim-row {
+    margin: 10px 0 6px;
+  }
+  :where(.iphone-demo) .sim-stop {
+    min-height: 290px;
+    align-content: center;
+  }
+}
+@media (max-width: 640px) {
+  .iphone-demo,
+  .iphone-demo.MuiDialog-paper {
+    border-radius: 0;
+    max-width: 100%;
+  }
+  .iphone-demo.MuiDialog-paper {
+    max-height: 100dvh;
+    height: 100dvh;
+  }
+}
+@container (max-width: 550px) {
+  :where(.iphone-demo) .sim-head {
+    position: relative;
+  }
+  :where(.iphone-demo) .sim-id {
+    gap: 9px;
+    padding-right: 32px;
+  }
+  :where(.iphone-demo) .sim-id p {
+    font-size: 12px;
+  }
+  :where(.iphone-demo) .sim-logo {
+    display: none;
+  }
+  :where(.iphone-demo) .sim-title {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  :where(.iphone-demo) .sim h3 {
+    font-size: 18px;
+  }
+  :where(.iphone-demo) .sim h4 {
+    font-size: 15px;
+  }
+  :where(.iphone-demo) .sim .sim-close {
+    position: absolute;
+    right: 0;
+    top: 12px;
+  }
+  :where(.iphone-demo) .sim-actions {
+    width: 100%;
+    gap: 7px;
+  }
+  :where(.iphone-demo) .sim .MuiButton-root {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  :where(.iphone-demo) .sim-frames {
+    gap: 6px;
+  }
+  :where(.iphone-demo) .sim-frames button {
+    font-size: 12px;
+    gap: 6px;
+    padding: 6px;
+  }
+  :where(.iphone-demo) .sim-frames .sim-phone,
+  :where(.iphone-demo) .sim-frames button > svg {
+    width: 24px;
+  }
+  :where(.iphone-demo) .sim-frames button > svg {
+    height: 51px;
+  }
+  :where(.iphone-demo) .sim-track,
+  :where(.iphone-demo) .sim-list {
+    padding: 13px;
+  }
+}
+@container (max-width: 360px) {
+  :where(.iphone-demo) .sim-frames {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

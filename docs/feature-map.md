@@ -6,7 +6,7 @@
 
 - **可访问页面路由总计**：`64` 个（纯 JSON 契约 `16` + 契约扩展壳 `18` + 自定义业务页 `30`）
 - **嵌入式契约总计**：`4` 份（挂载于 `/admin/base/log` 多 Tab，不单独注册路由）
-- **Playwright E2E 套件总计**：`26` 个
+- **Playwright E2E 套件总计**：`27` 个
 
 ## 核心用户旅程 (Top Journeys)
 
@@ -52,7 +52,7 @@
 | `/admin/mobile/app` | 管理后台 / 移动端管理 / 应用管理 | 契约扩展页 (`ContractCrudPage`) | `packages/contracts/src/resources/admin/mobile/app.json` + `apps/admin/mobile/app/ThePage.tsx` | - |
 | `/admin/mobile/app-version` | 管理后台 / 移动端管理 / 版本管理 | 纯 JSON 契约（零 TSX） | `packages/contracts/src/resources/admin/mobile/app-version.json` | - |
 | `/admin/mobile/async-task` | 管理后台 / 移动端管理 / 异步任务 | 纯 JSON 契约（只读） | `packages/contracts/src/resources/admin/mobile/async-task.json` | `device-tasks.spec.ts` |
-| `/admin/mobile/device` | 管理后台 / 移动端管理 / 设备管理 | 契约扩展页 (`ContractCrudPage`) | `packages/contracts/src/resources/admin/mobile/device.json` + `apps/admin/mobile/device/ThePage.tsx` | `hodor-device.spec.ts`, `client-deployment.spec.ts`, `device-tasks.spec.ts` |
+| `/admin/mobile/device` | 管理后台 / 移动端管理 / 设备管理 | 契约扩展页 (`ContractCrudPage`) | `packages/contracts/src/resources/admin/mobile/device.json` + `apps/admin/mobile/device/ThePage.tsx` | `hodor-device.spec.ts`, `client-deployment.spec.ts`, `device-tasks.spec.ts`, `iphone-preview.spec.ts` |
 | `/admin/mobile/device-app` | 管理后台 / 移动端管理 / 设备应用 | 纯 JSON 契约（只读） | `packages/contracts/src/resources/admin/mobile/device-app.json` | - |
 | `/admin/mqtt/config` | 管理后台 / MQTT / 服务配置 | 纯 JSON 契约（零 TSX） | `packages/contracts/src/resources/admin/mqtt/config.json` | - |
 | `/admin/mqtt/console` | 管理后台 / MQTT / 消息控制台 | 自定义业务页 | `apps/admin/mqtt/console/ThePage.tsx` | - |
@@ -131,6 +131,7 @@
 | `apps/admin/map-workspace/__tests__/tianditu.spec.ts` | Mock 隔离 | `/home` |
 | `apps/admin/mobile/device/__tests__/client-deployment.spec.ts` | Mock 隔离 | `/admin/mobile/device` |
 | `apps/admin/mobile/device/__tests__/device-tasks.spec.ts` | Mock 隔离 | `/admin/mobile/async-task`, `/admin/mobile/device` |
+| `apps/admin/mobile/device/__tests__/iphone-preview.spec.ts` | Mock 隔离 | `/admin/mobile/device` |
 | `apps/admin/recycle-bin/__tests__/recycle-bin.spec.ts` | Mock 隔离 | `/admin/recycle-bin`, `/admin/system/department` |
 | `apps/admin/system/api-token/__tests__/create-reveal.spec.ts` | Mock 隔离 | `/admin/system/api-token` |
 | `apps/admin/system/department/__tests__/delete-undo.spec.ts` | Mock 隔离 | `/admin/recycle-bin`, `/admin/system/department` |

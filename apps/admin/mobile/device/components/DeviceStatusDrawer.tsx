@@ -39,12 +39,14 @@ import type {
 import { showConfirm, showSnackbar } from '@/components/Notification';
 import { ResponsiveButton } from '@/components/Responsive';
 import { useTranslation } from '@/hooks/useTranslation';
+import { captureAuthSession, subscribeAuthChanges } from '@/utils/auth';
 
 import { permissions } from '@/hooks/usePermission';
 import { ClientDeploymentPanel } from './ClientDeploymentPanel';
 import { DeviceOpsPanel } from './DeviceOpsPanel';
 import { NetworkRoutingPanel } from './NetworkRoutingPanel';
 import { DeviceTaskPanel } from './DeviceTaskPanel';
+import type { PendingPreview } from './iphone/tasks';
 
 const THIS_PERMISSION = permissions.admin.mobile.device;
 
@@ -115,21 +117,40 @@ export function DeviceStatusDrawer({ open, deviceId, clientId, onClose }: Device
   const [revealed, setRevealed] = useState<unknown>(null);
   const [revealTitle, setRevealTitle] = useState('');
   const [token, setToken] = useState<string | null>(null);
+  const [previews] = useState(() => new Map<string, PendingPreview>());
+  useEffect(
+    () =>
+      subscribeAuthChanges(() => {
+        const { revision } = captureAuthSession();
+        for (const [key, preview] of previews) {
+          if (preview.revision !== revision) previews.delete(key);
+        }
+      }),
+    [previews],
+  );
 
-  const loadDetail = useCallback(async () => {
-    if (!deviceId) return;
-    setLoading(true);
-    try {
-      const response = await DeviceAPI.getFn({ data: { id: deviceId }, ignoreAbort: true });
-      const next = response.data.data;
-      setDetail(next);
-      setMetadataRows(metadataToRows(next.customMetadata));
-    } catch {
-      // 全局拦截器统一展示错误
-    } finally {
-      setLoading(false);
-    }
-  }, [deviceId]);
+  const loadDetail = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!deviceId) return;
+      setLoading(true);
+      try {
+        const response = await DeviceAPI.getFn({
+          data: { id: deviceId },
+          signal,
+          ignoreAbort: true,
+        });
+        const next = response.data.data;
+        if (signal?.aborted || !response.data.ok || next.id !== deviceId) return;
+        setDetail(next);
+        setMetadataRows(metadataToRows(next.customMetadata));
+      } catch {
+        // 全局拦截器统一展示错误
+      } finally {
+        if (!signal?.aborted) setLoading(false);
+      }
+    },
+    [deviceId],
+  );
 
   const loadEvents = useCallback(async () => {
     if (!deviceId) return;
@@ -156,7 +177,10 @@ export function DeviceStatusDrawer({ open, deviceId, clientId, onClose }: Device
     setTab(0);
     setRevealed(null);
     setToken(null);
-    void loadDetail();
+    const controller = new AbortController();
+    setDetail(null);
+    void loadDetail(controller.signal);
+    return () => controller.abort();
   }, [loadDetail, open]);
 
   useEffect(() => {
@@ -235,9 +259,9 @@ export function DeviceStatusDrawer({ open, deviceId, clientId, onClose }: Device
         onClose={onClose}
         sx={{ zIndex: (theme) => theme.zIndex.modal }}
       >
-        <Box sx={{ width: { xs: '100vw', sm: 720 }, p: 3 }}>
+        <Box sx={{ width: 'min(100vw, 720px)', p: { xs: 2, sm: 3 } }}>
           <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-            <Box>
+            <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
               <Typography variant="h6">{t('mobile.device.statusDrawer')}</Typography>
               <Typography variant="body2" color="text.secondary">
                 {clientId}
@@ -498,8 +522,12 @@ export function DeviceStatusDrawer({ open, deviceId, clientId, onClose }: Device
             <DeviceTaskPanel
               key={clientId}
               clientId={clientId}
+              previews={previews}
               deviceOnline={
-                detail?.id === deviceId && detail.clientId === clientId && detail.isOnline
+                detail?.id === deviceId &&
+                detail.clientId === clientId &&
+                detail.isEnabled &&
+                detail.isOnline
               }
               reportedScripts={
                 detail?.id === deviceId &&

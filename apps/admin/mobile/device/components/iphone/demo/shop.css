@@ -1,0 +1,307 @@
+/* The same screen layout scales to the phone and the filmstrip without bitmap snapshots. */
+:where(.iphone-demo) .sim-phone {
+  width: 218px;
+  aspect-ratio: 24 / 51;
+  position: relative;
+  container-type: inline-size;
+  border-radius: 14% / 6.6%;
+  overflow: hidden;
+  background: white;
+}
+:where(.iphone-demo) .tea {
+  --green: #116858;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #fff;
+  color: #172a26;
+  font:
+    500 4.16667cqi/1.3 system-ui,
+    sans-serif;
+  pointer-events: none;
+  user-select: none;
+  text-align: left;
+}
+:where(.iphone-demo) .tea::after {
+  content: '';
+  position: absolute;
+  bottom: 0.55em;
+  left: 33%;
+  width: 34%;
+  height: 0.35em;
+  border-radius: 1em;
+  background: #172321;
+}
+:where(.iphone-demo) .tea-status,
+:where(.iphone-demo) .tea-nav,
+:where(.iphone-demo) .tea-menu,
+:where(.iphone-demo) .tea-item,
+:where(.iphone-demo) .tea-bar,
+:where(.iphone-demo) .tea-toast,
+:where(.iphone-demo) .tea-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+:where(.iphone-demo) .tea-status {
+  padding: 0.5em 1.55em 0 2.1em;
+  height: 2.6em;
+}
+:where(.iphone-demo) .tea-status i {
+  position: absolute;
+  width: 7.1em;
+  height: 1.95em;
+  top: 0.6em;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #08090a;
+  border-radius: 1.1em;
+}
+:where(.iphone-demo) .tea-status svg {
+  width: 4.8em;
+  height: 1.4em;
+}
+:where(.iphone-demo) .tea-nav {
+  height: 2.6em;
+  padding: 0 0.9em;
+  font-size: 1.34em;
+}
+:where(.iphone-demo) .tea-nav svg,
+:where(.iphone-demo) .tea-bar svg,
+:where(.iphone-demo) .tea-toast svg {
+  width: 1.35em;
+  height: 1.35em;
+}
+:where(.iphone-demo) .tea-art {
+  margin: 0 1em;
+  height: 7.5em;
+  background: #e1f3e5;
+  border-radius: 1em;
+  position: relative;
+  overflow: hidden;
+}
+:where(.iphone-demo) .tea-art svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+:where(.iphone-demo) .tea-art svg:last-child {
+  right: 0.1em;
+  top: 0.1em;
+  width: 7.3em;
+  height: 7.3em;
+  transform: rotate(10deg);
+}
+:where(.iphone-demo) .tea-art b,
+:where(.iphone-demo) .tea-art span {
+  position: relative;
+  display: block;
+  margin: 0.46em 0.6em 0;
+  font-size: 1.7em;
+  color: #114939;
+  letter-spacing: 0.04em;
+}
+:where(.iphone-demo) .tea-art span {
+  margin: 0 1.1em;
+  font-size: 0.98em;
+}
+:where(.iphone-demo) .tea-menu {
+  margin: 0 1.2em;
+  height: 3.6em;
+}
+:where(.iphone-demo) .tea-menu strong,
+:where(.iphone-demo) .tea-item b,
+:where(.iphone-demo) .tea-sheet > b {
+  font-size: 1.27em;
+}
+:where(.iphone-demo) .tea-menu span,
+:where(.iphone-demo) .tea-name span,
+:where(.iphone-demo) .tea-empty {
+  color: #66726e;
+}
+:where(.iphone-demo) .tea-item {
+  padding: 0.4em 1.2em;
+  gap: 0.88em;
+  height: 6.86em;
+}
+:where(.iphone-demo) .tea-photo {
+  flex: none;
+  background: #f8eee0;
+  border-radius: 0.85em;
+  width: 6em;
+  height: 6em;
+  padding: 0.25em;
+}
+:where(.iphone-demo) .tea-item:nth-child(even) .tea-photo {
+  background: #f8f3da;
+}
+:where(.iphone-demo) .tea-item:nth-child(7) .tea-photo {
+  background: #e2f0dd;
+}
+:where(.iphone-demo) .tea-item:nth-child(8) .tea-photo {
+  background: #fceae8;
+}
+:where(.iphone-demo) .tea-name {
+  flex: 1;
+  display: grid;
+  gap: 0.19em;
+}
+:where(.iphone-demo) .tea-name strong,
+:where(.iphone-demo) .tea-menu b,
+:where(.iphone-demo) .tea-item > strong {
+  color: #ba5421;
+  font-size: 1.32em;
+}
+:where(.iphone-demo) .tea-plus,
+:where(.iphone-demo) .tea-item em,
+:where(.iphone-demo) .tea-bar i {
+  display: grid;
+  place-content: center;
+  font-style: normal;
+  position: relative;
+}
+:where(.iphone-demo) .tea-plus {
+  width: 1.24em;
+  height: 1.24em;
+  border-radius: 50%;
+  background: var(--green);
+  color: white;
+  font-size: 1.75em;
+}
+:where(.iphone-demo) .tea-item em {
+  font-weight: 700;
+  font-size: 1.14em;
+}
+:where(.iphone-demo) .tea-bar {
+  position: absolute;
+  inset: auto 1em 2em;
+  height: 4.15em;
+  border-radius: 3em;
+  padding: 0.35em;
+  gap: 0.6em;
+  background: #152e28;
+  color: white;
+}
+:where(.iphone-demo) .tea-bar span {
+  position: relative;
+  display: flex;
+  margin-left: 0.64em;
+  font-size: 1.54em;
+}
+:where(.iphone-demo) .tea-bar i {
+  position: absolute;
+  right: -0.5em;
+  top: -0.35em;
+  border-radius: 50%;
+  width: 1.4em;
+  height: 1.4em;
+  font-size: 0.62em;
+  background: #ffba7a;
+  color: #3a230f;
+}
+:where(.iphone-demo) .tea-bar b {
+  flex: 1;
+  margin-left: 0.3em;
+  font-size: 1.15em;
+}
+:where(.iphone-demo) .tea-bar strong,
+:where(.iphone-demo) .tea-add {
+  border-radius: 4em;
+  padding: 0.7em 1.25em;
+  background: #88e5bd;
+  color: #143e34;
+  font-size: 1.21em;
+}
+:where(.iphone-demo) .tea-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 7em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  padding: 0.7em 1em;
+  gap: 0.46em;
+  font-size: 1.1em;
+  border-radius: 0.8em;
+  background: #112622ee;
+  color: white;
+}
+:where(.iphone-demo) .tea-shade {
+  position: absolute;
+  inset: 0;
+  background: #03161263;
+  display: flex;
+  align-items: end;
+}
+:where(.iphone-demo) .tea-sheet {
+  width: 100%;
+  background: white;
+  border-radius: 2em 2em 0 0;
+  padding: 1em 1.4em 2.7em;
+}
+:where(.iphone-demo) .tea-sheet::before {
+  content: '';
+  display: block;
+  width: 3.5em;
+  height: 0.37em;
+  margin: 0 auto 1em;
+  border-radius: 0.5em;
+  background: #dae3de;
+}
+:where(.iphone-demo) .tea-sheet .tea-item {
+  padding-inline: 0;
+  margin-block: 0.7em;
+}
+:where(.iphone-demo) .tea-sheet .tea-menu {
+  margin: 0;
+  border-top: 1px solid #eff2ef;
+}
+:where(.iphone-demo) .tea-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.9em;
+  padding: 2em;
+  font-size: 1.26em;
+}
+:where(.iphone-demo) .tea-empty svg {
+  width: 3em;
+  height: 3em;
+}
+:where(.iphone-demo) .tea-options {
+  margin: 0.9em 0 1.8em;
+  gap: 0.6em;
+}
+:where(.iphone-demo) .tea-options span {
+  flex: 1;
+  padding: 0.65em 0;
+  border-radius: 0.58em;
+  text-align: center;
+  background: #f2f5f3;
+  font-size: 1.1em;
+}
+:where(.iphone-demo) .tea-options .chosen {
+  color: var(--green);
+  background: #e0f7ec;
+  box-shadow: inset 0 0 0 1px;
+}
+:where(.iphone-demo) .tea-add {
+  display: block;
+  text-align: center;
+  color: white;
+  background: var(--green);
+}
+:where(.iphone-demo) .tea .tapped {
+  position: relative;
+}
+:where(.iphone-demo) .tea .tapped::after {
+  position: absolute;
+  content: '';
+  width: 12cqi;
+  height: 12cqi;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(var(--pulse));
+  border-radius: 50%;
+  background: #fdac41a3;
+  border: 1cqi solid white;
+  box-shadow: 0 0 0 1cqi #fc951cb3;
+}
