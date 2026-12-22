@@ -1,4 +1,4 @@
-// Command iphone-preview is a one-room, loopback-only WSS test gateway.
+// Command iphone-preview is a one-room WSS gateway. The viewer stays on loopback.
 // No device address, task dispatch, file browser or shared application session.
 package main
 
@@ -56,15 +56,16 @@ type message struct {
 	data signal
 }
 type room struct {
-	mu      sync.Mutex
-	origin  string
-	expires time.Time
-	tickets [2]string
-	policy  ready
-	join    chan member
-	in      chan message
-	ctx     context.Context
-	close   context.CancelFunc
+	mu              sync.Mutex
+	origin          string
+	publisherOrigin string
+	expires         time.Time
+	tickets         [2]string
+	policy          ready
+	join            chan member
+	in              chan message
+	ctx             context.Context
+	close           context.CancelFunc
 }
 type member struct {
 	who  role
@@ -88,7 +89,11 @@ var denied = errors.New("session unavailable")
 func (r *room) accept(who role, protocols []string, origin string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.ctx.Err() != nil || !time.Now().Before(r.expires) || origin != r.origin || len(protocols) != 1 || r.tickets[who] == "" || protocols[0] != "ticket."+r.tickets[who] {
+	expected := r.origin
+	if who == publish && r.publisherOrigin != "" {
+		expected = r.publisherOrigin
+	}
+	if r.ctx.Err() != nil || !time.Now().Before(r.expires) || origin != expected || len(protocols) != 1 || r.tickets[who] == "" || protocols[0] != "ticket."+r.tickets[who] {
 		return denied
 	}
 	r.tickets[who] = ""
@@ -238,14 +243,14 @@ func (r *room) run() {
 }
 
 // Only the public certificate and its SPKI pin leave the process.
-func certificate() (tls.Certificate, string, string, error) {
+func certificate(extra ...net.IP) (tls.Certificate, string, string, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return tls.Certificate{}, "", "", err
 	}
 	now := time.Now()
 	t := &x509.Certificate{SerialNumber: big.NewInt(now.UnixNano()), NotBefore: now.Add(-time.Minute), NotAfter: now.Add(5 * time.Minute),
-		IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)}, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+		IPAddresses: append([]net.IP{net.IPv4(127, 0, 0, 1)}, extra...), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
 	der, err := x509.CreateCertificate(rand.Reader, t, t, &key.PublicKey, key)
 	if err != nil {
 		return tls.Certificate{}, "", "", err
@@ -263,7 +268,13 @@ func serve() error {
 	page := flag.String("page", "", "compiled one-gate media viewer")
 	relay := flag.Bool("relay", false, "restrict ICE to the private loopback TURN/TCP relay")
 	enableFrames := flag.Bool("frames", false, "enable independent synthetic WebP fallback")
+	host := flag.String("lan", "", "private IPv4 to accept a paired publisher, requires -peer and -relay")
+	peer := flag.String("peer", "", "private IPv4 of the only permitted publisher")
 	flag.Parse()
+	lan, err := privatePair(*host, *peer)
+	if err != nil || lan != nil && (!*relay || *enableFrames) {
+		return denied
+	}
 	if *dir == "" || *page == "" {
 		return errors.New("missing session or page")
 	}
@@ -274,7 +285,13 @@ func serve() error {
 	if err = os.Mkdir(*dir, 0700); err != nil {
 		return err
 	}
-	cert, ca, pin, err := certificate()
+	var extra []net.IP
+	turnHost := "127.0.0.1"
+	if lan != nil {
+		extra = []net.IP{lan.host}
+		turnHost = *host
+	}
+	cert, ca, pin, err := certificate(extra...)
 	if err != nil {
 		return err
 	}
@@ -288,19 +305,28 @@ func serve() error {
 	defer r.close()
 	var turnPort int
 	if *relay {
-		port, user, credential, stop, err := startRelay()
+		port, user, credential, stop, err := startRestrictedRelay(lan)
 		if err != nil {
 			return err
 		}
 		defer stop()
 		turnPort = port
-		url := fmt.Sprintf("turn:127.0.0.1:%d?transport=tcp", port)
+		url := fmt.Sprintf("turn:%s:%d?transport=tcp", turnHost, port)
 		r.policy = ready{"ready", true, []server{{[]string{url}, user, credential}}}
 	}
 	mux := http.NewServeMux()
 	var frames [2]string
 	if *enableFrames {
 		frames = r.registerFrames(mux)
+	}
+	var publisher net.Listener
+	if lan != nil {
+		publisher, err = net.Listen("tcp4", *host+":0")
+		if err != nil {
+			return err
+		}
+		defer publisher.Close()
+		r.publisherOrigin = "https://" + publisher.Addr().String()
 	}
 	for id, name := range []string{"view", "publish"} {
 		cfg := map[string]any{"port": listener.Addr().(*net.TCPAddr).Port, "ticket": r.tickets[id], "caPem": ca}
@@ -310,6 +336,9 @@ func serve() error {
 		if id == 0 {
 			cfg["pin"] = pin
 			cfg["turnPort"] = turnPort
+		} else if lan != nil {
+			cfg["host"] = *host
+			cfg["port"] = publisher.Addr().(*net.TCPAddr).Port
 		}
 		data, err := json.Marshal(cfg)
 		if err != nil {
@@ -322,7 +351,11 @@ func serve() error {
 		defer os.Remove(path)
 	}
 	mux.Handle("/view", r.socket(view))
-	mux.Handle("/publish", r.socket(publish))
+	if lan == nil {
+		mux.Handle("/publish", r.socket(publish))
+	} else {
+		defer r.servePublisher(publisher, lan, cert)()
+	}
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")

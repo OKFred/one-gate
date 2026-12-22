@@ -27,6 +27,7 @@ type localRelay struct {
 	closed   bool
 	clients  map[*relayClient]struct{}
 	ports    map[int]*relayPacket
+	lan      *lanPair
 }
 
 type relayClient struct {
@@ -45,13 +46,21 @@ func relayLogger() logging.LoggerFactory {
 }
 
 func startRelay() (port int, username, credential string, stop func(), err error) {
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	return startRestrictedRelay(nil)
+}
+
+func startRestrictedRelay(lan *lanPair) (port int, username, credential string, stop func(), err error) {
+	host := "127.0.0.1"
+	if lan != nil {
+		host = lan.host.String()
+	}
+	listener, err := net.Listen("tcp4", host+":0")
 	if err != nil {
 		return 0, "", "", nil, err
 	}
 	username, credential = rand.Text(), rand.Text()
 	relay := &localRelay{
-		Listener: listener, username: username, expires: time.Now().Add(relayLifetime),
+		Listener: listener, username: username, expires: time.Now().Add(relayLifetime), lan: lan,
 		clients: make(map[*relayClient]struct{}), ports: make(map[int]*relayPacket),
 	}
 	key := turn.GenerateAuthKey(username, relayRealm, credential)
@@ -60,7 +69,7 @@ func startRelay() (port int, username, credential string, stop func(), err error
 		LoggerFactory:      relayLogger(),
 		AllocationLifetime: relayLifetime,
 		AuthHandler: func(req *turn.RequestAttributes) (string, []byte, bool) {
-			if req.Username != username || req.Realm != relayRealm || !isRelayClient(req.SrcAddr) || !time.Now().Before(relay.expires) {
+			if req.Username != username || req.Realm != relayRealm || !relay.client(req.SrcAddr) || !time.Now().Before(relay.expires) {
 				return "", nil, false
 			}
 			return username, key, true
@@ -69,7 +78,7 @@ func startRelay() (port int, username, credential string, stop func(), err error
 			Listener:              relay,
 			RelayAddressGenerator: relay,
 			PermissionHandler: func(client net.Addr, peer net.IP) bool {
-				return isRelayClient(client) && peer.Equal(net.IPv4(127, 0, 0, 1))
+				return relay.client(client) && peer.Equal(net.IPv4(127, 0, 0, 1))
 			},
 		}},
 	})
@@ -86,8 +95,11 @@ func startRelay() (port int, username, credential string, stop func(), err error
 	return listener.Addr().(*net.TCPAddr).Port, username, credential, stop, nil
 }
 
-func isRelayClient(addr net.Addr) bool {
+func (r *localRelay) client(addr net.Addr) bool {
 	client, ok := addr.(*net.TCPAddr)
+	if r.lan != nil {
+		return ok && (client.IP.Equal(r.lan.host) || client.IP.Equal(r.lan.peer))
+	}
 	return ok && client.IP.Equal(net.IPv4(127, 0, 0, 1))
 }
 
@@ -98,7 +110,7 @@ func (r *localRelay) Accept() (net.Conn, error) {
 			return nil, err
 		}
 		r.mu.Lock()
-		if !r.closed && len(r.clients) < 8 && isRelayClient(socket.RemoteAddr()) && socket.SetDeadline(r.expires) == nil {
+		if !r.closed && len(r.clients) < 8 && r.client(socket.RemoteAddr()) && socket.SetDeadline(r.expires) == nil {
 			c := &relayClient{socket, r}
 			r.clients[c] = struct{}{}
 			r.mu.Unlock()
@@ -134,7 +146,7 @@ func (r *localRelay) Close() error {
 }
 
 func (r *localRelay) Validate() error {
-	if r.username == "" || !isRelayClient(r.Listener.Addr()) {
+	if r.username == "" || !r.client(r.Listener.Addr()) {
 		return errRelayDenied
 	}
 	return nil
