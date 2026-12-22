@@ -12,6 +12,7 @@ export type VideoStats = {
 export type PeerEvents = {
   phase: (phase: MediaPhase) => void;
   stats: (stats: VideoStats) => void;
+  presented?: (seconds: number) => void;
 };
 
 function localDescription(peer: RTCPeerConnection): Promise<RTCSessionDescription> {
@@ -166,7 +167,7 @@ export function connectMedia(
         if (!viewer || e.track.kind !== 'video' || target.srcObject) return stop('lost');
         target.srcObject = new MediaStream([e.track]);
         e.track.onended = () => stop('lost');
-        const presented = () => {
+        const presented: VideoFrameRequestCallback = (_, metadata) => {
           if (!authorized()) return stop('lost');
           const now = performance.now();
           // Require two adjacent presentations to recover. An isolated refresh
@@ -176,7 +177,9 @@ export function connectMedia(
             events.phase('live');
           }
           lastVideo = now;
-          if (frames) videoCallback = target.requestVideoFrameCallback(presented);
+          events.presented?.(metadata.mediaTime);
+          if (!closed && (frames || events.presented))
+            videoCallback = target.requestVideoFrameCallback(presented);
         };
         videoCallback = target.requestVideoFrameCallback(presented);
         void target.play().catch(() => stop('lost'));

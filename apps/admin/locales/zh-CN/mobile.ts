@@ -1,6 +1,11 @@
 export const mobile = {
   'mobile.iphone.media.title': 'iPhone 视频预览',
   'mobile.iphone.media.lab': '仅限合成测试图',
+  'mobile.iphone.media.calculator': '真机 · 计算器',
+  'mobile.iphone.media.reviewing': '关键帧回放',
+  'mobile.iphone.media.lastSample': '最近采样时刻',
+  'mobile.iphone.media.calculatorNotice':
+    'Pixel 按操作采集，已裁去系统栏。回放时继续接收新画面，断开后清空。时间为视频相对秒数。',
   'mobile.iphone.media.connecting': '正在连接',
   'mobile.iphone.media.live': '实时视频',
   'mobile.iphone.media.fallback': '低频画面 · WebP',

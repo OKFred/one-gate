@@ -8,6 +8,8 @@ declare global {
   interface Window {
     previewGrant?: {
       viewer: string;
+      calculator?: boolean;
+      sampled?: boolean;
       publisher?: string;
       frameViewer?: string;
       framePublisher?: string;
@@ -26,7 +28,7 @@ if (!!grant.frameViewer !== !!grant.framePublisher || (grant.frameViewer && !gra
 if (grant.publisher) {
   const pattern = document.createElement('canvas');
   pattern.width = 480;
-  pattern.height = 854;
+  pattern.height = grant.sampled ? 656 : 854;
   const ctx = pattern.getContext('2d')!;
   const video = document.createElement('canvas');
   video.width = pattern.width;
@@ -56,7 +58,7 @@ if (grant.publisher) {
     }
   };
   draw();
-  const timer = setInterval(draw, 1000 / 15);
+  const timer = setInterval(draw, grant.sampled ? 1040 : 1000 / 15);
   connectMedia(
     grant.publisher,
     track,
@@ -73,5 +75,10 @@ if (grant.publisher) {
 
 const label = (key: string) => mobile[('mobile.iphone.media.' + key) as keyof typeof mobile];
 createRoot(document.querySelector('main')!).render(
-  <TheStreamViewer label={label} ticket={grant.viewer} frameTicket={grant.frameViewer} />,
+  <TheStreamViewer
+    label={label}
+    ticket={grant.viewer}
+    frameTicket={grant.frameViewer}
+    sampleMode={grant.sampled ? 'fixture' : grant.calculator ? 'calculator' : undefined}
+  />,
 );

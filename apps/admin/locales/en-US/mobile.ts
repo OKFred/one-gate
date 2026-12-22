@@ -1,5 +1,10 @@
 export const mobile = {
   'mobile.iphone.media.title': 'iPhone video preview',
+  'mobile.iphone.media.calculator': 'Device · Calculator',
+  'mobile.iphone.media.reviewing': 'Keyframe replay',
+  'mobile.iphone.media.lastSample': 'Last sample time',
+  'mobile.iphone.media.calculatorNotice':
+    'Pixel captures each action without system bars. Replay keeps receiving frames. Disconnecting clears them. Times are relative to the video.',
   'mobile.iphone.media.lab': 'Synthetic patterns only',
   'mobile.iphone.media.connecting': 'Connecting',
   'mobile.iphone.media.live': 'Live video',

@@ -3,10 +3,17 @@ import { Box, Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import { connectMedia, type MediaPhase, type VideoStats } from './media';
 
 type Shot = { frame: string; image: string };
-type Props = { ticket: string; frameTicket?: string; label: (key: string) => string };
+type Props = {
+  ticket: string;
+  frameTicket?: string;
+  label: (key: string) => string;
+  sampleMode?: 'calculator' | 'fixture';
+};
 
-/** Only for explicitly authorized test patterns. No signal handler can start an RPA task. */
-export default function TheStreamViewer({ ticket, frameTicket, label }: Props) {
+/** Neither video nor replay controls can dispatch a device task. */
+export default function TheStreamViewer({ ticket, frameTicket, label, sampleMode }: Props) {
+  const calculator = sampleMode === 'calculator';
+  const sampled = Boolean(sampleMode);
   const ref = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<MediaPhase>('connecting');
   const [stats, setStats] = useState<VideoStats>();
@@ -23,10 +30,26 @@ export default function TheStreamViewer({ ticket, frameTicket, label }: Props) {
     let last = -1;
     const canvas = document.createElement('canvas');
     const remember = (shot: Shot) => setShots((s) => [...s.slice(-5), shot]);
+    const receive = (seconds: number) => {
+      if (!alive || !live || document.hidden) return;
+      // Only this fixed, cropped calculator feed uses one IDR per sampled action.
+      if (video.videoWidth !== 480 || video.videoHeight !== 656) {
+        disconnect();
+        return;
+      }
+      canvas.width = 480;
+      canvas.height = 656;
+      canvas.getContext('2d')?.drawImage(video, 0, 0);
+      remember({
+        frame: seconds.toFixed(1) + ' s',
+        image: canvas.toDataURL('image/webp', 0.95),
+      });
+    };
     const disconnect = connectMedia(
       ticket,
       video,
       {
+        presented: sampled ? receive : undefined,
         phase(next) {
           if (!alive) return;
           live = next === 'live';
@@ -43,6 +66,7 @@ export default function TheStreamViewer({ ticket, frameTicket, label }: Props) {
           if (!alive) return;
           setStats(sample);
           if (
+            sampled ||
             !live ||
             !sample.frames ||
             !video.videoWidth ||
@@ -74,7 +98,7 @@ export default function TheStreamViewer({ ticket, frameTicket, label }: Props) {
       disconnect();
       canvas.width = 0;
     };
-  }, [ticket, frameTicket, closed]);
+  }, [ticket, frameTicket, closed, sampled]);
 
   return (
     <Paper
@@ -92,10 +116,14 @@ export default function TheStreamViewer({ ticket, frameTicket, label }: Props) {
           <Typography variant="h6" sx={{ fontWeight: 700 }}>
             {label('title')}
           </Typography>
-          <Chip size="small" color="warning" label={label('lab')} />
+          <Chip
+            size="small"
+            color={calculator ? 'info' : 'warning'}
+            label={label(calculator ? 'calculator' : 'lab')}
+          />
           <Chip
             role="status"
-            label={label(phase)}
+            label={cursor ? label('reviewing') : label(phase)}
             color={phase === 'live' ? 'success' : phase === 'fallback' ? 'warning' : 'default'}
             sx={{ ml: 'auto' }}
           />
@@ -156,8 +184,8 @@ export default function TheStreamViewer({ ticket, frameTicket, label }: Props) {
             {[
               ['codec', stats?.codec],
               ['route', stats?.route],
-              ['frames', stats?.frames],
-              ['fps', stats?.fps],
+              ['frames', sampled ? Math.max(shots.length, stats?.frames ?? 0) : stats?.frames],
+              sampled ? ['lastSample', shots.at(-1)?.frame] : ['fps', stats?.fps],
               ['lostPackets', stats?.lost],
             ].map(([key, value]) => (
               <Stack
@@ -175,7 +203,7 @@ export default function TheStreamViewer({ ticket, frameTicket, label }: Props) {
               </Stack>
             ))}
             <Typography color="text.secondary" variant="body2">
-              {label('notice')}
+              {label(calculator ? 'calculatorNotice' : 'notice')}
             </Typography>
             {cursor && (
               <Button variant="contained" onClick={() => setCursor(undefined)}>
@@ -219,7 +247,7 @@ export default function TheStreamViewer({ ticket, frameTicket, label }: Props) {
                 alt=""
                 sx={{ height: 72, maxWidth: '100%', objectFit: 'contain' }}
               />
-              #{shot.frame}
+              {sampled ? shot.frame : '#' + shot.frame}
             </Button>
           ))}
         </Box>

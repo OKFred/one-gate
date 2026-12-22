@@ -1,4 +1,4 @@
-/** Loopback-only integration. Uses no login, external ICE service or physical device. */
+/** Viewer on loopback. LAN mode waits for a separately started, paired publisher. */
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -13,11 +13,14 @@ import react from '@vitejs/plugin-react';
 
 const root = fileURLToPath(new URL('../../../../../', import.meta.url));
 const dir = await mkdtemp(join(tmpdir(), 'iphone-lab-'));
-const session = join(dir, 'session');
+const calculator = process.argv.includes('--calculator');
+const sampled = process.argv.includes('--sampled');
+const lan = calculator || process.argv.includes('--lan-fixture');
+const session = lan ? process.env.IPHONE_GRANT_DIR : join(dir, 'session');
 const html = join(dir, 'viewer.html');
 const out = join(root, 'dist/iphone-demo');
 const binary = join(dir, process.platform === 'win32' ? 'preview.exe' : 'preview');
-const relay = process.argv.includes('--relay');
+const relay = lan || sampled || process.argv.includes('--relay');
 const fallback = process.argv.includes('--frames');
 const fixture = process.argv.includes('--pixel-fixture');
 const expire = process.argv.includes('--expire');
@@ -83,7 +86,72 @@ async function compile() {
   await mkdir(out, { recursive: true });
 }
 
+// Only the calculator crop is permitted in this explicit evidence mode.
+async function observeCalculator(page, viewer, issues) {
+  const shots = page.getByTestId('rtc-shot');
+  const waitShot = async (index) => {
+    await page.waitForFunction(
+      (i) =>
+        document.querySelectorAll('[data-testid="rtc-shot"]').length > i ||
+        ['lost', 'ended'].includes(
+          document.querySelector('[data-phase]')?.getAttribute('data-phase'),
+        ),
+      index,
+      { timeout: index ? 24000 : 50000 },
+    );
+    assert.ok((await shots.count()) > index, 'Session ended before expected frame');
+  };
+  const capture = async (suffix) =>
+    calculator && page.screenshot({ path: join(out, 'device-' + suffix + '.png') });
+  await waitShot(0);
+  const video = page.locator('video');
+  assert.deepEqual(
+    await video.evaluate((v) => [v.videoWidth, v.videoHeight, v.srcObject.getAudioTracks().length]),
+    [480, 656, 0],
+  );
+  console.log(calculator ? 'Calculator image decoded' : 'Synthetic sample decoded');
+  await waitShot(2);
+  assert.equal(await viewer.getAttribute('data-route'), 'relay');
+  await capture('live');
+  await shots.nth(1).click();
+  await waitShot(3);
+  assert.equal(await shots.nth(1).getAttribute('aria-pressed'), 'true');
+  await capture('replay');
+  if (calculator) await delay(1200);
+  await page.getByRole('button', { name: '返回实时' }).click();
+  await waitShot(4);
+  await delay(200);
+  await capture('digits');
+  await waitShot(5);
+  await capture('clear');
+  const samples = await shots.evaluateAll((list) => list.map((el) => el.querySelector('img')?.src));
+  assert.ok(new Set(samples).size >= 5, 'Expected distinct device frames');
+  console.log({ frames: await shots.count(), route: await viewer.getAttribute('data-route') });
+  if (sampled) await page.getByRole('button', { name: '断开并清除画面' }).click();
+  await page.waitForFunction(() => document.querySelector('video')?.srcObject === null, null, {
+    timeout: 20000,
+  });
+  await shots.first().waitFor({ state: 'detached' });
+  await page.waitForFunction(
+    () => document.querySelectorAll('[data-testid="rtc-viewer"] img').length === 0,
+  );
+  await delay(550);
+  assert.deepEqual(issues, []);
+  if (calculator) {
+    const recording = page.video();
+    await page.close();
+    await recording.saveAs(join(out, 'device.webm'));
+  }
+}
+
 async function run() {
+  if (sampled) assert.ok(!lan && !fixture && !fallback && !expire);
+  if (lan) {
+    assert.ok(
+      session && isAbsolute(session) && process.env.PREVIEW_HOST && process.env.PREVIEW_PEER,
+    );
+    assert.ok(!fixture && !fallback && !expire);
+  }
   await compile();
   const gateway = spawn(
     binary,
@@ -94,6 +162,7 @@ async function run() {
       html,
       ...(relay ? ['-relay'] : []),
       ...(fallback ? ['-frames'] : []),
+      ...(lan ? ['-lan', process.env.PREVIEW_HOST, '-peer', process.env.PREVIEW_PEER] : []),
     ],
     {
       windowsHide: true,
@@ -101,6 +170,7 @@ async function run() {
     },
   );
   let browser;
+  let grantedSession = false;
   const issues = [];
   try {
     await Promise.race([
@@ -109,6 +179,7 @@ async function run() {
         throw Error('Gateway exited early');
       }),
     ]);
+    grantedSession = true;
     const read = async (name) => JSON.parse(await readFile(join(session, name + '.json'), 'utf8'));
     const { port, ticket, pin, frameTicket: frameViewer } = await read('view');
     const { ticket: publisher, frameTicket: framePublisher } = await read('publish');
@@ -117,7 +188,11 @@ async function run() {
       channel: 'chrome',
       args: ['--ignore-certificate-errors-spki-list=' + pin],
     });
-    const page = await browser.newPage({ viewport: { width: 1040, height: 870 } });
+    const viewport = { width: 1040, height: 900 };
+    const page = await browser.newPage({
+      viewport,
+      ...(calculator ? { recordVideo: { dir, size: viewport } } : {}),
+    });
     page.on('pageerror', () => issues.push('page error'));
     page.on('console', (m) => {
       if (m.type() === 'error') issues.push('console error');
@@ -156,7 +231,9 @@ async function run() {
       },
       {
         viewer: ticket,
-        publisher: fixture ? undefined : publisher,
+        publisher: fixture || lan ? undefined : publisher,
+        calculator,
+        sampled,
         frameViewer,
         framePublisher,
         pauseMs: fallback ? 5500 : undefined,
@@ -166,10 +243,14 @@ async function run() {
     await page.goto(origin);
     const publication = fixture ? publishSample() : undefined;
     const viewer = page.getByTestId('rtc-viewer');
+    if (calculator || sampled) {
+      await observeCalculator(page, viewer, issues);
+      return;
+    }
     const decoded = page.waitForFunction(
       () => Number(document.querySelector('[data-frames]')?.getAttribute('data-frames')) >= 24,
       null,
-      { timeout: 16000 },
+      { timeout: lan ? 36000 : 16000 },
     );
     if (publication) await Promise.race([decoded, publication.then(() => decoded)]);
     else await decoded;
@@ -181,10 +262,13 @@ async function run() {
     const frames = async () => Number(await viewer.getAttribute('data-frames'));
     const first = await frames();
     await page.screenshot({
-      path: join(out, fixture ? 'rtc-pixel.png' : relay ? 'rtc-relay.png' : 'rtc-live.png'),
+      path: join(
+        out,
+        lan ? 'rtc-lan.png' : fixture ? 'rtc-pixel.png' : relay ? 'rtc-relay.png' : 'rtc-live.png',
+      ),
     });
     await page.getByTestId('rtc-shot').first().click();
-    await delay(fixture ? 580 : 1000);
+    await delay(fixture || lan ? 580 : 1000);
     assert.ok((await frames()) > first);
     await page.getByRole('button', { name: '返回实时' }).click();
     const route = await viewer.getAttribute('data-route');
@@ -192,7 +276,7 @@ async function run() {
     // The Pion peer may discover the browser's direct candidate during ICE checks.
     if (relay) assert.equal(route, 'relay');
     else assert.ok(route === 'host' || route === 'prflx');
-    if (publication) {
+    if (publication || lan) {
       await publication;
       await page.waitForFunction(() => document.querySelector('video')?.srcObject === null);
       assert.equal(await page.getByTestId('rtc-shot').count(), 0);
@@ -226,7 +310,8 @@ async function run() {
       );
       assert.equal(await viewer.locator('img').count(), 0);
       console.log({ lease: 'lost', replay: 'cleared' });
-    } else if (!publication) await page.getByRole('button', { name: '断开并清除画面' }).click();
+    } else if (!publication && !lan)
+      await page.getByRole('button', { name: '断开并清除画面' }).click();
     await page.waitForFunction(() => document.querySelector('video')?.srcObject === null);
     assert.equal(await page.getByTestId('rtc-shot').count(), 0);
     assert.equal(await page.getByTestId('rtc-fallback').count(), 0);
@@ -236,6 +321,14 @@ async function run() {
     if (gateway.exitCode === null) {
       gateway.kill();
       await once(gateway, 'exit').catch(() => {});
+    }
+    if (lan) {
+      // This is a directory we asked the gateway to create exclusively. Do not
+      // remove any pre-existing path when setup was rejected.
+      if (grantedSession) {
+        await rm(join(session, 'view.json'), { force: true });
+        await rm(join(session, 'publish.json'), { force: true });
+      }
     }
   }
 }
