@@ -2,9 +2,10 @@ import createApp from './index.js';
 import { ensureAdminRegistry } from '@hodor/admin/register.js';
 import { setD1Binding } from '@hodor/core/db/index.js';
 import { setKVBinding } from '@hodor/core/middleware/cache/index.js';
-import { setEnv } from '@hodor/core/utils/env.js';
+import { bindWorkerEnvironment, type WorkerProfileBindings } from './worker-profile.js';
 import { withWorkerPostgres } from '@hodor/core/db/postgresql/drivers.js';
 import { verifyDeviceReportToken } from '@hodor/admin/mobile/device/facade.js';
+import { isDeviceOwned } from '@hodor/admin/mobile/common/device-scope.js';
 import { runMaintenance } from './maintenance.js';
 import { runOwnedMaintenance } from './background-ownership.js';
 import { readinessPayload } from './runtime-readiness.js';
@@ -15,14 +16,13 @@ export { TotpGateCoordinator } from './totp-gate-coordinator.js';
 
 let app: ReturnType<typeof createApp> | null = null;
 
-type DatabaseBindings = Env & {
-  readonly DATABASE_BACKEND?: string;
-  readonly PG_SCHEMA?: string;
-  readonly HYPERDRIVE?: Hyperdrive;
-  readonly BACKPLANE?: Fetcher;
-  readonly ASSETS?: Fetcher;
-  readonly ONE_GATE_MAINTENANCE?: string;
-};
+type DatabaseBindings = Env &
+  WorkerProfileBindings & {
+    readonly HYPERDRIVE?: Hyperdrive;
+    readonly BACKPLANE?: Fetcher;
+    readonly ASSETS?: Fetcher;
+    readonly ONE_GATE_MAINTENANCE?: string;
+  };
 
 function validateDatabaseBackend(env: DatabaseBindings): void {
   const selected = env.DATABASE_BACKEND;
@@ -71,7 +71,12 @@ async function handleMobileOpsUpgrade(request: Request, env: Env): Promise<Respo
       activeClientId: string | null;
       expiresAtUtc: number;
     }>();
-  if (!row || !row.activeClientId || row.expiresAtUtc <= Date.now()) {
+  if (
+    !row ||
+    row.activeClientId !== row.clientId ||
+    !isDeviceOwned(row.clientId) ||
+    row.expiresAtUtc <= Date.now()
+  ) {
     return new Response('Operations session is unavailable', { status: 410 });
   }
 
@@ -124,15 +129,20 @@ export default {
    */
   async fetch(request: Request, env: DatabaseBindings, ctx: ExecutionContext) {
     const path = new URL(request.url).pathname;
+    let devices: readonly string[] | undefined;
     try {
+      devices = bindWorkerEnvironment(env);
       validateDatabaseBackend(env);
-    } catch (error) {
-      if (path !== '/readyz') throw error;
-      setEnv(env);
-      return Response.json(readinessPayload(false, 'worker'), {
-        status: 503,
-        headers: { 'cache-control': 'no-store' },
-      });
+    } catch {
+      return Response.json(
+        path === '/readyz'
+          ? readinessPayload(false, 'worker')
+          : { ok: false, code: 'SERVICE_UNAVAILABLE' },
+        {
+          status: 503,
+          headers: { 'cache-control': 'no-store' },
+        },
+      );
     }
     const calendarSubscription =
       path === '/calendar-subscription.ics' || path.startsWith('/calendar-subscription.ics/');
@@ -164,13 +174,13 @@ export default {
       request.headers.get('upgrade')?.toLowerCase() === 'websocket' &&
       /^\/api\/v1\/admin\/mobile\/device-ops\/ws\/ops_[A-Za-z0-9_-]{8,96}$/.test(
         new URL(request.url).pathname,
-      ) &&
-      env.BACKPLANE
+      )
     ) {
-      return env.BACKPLANE.fetch(request);
+      if (devices?.length === 0)
+        return new Response('Operations session is unavailable', { status: 410 });
+      if (env.BACKPLANE) return env.BACKPLANE.fetch(request);
     }
     if (env.DATABASE_BACKEND === 'postgresql') {
-      setEnv(env);
       if (env.KV) setKVBinding(env.KV);
       if (path === '/healthCheck' || path === '/version.json')
         return getApp().fetch(request, env, ctx);
@@ -217,13 +227,10 @@ export default {
       setKVBinding(env.KV);
     }
 
-    // 2. 全局设置环境变量
-    setEnv(env);
-
     const opsResponse = await handleMobileOpsUpgrade(request, env);
     if (opsResponse) return opsResponse;
 
-    // 3. 初始化应用及跨领域服务注册中心，并通过 Hono 处理请求
+    // 初始化应用及跨领域服务注册中心，并通过 Hono 处理请求
     return getApp().fetch(request, env, ctx);
   },
 
@@ -231,10 +238,10 @@ export default {
    * Cloudflare Workers scheduled event handler.
    */
   async scheduled(_event: ScheduledController, env: DatabaseBindings, ctx: ExecutionContext) {
+    bindWorkerEnvironment(env);
     validateDatabaseBackend(env);
     if (env.ONE_GATE_MAINTENANCE === '1') return;
     if (env.DATABASE_BACKEND === 'postgresql') {
-      setEnv(env);
       if (env.KV) setKVBinding(env.KV);
       ctx.waitUntil(
         withWorkerPostgres(postgresConfiguration(env), async () => {
@@ -252,13 +259,10 @@ export default {
       setKVBinding(env.KV);
     }
 
-    // 2. 全局设置环境变量
-    setEnv(env);
-
-    // 3. scheduled may arrive first; register services without building HTTP routes.
+    // A scheduled event may arrive first. Register services without building HTTP routes.
     ensureAdminRegistry();
 
-    // 4. 执行待处理的定时任务
+    // 执行待处理的定时任务
     ctx.waitUntil(runMaintenance());
   },
 };

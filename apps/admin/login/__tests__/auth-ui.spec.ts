@@ -285,6 +285,73 @@ test('password login establishes only the primary session before TOTP', async ({
   expect(protectedRequests).toBe(0);
 });
 
+test('offline login and sidebar render built-in and fallback icons without internet access', async ({
+  page,
+}) => {
+  test.skip(process.env.VITE_OFFLINE_ICONS !== '1', 'Requires a VITE_OFFLINE_ICONS=1 build.');
+  const outside: string[] = [];
+  let verified = false;
+  await page.route(/^https?:\/\//, async (route) => {
+    const { origin, pathname } = new URL(route.request().url());
+    if (origin !== environment.baseUrl) {
+      outside.push(origin);
+      return route.abort();
+    }
+    if (!pathname.startsWith('/api/')) return route.fallback();
+    if (pathname.endsWith('/auth/login')) return route.fulfill(fulfillOk({ userObj: sessionA }));
+    if (pathname.endsWith('/auth/check')) return route.fulfill(fulfillOk(true));
+    if (pathname.endsWith('/auth/gate/verify')) verified = true;
+    if (pathname.includes('/auth/gate/')) {
+      return route.fulfill(fulfillOk({ verified, expiresAtUtc: null }));
+    }
+    if (pathname.endsWith('/auth/getButtonPermission')) {
+      return route.fulfill(fulfillOk({ permissions: [] }));
+    }
+    if (pathname.endsWith('/menu/tree')) {
+      return route.fulfill(
+        fulfillOk([
+          { id: 1, name: 'sidebar.menu.home', path: '/home', icon: 'material-symbols:home' },
+          {
+            id: 2,
+            name: 'sidebar.menu.admin.mobile',
+            icon: 'material-symbols:folder',
+            children: [
+              {
+                id: 3,
+                name: 'sidebar.menu.admin.mobile.device',
+                path: '/admin/mobile/device',
+                icon: 'mdi:custom-device',
+              },
+            ],
+          },
+        ]),
+      );
+    }
+    return route.fulfill(fulfillOk([]));
+  });
+
+  await page.goto('/#/login');
+  await page.getByLabel(/用户名|Username/i).fill(sessionA.username);
+  await page.getByLabel(/^密码$|^Password$/i).fill('password');
+  await page.getByRole('button', { name: /^登录$|^Sign in$/i }).click();
+  await page.getByLabel(/动态验证码|Authenticator code/i).fill('123456');
+  await page.getByRole('button', { name: /验证并进入系统|Verify and continue/i }).click();
+  await expect(page).toHaveURL(/#\/home$/);
+  const nav = page.getByRole('navigation', { name: 'mailbox folders' });
+  const home = nav.getByRole('button', { name: '主页' }).locator('svg path');
+  const group = nav.getByRole('button', { name: '移动端管理' });
+  await expect(home).toBeVisible();
+  await expect(group.locator('svg')).toHaveCount(2);
+  const folder = await group.locator('svg path').first().getAttribute('d');
+  expect(folder).toBeTruthy();
+  expect(await home.getAttribute('d')).not.toBe(folder);
+  await group.click();
+  const custom = nav.getByRole('button', { name: '设备管理' }).locator('svg path');
+  await expect(custom).toBeVisible();
+  expect(await custom.getAttribute('d')).toBe(folder);
+  expect(outside).toEqual([]);
+});
+
 test('Identity Center login callback stops at the shared TOTP gate', async ({ page }) => {
   const userObj = {
     id: 43,

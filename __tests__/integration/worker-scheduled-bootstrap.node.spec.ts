@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   owned: vi.fn(),
   environment: {} as Record<string, unknown>,
   expireDeviceOpsSessions: vi.fn(async () => undefined),
-  getEnv: vi.fn((_key: string) => ''),
+  getEnv: vi.fn<(_key: string) => string | undefined>(),
   markTimedOutDevicesOffline: vi.fn(async () => undefined),
   runPendingJobs: vi.fn(async () => undefined),
   departmentCleanup: vi.fn(async () => ({
@@ -133,7 +133,7 @@ describe('Worker scheduled bootstrap', () => {
       Object.assign(mocks.environment, env);
     });
     mocks.getEnv.mockImplementation((key: string) =>
-      typeof mocks.environment[key] === 'string' ? String(mocks.environment[key]) : '',
+      typeof mocks.environment[key] === 'string' ? String(mocks.environment[key]) : undefined,
     );
     mocks.owned.mockImplementation(async (runtime: string, operation: () => Promise<unknown>) => {
       if ((mocks.environment.BACKGROUND_EXECUTOR || 'worker') !== runtime) return false;
@@ -420,6 +420,88 @@ describe('Worker scheduled bootstrap', () => {
     expect(waitUntil).not.toHaveBeenCalled();
     expect(mocks.postgresRun).not.toHaveBeenCalled();
     expect(mocks.createApp).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { ONE_GATE_PROFILE: 'personal', PG_SCHEMA: 'one_gate_personal' },
+    { ONE_GATE_PROFILE: 'business', PG_SCHEMA: 'one_gate_personal_other' },
+    { ONE_GATE_DEVICE_IDS: 'phone' },
+    { ONE_GATE_PROFILE: 'business', ONE_GATE_DEVICE_IDS: '+' },
+  ])('rejects mixed cloud bindings before any access: %o', async (config) => {
+    const forward = vi.fn();
+    const { worker, env, ctx, tick, waitUntil } = await harness(true, {
+      ...config,
+      ASSETS: { fetch: forward },
+      BACKPLANE: { fetch: forward },
+    });
+    for (const path of [
+      '/readyz',
+      '/index.html',
+      '/api/v1/admin/system/auth/login',
+      '/api/v1/admin/mobile/device-ops/ws/ops_fixture12345',
+    ]) {
+      const req = new Request('https://example.com' + path, { headers: { upgrade: 'websocket' } });
+      expect((await worker.fetch(req, env, ctx)).status).toBe(503);
+    }
+    await expect(tick()).rejects.toThrow();
+    for (const work of [
+      forward,
+      waitUntil,
+      mocks.fetch,
+      mocks.createApp,
+      mocks.postgresRun,
+      mocks.setKVBinding,
+    ])
+      expect(work).not.toHaveBeenCalled();
+  });
+
+  it('keeps business HTTP available with zero devices and never forwards legacy sessions', async () => {
+    const forward = vi.fn();
+    const { worker, env, ctx } = await harness(true, {
+      ONE_GATE_PROFILE: 'business',
+      ONE_GATE_DEVICE_IDS: '',
+      BACKPLANE: { fetch: forward },
+    });
+    const req = new Request(
+      'https://example.com/api/v1/admin/mobile/device-ops/ws/ops_fixture12345',
+      {
+        headers: { upgrade: 'websocket' },
+      },
+    );
+    expect((await worker.fetch(req, env, ctx)).status).toBe(410);
+    expect(forward).not.toHaveBeenCalled();
+    expect(mocks.postgresRun).not.toHaveBeenCalled();
+    expect(
+      (await worker.fetch(new Request('https://example.com/healthCheck'), env, ctx)).status,
+    ).toBe(200);
+  });
+
+  it('checks D1 operator ownership before passing a socket to the durable object', async () => {
+    const getByName = vi.fn();
+    const row = {
+      clientId: 'private',
+      activeClientId: 'private',
+      expiresAtUtc: Date.now() + 30_000,
+    };
+    const { worker, env, ctx } = await harness(false, {
+      ONE_GATE_PROFILE: 'business',
+      ONE_GATE_DEVICE_IDS: 'business-phone',
+      DB: { prepare: () => ({ bind: () => ({ first: async () => row }) }) },
+      MOBILE_OPS: { getByName },
+      MOBILE_OPS_ALLOWED_ORIGINS: 'https://example.com',
+    });
+    const req = new Request(
+      'https://example.com/api/v1/admin/mobile/device-ops/ws/ops_fixture12345',
+      {
+        headers: {
+          upgrade: 'websocket',
+          origin: 'https://example.com',
+          'sec-websocket-protocol': 'autojs6-ops-v1,ticket.fixture',
+        },
+      },
+    );
+    expect((await worker.fetch(req, env, ctx)).status).toBe(410);
+    expect(getByName).not.toHaveBeenCalled();
   });
   it('serves non-API assets before opening a PostgreSQL connection', async () => {
     const assets = vi.fn(async () => new Response('fixture-asset'));

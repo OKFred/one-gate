@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
+import { getEnv, setEnv } from '@hodor/core/utils/env.js';
+import { processDeviceOpsSessionEvent } from '@hodor/admin/mobile/device-ops/facade.js';
+import { postgresDeviceOpsRepository as repository } from '@hodor/admin/mobile/device-ops/repository.pg.js';
 import {
   createPostgresTestHarness,
   postgresTestsConfigured,
@@ -109,6 +112,62 @@ describe.skipIf(!postgresTestsConfigured)('backplane PostgreSQL session persiste
     await expect(escaped.findSession(metadata.sessionId)).rejects.toThrow('scope is missing');
   });
 
+  it('limits recovery to owned devices and ignores delayed MQTT transitions after a restart', async () => {
+    const old = {
+      ONE_GATE_PROFILE: getEnv('ONE_GATE_PROFILE'),
+      ONE_GATE_DEVICE_IDS: getEnv('ONE_GATE_DEVICE_IDS'),
+    };
+    const other = 'other-fixture';
+    const owned = 'local-fixture';
+    const start = (clientId: string) =>
+      repository.createSession({
+        clientId,
+        sessionId: 'ops_' + clientId,
+        actorId: 1,
+        actorName: 'tester',
+        expiresAtUtc: Date.now() + 60000,
+      });
+    try {
+      await harness.run(async () => {
+        const first = await start(owned);
+        const second = await start(other);
+        setEnv({ ONE_GATE_PROFILE: 'personal', ONE_GATE_DEVICE_IDS: owned });
+        await expect(start(owned)).rejects.toThrow();
+        await repository.closeOrphanedSessions();
+        await processDeviceOpsSessionEvent({
+          protocolVersion: 1,
+          sessionId: first.sessionId,
+          deviceId: owned,
+          status: 'CONNECTED',
+          code: 'LATE',
+          message: 'late',
+          timestamp: Date.now(),
+        });
+        const rows = await repository.listSessions({ pageNo: 1, pageSize: 10 });
+        expect(rows.total).toBe(1);
+        expect(rows.list[0]).toMatchObject({
+          clientId: owned,
+          activeClientId: null,
+          status: 'CLOSED',
+          closeCode: 'OPS_HOST_RESTARTED',
+        });
+        expect(await repository.getSession(second.sessionId)).toBeUndefined();
+        setEnv({ ONE_GATE_PROFILE: 'business', ONE_GATE_DEVICE_IDS: other });
+        expect(await repository.getSession(second.sessionId)).toMatchObject({
+          status: 'PENDING_DEVICE',
+          activeClientId: other,
+        });
+        await repository.updateSession(second.sessionId, { status: 'CONNECTED' });
+        await repository.updateSession(second.sessionId, { status: 'PENDING_DEVICE' });
+        expect(await repository.getSession(second.sessionId)).toMatchObject({
+          status: 'CONNECTED',
+        });
+      });
+    } finally {
+      setEnv(old);
+    }
+  });
+
   it('keeps a closed session terminal and rejects late request audits', async () => {
     const closedMetadata = {
       ...metadata,
@@ -162,5 +221,98 @@ describe.skipIf(!postgresTestsConfigured)('backplane PostgreSQL session persiste
         sql`SELECT request_id FROM admin_mobile_device_ops_audit WHERE session_id=${closedMetadata.sessionId}`,
       ),
     ).toEqual([]);
+  });
+
+  it('rechecks enabled device, current token, session owner and any reconnecting operator', async () => {
+    const id = 'ops_live_grant';
+    const phone = 'grant-fixture';
+    await harness.run(async () => {
+      const row = await repository.createSession({
+        sessionId: id,
+        clientId: phone,
+        actorId: 41,
+        actorName: 'creator',
+        expiresAtUtc: Date.now() + 60_000,
+      });
+      const check = (operatorId = 42) => repository.liveSessionTokenHash(row, operatorId);
+      await harness.query(
+        sql`INSERT INTO "system_user"(id, username, password, lang_code, role_id_arr, is_enabled, creator_id)
+        VALUES (41,'creator','fixture','en-US','[]',true,1), (42,'operator','fixture','en-US','[]',true,1)`,
+        true,
+      );
+      await harness.query(
+        sql`INSERT INTO admin_mobile_device(client_id, is_enabled, creator_id, report_token_hash)
+        VALUES (${phone},true,1,'token-before')`,
+        true,
+      );
+      expect(await check()).toBe('token-before');
+      expect(await check(41)).toBe('token-before');
+      expect(await check(43)).toBeNull();
+      await harness.query(sql`UPDATE "system_user" SET is_enabled = false WHERE id = 42`, true);
+      expect(await check()).toBeNull();
+      expect(await check(41)).toBe('token-before');
+      await harness.query(
+        sql`UPDATE "system_user" SET is_enabled = (id = 42) WHERE id IN (41,42)`,
+        true,
+      );
+      expect(await check()).toBeNull();
+      await harness.query(sql`UPDATE "system_user" SET is_enabled = true WHERE id = 41`, true);
+      await harness.query(
+        sql`UPDATE admin_mobile_device SET is_enabled = false WHERE client_id = ${phone}`,
+        true,
+      );
+      expect(await check()).toBeNull();
+      await harness.query(
+        sql`UPDATE admin_mobile_device SET is_enabled = true, report_token_hash = 'token-after' WHERE client_id = ${phone}`,
+        true,
+      );
+      expect(await check()).toBe('token-after');
+      await harness.query(sql`DELETE FROM admin_mobile_device WHERE client_id = ${phone}`, true);
+      expect(await check()).toBeNull();
+    });
+  });
+
+  it('limits session expiry and audit retention to the deployment allowlist, including an empty list', async () => {
+    const old = {
+      ONE_GATE_PROFILE: getEnv('ONE_GATE_PROFILE'),
+      ONE_GATE_DEVICE_IDS: getEnv('ONE_GATE_DEVICE_IDS'),
+    };
+    const after = Date.now() + 60_000;
+    const phone = 'retention-fixture';
+    const sessionId = 'ops_retention_fixture';
+    try {
+      await harness.run(async () => {
+        await repository.createSession({
+          clientId: phone,
+          sessionId,
+          actorId: 1,
+          actorName: 'tester',
+          expiresAtUtc: after,
+        });
+        await harness.query(
+          sql`INSERT INTO admin_mobile_device_ops_audit(session_id, request_id, client_id, actor_id,
+          operation, status, request_bytes, request_ciphertext)
+          VALUES (${sessionId},'request_retention',${phone},1,'device.audio.get','SUCCESS',1,'fixture')`,
+          true,
+        );
+        const cleanup = async () => {
+          await repository.expireSessions(after);
+          await repository.cleanupAudits(after);
+        };
+        for (const ids of ['', 'other-business-phone']) {
+          setEnv({ ONE_GATE_PROFILE: 'business', ONE_GATE_DEVICE_IDS: ids });
+          await cleanup();
+        }
+        setEnv({ ONE_GATE_PROFILE: 'personal', ONE_GATE_DEVICE_IDS: phone });
+        const audits = () => repository.listAudits({ sessionId, pageNo: 1, pageSize: 10 });
+        expect((await repository.getSession(sessionId))?.status).toBe('PENDING_DEVICE');
+        expect((await audits()).total).toBe(1);
+        await cleanup();
+        expect((await repository.getSession(sessionId))?.status).toBe('EXPIRED');
+        expect((await audits()).total).toBe(0);
+      });
+    } finally {
+      setEnv(old);
+    }
   });
 });

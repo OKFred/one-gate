@@ -4,6 +4,7 @@ import path from 'path';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
 import { federation } from '@module-federation/vite';
+import { menuIcons } from '../../tooling/frontend/menu-icons.mjs';
 
 const pathUiSrc = path.resolve(__dirname, '../../packages/ui');
 
@@ -19,22 +20,27 @@ export default defineConfig(({ mode }) => {
 
   env = { ...env, ...loadEnv(mode, path.resolve(__dirname, '../../')) };
   const combinedLayout = process.env.VITE_COMBINED_LAYOUT === 'true';
+  const icons = menuIcons(pathUiSrc);
 
   const result = {
     root: __dirname,
     base: combinedLayout ? '/personal/' : '/',
-    define: combinedLayout
-      ? {
-          'import.meta.env.VITE_APP_SCOPE': JSON.stringify('personal'),
-          'import.meta.env.VITE_SERVER_URL': JSON.stringify(''),
-          'import.meta.env.VITE_ADMIN_URL': 'window.location.origin',
-          'import.meta.env.VITE_ENTERPRISE_URL': JSON.stringify('/enterprise'),
-          'import.meta.env.VITE_PERSONAL_URL': JSON.stringify('/personal'),
-        }
-      : {},
+    define: {
+      ...icons.define,
+      ...(combinedLayout
+        ? {
+            'import.meta.env.VITE_APP_SCOPE': JSON.stringify('personal'),
+            'import.meta.env.VITE_SERVER_URL': JSON.stringify(''),
+            'import.meta.env.VITE_ADMIN_URL': 'window.location.origin',
+            'import.meta.env.VITE_ENTERPRISE_URL': JSON.stringify('/enterprise'),
+            'import.meta.env.VITE_PERSONAL_URL': JSON.stringify('/personal'),
+          }
+        : {}),
+    },
     publicDir: path.resolve(__dirname, '../../public'),
     resolve: {
       alias: {
+        ...icons.alias,
         '@/': pathUiSrc + '/',
       },
     },

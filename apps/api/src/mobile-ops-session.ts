@@ -1,29 +1,13 @@
-import { setEnv } from '@hodor/core/utils/env.js';
-import {
-  encryptSensitiveText,
-  hashDeviceToken,
-} from '@hodor/admin/mobile/device/infrastructure/crypto.js';
-import { MobileOpsArtifactError, parseMobileOpsArtifactFrame } from './mobile-ops-artifact.js';
+import { bindWorkerEnvironment } from './worker-profile.js';
+import { hashDeviceToken } from '@hodor/admin/mobile/device/infrastructure/crypto.js';
+import { relayMobileOpsFrame } from './mobile-ops-relay.js';
+import { isDeviceOwned } from '@hodor/admin/mobile/common/device-scope.js';
 import {
   withMobileOpsPersistence,
   type MobileOpsEnvironment,
   type MobileOpsPersistence,
   type SessionMetadata,
 } from './mobile-ops-persistence.js';
-
-const MAX_FRAME_BYTES = 64 * 1024;
-const ALLOWED_OPERATIONS = new Set([
-  'device.ops.capabilities',
-  'device.audio.get',
-  'device.audio.set',
-  'device.audio.mute',
-  'device.audio.unmute',
-  'device.storage.stat',
-  'device.files.list',
-  'device.foreground.get',
-  'device.network.get',
-  'device.screen.capture',
-]);
 
 interface SocketAttachment {
   role: 'device' | 'operator';
@@ -48,6 +32,15 @@ export class MobileOpsSession implements DurableObject {
     private readonly env: MobileOpsEnvironment,
   ) {}
 
+  /** Hibernated sockets and alarms may resume without an HTTP Worker invocation. */
+  private canProcessDevices(): boolean {
+    try {
+      return bindWorkerEnvironment(this.env)?.length !== 0;
+    } catch {
+      return false;
+    }
+  }
+
   /** Load required session metadata. */
   private async metadata(): Promise<SessionMetadata | null> {
     return (await this.state.storage.get<SessionMetadata>('metadata')) || null;
@@ -67,6 +60,7 @@ export class MobileOpsSession implements DurableObject {
     persistence: MobileOpsPersistence,
     metadata: SessionMetadata,
   ): Promise<boolean> {
+    if (!isDeviceOwned(metadata.clientId)) return false;
     const session = await persistence.findSession(metadata.sessionId);
     return (
       metadata.expiresAt > Date.now() &&
@@ -108,7 +102,7 @@ export class MobileOpsSession implements DurableObject {
       connected?: boolean;
     },
   ): Promise<void> {
-    await persistence.updateSession(metadata, input);
+    if (isDeviceOwned(metadata.clientId)) await persistence.updateSession(metadata, input);
   }
 
   /** Handle internal setup and external WebSocket upgrade requests. */
@@ -118,6 +112,7 @@ export class MobileOpsSession implements DurableObject {
         status: 503,
         headers: { 'retry-after': '60', 'cache-control': 'no-store' },
       });
+    if (!this.canProcessDevices()) return new Response('Session unavailable', { status: 503 });
     return this.enqueue(() =>
       withMobileOpsPersistence(this.env, (persistence) => this.handleFetch(request, persistence)),
     );
@@ -132,7 +127,6 @@ export class MobileOpsSession implements DurableObject {
         status: 503,
         headers: { 'retry-after': '60', 'cache-control': 'no-store' },
       });
-    setEnv(this.env);
     const url = new URL(request.url);
     if (request.headers.get('x-ops-internal') === '1') {
       if (url.pathname === '/init' && request.method === 'POST') {
@@ -148,6 +142,7 @@ export class MobileOpsSession implements DurableObject {
         ) {
           return json({ ok: false }, 400);
         }
+        if (!isDeviceOwned(body.clientId)) return json({ ok: false }, 403);
         await this.state.storage.put({
           metadata: {
             sessionId: body.sessionId,
@@ -175,6 +170,7 @@ export class MobileOpsSession implements DurableObject {
       }
       if (url.pathname === '/close' && request.method === 'POST') {
         const metadata = await this.metadata();
+        if (metadata && !isDeviceOwned(metadata.clientId)) return json({ ok: false }, 403);
         this.closeSockets(1000, 'OPS_SESSION_CLOSED');
         if (metadata) {
           await this.updateSession(persistence, metadata, {
@@ -251,6 +247,10 @@ export class MobileOpsSession implements DurableObject {
       this.closeSockets(1013, 'OPS_MAINTENANCE');
       return Promise.resolve();
     }
+    if (!this.canProcessDevices()) {
+      this.closeSockets(1008, 'OPS_SESSION_INVALID');
+      return Promise.resolve();
+    }
     return this.enqueue(() => {
       if (this.env.ONE_GATE_MAINTENANCE === '1') {
         this.closeSockets(1013, 'OPS_MAINTENANCE');
@@ -268,7 +268,6 @@ export class MobileOpsSession implements DurableObject {
     message: string | ArrayBuffer,
     persistence: MobileOpsPersistence,
   ): Promise<void> {
-    setEnv(this.env);
     const attachment = socket.deserializeAttachment() as SocketAttachment | null;
     const metadata = await this.metadata();
     if (
@@ -280,112 +279,20 @@ export class MobileOpsSession implements DurableObject {
       socket.close(1008, 'OPS_SESSION_INVALID');
       return;
     }
-    if (typeof message !== 'string') {
-      if (attachment.role !== 'device') {
-        socket.close(1008, 'OPS_BINARY_NOT_ALLOWED');
-        return;
-      }
-      try {
-        const header = parseMobileOpsArtifactFrame(message, metadata.sessionId);
-        const audit = await persistence.findAudit(metadata.sessionId, header.requestId);
-        if (
-          audit?.operation !== 'device.screen.capture' ||
-          audit.status !== 'EXECUTING' ||
-          (audit.responseBytes ?? 0) > 0
-        ) {
-          socket.close(1008, 'OPS_ARTIFACT_NOT_EXPECTED');
-          return;
-        }
-        const artifactClaimed = await persistence.claimArtifact(
-          metadata.sessionId,
-          header.requestId,
-          message.byteLength,
-        );
-        if (!artifactClaimed) {
-          socket.close(1008, 'OPS_ARTIFACT_NOT_EXPECTED');
-          return;
-        }
-        if (!(await this.canRelay(persistence, metadata))) return;
-        for (const peer of this.state.getWebSockets('operator')) {
-          peer.send(message);
-        }
-        await this.updateSession(persistence, metadata, {
-          status: 'CONNECTED',
-        });
-      } catch (error) {
-        const artifactError =
-          error instanceof MobileOpsArtifactError
-            ? error
-            : new MobileOpsArtifactError('OPS_ARTIFACT_INVALID');
-        socket.close(artifactError.closeCode, artifactError.message);
-      }
-      return;
-    }
-    if (new TextEncoder().encode(message).byteLength > MAX_FRAME_BYTES) {
-      socket.close(1009, 'OPS_FRAME_TOO_LARGE');
-      return;
-    }
-    let frame: Record<string, unknown>;
-    try {
-      frame = JSON.parse(message) as Record<string, unknown>;
-    } catch {
-      socket.close(1008, 'OPS_FRAME_INVALID');
-      return;
-    }
-    if (frame.protocolVersion !== 1 || frame.sessionId !== metadata.sessionId) {
-      socket.close(1008, 'OPS_FRAME_INVALID');
-      return;
-    }
-    const now = Date.now();
-    if (attachment.role === 'operator') {
-      if (
-        frame.type !== 'request' ||
-        typeof frame.requestId !== 'string' ||
-        typeof frame.operation !== 'string' ||
-        !ALLOWED_OPERATIONS.has(frame.operation)
-      ) {
-        socket.close(1008, 'OPS_REQUEST_NOT_ALLOWED');
-        return;
-      }
-      const requestId = frame.requestId;
-      const ciphertext = await encryptSensitiveText(
-        message,
-        `mobile-ops:${metadata.sessionId}:${requestId}:request`,
-      );
-      const inserted = await persistence.insertRequest({
-        metadata,
-        requestId,
-        operation: frame.operation,
-        bytes: new TextEncoder().encode(message).byteLength,
-        ciphertext,
-        now,
-      });
-      if (!inserted || !(await this.canRelay(persistence, metadata))) return;
-      for (const peer of this.state.getWebSockets('device')) peer.send(message);
-    } else {
-      if (frame.type === 'response' && typeof frame.requestId === 'string') {
-        const ciphertext = await encryptSensitiveText(
-          message,
-          `mobile-ops:${metadata.sessionId}:${frame.requestId}:response`,
-        );
-        await persistence.finishResponse({
-          sessionId: metadata.sessionId,
-          requestId: frame.requestId,
-          status: typeof frame.status === 'string' ? frame.status : 'FAILURE',
-          code: typeof frame.code === 'string' ? frame.code : null,
-          durationMs: typeof frame.durationMs === 'number' ? frame.durationMs : null,
-          bytes: new TextEncoder().encode(message).byteLength,
-          ciphertext,
-          now,
-        });
-      }
-      if (!(await this.canRelay(persistence, metadata))) return;
-      for (const peer of this.state.getWebSockets('operator')) peer.send(message);
-    }
-    await this.updateSession(persistence, metadata, {
-      status: 'CONNECTED',
-      connected: attachment.role === 'device',
-    });
+    const peerRole = attachment.role === 'device' ? 'operator' : 'device';
+    await relayMobileOpsFrame(
+      {
+        role: attachment.role,
+        close: (code, reason) => socket.close(code, reason),
+        send: (outbound) => {
+          for (const peer of this.state.getWebSockets(peerRole)) peer.send(outbound);
+        },
+        active: () => this.canRelay(persistence, metadata),
+      },
+      metadata,
+      message,
+      persistence,
+    );
   }
 
   /** Keep the session available for the 30-second browser/device reconnect window. */
@@ -395,7 +302,7 @@ export class MobileOpsSession implements DurableObject {
     _reason: string,
     _wasClean: boolean,
   ): Promise<void> {
-    if (this.env.ONE_GATE_MAINTENANCE === '1') return;
+    if (this.env.ONE_GATE_MAINTENANCE === '1' || !this.canProcessDevices()) return;
     return this.enqueue(() =>
       withMobileOpsPersistence(this.env, (persistence) => this.handleClose(persistence)),
     );
@@ -426,6 +333,10 @@ export class MobileOpsSession implements DurableObject {
   async alarm(): Promise<void> {
     if (this.env.ONE_GATE_MAINTENANCE === '1') {
       await this.state.storage.setAlarm(Date.now() + 60_000);
+      return;
+    }
+    if (!this.canProcessDevices()) {
+      this.closeSockets(1008, 'OPS_SESSION_INVALID');
       return;
     }
     return this.enqueue(() =>

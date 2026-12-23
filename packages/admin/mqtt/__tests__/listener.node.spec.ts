@@ -3,6 +3,7 @@ import { startMqttEventListener, stopMqttEventListener } from '../listener';
 import type { MqttOperationRunner } from '../listener';
 import type { MqttClient } from 'mqtt';
 import { DeviceApplicationError } from '../../mobile/device/application/error';
+import { setEnv } from '@hodor/core/utils/env';
 
 const fixture = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => void>(),
@@ -12,6 +13,7 @@ const fixture = vi.hoisted(() => ({
   cleanup: vi.fn(),
   timeout: vi.fn(),
   presence: vi.fn(),
+  subscribe: vi.fn(),
   client: undefined as { handleMessage: MqttClient['handleMessage'] } | undefined,
 }));
 vi.mock('mqtt', () => ({ default: { connect: fixture.connect } }));
@@ -51,6 +53,7 @@ beforeEach(() => {
   fixture.cleanup.mockReset().mockResolvedValue(0);
   fixture.timeout.mockReset().mockResolvedValue(0);
   fixture.presence.mockReset().mockResolvedValue(undefined);
+  fixture.subscribe.mockReset();
   fixture.credentials.mockReset();
   fixture.credentials.mockResolvedValue({
     brokerUrl: 'mqtt://broker.example.com',
@@ -64,7 +67,7 @@ beforeEach(() => {
       fixture.handlers.set(name, callback);
       return client;
     },
-    subscribe: vi.fn(),
+    subscribe: fixture.subscribe,
     removeAllListeners: (name: string) => {
       fixture.handlers.delete(name);
     },
@@ -75,6 +78,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await stopMqttEventListener();
+  setEnv({ ONE_GATE_PROFILE: undefined, ONE_GATE_DEVICE_IDS: undefined });
   vi.useRealTimers();
 });
 
@@ -96,6 +100,62 @@ describe('MQTT listener operation scopes', () => {
       ),
     };
   }
+  it('isolates durable sessions and rejects old subscriptions even on reconnect', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      setEnv({ ONE_GATE_PROFILE: 'personal', ONE_GATE_DEVICE_IDS: 'fixture, fixture' });
+      expect(await startMqttEventListener()).toBe(true);
+      fixture.handlers.get('connect')!();
+      const id = fixture.connect.mock.calls[0][1].clientId;
+      expect(id).toContain('_personal_');
+      const topics = fixture.subscribe.mock.calls[0][0] as string[];
+      expect(topics).toHaveLength(7);
+      expect(topics.every((topic) => topic.includes('/devices/fixture/'))).toBe(true);
+      expect(topics).toContain('autojs6/deploy/v1/devices/fixture/events');
+      expect(topics).toContain('autojs6/ops/v1/devices/fixture/events');
+      expect(topics).toContain('autojs6/v2/devices/fixture/network-routing/status');
+      const accepted = vi.fn();
+      fixture.client!.handleMessage(presencePacket(), accepted);
+      await vi.waitFor(() => expect(accepted).toHaveBeenCalledExactlyOnceWith());
+      expect(fixture.presence).toHaveBeenCalledTimes(1);
+      await stopMqttEventListener();
+      setEnv({ ONE_GATE_DEVICE_IDS: 'next' });
+      await startMqttEventListener();
+      expect(fixture.connect.mock.calls[1][1].clientId).not.toBe(id);
+      await stopMqttEventListener();
+      setEnv({ ONE_GATE_PROFILE: 'business', ONE_GATE_DEVICE_IDS: 'work' });
+      await startMqttEventListener();
+      fixture.handlers.get('connect')!();
+      fixture.handlers.get('connect')!();
+      expect(fixture.connect.mock.calls[2][1].clientId).toContain('_business_');
+      for (const call of fixture.subscribe.mock.calls.slice(1)) {
+        expect(call[0]).not.toContain('autojs6/v2/devices/fixture/presence');
+      }
+      const stale = vi.fn();
+      fixture.client!.handleMessage(presencePacket(), stale);
+      expect(stale).toHaveBeenCalledExactlyOnceWith();
+      const mismatch = vi.fn();
+      fixture.client!.handleMessage(
+        {
+          ...presencePacket(),
+          topic: 'autojs6/v2/devices/work/presence',
+        },
+        mismatch,
+      );
+      await vi.waitFor(() => expect(mismatch).toHaveBeenCalledExactlyOnceWith());
+      expect(fixture.presence).toHaveBeenCalledTimes(1);
+    } finally {
+      error.mockRestore();
+      log.mockRestore();
+    }
+  });
+  it('does not connect or retrieve credentials for a profile with no registered devices', async () => {
+    setEnv({ ONE_GATE_PROFILE: 'business', ONE_GATE_DEVICE_IDS: '' });
+    expect(await startMqttEventListener()).toBe(true);
+    expect(fixture.credentials).not.toHaveBeenCalled();
+    expect(fixture.connect).not.toHaveBeenCalled();
+  });
   it('acknowledges permanent domain rejection and continues with the next message', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     fixture.presence.mockRejectedValueOnce(new DeviceApplicationError('private-domain-detail'));

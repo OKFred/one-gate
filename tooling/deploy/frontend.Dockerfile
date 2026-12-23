@@ -34,6 +34,7 @@ COPY packages ./packages
 COPY apps ./apps
 COPY public ./public
 COPY tooling/frontend ./tooling/frontend
+ARG VITE_OFFLINE_ICONS=1
 RUN pnpm build:combined
 
 # Production stage

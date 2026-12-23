@@ -1,3 +1,4 @@
+import { mqttLogFilters } from './device-log-filter.js';
 import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
 import * as postgresRepositoryImplementation from './repository.pg';
 import db from '@hodor/core/db/index';
@@ -273,7 +274,7 @@ export async function findBizLogPage(params: {
   const offset = (pageNo - 1) * pageSize;
   const orderField = baseBizLogTable[orderBy] || baseBizLogTable.id;
 
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = mqttLogFilters(baseBizLogTable);
   if (namespace !== undefined && namespace !== null) {
     conditions.push(eq(baseBizLogTable.namespace, namespace));
   }
@@ -358,7 +359,11 @@ export async function findAuditLogById(id: number) {
 export async function findBizLogById(id: number) {
   if (isPostgresBackend()) return postgresRepositoryImplementation.findBizLogById(id);
 
-  const rows = await db.select().from(baseBizLogTable).where(eq(baseBizLogTable.id, id)).limit(1);
+  const rows = await db
+    .select()
+    .from(baseBizLogTable)
+    .where(and(eq(baseBizLogTable.id, id), ...mqttLogFilters(baseBizLogTable)))
+    .limit(1);
   return rows[0] || null;
 }
 
@@ -417,7 +422,7 @@ export async function findTimelineChunkBiz(params: {
 }) {
   if (isPostgresBackend()) return postgresRepositoryImplementation.findTimelineChunkBiz(params);
 
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = mqttLogFilters(baseBizLogTable);
   if (params.namespaces && params.namespaces.length > 0) {
     conditions.push(inArray(baseBizLogTable.namespace, params.namespaces));
   }

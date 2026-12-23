@@ -20,14 +20,12 @@ import {
 import baseLogService from '../../base/log/service.js';
 import { publishDeviceManagementCommand } from '../../mqtt/service.js';
 import { executeTrackedDispatchUnitOfWork } from '../common/dispatch-uow.js';
+import { assertDeviceOwned } from '../common/device-scope.js';
 import { findDeviceTaskTarget } from '../device/facade.js';
 import { decryptSensitiveText, hashDeviceToken } from '../device/infrastructure/crypto.js';
 import { DeviceOpsAuditVO, DeviceOpsSessionVO } from './model.js';
 import { deviceOpsRepository } from './repository.js';
-
-interface MobileOpsControlStub {
-  fetch(input: string, init?: RequestInit): Promise<Response>;
-}
+import { localOpsControl, type LocalOpsSession } from './local-control.js';
 
 function privateBackplane() {
   try {
@@ -43,6 +41,8 @@ function privateBackplane() {
 }
 
 function sessionWebsocketUrl(context: Context, sessionId: string): string {
+  const local = localOpsControl();
+  if (local) return local.websocketUrl(sessionId);
   const backplane = privateBackplane();
   if (backplane) return backplane.websocketUrl(sessionId);
   if (isPostgresBackend()) throw new BusinessError('OPS_REALTIME_UNAVAILABLE');
@@ -54,6 +54,44 @@ function sessionWebsocketUrl(context: Context, sessionId: string): string {
   return url.href;
 }
 
+/** Keep local session control in-process and preserve the remote coordinator protocol. */
+function controlSession(context: Context, sessionId: string) {
+  const local = localOpsControl();
+  if (local) return local;
+  const stub = context.env?.MOBILE_OPS?.getByName(sessionId);
+  const backplane = stub ? undefined : privateBackplane();
+  if (!stub && !backplane) throw new BusinessError('OPS_REALTIME_UNAVAILABLE');
+  async function send(action: 'init' | 'ticket' | 'close', payload: object = {}) {
+    if (stub) {
+      return stub.fetch(`https://mobile-ops.internal/${action}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-ops-internal': '1' },
+        body: JSON.stringify(payload),
+      });
+    }
+    try {
+      if (!backplane) throw new BusinessError('OPS_REALTIME_UNAVAILABLE');
+      return Response.json(
+        await backplane.post(`/internal/mobile/${sessionId}/${action}`, payload),
+      );
+    } catch {
+      throw new BusinessError('OPS_REALTIME_UNAVAILABLE');
+    }
+  }
+  return {
+    async init(session: LocalOpsSession, ticketHash: string) {
+      const response = await send('init', { ...session, ticketHash });
+      if (!response.ok) throw new BusinessError('运维实时会话初始化失败');
+    },
+    async issueTicket(_sessionId: string, ticketHash: string) {
+      return (await send('ticket', { ticketHash })).ok;
+    },
+    async revoke() {
+      if (!(await send('close')).ok) throw new BusinessError('OPS_REALTIME_UNAVAILABLE');
+    },
+  };
+}
+
 /** Encode cryptographically random bytes as URL-safe Base64. */
 function randomToken(bytes = 32): string {
   let binary = '';
@@ -63,33 +101,10 @@ function randomToken(bytes = 32): string {
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
 
-/** Return the Durable Object stub for one session. */
-function sessionStub(context: Context, sessionId: string): MobileOpsControlStub {
-  const namespace = context.env?.MOBILE_OPS;
-  if (namespace) return namespace.getByName(sessionId);
-  const backplane = privateBackplane();
-  if (!backplane) throw new BusinessError('OPS_REALTIME_UNAVAILABLE');
-  return {
-    async fetch(input, init) {
-      const url = new URL(input);
-      const matched = /^\/(init|ticket|close)$/.exec(url.pathname);
-      if (url.origin !== 'https://mobile-ops.internal' || !matched || init?.method !== 'POST')
-        throw new BusinessError('OPS_REALTIME_UNAVAILABLE');
-      const action = matched[1] as 'init' | 'ticket' | 'close';
-      try {
-        const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : {};
-        const result = await backplane.post(`/internal/mobile/${sessionId}/${action}`, body);
-        return Response.json(result);
-      } catch {
-        throw new BusinessError('OPS_REALTIME_UNAVAILABLE');
-      }
-    },
-  };
-}
-
 /** Convert a session database row to its public shape. */
 function sessionView(row: Awaited<ReturnType<typeof deviceOpsRepository.getSession>>) {
   if (!row) throw new BusinessError('运维会话不存在');
+  assertDeviceOwned(row.clientId);
   const { id: _id, activeClientId: _activeClientId, ...view } = row;
   return view;
 }
@@ -97,6 +112,7 @@ function sessionView(row: Awaited<ReturnType<typeof deviceOpsRepository.getSessi
 /** Convert an audit row to non-sensitive index fields. */
 function auditView(row: Awaited<ReturnType<typeof deviceOpsRepository.getAudit>>) {
   if (!row) throw new BusinessError('运维审计不存在');
+  assertDeviceOwned(row.clientId);
   const { requestCiphertext, responseCiphertext, ...view } = row;
   return view;
 }
@@ -129,6 +145,8 @@ async function onOpen(
   user: UserObj,
   context: Context,
 ): Promise<FromSchema<typeof ticketRes>> {
+  assertDeviceOwned(params.clientId);
+  await localOpsControl()?.ready();
   const target = await findDeviceTaskTarget(params.clientId);
   if (!target?.isEnabled) throw new BusinessError('设备不存在或已停用');
   const issuedAt = Date.now();
@@ -139,7 +157,7 @@ async function onOpen(
   const ticketHash = await hashDeviceToken(operatorTicket);
   const wsUrl = sessionWebsocketUrl(context, sessionId);
 
-  const stub = sessionStub(context, sessionId);
+  const control = controlSession(context, sessionId);
   return executeTrackedDispatchUnitOfWork({
     operation: 'mobile.device_ops.open_session',
     clientId: params.clientId,
@@ -153,18 +171,10 @@ async function onOpen(
         actorName: user.username,
         expiresAtUtc: expiresAt,
       });
-      const initResponse = await stub.fetch('https://mobile-ops.internal/init', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-ops-internal': '1' },
-        body: JSON.stringify({
-          sessionId,
-          clientId: params.clientId,
-          actorId: user.userId,
-          ticketHash,
-          expiresAt,
-        }),
-      });
-      if (!initResponse.ok) throw new BusinessError('运维实时会话初始化失败');
+      await control.init(
+        { sessionId, clientId: params.clientId, actorId: user.userId, expiresAt },
+        ticketHash,
+      );
       return {
         sessionId,
         status: 'PENDING_DEVICE',
@@ -198,10 +208,7 @@ async function onOpen(
         message: failure.errorMessage,
         terminal: true,
       });
-      await stub.fetch('https://mobile-ops.internal/close', {
-        method: 'POST',
-        headers: { 'x-ops-internal': '1' },
-      });
+      await control.revoke(sessionId);
     },
   });
 }
@@ -281,6 +288,7 @@ const listApi = {
 async function requireSessionOwner(sessionId: string, user: UserObj) {
   const row = await deviceOpsRepository.getSession(sessionId);
   if (!row) throw new BusinessError('运维会话不存在');
+  assertDeviceOwned(row.clientId);
   if (row.actorId !== user.userId && !user.isSuperAdmin) {
     throw new BusinessError('只能管理自己创建的运维会话');
   }
@@ -303,17 +311,12 @@ const reconnectApi = {
       throw new BusinessError('运维会话已结束');
     }
     const operatorTicket = randomToken();
-    const response = await sessionStub(context, row.sessionId).fetch(
-      'https://mobile-ops.internal/ticket',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-ops-internal': '1' },
-        body: JSON.stringify({
-          ticketHash: await hashDeviceToken(operatorTicket),
-        }),
-      },
+    const issued = await controlSession(context, row.sessionId).issueTicket(
+      row.sessionId,
+      await hashDeviceToken(operatorTicket),
+      user.userId,
     );
-    if (!response.ok) throw new BusinessError('运维会话票据刷新失败');
+    if (!issued) throw new BusinessError('运维会话票据刷新失败');
     return {
       sessionId: row.sessionId,
       status: row.status,
@@ -337,10 +340,7 @@ const closeApi = {
   adapter: bodyUserContextAdapter,
   service: async (params: FromSchema<typeof sessionIdReq>, user: UserObj, context: Context) => {
     await requireSessionOwner(params.sessionId, user);
-    await sessionStub(context, params.sessionId).fetch('https://mobile-ops.internal/close', {
-      method: 'POST',
-      headers: { 'x-ops-internal': '1' },
-    });
+    await controlSession(context, params.sessionId).revoke(params.sessionId);
     await deviceOpsRepository.updateSession(params.sessionId, {
       status: 'CLOSED',
       code: 'OPS_OPERATOR_CLOSED',
@@ -418,6 +418,7 @@ const revealApi = {
     if (!user.isSuperAdmin) throw new BusinessError('仅超级管理员可查看完整运维审计');
     const row = await deviceOpsRepository.getAudit(params.id);
     if (!row) throw new BusinessError('运维审计不存在');
+    assertDeviceOwned(row.clientId);
     const request = JSON.parse(
       await decryptSensitiveText(
         row.requestCiphertext,

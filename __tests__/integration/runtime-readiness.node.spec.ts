@@ -7,7 +7,12 @@ const fixture = vi.hoisted(() => ({
   env: {} as Record<string, string>,
   runtime: 'node',
   postgresql: true,
+  schema: 'one_gate_fixture',
+  authReady: vi.fn(),
   execute: vi.fn(),
+}));
+vi.mock('@hodor/admin/system/auth/totp-gate/index', () => ({
+  assertPostgresTotpReady: fixture.authReady,
 }));
 vi.mock('@hodor/core/utils/env', () => ({
   getEnv: (key: string) => fixture.env[key],
@@ -18,7 +23,7 @@ vi.mock('@hodor/core/db/postgresql/runtime', async (importOriginal) => {
   return {
     ...actual,
     isPostgresBackend: () => fixture.postgresql,
-    getPostgresSchema: () => 'one_gate_fixture',
+    getPostgresSchema: () => fixture.schema,
     withPostgresTransaction: async (
       operation: (database: { execute: typeof fixture.execute }) => Promise<unknown>,
     ) => operation({ execute: fixture.execute }),
@@ -28,6 +33,8 @@ vi.mock('@hodor/core/db/postgresql/runtime', async (importOriginal) => {
 beforeEach(() => {
   fixture.runtime = 'node';
   fixture.postgresql = true;
+  fixture.schema = 'one_gate_fixture';
+  fixture.authReady.mockReset();
   fixture.env = {
     PG_SCHEMA: 'one_gate_fixture',
     JWT_SECRET: 'synthetic-signing-key',
@@ -57,6 +64,32 @@ function request() {
 }
 
 describe('runtime readiness', () => {
+  it('checks personal login state locally and refuses mixed ownership', async () => {
+    fixture.schema = 'one_gate_personal';
+    fixture.env.PG_SCHEMA = fixture.schema;
+    expect((await request()).status).toBe(503);
+    Object.assign(fixture.env, {
+      ONE_GATE_PROFILE: 'personal',
+      BASE_API_PATH: '/api/v1',
+      JWT_SECRET: 'x'.repeat(32),
+      MOBILE_SENSITIVE_DATA_KEY: Buffer.alloc(32, 2).toString('base64'),
+      APP_PUBLIC_ORIGIN: 'https://gate.example.test',
+      HODOR_ALLOWED_WEB_ORIGINS: 'https://gate.example.test',
+      BACKGROUND_EXECUTOR: 'node',
+    });
+    expect((await request()).status).toBe(503);
+    delete fixture.env.BACKPLANE_TOKEN;
+    delete fixture.env.BACKPLANE_ORIGIN;
+    expect((await request()).status).toBe(200);
+    expect(fixture.authReady).toHaveBeenCalledOnce();
+    fixture.authReady.mockRejectedValueOnce(new Error('private auth table absent'));
+    expect((await request()).status).toBe(503);
+    fixture.runtime = 'workerd';
+    expect((await request()).status).toBe(503);
+    fixture.runtime = 'node';
+    fixture.env.BACKGROUND_EXECUTOR = 'worker';
+    expect((await request()).status).toBe(503);
+  });
   it('returns only public status after an actual database query', async () => {
     const response = await request();
     expect(response.status).toBe(200);

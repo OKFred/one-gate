@@ -1,3 +1,4 @@
+import { deviceScopeFilter } from '../common/device-scope-filter.js';
 import { postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
 import { postgresNowMilliseconds } from '@hodor/core/db/postgresql/sql';
 import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
@@ -38,7 +39,12 @@ export class MobileDeviceAppRepository {
             ...data,
             updateTimeUtc: postgresNowMilliseconds(),
           })
-          .where(eq(mobileDeviceAppTable.id, data.id));
+          .where(
+            and(
+              deviceScopeFilter(mobileDeviceAppTable.clientId),
+              eq(mobileDeviceAppTable.id, data.id),
+            ),
+          );
       },
       { write: true },
     );
@@ -72,7 +78,11 @@ export class MobileDeviceAppRepository {
       async () => {
         const db = getPostgresDb();
 
-        await db.delete(mobileDeviceAppTable).where(eq(mobileDeviceAppTable.id, id));
+        await db
+          .delete(mobileDeviceAppTable)
+          .where(
+            and(deviceScopeFilter(mobileDeviceAppTable.clientId), eq(mobileDeviceAppTable.id, id)),
+          );
       },
       { write: true },
     );
@@ -85,7 +95,9 @@ export class MobileDeviceAppRepository {
       const [result] = await db
         .select()
         .from(mobileDeviceAppTable)
-        .where(eq(mobileDeviceAppTable.id, id));
+        .where(
+          and(deviceScopeFilter(mobileDeviceAppTable.clientId), eq(mobileDeviceAppTable.id, id)),
+        );
       return result;
     }, {});
   }
@@ -121,6 +133,7 @@ export class MobileDeviceAppRepository {
 
       const { pageNo, pageSize, clientId, appId, installStatus, orderBy, descend } = params;
       const whereCondition = and(
+        deviceScopeFilter(mobileDeviceAppTable.clientId),
         clientId ? eq(mobileDeviceAppTable.clientId, clientId) : undefined,
         appId ? eq(mobileDeviceAppTable.appId, appId) : undefined,
         installStatus ? eq(mobileDeviceAppTable.installStatus, installStatus) : undefined,

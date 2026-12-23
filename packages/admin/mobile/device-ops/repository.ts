@@ -1,6 +1,7 @@
 import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
 import * as postgresRepository from './repository.pg';
-import { and, count, desc, eq, lte, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, isNotNull, isNull, lte } from 'drizzle-orm';
+import { deviceScopeFilter } from '../common/device-scope-filter.js';
 
 import db from '@hodor/core/db';
 import {
@@ -31,7 +32,8 @@ export class DeviceOpsRepository {
       .where(
         and(
           lte(mobileDeviceOpsSessionTable.expiresAtUtc, now),
-          sql`${mobileDeviceOpsSessionTable.activeClientId} is not null`,
+          isNotNull(mobileDeviceOpsSessionTable.activeClientId),
+          deviceScopeFilter(mobileDeviceOpsSessionTable.clientId),
         ),
       );
   }
@@ -67,7 +69,12 @@ export class DeviceOpsRepository {
     const [row] = await db
       .select()
       .from(mobileDeviceOpsSessionTable)
-      .where(eq(mobileDeviceOpsSessionTable.sessionId, sessionId));
+      .where(
+        and(
+          eq(mobileDeviceOpsSessionTable.sessionId, sessionId),
+          deviceScopeFilter(mobileDeviceOpsSessionTable.clientId),
+        ),
+      );
     return row;
   }
 
@@ -80,9 +87,10 @@ export class DeviceOpsRepository {
     if (isPostgresBackend())
       return postgresRepository.postgresDeviceOpsRepository.listSessions(input);
 
-    const where = input.clientId
-      ? eq(mobileDeviceOpsSessionTable.clientId, input.clientId)
-      : undefined;
+    const where = and(
+      deviceScopeFilter(mobileDeviceOpsSessionTable.clientId),
+      input.clientId ? eq(mobileDeviceOpsSessionTable.clientId, input.clientId) : undefined,
+    );
     const [totalRow] = await db
       .select({ value: count() })
       .from(mobileDeviceOpsSessionTable)
@@ -125,7 +133,18 @@ export class DeviceOpsRepository {
         closeMessage: input.message,
         updateTimeUtc: now,
       })
-      .where(eq(mobileDeviceOpsSessionTable.sessionId, sessionId));
+      .where(
+        and(
+          eq(mobileDeviceOpsSessionTable.sessionId, sessionId),
+          isNotNull(mobileDeviceOpsSessionTable.activeClientId),
+          isNull(mobileDeviceOpsSessionTable.closedAtUtc),
+          input.terminal ? undefined : gt(mobileDeviceOpsSessionTable.expiresAtUtc, now),
+          input.status === 'PENDING_DEVICE'
+            ? eq(mobileDeviceOpsSessionTable.status, 'PENDING_DEVICE')
+            : undefined,
+          deviceScopeFilter(mobileDeviceOpsSessionTable.clientId),
+        ),
+      );
   }
 
   /** List non-sensitive audit indexes. */
@@ -138,11 +157,11 @@ export class DeviceOpsRepository {
     if (isPostgresBackend())
       return postgresRepository.postgresDeviceOpsRepository.listAudits(input);
 
-    const where = input.sessionId
-      ? eq(mobileDeviceOpsAuditTable.sessionId, input.sessionId)
-      : input.clientId
-        ? eq(mobileDeviceOpsAuditTable.clientId, input.clientId)
-        : undefined;
+    const where = and(
+      deviceScopeFilter(mobileDeviceOpsAuditTable.clientId),
+      input.sessionId ? eq(mobileDeviceOpsAuditTable.sessionId, input.sessionId) : undefined,
+      input.clientId ? eq(mobileDeviceOpsAuditTable.clientId, input.clientId) : undefined,
+    );
     const [totalRow] = await db
       .select({ value: count() })
       .from(mobileDeviceOpsAuditTable)
@@ -164,7 +183,12 @@ export class DeviceOpsRepository {
     const [row] = await db
       .select()
       .from(mobileDeviceOpsAuditTable)
-      .where(eq(mobileDeviceOpsAuditTable.id, id));
+      .where(
+        and(
+          eq(mobileDeviceOpsAuditTable.id, id),
+          deviceScopeFilter(mobileDeviceOpsAuditTable.clientId),
+        ),
+      );
     return row;
   }
 
@@ -175,7 +199,12 @@ export class DeviceOpsRepository {
 
     await db
       .delete(mobileDeviceOpsAuditTable)
-      .where(lte(mobileDeviceOpsAuditTable.createTimeUtc, before));
+      .where(
+        and(
+          lte(mobileDeviceOpsAuditTable.createTimeUtc, before),
+          deviceScopeFilter(mobileDeviceOpsAuditTable.clientId),
+        ),
+      );
   }
 }
 

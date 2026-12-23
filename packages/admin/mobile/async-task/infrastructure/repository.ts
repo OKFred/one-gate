@@ -1,3 +1,4 @@
+import { deviceScopeFilter } from '../../common/device-scope-filter.js';
 import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
 import * as postgresRepository from './repository.pg';
 import { and, desc, eq, inArray, like, lt, sql } from 'drizzle-orm';
@@ -49,6 +50,7 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
         and(
           eq(mobileAsyncTaskTable.taskId, taskId),
           eq(mobileAsyncTaskTable.clientId, clientId),
+          deviceScopeFilter(mobileAsyncTaskTable.clientId),
           inArray(mobileAsyncTaskTable.status, ['PENDING', 'RUNNING']),
         ),
       )
@@ -64,7 +66,12 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
     const [result] = await db
       .select()
       .from(mobileAsyncTaskTable)
-      .where(eq(mobileAsyncTaskTable.taskId, taskId));
+      .where(
+        and(
+          deviceScopeFilter(mobileAsyncTaskTable.clientId),
+          eq(mobileAsyncTaskTable.taskId, taskId),
+        ),
+      );
     return result;
   }
 
@@ -89,6 +96,7 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
       conditions.push(like(mobileAsyncTaskTable.taskId, `%${keyword}%`));
     }
     const whereCondition = and(
+      deviceScopeFilter(mobileAsyncTaskTable.clientId),
       conditions.length > 0 ? sql`(${conditions[0]})` : undefined,
       status ? eq(mobileAsyncTaskTable.status, status) : undefined,
       priority ? eq(mobileAsyncTaskTable.priority, priority) : undefined,
@@ -147,7 +155,12 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
         ...data,
         updateTimeUtc: sql`(CAST(strftime('%s', 'now') AS INTEGER) * 1000 + CAST(substr(strftime('%f', 'now'), 4, 3) AS INTEGER))`,
       })
-      .where(eq(mobileAsyncTaskTable.taskId, taskId));
+      .where(
+        and(
+          deviceScopeFilter(mobileAsyncTaskTable.clientId),
+          eq(mobileAsyncTaskTable.taskId, taskId),
+        ),
+      );
   }
 
   /** 将服务端等待过期的待执行/执行中任务置为超时。 */
@@ -170,6 +183,7 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
       })
       .where(
         and(
+          deviceScopeFilter(mobileAsyncTaskTable.clientId),
           inArray(mobileAsyncTaskTable.status, ['PENDING', 'RUNNING']),
           lt(mobileAsyncTaskTable.expiresAtUtc, deadlineCutoff),
         ),
