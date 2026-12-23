@@ -1,3 +1,4 @@
+import { deviceScopeFilter } from '../common/device-scope-filter.js';
 import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
 import * as postgresRepository from './repository.pg';
 import { eq, and, desc, sql } from 'drizzle-orm';
@@ -31,7 +32,9 @@ export class MobileDeviceAppRepository {
         ...data,
         updateTimeUtc: sql`(CAST(strftime('%s', 'now') AS INTEGER) * 1000 + CAST(substr(strftime('%f', 'now'), 4, 3) AS INTEGER))`,
       })
-      .where(eq(mobileDeviceAppTable.id, data.id));
+      .where(
+        and(deviceScopeFilter(mobileDeviceAppTable.clientId), eq(mobileDeviceAppTable.id, data.id)),
+      );
   }
 
   async upsert(
@@ -58,7 +61,11 @@ export class MobileDeviceAppRepository {
   async delete(id: number): Promise<void> {
     if (isPostgresBackend()) return postgresRepository.postgresMobileDeviceAppRepository.delete(id);
 
-    await db.delete(mobileDeviceAppTable).where(eq(mobileDeviceAppTable.id, id));
+    await db
+      .delete(mobileDeviceAppTable)
+      .where(
+        and(deviceScopeFilter(mobileDeviceAppTable.clientId), eq(mobileDeviceAppTable.id, id)),
+      );
   }
 
   async getById(id: number): Promise<MobileDeviceAppPOLike | undefined> {
@@ -68,7 +75,9 @@ export class MobileDeviceAppRepository {
     const [result] = await db
       .select()
       .from(mobileDeviceAppTable)
-      .where(eq(mobileDeviceAppTable.id, id));
+      .where(
+        and(deviceScopeFilter(mobileDeviceAppTable.clientId), eq(mobileDeviceAppTable.id, id)),
+      );
     return result;
   }
 
@@ -105,6 +114,7 @@ export class MobileDeviceAppRepository {
 
     const { pageNo, pageSize, clientId, appId, installStatus, orderBy, descend } = params;
     const whereCondition = and(
+      deviceScopeFilter(mobileDeviceAppTable.clientId),
       clientId ? eq(mobileDeviceAppTable.clientId, clientId) : undefined,
       appId ? eq(mobileDeviceAppTable.appId, appId) : undefined,
       installStatus ? eq(mobileDeviceAppTable.installStatus, installStatus) : undefined,

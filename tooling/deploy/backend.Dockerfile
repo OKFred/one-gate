@@ -1,4 +1,4 @@
-FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS source
 
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision=$SOURCE_COMMIT
@@ -32,8 +32,24 @@ RUN --mount=type=secret,id=gh_packages_token,required=false \
     pnpm install --frozen-lockfile && \
     rm -f /root/.npmrc
 COPY packages ./packages
+RUN pnpm contracts:build
+
+# 显式指定 --target bootstrap 才构建数据库工具。默认只预览迁移，不写库。
+FROM source AS bootstrap
+COPY tsconfig.backend.json ./
+COPY apps/api/postgresql-migrations/*.sql ./apps/api/postgresql-migrations/
+COPY tooling/backend/postgresql/generate.ts tooling/backend/postgresql/schema.ts \
+     tooling/backend/postgresql/migrate.ts tooling/backend/postgresql/personal-auth.ts \
+     tooling/backend/postgresql/seed.ts ./tooling/backend/postgresql/
+ENV TSX_TSCONFIG_PATH=/app/tsconfig.backend.json TSX_DISABLE_CACHE=1
+USER node
+RUN node --import tsx --input-type=module -e "await import('./tooling/backend/postgresql/seed.ts')"
+ENTRYPOINT ["node", "--env-file=/run/secrets/onegate-bootstrap.env", "--import", "tsx"]
+CMD ["tooling/backend/postgresql/migrate.ts"]
+
+FROM source AS runtime
 COPY apps/api ./apps/api
-RUN pnpm contracts:build && pnpm build:api
+RUN pnpm build:api
 WORKDIR /app/apps/api
 EXPOSE 8787
 

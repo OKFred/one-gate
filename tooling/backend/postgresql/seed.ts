@@ -8,6 +8,8 @@ import { initialTranslationData } from '../../../packages/core/db/initTranslatio
 import { permissionSeeds } from '../../../packages/core/constants/permissions';
 import { hashPassword } from '../../../packages/core/utils/crypto';
 import { validatePostgresSchema } from '../../../packages/core/db/postgresql/runtime';
+import { personalAuthSchema } from '../../../packages/core/db/postgresql/personal-auth';
+import { initializePersonalAuth } from './personal-auth';
 import {
   createPostgresToolClient,
   migratePostgres,
@@ -47,18 +49,31 @@ const supportedPaths = new Set([
   '/personal/asset',
 ]);
 
-function supported(business: string) {
+type SeedProfile = 'personal' | 'business';
+const personalModules = ['admin.swarm', 'admin.oss', 'admin.mqtt', 'admin.mobile', 'admin.rpa'];
+
+function isPersonalModule(business: string) {
+  return personalModules.some((prefix) => business === prefix || business.startsWith(`${prefix}.`));
+}
+
+function supported(business: string, profile?: SeedProfile) {
+  if (profile === 'personal') {
+    if (business.startsWith('enterprise.')) return false;
+    if (['admin', 'personal', 'admin.maintenance'].includes(business)) return true;
+    if (isPersonalModule(business)) return true;
+  }
   return supportedBusinesses.some(
     (prefix) => business === prefix || business.startsWith(`${prefix}.`),
   );
 }
 
-export function postgresPermissionSeeds() {
+export function postgresPermissionSeeds(profile?: SeedProfile) {
   const rows: { code: string; business: string; name: string }[] = [];
   function visit(value: unknown, path: string[]) {
     if (Array.isArray(value)) {
-      const business = path.join('.');
-      if (!supported(business)) return;
+      // Empty keys represent the resource itself. Preserve the legacy shared seed set.
+      const business = (profile === 'personal' ? path.filter(Boolean) : path).join('.');
+      if (!supported(business, profile)) return;
       for (const action of value) {
         if (typeof action !== 'string') throw new Error('Invalid permission seed action');
         const code = `${business}:${action}`;
@@ -69,15 +84,30 @@ export function postgresPermissionSeeds() {
     }
   }
   visit(permissionSeeds, []);
+  if (profile === 'personal') {
+    // The existing MQTT and device operations APIs check an explicit write action.
+    for (const business of ['admin.mqtt', 'admin.mobile.device']) {
+      const code = `${business}:write`;
+      rows.push({ code, business, name: code });
+    }
+  }
   if (new Set(rows.map((row) => row.code)).size !== rows.length)
     throw new Error('Duplicate permission seed');
   return rows;
 }
 
-export function postgresMenuSeeds() {
+export function postgresMenuSeeds(profile?: SeedProfile) {
   const wanted = new Set(
     initialMenuData
-      .filter((row) => 'path' in row && row.path && supportedPaths.has(row.path))
+      .filter((row) => {
+        if (!('path' in row) || !row.path) return false;
+        if (profile === 'personal') {
+          if (row.path.startsWith('/enterprise/')) return false;
+          if (row.path === '/admin/recycle-bin') return true;
+          if (isPersonalModule(row.business)) return true;
+        }
+        return supportedPaths.has(row.path);
+      })
       .map((row) => row.id),
   );
   let previous = 0;
@@ -148,21 +178,45 @@ async function raiseSeedSequences(client: PostgresMigrationClient, schema: strin
 
 export interface PostgresSeedOptions {
   schema: string;
+  profile?: SeedProfile;
   apply?: boolean;
   admin?: { username: string; password: string };
 }
 
+/** Match the login form's btoa input and the API's 100-character Base64 limit. */
+export function assertBootstrapCredentials({
+  username,
+  password,
+}: NonNullable<PostgresSeedOptions['admin']>) {
+  if (
+    !username.trim() ||
+    username.length > 100 ||
+    username.includes('\0') ||
+    /[\r\n]/u.test(username)
+  )
+    throw new Error(
+      'Explicit admin username must be a nonblank single line of up to 100 characters',
+    );
+  if (!password.trim() || !/^[\x20-\x7e]{12,75}$/u.test(password))
+    throw new Error(
+      'Explicit admin password must contain at least 12 and at most 75 printable ASCII characters',
+    );
+}
+
 export async function seedPostgres(client: PostgresMigrationClient, options: PostgresSeedOptions) {
   const schema = validatePostgresSchema(options.schema);
+  const authSchema = options.profile === 'personal' ? personalAuthSchema(schema) : undefined;
+  if (!authSchema && /^one_gate_personal(?:_|$)/.test(schema))
+    throw new Error('Use the personal profile for the personal PostgreSQL schema');
   if ((await migratePostgres(client, { schema })) === 'pending')
     throw new Error('Apply the PostgreSQL migration before seeding');
-  const menus = postgresMenuSeeds();
-  const permissions = postgresPermissionSeeds();
+  const menus = postgresMenuSeeds(options.profile);
+  const permissions = postgresPermissionSeeds(options.profile);
   const translations = initialTranslationData
     .filter(
       (row) =>
         row.application === 'backend' &&
-        (supported(row.business) || row.business === 'business.exception'),
+        (supported(row.business, options.profile) || row.business === 'business.exception'),
     )
     .flatMap((row) =>
       Object.entries(row.langCodes).map(([langCode, value]) => ({
@@ -231,6 +285,9 @@ export async function seedPostgres(client: PostgresMigrationClient, options: Pos
     )
       throw new Error('Existing platform account is preserved; bootstrap ID collision');
     const missing = {
+      ...(authSchema
+        ? { personalAuth: await initializePersonalAuth(client, schema, !!options.apply) }
+        : {}),
       role: role.rows.length ? 0 : 1,
       admin: existingAdmin.rows.length ? 0 : 1,
       menus: menus.length - existingMenus.rows.length,
@@ -459,10 +516,7 @@ export async function seedPostgres(client: PostgresMigrationClient, options: Pos
     );
     let createdAdmin = false;
     if (options.admin && missing.admin) {
-      if (!options.admin.username.trim() || options.admin.password.length < 12)
-        throw new Error(
-          'Explicit admin credentials with a password of at least 12 characters are required',
-        );
+      assertBootstrapCredentials(options.admin);
       const hash = await hashPassword(options.admin.password);
       const inserted = await insertMissing(
         client,
@@ -516,6 +570,9 @@ export async function seedPostgres(client: PostgresMigrationClient, options: Pos
 
 async function main() {
   const args = process.argv.slice(2);
+  const profile = process.env.ONE_GATE_PROFILE || undefined;
+  if (profile && profile !== 'personal' && profile !== 'business')
+    throw new Error('Unknown One Gate profile');
   const createAdmin = args.includes('--create-admin');
   const options = postgresToolOptions(args.filter((arg) => arg !== '--create-admin'));
   if (args.filter((arg) => arg === '--create-admin').length > 1)
@@ -535,7 +592,7 @@ async function main() {
     console.log(
       JSON.stringify({
         schema: options.schema,
-        ...(await seedPostgres(client, { ...options, admin })),
+        ...(await seedPostgres(client, { ...options, admin, profile })),
       }),
     );
   } finally {

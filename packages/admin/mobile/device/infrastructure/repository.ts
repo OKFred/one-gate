@@ -1,8 +1,10 @@
+import { deviceScopeFilter } from '../../common/device-scope-filter.js';
 import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime';
 import * as postgresRepository from './repository.pg';
 import { and, desc, eq, isNull, like, lt, ne, or, sql } from 'drizzle-orm';
 
 import db from '@hodor/core/db';
+import { assertDeviceOwned } from '../../common/device-scope.js';
 import type {
   DeviceAdminUpdateRecord,
   DeviceCreateRecord,
@@ -19,6 +21,7 @@ import { mobileDeviceEventTable, mobileDeviceTable } from '../model.js';
 
 export class DrizzleDeviceRepository implements DeviceRepositoryPort {
   async add(data: DeviceCreateRecord): Promise<number> {
+    assertDeviceOwned(data.clientId);
     if (isPostgresBackend()) return postgresRepository.postgresDrizzleDeviceRepository.add(data);
 
     const [result] = await db
@@ -38,7 +41,7 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
         ...update,
         updateTimeUtc: sql`(CAST(strftime('%s', 'now') AS INTEGER) * 1000 + CAST(substr(strftime('%f', 'now'), 4, 3) AS INTEGER))`,
       })
-      .where(eq(mobileDeviceTable.id, id));
+      .where(and(deviceScopeFilter(mobileDeviceTable.clientId), eq(mobileDeviceTable.id, id)));
   }
 
   async updateSnapshot(clientId: string, data: DeviceSnapshotUpdate): Promise<void> {
@@ -59,17 +62,23 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
     await db
       .delete(mobileDeviceEventTable)
       .where(eq(mobileDeviceEventTable.clientId, row.clientId));
-    await db.delete(mobileDeviceTable).where(eq(mobileDeviceTable.id, id));
+    await db
+      .delete(mobileDeviceTable)
+      .where(and(deviceScopeFilter(mobileDeviceTable.clientId), eq(mobileDeviceTable.id, id)));
   }
 
   async getById(id: number): Promise<DeviceRecord | undefined> {
     if (isPostgresBackend()) return postgresRepository.postgresDrizzleDeviceRepository.getById(id);
 
-    const [result] = await db.select().from(mobileDeviceTable).where(eq(mobileDeviceTable.id, id));
+    const [result] = await db
+      .select()
+      .from(mobileDeviceTable)
+      .where(and(deviceScopeFilter(mobileDeviceTable.clientId), eq(mobileDeviceTable.id, id)));
     return result;
   }
 
   async getByClientId(clientId: string): Promise<DeviceRecord | undefined> {
+    assertDeviceOwned(clientId);
     if (isPostgresBackend())
       return postgresRepository.postgresDrizzleDeviceRepository.getByClientId(clientId);
 
@@ -94,6 +103,7 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
       lt(mobileDeviceTable.lastHeartbeatTimeUtc, params.onlineCutoff),
     );
     const whereCondition = and(
+      deviceScopeFilter(mobileDeviceTable.clientId),
       params.keyword
         ? or(
             like(mobileDeviceTable.clientId, `%${params.keyword}%`),
@@ -154,6 +164,7 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
       return postgresRepository.postgresDrizzleDeviceRepository.listEvents(params);
 
     const whereCondition = and(
+      deviceScopeFilter(mobileDeviceEventTable.clientId),
       eq(mobileDeviceEventTable.clientId, params.clientId),
       params.eventType ? eq(mobileDeviceEventTable.eventType, params.eventType) : undefined,
       params.startTimeUtc !== undefined
@@ -191,7 +202,9 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
     const [row] = await db
       .select()
       .from(mobileDeviceEventTable)
-      .where(eq(mobileDeviceEventTable.id, id));
+      .where(
+        and(deviceScopeFilter(mobileDeviceEventTable.clientId), eq(mobileDeviceEventTable.id, id)),
+      );
     return row;
   }
 
@@ -209,6 +222,7 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
       .where(
         and(
           eq(mobileDeviceTable.reportedStatus, 'ONLINE'),
+          deviceScopeFilter(mobileDeviceTable.clientId),
           lt(mobileDeviceTable.lastHeartbeatTimeUtc, cutoff),
         ),
       )
@@ -222,7 +236,12 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
 
     const rows = await db
       .delete(mobileDeviceEventTable)
-      .where(lt(mobileDeviceEventTable.createTimeUtc, cutoff))
+      .where(
+        and(
+          deviceScopeFilter(mobileDeviceEventTable.clientId),
+          lt(mobileDeviceEventTable.createTimeUtc, cutoff),
+        ),
+      )
       .returning({ id: mobileDeviceEventTable.id });
     return rows.length;
   }

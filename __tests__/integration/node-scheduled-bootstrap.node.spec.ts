@@ -35,6 +35,9 @@ const mocks = vi.hoisted(() => ({
   owned: vi.fn(),
   serverOn: vi.fn(),
   serverClose: vi.fn(),
+  opsAttach: vi.fn(),
+  opsClose: vi.fn(async () => undefined),
+  pgTotp: vi.fn(),
   closed: undefined as (() => void) | undefined,
   signals: new Map<string, () => void>(),
   closeOrder: [] as string[],
@@ -47,6 +50,9 @@ const mocks = vi.hoisted(() => ({
   opsCleanup: vi.fn(async () => undefined),
 }));
 vi.mock('../../apps/api/src/index.js', () => ({ default: mocks.createApp }));
+vi.mock('../../apps/api/src/mobile-ops-node.js', () => ({
+  attachLocalMobileOps: mocks.opsAttach,
+}));
 vi.mock('@hodor/core/utils/env.js', () => ({
   setEnv: (environment: Record<string, string>) => {
     Object.assign(mocks.environment, environment);
@@ -59,6 +65,7 @@ vi.mock('@hodor/core/utils/env.js', () => ({
 }));
 vi.mock('@hodor/core/db/postgresql/runtime.js', () => ({
   isPostgresBackend: () => mocks.postgresql,
+  validatePostgresSchema: (v: string) => v,
 }));
 vi.mock('@hodor/core/db/postgresql/drivers.js', () => ({
   createNodePostgresRuntime: () => ({
@@ -87,6 +94,11 @@ vi.mock('@hodor/admin/mqtt/listener.js', () => ({
   stopMqttEventListener: mocks.legacyMqttStop,
 }));
 vi.mock('@hodor/admin/system/auth/totp-gate/index.js', () => ({
+  PostgresTotpAttemptCoordinator: class {
+    constructor() {
+      mocks.pgTotp();
+    }
+  },
   InMemoryTotpAttemptCoordinator: class {},
   HttpTotpAttemptCoordinator: class {},
   createTotpGateCenter: mocks.center,
@@ -297,6 +309,53 @@ describe('Node scheduled bootstrap', () => {
     );
     expect(mocks.createApp).not.toHaveBeenCalled();
     expect(mocks.schedule).not.toHaveBeenCalled();
+  });
+  function personalEnvironment() {
+    return {
+      ONE_GATE_PROFILE: 'personal',
+      BASE_API_PATH: '/api/v1',
+      JWT_SECRET: 'x'.repeat(32),
+      HODOR_AUTH_MASTER_KEY: Buffer.alloc(32, 1).toString('base64'),
+      MOBILE_SENSITIVE_DATA_KEY: Buffer.alloc(32, 2).toString('base64'),
+      HODOR_TOTP_GATE_SECRET: 'A'.repeat(32),
+      PG_SCHEMA: 'one_gate_personal',
+      APP_PUBLIC_ORIGIN: 'https://gate.example.test',
+      HODOR_ALLOWED_WEB_ORIGINS: 'https://gate.example.test',
+      BACKGROUND_EXECUTOR: 'node',
+    };
+  }
+  it.each([
+    ['BASE_API_PATH', '/other'],
+    ['JWT_SECRET', ''],
+    ['JWT_SECRET', ' '.repeat(32)],
+    ['HODOR_AUTH_MASTER_KEY', 'abc'],
+    ['MOBILE_SENSITIVE_DATA_KEY', Buffer.alloc(31).toString('base64')],
+    ['HODOR_TOTP_GATE_SECRET', '0'.repeat(32)],
+  ])('rejects invalid personal %s before starting a server', async (key, value) => {
+    mocks.postgresql = true;
+    mocks.environment = { ...personalEnvironment(), [key]: value };
+    await expect(import('../../apps/api/src/node.js')).rejects.toThrow('Invalid personal API');
+    expect(mocks.createApp).not.toHaveBeenCalled();
+    expect(mocks.schedule).not.toHaveBeenCalled();
+    expect(mocks.mqttManager).not.toHaveBeenCalled();
+  });
+  it('uses local TOTP, operations and retention without cloud or shared jobs', async () => {
+    mocks.postgresql = true;
+    mocks.environment = personalEnvironment();
+    mocks.opsAttach.mockReturnValue({ close: mocks.opsClose });
+    await import('../../apps/api/src/node.js');
+    expect(mocks.pgTotp).toHaveBeenCalledOnce();
+    expect(mocks.opsAttach).toHaveBeenCalledOnce();
+    await mocks.schedule.mock.calls[0][1]();
+    expect(mocks.mqttManager).not.toHaveBeenCalled();
+    expect(mocks.cron).not.toHaveBeenCalled();
+    expect(mocks.cloudflareUsage).not.toHaveBeenCalled();
+    expect(mocks.opsCleanup).toHaveBeenCalledOnce();
+    mocks.signals.get('SIGTERM')!();
+    await vi.waitFor(() => expect(mocks.databaseClose).toHaveBeenCalledOnce());
+    expect(mocks.opsClose.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.serverClose.mock.invocationCallOrder[0],
+    );
   });
   it('does not run maintenance or MQTT consumers while frozen', async () => {
     mocks.postgresql = true;

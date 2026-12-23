@@ -1,3 +1,4 @@
+import { deviceScopeFilter } from '../../common/device-scope-filter.js';
 import { postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
 import { postgresNowMilliseconds } from '@hodor/core/db/postgresql/sql';
 import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
@@ -51,6 +52,7 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
             and(
               eq(mobileAsyncTaskTable.taskId, taskId),
               eq(mobileAsyncTaskTable.clientId, clientId),
+              deviceScopeFilter(mobileAsyncTaskTable.clientId),
               inArray(mobileAsyncTaskTable.status, ['PENDING', 'RUNNING']),
             ),
           )
@@ -69,7 +71,12 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
       const [result] = await db
         .select()
         .from(mobileAsyncTaskTable)
-        .where(eq(mobileAsyncTaskTable.taskId, taskId));
+        .where(
+          and(
+            deviceScopeFilter(mobileAsyncTaskTable.clientId),
+            eq(mobileAsyncTaskTable.taskId, taskId),
+          ),
+        );
       return result;
     }, {});
   }
@@ -95,6 +102,7 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
         conditions.push(like(mobileAsyncTaskTable.taskId, `%${keyword}%`));
       }
       const whereCondition = and(
+        deviceScopeFilter(mobileAsyncTaskTable.clientId),
         conditions.length > 0 ? sql`(${conditions[0]})` : undefined,
         status ? eq(mobileAsyncTaskTable.status, status) : undefined,
         priority ? eq(mobileAsyncTaskTable.priority, priority) : undefined,
@@ -152,7 +160,12 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
             ...data,
             updateTimeUtc: postgresNowMilliseconds(),
           })
-          .where(eq(mobileAsyncTaskTable.taskId, taskId));
+          .where(
+            and(
+              deviceScopeFilter(mobileAsyncTaskTable.clientId),
+              eq(mobileAsyncTaskTable.taskId, taskId),
+            ),
+          );
       },
       { write: true },
     );
@@ -176,6 +189,7 @@ export class DrizzleDeviceTaskRepository implements DeviceTaskRepository {
           })
           .where(
             and(
+              deviceScopeFilter(mobileAsyncTaskTable.clientId),
               inArray(mobileAsyncTaskTable.status, ['PENDING', 'RUNNING']),
               lt(mobileAsyncTaskTable.expiresAtUtc, deadlineCutoff),
             ),

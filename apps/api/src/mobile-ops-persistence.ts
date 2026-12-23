@@ -1,13 +1,13 @@
 import { sql, type SQL } from 'drizzle-orm';
+import type { WorkerProfileBindings } from './worker-profile.js';
 import { withWorkerPostgres } from '@hodor/core/db/postgresql/drivers.js';
 import { withPostgresTransaction } from '@hodor/core/db/postgresql/runtime.js';
 import { postgresNowMilliseconds, postgresSafeInteger } from '@hodor/core/db/postgresql/sql.js';
 
 export type MobileOpsEnvironment = Pick<BackplaneEnv, 'MOBILE_SENSITIVE_DATA_KEY'> &
+  WorkerProfileBindings &
   Partial<Pick<Env, 'DB'>> & {
     readonly HYPERDRIVE?: Pick<BackplaneEnv['HYPERDRIVE'], 'connectionString'>;
-    readonly DATABASE_BACKEND?: string;
-    readonly PG_SCHEMA?: string;
     readonly ONE_GATE_MAINTENANCE?: string;
   };
 
@@ -168,7 +168,7 @@ async function postgresQuery<Row extends Record<string, unknown>>(query: SQL, wr
   });
 }
 
-const postgresPersistence: MobileOpsPersistence = {
+export const postgresPersistence: MobileOpsPersistence = {
   async findSession(id) {
     const row = (
       await postgresQuery<{
@@ -190,8 +190,8 @@ const postgresPersistence: MobileOpsPersistence = {
         last_active_at_utc = ${now}, closed_at_utc = ${input.terminal ? now : null},
         close_code = ${input.code || null}, close_message = ${input.message || null}, update_time_utc = ${now}
       WHERE session_id = ${metadata.sessionId}
-        AND (${!!input.terminal} OR (active_client_id = ${metadata.clientId}
-          AND closed_at_utc IS NULL AND expires_at_utc > ${postgresNowMilliseconds()}))`,
+        AND active_client_id = ${metadata.clientId} AND closed_at_utc IS NULL
+        AND (${!!input.terminal} OR expires_at_utc > ${postgresNowMilliseconds()})`,
       true,
     );
   },

@@ -13,6 +13,32 @@ Back up your database and use the documented migration for an existing schema.
 See [database migration commands](database-migrations.md) for the supported entry
 points and retained legacy SQL. Initialization does not replace migration.
 
+The frontend Dockerfile defaults to `VITE_OFFLINE_ICONS=1`. To generate the same
+offline menu in direct Vite or `pnpm run build:combined` builds, set this variable
+in the build environment. The bundled Material Symbols cover the initial menu and
+sidebar controls. Custom names outside this set display a folder. For the public
+frontend, leave the variable unset or use Docker build argument
+`VITE_OFFLINE_ICONS=0` to keep Iconify's dynamic lookup.
+
+## Isolated deployments
+
+Use an explicit `ONE_GATE_PROFILE` on every participating service. Keep the business
+Worker and its coordination Worker on `business`. Set `ONE_GATE_DEVICE_IDS` to a
+comma-separated list of exact device IDs owned by that instance. An empty list
+denies all devices. Omitting both variables retains legacy behavior. Prevent old
+broker credentials from reaching newly assigned devices by restricting both
+publish and subscribe permissions on the broker before the device handover.
+
+The `personal` profile runs a single Node process with a [local PostgreSQL
+database](postgresql.md#personal-node-instance), `BACKGROUND_EXECUTOR=node`,
+`BASE_API_PATH=/api/v1` and no backplane URL or token. Set `APP_PUBLIC_ORIGIN`
+and `HODOR_ALLOWED_WEB_ORIGINS` to the same HTTPS origin without a trailing slash.
+Use an independent random JWT secret of at least 32 non-whitespace characters,
+a 32-character Base32 `HODOR_TOTP_GATE_SECRET` and two separate Base64-encoded
+32-byte keys for `HODOR_AUTH_MASTER_KEY` and `MOBILE_SENSITIVE_DATA_KEY`.
+Keep bootstrap credentials out of the runtime environment. Start with an empty
+device list and verify local login and readiness before enabling device traffic.
+
 ## Cloudflare Workers
 
 1. Create your own D1 database, KV namespace and R2 bucket. Keep binding names

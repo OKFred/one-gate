@@ -10,29 +10,55 @@ const repositoryRoot = path.resolve(platformRoot);
 const read = (relative) => readFileSync(path.join(repositoryRoot, relative), 'utf8');
 const openapiBefore = read('packages/client/types/openapi.d.ts');
 
-for (const combined of [false, true]) {
-  process.env.VITE_COMBINED_LAYOUT = String(combined);
-  for (const app of ['admin', 'enterprise', 'personal']) {
-    const loaded = await loadConfigFromFile(
-      { command: 'build', mode: 'production' },
-      path.join(platformRoot, 'apps', app, 'vite.config.ts'),
-    );
-    assert.ok(loaded, `${app} config loads`);
-    assert.equal(loaded.config.base, combined && app !== 'admin' ? `/${app}/` : '/');
-    if (combined) {
-      assert.equal(loaded.config.define['import.meta.env.VITE_APP_SCOPE'], JSON.stringify(app));
-      assert.equal(loaded.config.define['import.meta.env.VITE_SERVER_URL'], '""');
-      assert.equal(
-        loaded.config.define['import.meta.env.VITE_ADMIN_URL'],
-        'window.location.origin',
+const offlineBefore = process.env.VITE_OFFLINE_ICONS;
+for (const offline of [false, true]) {
+  if (offline) process.env.VITE_OFFLINE_ICONS = '1';
+  else delete process.env.VITE_OFFLINE_ICONS;
+  for (const combined of [false, true]) {
+    process.env.VITE_COMBINED_LAYOUT = String(combined);
+    for (const app of ['admin', 'enterprise', 'personal']) {
+      const loaded = await loadConfigFromFile(
+        { command: 'build', mode: 'production' },
+        path.join(platformRoot, 'apps', app, 'vite.config.ts'),
       );
-      assert.equal(loaded.config.define['import.meta.env.VITE_ENTERPRISE_URL'], '"/enterprise"');
-      assert.equal(loaded.config.define['import.meta.env.VITE_PERSONAL_URL'], '"/personal"');
-    } else {
-      assert.equal(loaded.config.define['import.meta.env.VITE_SERVER_URL'], undefined);
+      assert.ok(loaded, `${app} config loads`);
+      const icons = JSON.parse(loaded.config.define.__ONE_GATE_MENU_ICONS__);
+      const renderer = loaded.config.resolve.alias['@iconify/react'];
+      if (offline) {
+        assert.equal(renderer, '@iconify/react/offline');
+        const menu = read('packages/core/db/initMenu.ts');
+        const required = [...menu.matchAll(/icon: '([^']+)'/gu)].map(([, name]) => name);
+        assert.ok(required.includes('material-symbols:home'));
+        required.push(
+          'material-symbols:expand-less',
+          'material-symbols:expand-more',
+          'material-symbols:folder',
+        );
+        for (const name of required) {
+          assert.ok(icons[name]?.body, `${app} bundles ${name}`);
+        }
+      } else {
+        assert.equal(icons, null);
+        assert.equal(renderer, undefined);
+      }
+      assert.equal(loaded.config.base, combined && app !== 'admin' ? `/${app}/` : '/');
+      if (combined) {
+        assert.equal(loaded.config.define['import.meta.env.VITE_APP_SCOPE'], JSON.stringify(app));
+        assert.equal(loaded.config.define['import.meta.env.VITE_SERVER_URL'], '""');
+        assert.equal(
+          loaded.config.define['import.meta.env.VITE_ADMIN_URL'],
+          'window.location.origin',
+        );
+        assert.equal(loaded.config.define['import.meta.env.VITE_ENTERPRISE_URL'], '"/enterprise"');
+        assert.equal(loaded.config.define['import.meta.env.VITE_PERSONAL_URL'], '"/personal"');
+      } else {
+        assert.equal(loaded.config.define['import.meta.env.VITE_SERVER_URL'], undefined);
+      }
     }
   }
 }
+if (offlineBefore === undefined) delete process.env.VITE_OFFLINE_ICONS;
+else process.env.VITE_OFFLINE_ICONS = offlineBefore;
 delete process.env.VITE_COMBINED_LAYOUT;
 assert.equal(read('packages/client/types/openapi.d.ts'), openapiBefore);
 
@@ -60,11 +86,31 @@ for (const dockerfile of [
   assert.doesNotMatch(source, /:latest|registry\.cn-|db:init|openapi-typescript/u);
   assert.ok(source.includes('RUN node -e "if (!/^[a-f0-9]{40}$/.test(process.env.SOURCE_COMMIT'));
 }
-assert.match(read('tooling/deploy/backend.Dockerfile'), /--env-file=\/run\/secrets\/onegate\.env/u);
+const backendImage = read('tooling/deploy/backend.Dockerfile');
+const [bootstrapImage, runtimeImage] = backendImage
+  .split('FROM source AS bootstrap\n')[1]
+  .split('FROM source AS runtime\n');
+assert.match(bootstrapImage, /^COPY tsconfig\.backend\.json /mu);
+assert.match(bootstrapImage, /^COPY apps\/api\/postgresql-migrations\/\*\.sql /mu);
+for (const script of ['generate', 'schema', 'migrate', 'personal-auth', 'seed']) {
+  assert.ok(bootstrapImage.includes(`tooling/backend/postgresql/${script}.ts`));
+}
+assert.match(bootstrapImage, /TSX_TSCONFIG_PATH=\/app\/tsconfig\.backend\.json/u);
+assert.match(bootstrapImage, /^USER node$/mu);
+assert.ok(
+  bootstrapImage.includes(
+    'ENTRYPOINT ["node", "--env-file=/run/secrets/onegate-bootstrap.env", "--import", "tsx"]',
+  ),
+);
+assert.ok(bootstrapImage.includes('CMD ["tooling/backend/postgresql/migrate.ts"]'));
+assert.doesNotMatch(bootstrapImage, /--apply|--create-admin|DATABASE_URL|PG_SEED_ADMIN/u);
+assert.doesNotMatch(runtimeImage, /tooling\/backend\/postgresql|onegate-bootstrap/u);
+assert.match(runtimeImage, /--env-file=\/run\/secrets\/onegate\.env/u);
 assert.match(
   read('tooling/deploy/frontend.Dockerfile'),
   /\/app\/dist\/web \/usr\/share\/nginx\/html/u,
 );
+assert.match(read('tooling/deploy/frontend.Dockerfile'), /^ARG VITE_OFFLINE_ICONS=1$/mu);
 
 const nginx = read('tooling/deploy/nginx.conf');
 assert.match(nginx, /set_real_ip_from \$\{ONEGATE_TRUSTED_PROXY_CIDR\}/u);
@@ -133,6 +179,13 @@ for (const entry of readdirSync(path.join(platformRoot, 'dist/web'), {
   recursive: true,
   withFileTypes: true,
 })) {
+  if (offlineBefore === '1' && entry.isFile() && entry.name.endsWith('.js')) {
+    const asset = readFileSync(path.join(entry.parentPath, entry.name), 'utf8');
+    assert.ok(
+      !/api\.(?:iconify\.design|simplesvg\.com|unisvg\.com)/u.test(asset),
+      `${entry.name} contains a public Iconify endpoint`,
+    );
+  }
   if (
     !entry.isFile() ||
     !/(?:\.html$|^remoteEntry.*\.js$|manifest|^mf-stats\.json$|^version\.json$)/u.test(entry.name)

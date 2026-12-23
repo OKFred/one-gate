@@ -7,10 +7,13 @@ import { runMaintenance } from './maintenance.js';
 import { runOwnedMaintenance } from './background-ownership.js';
 import { startMqttEventListener, stopMqttEventListener } from '@hodor/admin/mqtt/listener.js';
 import { startOwnedMqttListener } from './mqtt-ownership.js';
+import { isPersonalRuntime } from './deployment-profile.js';
+import { attachLocalMobileOps } from './mobile-ops-node.js';
 import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime.js';
 import { createNodePostgresRuntime } from '@hodor/core/db/postgresql/drivers.js';
 import {
   InMemoryTotpAttemptCoordinator,
+  PostgresTotpAttemptCoordinator,
   HttpTotpAttemptCoordinator,
   createTotpGateCenter,
 } from '@hodor/admin/system/auth/totp-gate/index.js';
@@ -24,6 +27,7 @@ const totpCoordinator = new InMemoryTotpAttemptCoordinator();
 /** 启动 Node HTTP、定时任务与 AutoJS6 MQTT 监听服务。 */
 function main() {
   const postgresql = isPostgresBackend();
+  const personal = isPersonalRuntime('node', postgresql);
   const connectionString = getEnv('DATABASE_URL');
   const caFile = getEnv('PG_SSL_CA_FILE');
   if (postgresql && !connectionString) throw new Error('DATABASE_URL is required for PostgreSQL');
@@ -35,18 +39,21 @@ function main() {
           ca: caFile ? readFileSync(caFile, 'utf8') : undefined,
         })
       : undefined;
-  const backplaneConfiguration = postgresql
-    ? readBackplaneConfiguration({
-        BACKPLANE_ORIGIN: getEnv('BACKPLANE_ORIGIN'),
-        BACKPLANE_TOKEN: getEnv('BACKPLANE_TOKEN'),
-        APP_PUBLIC_ORIGIN: getEnv('APP_PUBLIC_ORIGIN'),
-      })
-    : undefined;
-  if (postgresql && !backplaneConfiguration)
+  const backplaneConfiguration =
+    postgresql && !personal
+      ? readBackplaneConfiguration({
+          BACKPLANE_ORIGIN: getEnv('BACKPLANE_ORIGIN'),
+          BACKPLANE_TOKEN: getEnv('BACKPLANE_TOKEN'),
+          APP_PUBLIC_ORIGIN: getEnv('APP_PUBLIC_ORIGIN'),
+        })
+      : undefined;
+  if (postgresql && !personal && !backplaneConfiguration)
     throw new Error('Shared authentication coordinator is required');
-  const coordinator = backplaneConfiguration
-    ? new HttpTotpAttemptCoordinator(createBackplaneClient(backplaneConfiguration))
-    : totpCoordinator;
+  const coordinator = personal
+    ? new PostgresTotpAttemptCoordinator()
+    : backplaneConfiguration
+      ? new HttpTotpAttemptCoordinator(createBackplaneClient(backplaneConfiguration))
+      : totpCoordinator;
   const app = createApp({
     resolveTotpGateCenter: () => createTotpGateCenter(coordinator),
   });
@@ -61,8 +68,12 @@ function main() {
       : app.fetch,
   });
   console.log(`🚀 Server started: http://localhost:${PORT}`);
+  const operations = personal && database ? attachLocalMobileOps(server, database) : undefined;
   if (!postgresql) void startMqttEventListener();
-  const mqtt = database ? startOwnedMqttListener(database) : undefined;
+  const mqtt =
+    database && (!personal || getEnv('ONE_GATE_DEVICE_IDS')?.trim())
+      ? startOwnedMqttListener(database)
+      : undefined;
   void mqtt?.catch(() =>
     console.error(JSON.stringify({ event: 'mqtt.start_failed', level: 'error' })),
   );
@@ -104,7 +115,7 @@ function main() {
       const consumer = stopConsumer();
       await maintenance;
       try {
-        await consumer;
+        await Promise.all([consumer, operations?.close()]);
       } finally {
         await database?.close();
       }
@@ -127,7 +138,14 @@ function main() {
       void stopConsumer().catch(() =>
         console.error(JSON.stringify({ event: 'mqtt.stop_failed', level: 'error' })),
       );
-      server.close();
+      if (operations) {
+        void operations
+          .close()
+          .catch(() =>
+            console.error(JSON.stringify({ event: 'mobile_ops.stop_failed', level: 'error' })),
+          )
+          .finally(() => server.close());
+      } else server.close();
     });
 }
 main();
