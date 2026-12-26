@@ -2,6 +2,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { isAbsolute } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
+import { withPostgresTransaction } from '@hodor/core/db/postgresql/runtime.js';
 import { getEnv } from '@hodor/core/utils/env.js';
 import { tokenUtils } from '@hodor/core/utils/token.js';
 import { assertPostgresAuthority } from '@hodor/core/middleware/auth/permission.js';
@@ -109,7 +110,10 @@ export function createTaskMediaGateway(database: Database, origin: URL) {
   async function allowed(user: UserObj) {
     if (user.principal.kind !== 'user' || tokenUtils.verifyToken(user.token)?.userId !== user.id)
       return false;
-    await assertPostgresAuthority(user, 'watch', 'admin.mobile.async_task');
+    await withPostgresTransaction(
+      () => assertPostgresAuthority(user, 'watch', 'admin.mobile.async_task'),
+      { readOnly: true },
+    );
     return true;
   }
   function stop(r: Room) {

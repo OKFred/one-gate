@@ -3,12 +3,17 @@ import { createServer } from 'node:http';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Hono } from 'hono';
+import { Client } from 'pg';
 import { WebSocket } from 'undici';
 import { it, expect, vi } from 'vitest';
-import type { UserObj } from '@hodor/core/types/app.js';
+import type { AppBindings, UserObj } from '@hodor/core/types/app.js';
+import { getPostgresDb, withPostgresDatabase } from '@hodor/core/db/postgresql/runtime.js';
 import { getEnv, setEnv } from '@hodor/core/utils/env.js';
-import * as auth from '@hodor/core/middleware/auth/permission.js';
 import { tokenUtils } from '@hodor/core/utils/token.js';
+import { ensureAdminRegistry } from '@hodor/admin/register.js';
+import createTaskApi from '@hodor/admin/mobile/async-task/index.js';
 import * as device from '@hodor/admin/mobile/device/facade.js';
 import * as tasks from '@hodor/admin/mobile/async-task/facade.js';
 import { TaskRuntimeRepository } from '@hodor/admin/mobile/async-task/runtime/repository.js';
@@ -33,7 +38,7 @@ it('keeps only the terminal picture for a failed task that never had a viewer', 
   exerciseMediaSession('unattended'));
 
 it(
-  'consumes one viewer grant, revokes access and accepts a terminal picture after revocation',
+  'rechecks watch in a transaction for HTTP, upgrade and renewal, then stops viewing on revocation',
   () => exerciseMediaSession('revoked'),
   12000,
 );
@@ -64,7 +69,14 @@ async function exerciseMediaSession(mode: 'unattended' | 'revoked') {
   };
   const original = Object.fromEntries(Object.keys(env).map((k) => [k, getEnv(k)]));
   setEnv(env);
-  const user = { id: 17, principal: { kind: 'user', userId: 17 }, token: 'test' } as UserObj;
+  const watchCode = 'admin.mobile.async_task:watch';
+  const user = {
+    id: 17,
+    principal: { kind: 'user', userId: 17 },
+    token: 'test',
+    ensureLoaded: async () => {},
+    permissions: [{ code: watchCode }],
+  } as UserObj;
   const now = Date.now();
   const snapshot = {
     protocolVersion: 2,
@@ -113,8 +125,22 @@ async function exerciseMediaSession(mode: 'unattended' | 'revoked') {
     username: 'fixture',
     exp: now + 60000,
   });
-  const permission = vi.spyOn(auth, 'assertPostgresAuthority').mockResolvedValue(undefined);
-  const host = attachLocalMobileOps(server, { run: (fn) => fn() });
+  // Keep the production transaction scope and RBAC query. Only the PG wire is simulated.
+  ensureAdminRegistry();
+  const permission = vi.fn(() => true);
+  const checks = new Set<ReturnType<typeof getPostgresDb>>();
+  const client = Object.assign(new Client(), {
+    async query(_: unknown, params: unknown[]) {
+      if (!params.includes(watchCode)) return { rows: [] };
+      checks.add(getPostgresDb());
+      return { rows: [{ allowed: permission() }] };
+    },
+  });
+  const db = drizzle(client);
+  const database = {
+    run: <T>(fn: () => Promise<T>) => withPostgresDatabase(db, 'one_gate_personal_test', fn),
+  };
+  const host = attachLocalMobileOps(server, database);
   const connect = (role: string, protocol: string, headers: Record<string, string>) => {
     const ws = new WebSocket(
       origin.replace('https:', 'ws:') + '/api/v1/mobile-media/' + role + '/' + taskId,
@@ -170,12 +196,35 @@ async function exerciseMediaSession(mode: 'unattended' | 'revoked') {
       }
       return;
     }
-    permission.mockRejectedValueOnce(Error('denied'));
-    await expect(controller.watch(task, user)).rejects.toThrow();
-    const grant = await controller.watch(task, user);
+    permission.mockReturnValueOnce(false);
+    await expect(database.run(() => controller.watch(task, user))).rejects.toThrow(
+      'PERMISSION_DENIED',
+    );
+    checks.clear();
+    const api = new Hono<AppBindings>();
+    api.use(async (c, next) => {
+      c.set('userObj', user);
+      await next();
+    });
+    api.route('/api/v1/admin/mobile/async-task', createTaskApi());
+    const response = await database.run(async () =>
+      api.request('/api/v1/admin/mobile/async-task/watch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ taskId }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    const { data: grant } = (await response.json()) as { data: { ticket: string; url: string } };
+    expect(grant.url).toBe(
+      origin.replace('https:', 'wss:') + '/api/v1/mobile-media/view/' + taskId,
+    );
+    expect(checks.size).toBe(1);
     const ticket = 'ticket.' + grant.ticket;
     await expect(connect('view', ticket, { Origin: 'https://wrong.example' })).rejects.toThrow();
     const view = await connect('view', ticket, { Origin: origin });
+    expect(checks.size).toBeGreaterThanOrEqual(2);
     await expect(connect('view', ticket, { Origin: origin })).rejects.toThrow();
     await vi.waitFor(() => expect(control.events.some((e) => e.type === 'start')).toBe(true));
     const publisher = await connect(
@@ -195,8 +244,14 @@ async function exerciseMediaSession(mode: 'unattended' | 'revoked') {
     control.ws.send(JSON.stringify({ ...frame, seq: 2 }));
     await vi.waitFor(() => expect(view.events.some((e) => e.type === 'frame')).toBe(true));
     expect((await controller.replay(task, 2)).image).toBe('data:image/webp;base64,' + image);
-    permission.mockRejectedValue(Error('revoked'));
+    await vi.waitFor(() => expect(view.events.some((e) => e.type === 'lease')).toBe(true), {
+      timeout: 4000,
+    });
+    expect(checks.size).toBeGreaterThanOrEqual(3);
+    const beforeRevocation = checks.size;
+    permission.mockReturnValue(false);
     await vi.waitFor(() => expect(view.ws.readyState).toBe(WebSocket.CLOSED), { timeout: 4000 });
+    expect(checks.size).toBeGreaterThan(beforeRevocation);
     expect(control.events.some((e) => e.type === 'stop')).toBe(true);
     control.ws.send(
       JSON.stringify({
