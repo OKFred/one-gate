@@ -20,6 +20,12 @@ import {
   seedPostgres,
 } from '../../tooling/backend/postgresql/seed';
 
+const mediaPermissions = [
+  'admin.mobile.async_task:watch',
+  'admin.mobile.async_task:replay',
+  'admin.mobile.async_task:erase',
+];
+
 describe('personal PostgreSQL seed selection', () => {
   it('accepts only bootstrap credentials that fit the password login payload', () => {
     const username = 'a'.repeat(100);
@@ -65,6 +71,7 @@ describe('personal PostgreSQL seed selection', () => {
         'admin.mobile.device:write',
         'admin.mobile.device:view',
         'admin.mobile.async_task:dispatch',
+        ...mediaPermissions,
         'admin.mobile.client_deployment:dispatch',
         'admin.mqtt:write',
         'admin.oss.file:add',
@@ -78,6 +85,9 @@ describe('personal PostgreSQL seed selection', () => {
     }
     expect(postgresMenuSeeds('business')).toEqual(postgresMenuSeeds());
     expect(postgresPermissionSeeds('business')).toEqual(postgresPermissionSeeds());
+    expect(
+      postgresPermissionSeeds('business').some((row) => mediaPermissions.includes(row.code)),
+    ).toBe(false);
     expect(postgresMenuSeeds().map((menu) => menu.path)).not.toContain('/admin/mobile/device');
   });
 
@@ -246,6 +256,38 @@ describe.skipIf(!connectionString)('personal PostgreSQL cold start', () => {
     });
     await expect(seedPostgres(client, { schema })).rejects.toThrow(/personal profile/);
     await checkFirstLogin(admin);
+  });
+
+  it('detects missing media actions on upgrade and restores only platform role bindings', async () => {
+    const codes = [mediaPermissions];
+    await client.query(
+      `INSERT INTO "${schema}".system_role
+       (id,name,is_enabled,permission_count,data_scope,creator_id,is_deleted)
+       VALUES (2,'fixture-viewer',true,0,'self',1,false)`,
+    );
+    const bindings = `SELECT role_id::text AS role, code FROM "${schema}".system_role_permission rp
+      JOIN "${schema}".system_permission p ON rp.permission_id=p.id WHERE p.code=ANY($1::text[]) ORDER BY code`;
+    await client.query(
+      `DELETE FROM "${schema}".system_role_permission WHERE permission_id IN
+       (SELECT id FROM "${schema}".system_permission WHERE code=ANY($1::text[]))`,
+      codes,
+    );
+    await client.query(
+      `DELETE FROM "${schema}".system_permission WHERE code=ANY($1::text[])`,
+      codes,
+    );
+    await expect(seedPostgres(client, options)).resolves.toMatchObject({
+      status: 'pending',
+      missing: { permissions: 3, rolePermissions: 3 },
+    });
+    expect((await client.query(bindings, codes)).rows).toEqual([]);
+    await seedPostgres(client, { ...options, apply: true });
+    expect((await client.query(bindings, codes)).rows).toEqual(
+      [...mediaPermissions].sort().map((code) => ({ role: '1', code })),
+    );
+    await expect(seedPostgres(client, options)).resolves.toMatchObject({
+      missing: { permissions: 0, rolePermissions: 0 },
+    });
   });
 
   function verify(input: TotpAttemptInput) {
