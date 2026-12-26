@@ -20,6 +20,14 @@ export const runtimePermissions = [
   'admin.mobile.client_release:read',
 ];
 
+export function fixtureTaskIdentity(sequence: number) {
+  const suffix = String(sequence).padStart(12, '0');
+  return {
+    taskId: `00000000-0000-4000-8000-${suffix}`,
+    traceId: `00000000-0000-4000-9000-${suffix}`,
+  };
+}
+
 export function createFixtureScenarioBundle(): ScenarioBundleItem {
   return {
     bundleId: 'acme-ops',
@@ -319,10 +327,9 @@ export async function installMobileTaskRuntimeFixture(
     }
     await route.fulfill(
       fulfillOk({
-        taskId: `00000000-0000-4000-8000-${String(state.dispatchRequests.length).padStart(12, '0')}`,
+        ...fixtureTaskIdentity(state.dispatchRequests.length),
         status: 'PENDING',
-        traceId: 'fixture-dispatch-trace',
-        expiresAtUtc: Date.now() + 30_000,
+        expiresAtUtc: Date.now() + (request.timeoutMs ?? 30_000),
       }),
     );
   });

@@ -49,6 +49,8 @@ function collectScriptOptions(bundles: readonly PublishedScenarioBundle[]): Scen
   const options: ScenarioScriptOption[] = [];
   for (const bundle of bundles) {
     for (const script of bundle.manifest.scripts) {
+      // The checkout preview requires a reviewed order. Its local lock must never be dispatched.
+      if (script.scriptId.startsWith('iph-order.')) continue;
       const identity = `${script.scriptId}@v${String(script.version)}`;
       if (seen.has(identity)) continue;
       seen.add(identity);
@@ -300,6 +302,7 @@ export function ScenarioTaskPanel({
     }
   };
 
+  if (bundles.length > 0 && !options.length) return null;
   return (
     <Stack
       spacing={1.5}
