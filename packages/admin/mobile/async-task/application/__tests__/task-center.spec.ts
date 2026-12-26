@@ -624,8 +624,35 @@ describe('内置通用锁屏与私有场景包动态脚本调度', () => {
     expect(context.publisher.messages).toHaveLength(0);
   });
 
+  it('accepts a new runtime report received during catalog lookup without using up the task timeout', async () => {
+    vi.spyOn(context.scenarios, 'resolve').mockImplementationOnce(async () => {
+      context.runtime.receivedTimeUtc = 102_000;
+      context.clock.value = 103_000;
+      return scenarioScript;
+    });
+    const dispatched = await context.center.dispatchTrustedTask(
+      {
+        clientId: 'device-01',
+        scriptId: scenarioScript.scriptId,
+        params: { target: 'feed', repeat: 1 },
+        scenario,
+      },
+      actor,
+    );
+    expect(dispatched.expiresAtUtc).toBe(148_000);
+    expect(context.publisher.messages[0]).toMatchObject({ createdAt: 103_000, expiresAt: 148_000 });
+  });
+
   it('requires the same device session, operator, a fresh positive preflight and explicit confirmation', async () => {
     const preflight = { scriptId: 'acme.demo.check', path: 'count', equals: 1 };
+    const checkScript: ScenarioScriptDefinition = {
+      ...scenarioScript,
+      scriptId: preflight.scriptId,
+      version: 1,
+      paramsSchema: { type: 'object', properties: {} },
+      control: { mode: 'remote', success: [{ path: 'verified', equals: true }] },
+    };
+    const resolve = vi.spyOn(context.scenarios, 'resolve');
     context.scenarios.catalog.set(scenarioScript.scriptId, {
       ...scenarioScript,
       control: { mode: 'remote', confirm: 'Review', preflight },
@@ -643,15 +670,28 @@ describe('内置通用锁屏与私有场景包动态脚本调度', () => {
       scriptId: preflight.scriptId,
       script: JSON.stringify({ scenario, sessionId: 'session-1' }),
       status: 'SUCCESS',
-      resultDataJson: '{"count":1}',
+      resultDataJson: '{"count":1,"verified":true}',
       finishedAtUtc: 90_000,
       creatorId: actor.id,
     });
+    context.repository.tasks.set(check.taskId, check);
+    await expect(context.center.dispatchTrustedTask(request, actor)).rejects.toThrow('场景预检');
+    context.scenarios.catalog.set(preflight.scriptId, checkScript);
     for (const patch of [
       { status: 'FAILURE' as const },
       { clientId: 'device-02' },
       { creatorId: 41 },
-      { resultDataJson: '{"count":2}' },
+      { scriptVersion: 2 },
+      { resultDataJson: '{"count":2,"verified":true}' },
+      { resultDataJson: '{"count":1,"verified":false}' },
+      { resultDataJson: '{"count":1}' },
+      {
+        script: JSON.stringify({
+          scenario: { ...scenario, artifactSha256: 'b'.repeat(64) },
+          sessionId: 'session-1',
+        }),
+      },
+      { script: JSON.stringify({ scenario, sessionId: 'session-2' }) },
       { script: '{}' },
       { finishedAtUtc: 100_001 },
     ]) {
@@ -661,10 +701,20 @@ describe('内置通用锁屏与私有场景包动态脚本调度', () => {
       );
     }
     context.repository.tasks.set(check.taskId, check);
+    context.clock.value = 209_000;
+    context.runtime.receivedTimeUtc = 209_000;
+    resolve.mockImplementation(async (id) => {
+      if (id === preflight.scriptId) context.clock.value = 210_001;
+      return context.scenarios.catalog.get(id);
+    });
+    await expect(context.center.dispatchTrustedTask(request, actor)).rejects.toThrow('场景预检');
+    expect(context.repository.addCalls).toHaveLength(0);
+    context.repository.tasks.set(check.taskId, { ...check, finishedAtUtc: 210_000 });
     await expect(
       context.center.dispatchTrustedTask({ ...request, confirmed: false }, actor),
     ).rejects.toBeInstanceOf(DeviceTaskValidationError);
     const dispatched = await context.center.dispatchTrustedTask(request, actor);
+    expect(resolve).toHaveBeenCalledWith(preflight.scriptId, expect.objectContaining({ scenario }));
     context.repository.tasks.set(dispatched.taskId, createTask({ taskId: dispatched.taskId }));
     await expect(context.center.dispatchTrustedTask(request, actor)).rejects.toThrow('请求已接收');
     expect(context.publisher.messages).toHaveLength(1);

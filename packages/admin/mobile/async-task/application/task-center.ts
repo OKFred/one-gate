@@ -135,7 +135,7 @@ export class DeviceTaskCenter {
         throw new DeviceTaskApplicationError(`设备已停用: ${input.clientId}`);
       }
 
-      const createdAt = this.dependencies.clock.now();
+      let createdAt: number;
       const callbackUrl = input.callbackUrl ?? this.dependencies.settings.getCallbackUrl();
       let prepared: PreparedTrustedTask;
       let binding: ScenarioBinding | undefined;
@@ -143,6 +143,7 @@ export class DeviceTaskCenter {
       let requestKey: string | undefined;
 
       if (isTrustedScriptId(scriptId)) {
+        createdAt = this.dependencies.clock.now();
         if (input.scenario || input.confirmed !== undefined || input.preflightTaskId)
           throw new DeviceTaskValidationError('内置任务不接受场景授权');
         prepared = prepareTrustedTask({
@@ -208,7 +209,19 @@ export class DeviceTaskCenter {
             `目标设备未上报场景脚本能力: ${scriptId}@v${String(scriptDef.version)}`,
           );
         }
+        const [check, checkDef] =
+          control.preflight && input.preflightTaskId
+            ? await Promise.all([
+                this.getTask(input.preflightTaskId),
+                this.dependencies.scenarioScripts?.resolve(control.preflight.scriptId, {
+                  env: input.env,
+                  scenario: binding,
+                }),
+              ])
+            : [];
+        // Fetch the latest session after catalog I/O. A heartbeat can arrive during either lookup.
         const runtime = await this.dependencies.getRuntime(input.clientId);
+        createdAt = this.dependencies.clock.now();
         if (
           !runtime?.sessionId ||
           runtime.receivedTimeUtc > createdAt ||
@@ -225,7 +238,6 @@ export class DeviceTaskCenter {
           requestKey = key;
         }
         if (control.preflight && input.preflightTaskId) {
-          const check = await this.getTask(input.preflightTaskId);
           let result: unknown;
           try {
             result = JSON.parse(check?.resultDataJson ?? 'null');
@@ -233,16 +245,23 @@ export class DeviceTaskCenter {
             result = null;
           }
           if (
+            checkDef?.control?.mode !== 'remote' ||
+            checkDef.scriptId !== control.preflight.scriptId ||
             !check ||
+            check.protocolVersion !== AUTOJS6_PROTOCOL_VERSION ||
             check.clientId !== input.clientId ||
             check.creatorId !== actor.id ||
             check.status !== 'SUCCESS' ||
-            check.scriptId !== control.preflight.scriptId ||
+            check.scriptId !== checkDef.scriptId ||
+            check.scriptVersion !== checkDef.version ||
             check.script !== scriptReference ||
             !check.finishedAtUtc ||
             check.finishedAtUtc > createdAt ||
             createdAt - check.finishedAtUtc > 120_000 ||
-            !matchesScenarioConditions(result, [control.preflight])
+            !matchesScenarioConditions(result, [
+              control.preflight,
+              ...(checkDef.control.success ?? []),
+            ])
           ) {
             throw new DeviceTaskValidationError('场景预检未通过或已失效');
           }
