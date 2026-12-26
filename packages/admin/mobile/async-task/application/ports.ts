@@ -1,4 +1,7 @@
-import type { ScenarioScriptDefinition } from '@this-time-tech/rpa-mobile-protocol';
+import type {
+  ScenarioBinding,
+  ScenarioScriptDefinition,
+} from '@this-time-tech/rpa-mobile-protocol';
 import type {
   DeviceTaskCompletion,
   DeviceTaskDispatchMessage,
@@ -92,7 +95,7 @@ export interface DeviceTaskRepository {
 export interface DeviceTaskTarget {
   isEnabled: boolean;
   isOnline: boolean;
-  trustedScripts: ReadonlyArray<{ scriptId: string; version: number }>;
+  trustedScripts: ReadonlyArray<{ scriptId: string; version: number; scenario?: ScenarioBinding }>;
 }
 
 /** 读取任务目标的启用、在线与能力状态。 */
@@ -128,6 +131,6 @@ export type DeviceTaskResultHandler = (result: DeviceTaskResultPayload) => Promi
 export interface ScenarioScriptResolver {
   resolve(
     scriptId: string,
-    options?: { env?: unknown; preferredVersions?: readonly number[] },
+    options: { env?: unknown; scenario: ScenarioBinding },
   ): Promise<ScenarioScriptDefinition | undefined>;
 }

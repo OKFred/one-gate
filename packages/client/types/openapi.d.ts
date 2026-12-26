@@ -33273,6 +33273,13 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+            scenario?: {
+                bundleId: string;
+                bundleVersion: string;
+                artifactSha256: string;
+            };
+            confirmed?: boolean;
+            preflightTaskId?: string;
             /** @description 设备执行超时时间（毫秒）；受内置脚本目录或场景包 maxTimeoutMs 约束 */
             timeoutMs?: number;
             /**
@@ -33313,7 +33320,7 @@ export interface components {
                 clientId: string;
                 /** @description 任务分类 (shell, autojs6 等) */
                 cat: string;
-                /** @description 兼容字段；v2 任务仅保存 scriptId，不保存脚本源码 */
+                /** @description 内置任务保存脚本标识，场景任务保存不可变包引用，不保存脚本源码 */
                 script: string;
                 /** @description 设备任务协议版本 */
                 protocolVersion: ((number | null) | null) | null;
@@ -33725,6 +33732,9 @@ export interface components {
                         paramsSchema?: {
                             [key: string]: unknown;
                         };
+                        control?: {
+                            [key: string]: unknown;
+                        };
                         uiCategory?: string;
                     }[];
                     files: {
@@ -33764,6 +33774,9 @@ export interface components {
                         maxTimeoutMs: number;
                         cancellable?: boolean;
                         paramsSchema?: {
+                            [key: string]: unknown;
+                        };
+                        control?: {
                             [key: string]: unknown;
                         };
                         uiCategory?: string;

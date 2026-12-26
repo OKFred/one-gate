@@ -1,3 +1,5 @@
+import type { ScenarioBinding } from '@this-time-tech/rpa-mobile-protocol';
+
 /** AutoJS6 设备任务协议版本。 */
 export const AUTOJS6_PROTOCOL_VERSION = 2 as const;
 
@@ -53,6 +55,7 @@ export interface DeviceTaskDispatchMessage {
   deviceId: string;
   scriptId: string;
   scriptVersion: number;
+  scenario?: ScenarioBinding;
   params: Record<string, unknown>;
   timeoutMs: number;
   createdAt: number;

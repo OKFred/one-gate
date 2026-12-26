@@ -1,4 +1,10 @@
 import {
+  matchesScenarioBinding,
+  matchesScenarioConditions,
+  parseScenarioBinding,
+  type ScenarioBinding,
+} from '@this-time-tech/rpa-mobile-protocol';
+import {
   executeTrackedDispatchUnitOfWork,
   type TrackedDispatchAuditEvent,
 } from '../../common/dispatch-uow.js';
@@ -44,6 +50,9 @@ export interface DispatchTrustedTaskParams {
   clientId: string;
   scriptId: TrustedScriptId | (string & {});
   params: Record<string, unknown>;
+  scenario?: ScenarioBinding;
+  confirmed?: boolean;
+  preflightTaskId?: string;
   timeoutMs?: number;
   remark?: string | null;
   callbackUrl?: string;
@@ -77,7 +86,7 @@ export interface LegacyDeviceTaskCompletion {
 export interface DeviceTaskCenterDependencies {
   repository: DeviceTaskRepository;
   devices: DeviceReader;
-  getRuntimeReceivedTimeUtc(clientId: string): Promise<number | undefined>;
+  getRuntime(clientId: string): Promise<{ receivedTimeUtc: number; sessionId: string } | undefined>;
   publisher: DeviceTaskPublisher;
   clock: Clock;
   ids: IdGenerator;
@@ -129,8 +138,13 @@ export class DeviceTaskCenter {
       const createdAt = this.dependencies.clock.now();
       const callbackUrl = input.callbackUrl ?? this.dependencies.settings.getCallbackUrl();
       let prepared: PreparedTrustedTask;
+      let binding: ScenarioBinding | undefined;
+      let scriptReference = scriptId;
+      let requestKey: string | undefined;
 
       if (isTrustedScriptId(scriptId)) {
+        if (input.scenario || input.confirmed !== undefined || input.preflightTaskId)
+          throw new DeviceTaskValidationError('内置任务不接受场景授权');
         prepared = prepareTrustedTask({
           scriptId,
           params: input.params,
@@ -140,23 +154,35 @@ export class DeviceTaskCenter {
           callbackUrl,
         });
       } else {
-        const reportedVersions = device.trustedScripts
-          .filter((item) => item.scriptId === scriptId)
-          .map((item) => item.version);
+        try {
+          binding = parseScenarioBinding(input.scenario);
+        } catch {
+          throw new DeviceTaskValidationError('场景包引用无效');
+        }
         const scriptDef = await this.dependencies.scenarioScripts?.resolve(scriptId, {
           env: input.env,
-          preferredVersions: reportedVersions,
+          scenario: binding,
         });
-        if (!scriptDef) {
+        if (!scriptDef || scriptDef.scriptId !== scriptId) {
           throw new DeviceTaskValidationError(`未注册的场景脚本: ${scriptId}`);
+        }
+        const control = scriptDef.control;
+        if (
+          control?.mode !== 'remote' ||
+          input.preemptRunning ||
+          (input.priority && input.priority !== 'LOW') ||
+          (control.confirm && input.confirmed !== true) ||
+          Boolean(control.preflight) !== Boolean(input.preflightTaskId)
+        ) {
+          throw new DeviceTaskValidationError('场景不允许远程执行或缺少确认');
         }
         try {
           prepared = prepareScenarioTask({
             scriptDef,
             params: input.params,
-            timeoutMs: input.timeoutMs,
-            priority: input.priority,
-            preemptRunning: input.preemptRunning,
+            timeoutMs: input.timeoutMs ?? control.timeoutMs,
+            priority: 'LOW',
+            preemptRunning: false,
             callbackUrl,
           });
         } catch (error) {
@@ -168,26 +194,66 @@ export class DeviceTaskCenter {
         if (!device.isOnline) {
           throw new DeviceTaskValidationError(`目标设备当前离线: ${input.clientId}`);
         }
-        const hasCapability = device.trustedScripts.some(
-          ({ scriptId: advertisedId, version }) =>
-            advertisedId === scriptId && version === scriptDef.version,
+        if (prepared.timeoutMs !== (control.timeoutMs ?? scriptDef.defaultTimeoutMs))
+          throw new DeviceTaskValidationError('场景超时配置不匹配');
+        const reported = device.trustedScripts.filter(
+          ({ scriptId: advertisedId }) => advertisedId === scriptId,
         );
-        if (!hasCapability) {
+        if (
+          reported.length !== 1 ||
+          reported[0].version !== scriptDef.version ||
+          !matchesScenarioBinding(reported[0].scenario, binding)
+        ) {
           throw new DeviceTaskValidationError(
             `目标设备未上报场景脚本能力: ${scriptId}@v${String(scriptDef.version)}`,
           );
         }
-        const receivedTimeUtc = await this.dependencies.getRuntimeReceivedTimeUtc(input.clientId);
+        const runtime = await this.dependencies.getRuntime(input.clientId);
         if (
-          receivedTimeUtc === undefined ||
-          receivedTimeUtc > createdAt ||
-          createdAt - receivedTimeUtc > TASK_RUNTIME_TTL_MS
+          !runtime?.sessionId ||
+          runtime.receivedTimeUtc > createdAt ||
+          createdAt - runtime.receivedTimeUtc > TASK_RUNTIME_TTL_MS
         ) {
           throw new DeviceTaskValidationError(`目标设备任务运行态快照已过期: ${input.clientId}`);
         }
+        // Pin the original manifest and device process in the existing non-executable reference.
+        scriptReference = JSON.stringify({ scenario: binding, sessionId: runtime.sessionId });
+        if (control.requestIdField) {
+          const key = input.params[control.requestIdField];
+          if (typeof key !== 'string' || !/^[a-zA-Z0-9_-]{8,80}$/.test(key))
+            throw new DeviceTaskValidationError('缺少有效场景请求编号');
+          requestKey = key;
+        }
+        if (control.preflight && input.preflightTaskId) {
+          const check = await this.getTask(input.preflightTaskId);
+          let result: unknown;
+          try {
+            result = JSON.parse(check?.resultDataJson ?? 'null');
+          } catch {
+            result = null;
+          }
+          if (
+            !check ||
+            check.clientId !== input.clientId ||
+            check.creatorId !== actor.id ||
+            check.status !== 'SUCCESS' ||
+            check.scriptId !== control.preflight.scriptId ||
+            check.script !== scriptReference ||
+            !check.finishedAtUtc ||
+            check.finishedAtUtc > createdAt ||
+            createdAt - check.finishedAtUtc > 120_000 ||
+            !matchesScenarioConditions(result, [control.preflight])
+          ) {
+            throw new DeviceTaskValidationError('场景预检未通过或已失效');
+          }
+          requestKey = input.preflightTaskId;
+        }
       }
 
-      const taskId = this.dependencies.ids.next();
+      // The unique task index consumes a preflight once, even on concurrent confirmations.
+      const taskId = requestKey ? 'sc_' + requestKey : this.dependencies.ids.next();
+      if (requestKey && (await this.getTask(taskId)))
+        throw new DeviceTaskValidationError('请求已接收，请查询原任务');
       const traceId = this.dependencies.ids.next();
       const expiresAtUtc = createdAt + prepared.timeoutMs;
 
@@ -197,6 +263,7 @@ export class DeviceTaskCenter {
         deviceId: input.clientId,
         scriptId,
         scriptVersion: prepared.definition.version,
+        ...(binding ? { scenario: binding } : {}),
         params: input.params,
         timeoutMs: prepared.timeoutMs,
         createdAt,
@@ -219,7 +286,7 @@ export class DeviceTaskCenter {
             taskId,
             clientId: input.clientId,
             cat: 'autojs6-v2',
-            script: scriptId,
+            script: scriptReference,
             protocolVersion: AUTOJS6_PROTOCOL_VERSION,
             scriptId,
             scriptVersion: prepared.definition.version,

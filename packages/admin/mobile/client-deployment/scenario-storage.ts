@@ -1,6 +1,8 @@
 import {
   isValidScenarioBundleId,
   isValidScenarioBundleVersion,
+  matchesScenarioBinding,
+  type ScenarioBinding,
   parseScenarioBundleManifest,
   parseScenarioBundleReference,
   type ScenarioBundleManifest,
@@ -229,11 +231,12 @@ export async function listPublishedScenarioBundles(
  */
 export async function resolvePublishedScenarioScript(
   scriptId: string,
-  options?: { env?: unknown; preferredVersions?: readonly number[] },
+  options?: { env?: unknown; preferredVersions?: readonly number[]; scenario?: ScenarioBinding },
 ): Promise<ScenarioScriptDefinition | undefined> {
   const bundles = await listPublishedScenarioBundles(options?.env);
   const candidates: ScenarioScriptDefinition[] = [];
   for (const bundle of bundles) {
+    if (options?.scenario && !matchesScenarioBinding(bundle, options.scenario)) continue;
     for (const script of bundle.manifest.scripts) {
       if (script.scriptId === scriptId) {
         candidates.push(script);

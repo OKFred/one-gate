@@ -77,6 +77,7 @@ export const ScenarioScriptVO = {
   maxTimeoutMs: { type: 'integer', minimum: 1000, maximum: 3600000 },
   cancellable: { type: 'boolean' },
   paramsSchema: { type: 'object', additionalProperties: true },
+  control: { type: 'object', additionalProperties: true },
   uiCategory: { type: 'string', maxLength: 64 },
 } as const satisfies Record<string, JSONSchema>;
 
@@ -314,8 +315,15 @@ export const scenarioFinalizeApi = publishTokenProcedure
     await writeStorageJson(storage, SCENARIO_BUNDLE_INDEX_KEY, nextIndex).catch((error: unknown) =>
       invalid(classifyStorageConnectionError(error)),
     );
-    return entry;
+    return scenarioResponse(entry);
   });
+
+function scenarioResponse(entry: PublishedScenarioBundle) {
+  const scripts = entry.manifest.scripts.map(({ control, ...script }) =>
+    control ? { ...script, control: { ...control } } : script,
+  );
+  return { ...entry, manifest: { ...entry.manifest, scripts } };
+}
 
 const scenarioListReq = {
   type: 'object',
@@ -338,5 +346,5 @@ export const scenarioListApi = authenticatedReadProcedure
   .input(scenarioListReq)
   .output(scenarioListRes)
   .handle(async ({ ctx }) => {
-    return listPublishedScenarioBundles(ctx.env);
+    return (await listPublishedScenarioBundles(ctx.env)).map(scenarioResponse);
   });
