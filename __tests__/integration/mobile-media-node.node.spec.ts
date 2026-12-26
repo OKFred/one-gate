@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'undici';
@@ -29,7 +29,16 @@ it('rejects multiple video tracks, audio, inbound control and non-relay candidat
     expect(() => parse(sdp)).toThrow();
 });
 
-it('requires the running device, consumes one viewer grant, revokes access and accepts a terminal picture without a viewer', async () => {
+it('keeps only the terminal picture for a failed task that never had a viewer', () =>
+  exerciseMediaSession('unattended'));
+
+it(
+  'consumes one viewer grant, revokes access and accepts a terminal picture after revocation',
+  () => exerciseMediaSession('revoked'),
+  12000,
+);
+
+async function exerciseMediaSession(mode: 'unattended' | 'revoked') {
   const root = await mkdtemp(join(tmpdir(), 'task-gateway-'));
   const server = createServer();
   server.listen(0, '127.0.0.1');
@@ -137,6 +146,30 @@ it('requires the running device, consumes one viewer grant, revokes access and a
       expect(control.events.some((e) => e.type === 'ack' && e.seq === 1)).toBe(true),
     );
     expect((await controller.replay(task)).events).toHaveLength(0);
+    if (mode === 'unattended') {
+      const step = { type: 'step', step: 'check', seq: 2, elapsedMs: 300 };
+      const stop = { type: 'exception', step: 'controlled_stop', seq: 3, elapsedMs: 400 };
+      control.ws.send(JSON.stringify(step));
+      control.ws.send(JSON.stringify({ ...stop, image }));
+      await vi.waitFor(() => expect(control.ws.readyState).toBe(WebSocket.CLOSED));
+      expect(control.events).toContainEqual({ type: 'ack', seq: stop.seq });
+      expect(control.events).toContainEqual({ type: 'lease', live: false });
+      expect(control.events.some((e) => e.live === true || e.type === 'start')).toBe(false);
+      expect(permission).not.toHaveBeenCalled();
+      const finished = { ...task, status: 'FAILURE' as const, finishedAtUtc: Date.now() };
+      const replay = await controller.replay(finished);
+      expect(replay.events).toEqual([step, stop]);
+      expect(replay.image).toBeUndefined();
+      expect(replay.expiresAt).toBe(finished.finishedAtUtc + 7 * 86_400_000);
+      expect((await readdir(join(root, taskId))).sort()).toEqual([String(stop.seq), 'events']);
+      await expect(controller.replay(finished, frame.seq)).rejects.toThrow('MEDIA_MISSING');
+      for (let read = 0; read < 2; read++) {
+        expect((await controller.replay(finished, stop.seq)).image).toBe(
+          'data:image/webp;base64,' + image,
+        );
+      }
+      return;
+    }
     permission.mockRejectedValueOnce(Error('denied'));
     await expect(controller.watch(task, user)).rejects.toThrow();
     const grant = await controller.watch(task, user);
@@ -188,4 +221,4 @@ it('requires the running device, consumes one viewer grant, revokes access and a
     setEnv(original);
     await rm(root, { recursive: true, force: true });
   }
-}, 12000);
+}
