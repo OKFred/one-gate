@@ -378,6 +378,9 @@ export const permissions = {
       async_task: {
         read: 'admin.mobile.async_task:read',
         dispatch: 'admin.mobile.async_task:dispatch',
+        watch: 'admin.mobile.async_task:watch',
+        replay: 'admin.mobile.async_task:replay',
+        erase: 'admin.mobile.async_task:erase',
       },
       /** network_routing */
       network_routing: {

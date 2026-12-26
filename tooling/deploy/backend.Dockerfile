@@ -50,6 +50,7 @@ CMD ["tooling/backend/postgresql/migrate.ts"]
 FROM source AS runtime
 COPY apps/api ./apps/api
 RUN pnpm build:api
+RUN mkdir -p /var/lib/onegate-media && chown node:node /var/lib/onegate-media && chmod 700 /var/lib/onegate-media
 WORKDIR /app/apps/api
 EXPOSE 8787
 

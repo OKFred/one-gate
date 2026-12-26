@@ -32,6 +32,7 @@ import { buildTaskCallbackUrl } from './interfaces/http/callback-url.js';
 import { adaptDeviceTaskHttpError } from './interfaces/http/error.js';
 import { networkRoutingRepository } from '../network-routing/repository.js';
 import { taskRuntimeCenter } from './runtime/index.js';
+import { mediaApis } from './media-api.js';
 import {
   MobileTaskRuntimeStateReqSchema,
   MobileTaskRuntimeStateResSchema,
@@ -257,5 +258,6 @@ export default createCrudApis(S, {
     callback: callbackApi,
     state: stateApi,
     cancel: cancelApi,
+    ...mediaApis,
   },
 });

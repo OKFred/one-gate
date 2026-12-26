@@ -10,6 +10,9 @@ describe('设备任务 HTTP API 契约', () => {
       'callback',
       'state',
       'cancel',
+      'watch',
+      'replay',
+      'erase',
     ]);
   });
 
@@ -20,6 +23,9 @@ describe('设备任务 HTTP API 契约', () => {
     ['callback', '/callback'],
     ['state', '/state'],
     ['cancel', '/cancel'],
+    ['watch', '/watch'],
+    ['replay', '/replay'],
+    ['erase', '/erase'],
   ] as const)('%s 保持 POST %s', (name, path) => {
     expect(service[name].pathInfo).toMatchObject({
       path,
@@ -34,6 +40,8 @@ describe('设备任务 HTTP API 契约', () => {
     expect(service.callback.permission).toBe(false);
     expect(service.state.permission).toEqual({ action: 'read' });
     expect(service.cancel.permission).toEqual({ action: 'dispatch' });
+    for (const action of ['watch', 'replay', 'erase'] as const)
+      expect(service[action].permission).toEqual({ action });
   });
 
   it('请求与响应 Schema 保持封闭字段和必填约束', () => {

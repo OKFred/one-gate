@@ -12,6 +12,7 @@ import { postgresDeviceOpsRepository } from '@hodor/admin/mobile/device-ops/repo
 import { OPS_MAX_ARTIFACT_BYTES, OPS_MAX_ARTIFACT_HEADER_BYTES } from './mobile-ops-artifact.js';
 import { postgresPersistence, type SessionMetadata } from './mobile-ops-persistence.js';
 import { relayMobileOpsFrame, type OpsRole } from './mobile-ops-relay.js';
+import { createTaskMediaGateway } from './mobile-media-node.js';
 
 interface ScopedDatabase {
   run<T>(operation: () => Promise<T>): Promise<T>;
@@ -52,6 +53,7 @@ export function attachLocalMobileOps(server: ServerType, database: ScopedDatabas
     throw new Error('OPS_LOCAL_ORIGIN_INVALID');
   const prefix = (getEnv('BASE_API_PATH') || '/api/v1') + '/admin/mobile/device-ops/ws/';
   const sessions = new Map<string, LocalSession>();
+  const media = createTaskMediaGateway(database, origin);
   const ws = new WebSocketServer({
     noServer: true,
     maxPayload: maxBytes,
@@ -240,6 +242,7 @@ export function attachLocalMobileOps(server: ServerType, database: ScopedDatabas
   function upgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
     const onError = () => socket.destroy();
     socket.on('error', onError);
+    if (media?.upgrade(request, socket, head)) return;
     const path = request.url || '';
     const id = path.slice(prefix.length);
     if (disabled()) return reject(socket, 503);
@@ -302,6 +305,7 @@ export function attachLocalMobileOps(server: ServerType, database: ScopedDatabas
         closed = true;
         clearInterval(sweep);
         server.off('upgrade', upgrade);
+        await media?.close();
         unbind();
         const pending = [...sessions.values()];
         for (const session of pending) revoke(session, 'OPS_HOST_CLOSED');

@@ -353,6 +353,9 @@ export const actionTranslations = {
     'zh-CN': '下发',
     'en-US': 'Dispatch',
   },
+  watch: { 'zh-CN': '观看直播', 'en-US': 'Watch live' },
+  replay: { 'zh-CN': '查看回放', 'en-US': 'View replay' },
+  erase: { 'zh-CN': '删除回放', 'en-US': 'Delete replay' },
   restore: {
     'zh-CN': '恢复',
     'en-US': 'Restore',

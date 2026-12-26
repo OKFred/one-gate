@@ -18,6 +18,9 @@ services:
       PORT: '8787'
       PG_SSL_CA_FILE: /run/secrets/postgresql-ca.pem
     volumes:
+      - type: volume
+        source: private-media
+        target: /var/lib/onegate-media
       - type: bind
         source: ${ONEGATE_ENV_FILE:?Set the absolute private runtime env file path}
         target: /run/secrets/onegate.env
@@ -77,6 +80,9 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
+
+volumes:
+  private-media:
 
 networks:
   onegate:
