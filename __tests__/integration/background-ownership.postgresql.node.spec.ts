@@ -99,6 +99,30 @@ describe.skipIf(!postgresTestsConfigured)(
       expect(await harness.run(() => claimBackgroundLease('node', 'mqtt'))).toBeNull();
     });
 
+    it('renews a live MQTT listener past its initial deadline without reviving a stale owner', async () => {
+      const mqtt = (await harness.run(() => claimBackgroundLease('node', 'mqtt')))!;
+      const boundary = (await harness.run(backgroundDatabaseTime)) + 10_000;
+      await harness.query(
+        sql`UPDATE one_gate_background_lease
+            SET expires_at_utc = ${boundary}, deadline_at_utc = ${boundary}
+            WHERE lease_key = 'mqtt'`,
+        true,
+      );
+      expect(await harness.run(() => renewBackgroundLease(mqtt))).toBe(true);
+      const [row] = await harness.query<{ extended: boolean }>(
+        sql`SELECT expires_at_utc > ${boundary} AND expires_at_utc <= deadline_at_utc AS extended
+            FROM one_gate_background_lease WHERE lease_key = 'mqtt'`,
+      );
+      expect(row.extended).toBe(true);
+      expect(await harness.run(() => claimBackgroundLease('node', 'mqtt'))).toBeNull();
+      await expireLease();
+      expect(await harness.run(() => renewBackgroundLease(mqtt))).toBe(false);
+      const next = (await harness.run(() => claimBackgroundLease('node', 'mqtt')))!;
+      expect(next.generation).toBe(mqtt.generation + 1);
+      expect(await harness.run(() => renewBackgroundLease(mqtt))).toBe(false);
+      expect(await harness.run(() => renewBackgroundLease(next))).toBe(true);
+    });
+
     it('rejects stale owner writes after DB-time expiry and reclaim', async () => {
       const first = (await harness.run(() => claimBackgroundLease('worker')))!;
       await expireLease();
