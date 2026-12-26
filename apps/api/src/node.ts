@@ -69,9 +69,12 @@ function main() {
   });
   console.log(`🚀 Server started: http://localhost:${PORT}`);
   const operations = personal && database ? attachLocalMobileOps(server, database) : undefined;
+  // A personal candidate may serve a scoped browser without competing with the
+  // primary Node process for the broker subscription or scheduled maintenance.
+  const apiOnly = personal && getEnv('ONE_GATE_PERSONAL_API_ONLY') === '1';
   if (!postgresql) void startMqttEventListener();
   const mqtt =
-    database && (!personal || getEnv('ONE_GATE_DEVICE_IDS')?.trim())
+    database && !apiOnly && (!personal || getEnv('ONE_GATE_DEVICE_IDS')?.trim())
       ? startOwnedMqttListener(database)
       : undefined;
   void mqtt?.catch(() =>
@@ -81,7 +84,7 @@ function main() {
   // 启动定时任务驱动 (每分钟扫描并执行一次)
   let maintenance: Promise<unknown> | undefined;
   const scheduler = cron.schedule('* * * * *', async () => {
-    if (getEnv('ONE_GATE_MAINTENANCE') === '1' || maintenance) return;
+    if (apiOnly || getEnv('ONE_GATE_MAINTENANCE') === '1' || maintenance) return;
     maintenance = (async () => {
       try {
         if (database) await database.run(() => runOwnedMaintenance('node', runMaintenance));

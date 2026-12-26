@@ -310,6 +310,22 @@ describe('Node scheduled bootstrap', () => {
     expect(mocks.createApp).not.toHaveBeenCalled();
     expect(mocks.schedule).not.toHaveBeenCalled();
   });
+  it('keeps the media candidate out of MQTT ownership and global maintenance', async () => {
+    mocks.postgresql = true;
+    mocks.environment = {
+      ...personalEnvironment(),
+      ONE_GATE_DEVICE_IDS: 'fixture-handset',
+      ONE_GATE_PERSONAL_API_ONLY: '1',
+    };
+    await import('../../apps/api/src/node.js');
+    expect(mocks.opsAttach).toHaveBeenCalledTimes(1);
+    await mocks.schedule.mock.calls[0][1]();
+    expect(mocks.mqttManager).not.toHaveBeenCalled();
+    expect(mocks.legacyMqttStart).not.toHaveBeenCalled();
+    expect(mocks.owned).not.toHaveBeenCalled();
+    expect(mocks.cron).not.toHaveBeenCalled();
+  });
+
   function personalEnvironment() {
     return {
       ONE_GATE_PROFILE: 'personal',
