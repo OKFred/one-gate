@@ -27,4 +27,4 @@
 
 ## 仍需生产验收
 
-本次代码落地和本地验包不等于 R2 正式发布或 Node Server 线上部署。Pixel 5 的 supervisor 当前仅处于未激活预置状态；development/staging/production 完整切换、自动回滚和重启自恢复必须在具备干净 Tag 生成的正式制品 URL、设备本地密钥与已部署控制面后执行。验收期间仅允许运行 `device.apps.list`，不执行 TikTok 发布。
+本次代码落地和本地验包不等于 R2 正式发布或 Node Server 线上部署。Pixel 5 的 supervisor 当前仅处于未激活预置状态；development/staging/production 完整切换、自动回滚和重启自恢复必须在具备干净 Tag 生成的正式制品 URL、设备本地密钥与已部署控制面后执行。验收期间仅允许运行 `device.apps.list`，不执行 业务操作。

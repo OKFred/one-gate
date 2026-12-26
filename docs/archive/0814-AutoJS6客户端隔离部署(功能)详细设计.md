@@ -41,4 +41,4 @@ supervisor 独立位于 `bootstrap/`，普通版本更新不能覆盖。`release
 
 ## 7. 迁移与验收
 
-首次安装 supervisor 时备份旧入口并保留原手机仓库。金丝雀依次验证 development、staging、production、同版本换环境、跨版本升级、缺少密钥、优雅排空超时、启动超时和自动回滚。真机业务验证只运行 `device.apps.list`，不触发 TikTok 发布。稳定观察期结束前不删除旧运行目录。
+首次安装 supervisor 时备份旧入口并保留原手机仓库。金丝雀依次验证 development、staging、production、同版本换环境、跨版本升级、缺少密钥、优雅排空超时、启动超时和自动回滚。真机业务验证只运行 `device.apps.list`，不触发 业务操作。稳定观察期结束前不删除旧运行目录。

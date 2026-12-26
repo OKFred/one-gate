@@ -10,7 +10,7 @@
 2. 建立统一的 v2 任务请求、执行结果、超时与 MQTT Topic 规范。
 3. 将电量、网络、短信、通知监听改为 `autojs6-config.json` 配置驱动。
 4. 以 `deviceId` 为一等字段，为多设备并行、设备能力上报和设备隔离预留边界。
-5. 将 Node Server 已有的应用同步/安装流程迁移到同一任务中心，并提供 TikTok 发布等脚本的通用调度入口。
+5. 将 Node Server 已有的应用同步/安装流程迁移到同一任务中心，并提供 场景脚本的通用调度入口。
 
 ## 2. 安全边界
 
@@ -18,7 +18,7 @@
 
 手机端维护静态注册表，每项包含：
 
-- `scriptId`：稳定且可审计的标识，如 `device.apps.list`、`app.install`、`tiktok.post`。
+- `scriptId`：稳定且可审计的标识，如 `device.apps.list`、`app.install`。
 - `fileName`：随手机客户端部署的脚本文件。
 - `defaultTimeoutMs` 与 `maxTimeoutMs`：脚本级超时边界。
 - `version`：脚本协议版本，随设备能力上报。
@@ -44,7 +44,7 @@ Topic：`autojs6/v2/devices/{deviceId}/tasks`
   "protocolVersion": 2,
   "taskId": "uuid",
   "deviceId": "phone-001",
-  "scriptId": "tiktok.post",
+  "scriptId": "device.apps.list",
   "scriptVersion": 1,
   "params": {},
   "timeoutMs": 300000,
@@ -66,10 +66,10 @@ Topic：`autojs6/v2/devices/{deviceId}/results`
   "protocolVersion": 2,
   "taskId": "uuid",
   "deviceId": "phone-001",
-  "scriptId": "tiktok.post",
+  "scriptId": "device.apps.list",
   "status": "SUCCESS",
   "code": "OK",
-  "message": "发布完成",
+  "message": "执行完成",
   "data": {},
   "startedAt": 1786291201000,
   "finishedAt": 1786291231000,
@@ -125,9 +125,9 @@ DDL 使用可重复执行的 `ALTER TABLE ... ADD COLUMN` 迁移策略；新建�
 - 手机 `task-registry`：脚本白名单、版本和超时元数据。
 - 手机 `client`：协议校验、队列、执行器、统一结果和 Presence。
 
-## 8. TikTok 与素材参数
+## 8. 场景参数
 
-TikTok 脚本注册为 `tiktok.post`。服务端通用 dispatch 接口可传递素材路径/目录、图片与视频候选池、标题池、详情池、发布间隔和每日上限。脚本仍在手机本地执行，标题与详细描述由固定脚本中的参数化逻辑选择，不需要服务端下发 JS。
+服务端传递声明允许的参数，设备执行已注册的脚本。服务端不下发 JS。
 
 ## 9. 可观测性与后续演进
 
