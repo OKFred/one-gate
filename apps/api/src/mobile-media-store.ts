@@ -173,10 +173,17 @@ export class TaskMediaStore {
   }
   async cleanup(find: (id: string) => Promise<Task | undefined>) {
     await mkdir(this.root, { recursive: true, mode: 0o700 });
+    let incomplete = false;
     for (const entry of await readdir(this.root, { withFileTypes: true })) {
       if (!entry.isDirectory() || !safeId.test(entry.name)) continue;
-      const task = await find(entry.name);
-      if (!task || this.now() >= this.expiry(task)) await this.erase(entry.name);
+      try {
+        const task = await find(entry.name);
+        if (!task || this.now() >= this.expiry(task)) await this.erase(entry.name);
+      } catch {
+        // The next sweep retries this directory. Other expired tasks can still be erased.
+        incomplete = true;
+      }
     }
+    if (incomplete) throw Error('MEDIA_CLEANUP_INCOMPLETE');
   }
 }

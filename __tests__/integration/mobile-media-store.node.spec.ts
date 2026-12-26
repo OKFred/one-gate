@@ -59,4 +59,37 @@ describe('private task media', () => {
     const requests = await Promise.allSettled([store.append(task, step), store.append(task, step)]);
     expect(requests.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);
   });
+  it('allows only terminal evidence in the bounded handoff window', async () => {
+    now = task.expiresAtUtc;
+    await expect(store.append(task, { ...event, type: 'frame' }, image)).rejects.toThrow(
+      'MEDIA_ENDED',
+    );
+    await expect(store.append(task, event, image)).resolves.toBe(true);
+    now += 4000;
+    await expect(store.append({ ...task, taskId: 'another-run' }, event, image)).rejects.toThrow(
+      'MEDIA_ENDED',
+    );
+  });
+  it('honors a shorter retention and retries only the failed cleanup', async () => {
+    const custom = new TaskMediaStore(root, 1, () => now);
+    const other = { ...task, taskId: 'zz-other-run' };
+    await custom.append(task, event, image);
+    await custom.append(other, event, image);
+    const finishedAtUtc = now;
+    now += 86400000;
+    await expect(
+      custom.cleanup(async (id) => {
+        if (id === task.taskId) throw Error('busy');
+        return { ...other, finishedAtUtc };
+      }),
+    ).rejects.toThrow('MEDIA_CLEANUP_INCOMPLETE');
+    expect((await custom.replay({ ...task, finishedAtUtc }, 1)).expired).toBe(true);
+    await expect(readFile(join(root, other.taskId, '1'))).rejects.toMatchObject({ code: 'ENOENT' });
+    const retried: string[] = [];
+    await custom.cleanup(async (id) => {
+      retried.push(id);
+      return { ...task, finishedAtUtc };
+    });
+    expect(retried).toEqual([task.taskId]);
+  });
 });

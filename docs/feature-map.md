@@ -6,7 +6,7 @@
 
 - **可访问页面路由总计**：`64` 个（纯 JSON 契约 `16` + 契约扩展壳 `18` + 自定义业务页 `30`）
 - **嵌入式契约总计**：`4` 份（挂载于 `/admin/base/log` 多 Tab，不单独注册路由）
-- **Playwright E2E 套件总计**：`27` 个
+- **Playwright E2E 套件总计**：`28` 个
 
 ## 核心用户旅程 (Top Journeys)
 
@@ -132,6 +132,7 @@
 | `apps/admin/mobile/device/__tests__/client-deployment.spec.ts` | Mock 隔离 | `/admin/mobile/device` |
 | `apps/admin/mobile/device/__tests__/device-tasks.spec.ts` | Mock 隔离 | `/admin/mobile/async-task`, `/admin/mobile/device` |
 | `apps/admin/mobile/device/__tests__/scenario-control.spec.ts` | Mock 隔离 | `/admin/mobile/device` |
+| `apps/admin/mobile/device/__tests__/task-media.spec.ts` | Mock 隔离 | 纯逻辑单测 / API 层 |
 | `apps/admin/recycle-bin/__tests__/recycle-bin.spec.ts` | Mock 隔离 | `/admin/recycle-bin`, `/admin/system/department` |
 | `apps/admin/system/api-token/__tests__/create-reveal.spec.ts` | Mock 隔离 | `/admin/system/api-token` |
 | `apps/admin/system/department/__tests__/delete-undo.spec.ts` | Mock 隔离 | `/admin/recycle-bin`, `/admin/system/department` |

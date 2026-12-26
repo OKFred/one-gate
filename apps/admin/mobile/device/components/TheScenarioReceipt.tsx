@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import { readScenarioField, type ScenarioReceiptField } from '@this-time-tech/rpa-mobile-protocol';
 import type { ScenarioTask } from './scenario-task';
 import { useTranslation } from '@/hooks/useTranslation';
+import TheTaskMedia from './TheTaskMedia';
 import { parseTaskObject, receiptValue, scenarioPhase, type ScenarioOption } from './scenario-task';
 
 export function TheScenarioValues({
@@ -99,6 +100,11 @@ export function TheScenarioReceipt({
           {dayjs(task.finishedAtUtc).format('YYYY-MM-DD HH:mm:ss')}
         </Typography>
       )}
+      <TheTaskMedia
+        taskId={task.taskId}
+        clientId={task.clientId}
+        active={task.status === 'RUNNING' || task.status === 'PENDING'}
+      />
       {option.control.receipt && result && (
         <TheScenarioValues fields={option.control.receipt} data={result} />
       )}

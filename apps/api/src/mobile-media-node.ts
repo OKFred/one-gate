@@ -31,7 +31,7 @@ type Room = {
   user?: UserObj;
   policy?: ReturnType<typeof mediaPolicy>;
   ticket?: { value: string; user: UserObj; until: number };
-  publishTicket?: string;
+  publishTicket?: { value: string; until: number };
   offer?: ReturnType<typeof parseSignal>;
   answered?: boolean;
   tail: Promise<void>;
@@ -68,17 +68,23 @@ export function createTaskMediaGateway(database: Database, origin: URL) {
     if (
       !enabled() ||
       !isDeviceOwned(task.clientId) ||
+      task.protocolVersion !== 2 ||
+      task.finishedAtUtc !== null ||
       !task.traceId ||
       !task.scriptId ||
       !['PENDING', 'RUNNING'].includes(task.status) ||
       task.expiresAtUtc + (terminalWindow ? 4000 : 0) <= Date.now()
     )
       return false;
+    // The same task ID must never grant observation of a subsequent device process.
+    const reference = JSON.parse(task.script) as { sessionId?: unknown; scenario?: unknown };
+    if (!reference?.scenario || reference.sessionId !== sessionId) return false;
     await verifyDeviceReportToken(task.clientId, token);
     const snapshot = await runtime.get(task.clientId);
     if (
       !snapshot ||
       snapshot.sessionId !== sessionId ||
+      snapshot.receivedTimeUtc > Date.now() ||
       Date.now() - snapshot.receivedTimeUtc > TASK_RUNTIME_TTL_MS
     )
       return false;
@@ -88,6 +94,16 @@ export function createTaskMediaGateway(database: Database, origin: URL) {
       state.sessionId === sessionId &&
       state.running?.taskId === task.taskId &&
       state.running.scriptId === task.scriptId
+    );
+  }
+  async function stillRunning(r: Room, terminal = false) {
+    const currentTask = await getDeviceTask(r.task.taskId);
+    return (
+      !!currentTask &&
+      currentTask.traceId === r.task.traceId &&
+      currentTask.clientId === r.task.clientId &&
+      currentTask.script === r.task.script &&
+      current(currentTask, r.token, r.sessionId, terminal)
     );
   }
   async function allowed(user: UserObj) {
@@ -153,9 +169,9 @@ export function createTaskMediaGateway(database: Database, origin: URL) {
       r.policy = mediaPolicy();
       send(r.control, { type: 'lease', live: true });
       if (r.policy) {
-        r.publishTicket = mediaTicket();
+        r.publishTicket = { value: mediaTicket(), until: Date.now() + 15000 };
         send(peer, r.policy);
-        send(r.control, { type: 'start', ticket: r.publishTicket });
+        send(r.control, { type: 'start', ticket: r.publishTicket.value });
       } else send(peer, { type: 'frames' });
     } else {
       r.publisher = peer;
@@ -185,9 +201,14 @@ export function createTaskMediaGateway(database: Database, origin: URL) {
             send(peer, { type: 'ack', seq: event.seq });
             return;
           }
-          if (terminal && !(await database.run(() => current(r.task, r.token, r.sessionId, true))))
-            return end(r);
           const viewer = r.viewer;
+          if ((terminal || image) && !(await database.run(() => stillRunning(r, true))))
+            return end(r);
+          if (!granted(r)) return;
+          if (!terminal && image && (r.viewer !== viewer || r.task.expiresAtUtc <= Date.now())) {
+            send(peer, { type: 'ack', seq: event.seq });
+            return;
+          }
           const saved = await store.append(r.task, event, image);
           if (!granted(r)) return;
           send(peer, { type: 'ack', seq: event.seq });
@@ -266,6 +287,7 @@ export function createTaskMediaGateway(database: Database, origin: URL) {
         sub !== 'ticket.' + ticket.value ||
         r.viewer ||
         !(await allowed(ticket.user)) ||
+        !(await stillRunning(r)) ||
         !granted(r) ||
         r.ticket !== ticket ||
         ticket.until <= Date.now()
@@ -280,7 +302,8 @@ export function createTaskMediaGateway(database: Database, origin: URL) {
         !r.viewer ||
         r.publisher ||
         !r.publishTicket ||
-        sub !== 'ticket.' + r.publishTicket
+        r.publishTicket.until <= Date.now() ||
+        sub !== 'ticket.' + r.publishTicket.value
       )
         throw Error();
       r.publishTicket = undefined;
@@ -288,15 +311,8 @@ export function createTaskMediaGateway(database: Database, origin: URL) {
     }
   }
   async function renew(r: Room) {
-    const task = await getDeviceTask(r.task.taskId);
-    if (
-      !task ||
-      task.traceId !== r.task.traceId ||
-      task.clientId !== r.task.clientId ||
-      !(await current(task, r.token, r.sessionId, true))
-    )
-      return end(r);
-    if (task.expiresAtUtc <= Date.now()) stop(r);
+    if (!(await stillRunning(r, true))) return end(r);
+    if (r.task.expiresAtUtc <= Date.now()) stop(r);
     const user = r.user;
     if (user && !(await allowed(user).catch(() => false)) && r.user === user) stop(r);
     if (!granted(r)) return end(r);

@@ -82,6 +82,7 @@ it('requires the running device, consumes one viewer grant, revokes access and a
     clientId,
     protocolVersion: 2,
     scriptId,
+    script: JSON.stringify({ scenario: { bundleId: 'fixture' }, sessionId }),
     status: 'PENDING',
     expiresAtUtc: now + 60_000,
     finishedAtUtc: null,
@@ -129,6 +130,15 @@ it('requires the running device, consumes one viewer grant, revokes access and a
     ).rejects.toThrow();
     const control = await connect('control', 'gate.media.v1', headers);
     const { task, controller } = await taskMediaAccess(taskId, user);
+    const image = 'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA';
+    const frame = { type: 'frame', step: 'check', seq: 1, elapsedMs: 200, image };
+    control.ws.send(JSON.stringify(frame));
+    await vi.waitFor(() =>
+      expect(control.events.some((e) => e.type === 'ack' && e.seq === 1)).toBe(true),
+    );
+    expect((await controller.replay(task)).events).toHaveLength(0);
+    permission.mockRejectedValueOnce(Error('denied'));
+    await expect(controller.watch(task, user)).rejects.toThrow();
     const grant = await controller.watch(task, user);
     const ticket = 'ticket.' + grant.ticket;
     await expect(connect('view', ticket, { Origin: 'https://wrong.example' })).rejects.toThrow();
@@ -147,6 +157,11 @@ it('requires the running device, consumes one viewer grant, revokes access and a
       }),
     );
     await vi.waitFor(() => expect(publisher.events.some((e) => e.type === 'offer')).toBe(true));
+    publisher.ws.close();
+    await vi.waitFor(() => expect(view.events.some((e) => e.type === 'frames')).toBe(true));
+    control.ws.send(JSON.stringify({ ...frame, seq: 2 }));
+    await vi.waitFor(() => expect(view.events.some((e) => e.type === 'frame')).toBe(true));
+    expect((await controller.replay(task, 2)).image).toBe('data:image/webp;base64,' + image);
     permission.mockRejectedValue(Error('revoked'));
     await vi.waitFor(() => expect(view.ws.readyState).toBe(WebSocket.CLOSED), { timeout: 4000 });
     expect(control.events.some((e) => e.type === 'stop')).toBe(true);
@@ -154,13 +169,18 @@ it('requires the running device, consumes one viewer grant, revokes access and a
       JSON.stringify({
         type: 'exception',
         step: 'controlled_stop',
-        seq: 1,
+        seq: 3,
         elapsedMs: 1200,
-        image: 'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA',
+        image,
       }),
     );
-    await vi.waitFor(() => expect(control.events.some((e) => e.type === 'ack')).toBe(true));
-    expect((await controller.replay(task)).events).toHaveLength(1);
+    await vi.waitFor(() =>
+      expect(control.events.some((e) => e.type === 'ack' && e.seq === 3)).toBe(true),
+    );
+    expect((await controller.replay(task)).events.map((e) => e.type)).toEqual([
+      'frame',
+      'exception',
+    ]);
   } finally {
     await host.close();
     server.close();

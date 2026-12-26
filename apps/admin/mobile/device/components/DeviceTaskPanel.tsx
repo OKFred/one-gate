@@ -11,6 +11,7 @@ import { ResponsiveButton } from '@/components/Responsive';
 import { permissions, usePermission } from '@/hooks/usePermission';
 import { useTranslation } from '@/hooks/useTranslation';
 import { captureAuthSession, isCurrentAuthSession, subscribeAuthChanges } from '@/utils/auth';
+import TheTaskMedia from './TheTaskMedia';
 import { ScenarioTaskPanel } from './ScenarioTaskPanel';
 import type { PendingScenario } from './scenario-task';
 
@@ -432,6 +433,12 @@ export function DeviceTaskPanel({
         {t('mobile.taskRuntime.startedAt')}: {time(task.startedAt)}
       </Typography>
       <Stack spacing={1} sx={{ mt: 1 }}>
+        {task.phase === 'RUNNING' &&
+          runtimeFresh &&
+          deviceOnline &&
+          state?.snapshot?.deviceId === clientId && (
+            <TheTaskMedia taskId={task.taskId} clientId={clientId} active />
+          )}
         <ResponsiveButton
           color="error"
           variant="outlined"
