@@ -12,7 +12,7 @@ const fixture = vi.hoisted(() => ({
 vi.mock('../../apps/api/src/mobile-ops-persistence.js', () => ({
   withMobileOpsPersistence: fixture.run,
 }));
-vi.mock('@hodor/core/utils/env.js', () => ({ setEnv: () => {} }));
+vi.mock('@hodor/core/utils/env.js', () => ({ setEnv: () => {}, getEnv: () => undefined }));
 vi.mock('@hodor/admin/mobile/device/infrastructure/crypto.js', () => ({
   encryptSensitiveText: async () => 'v1.encrypted-fixture',
   hashDeviceToken: async () => 'fixture-hash',

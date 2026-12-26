@@ -1,4 +1,5 @@
 import { deviceTaskCenter } from './infrastructure/container.js';
+import { assertDeviceOwned, fixedDeviceCallbackUrl } from '../common/device-scope.js';
 import type { DeviceTaskActor } from './application/ports.js';
 import type {
   DispatchTrustedTaskParams,
@@ -50,8 +51,14 @@ export const getDeviceTask = deviceTaskCenter.getTask.bind(deviceTaskCenter);
 export const dispatchTrustedTask: (
   input: DispatchTrustedTaskParams,
   actor: DeviceTaskActor,
-) => Promise<DispatchTrustedTaskResult> =
-  deviceTaskCenter.dispatchTrustedTask.bind(deviceTaskCenter);
+) => Promise<DispatchTrustedTaskResult> = async (input, actor) => {
+  assertDeviceOwned(input.clientId);
+  const callbackUrl = fixedDeviceCallbackUrl();
+  return deviceTaskCenter.dispatchTrustedTask(
+    callbackUrl ? { ...input, callbackUrl } : input,
+    actor,
+  );
+};
 
 /** 幂等保存设备任务终态。 */
 export const handleDeviceTaskResult =

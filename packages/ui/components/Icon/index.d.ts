@@ -11,8 +11,7 @@ export interface IconProps extends Omit<IconifyIconProps, 'icon'> {
   size?: number | string;
 }
 /**
- * 公共图标组件，基于 Iconify 离线资源
- * 支持所有 Material Symbols 图标
+ * 公共图标组件。离线构建内置菜单图标，未收录的名称使用文件夹图标。
  *
  * 使用方式：
  * <Icon name="material-symbols:home" />

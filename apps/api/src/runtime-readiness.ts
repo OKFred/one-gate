@@ -11,6 +11,8 @@ import {
 } from '@hodor/core/db/postgresql/runtime';
 import { readBackplaneConfiguration } from '@hodor/core/runtime/backplane';
 import { desiredBackgroundRuntime } from './background-ownership';
+import { isPersonalRuntime } from './deployment-profile';
+import { assertPostgresTotpReady } from '@hodor/admin/system/auth/totp-gate/index';
 
 export { READY_MIGRATION_ID };
 
@@ -21,7 +23,7 @@ function required(key: string): string {
   return value.trim();
 }
 
-function validateConfiguration(runtime: 'worker' | 'node'): void {
+function validateConfiguration(runtime: 'worker' | 'node'): boolean {
   if (getEnv('ONE_GATE_MAINTENANCE') === '1') throw new Error('Runtime is in maintenance mode');
   if (!isPostgresBackend()) throw new Error('Hybrid runtime requires PostgreSQL');
   const schema = validatePostgresSchema(required('PG_SCHEMA'));
@@ -34,6 +36,7 @@ function validateConfiguration(runtime: 'worker' | 'node'): void {
   if (!/^[A-Z2-7]{32}$/i.test(required('HODOR_TOTP_GATE_SECRET').replace(/=+$/, '')))
     throw new Error('Invalid authentication configuration');
   desiredBackgroundRuntime();
+  if (isPersonalRuntime(runtime, true)) return true;
   if (runtime === 'node') {
     const configuration = readBackplaneConfiguration({
       BACKPLANE_ORIGIN: required('BACKPLANE_ORIGIN'),
@@ -44,6 +47,7 @@ function validateConfiguration(runtime: 'worker' | 'node'): void {
   } else if (!/^[\x21-\x7e]{32,512}$/.test(required('BACKPLANE_TOKEN'))) {
     throw new Error('Backplane authentication is missing');
   }
+  return false;
 }
 
 /** Readiness checks local configuration and the actual database, without probing external services. */
@@ -59,8 +63,9 @@ export async function readyzHandler(context: Context): Promise<Response> {
   const runtime = getRuntimeKey() === 'workerd' ? 'worker' : 'node';
   let ready = false;
   try {
-    validateConfiguration(runtime);
+    const personal = validateConfiguration(runtime);
     ready = await withPostgresTransaction(async (database) => {
+      if (personal) await assertPostgresTotpReady();
       const { rows } = await database.execute<{
         connected: number;
         guarded: boolean;

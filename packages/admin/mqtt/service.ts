@@ -18,6 +18,8 @@ import {
 } from './model.js';
 import { getMqttConnectionInfo, type MqttConnectionCredentials } from './driver.js';
 import { isEdgeWebSocketOnlyRuntime, resolveMqttConnectAsync } from './runtime.js';
+import { deviceProfile } from '../mobile/common/device-scope.js';
+import { assertCommandTarget } from './device-topics.js';
 
 /** MQTT 发布日志所需的最小操作者信息。 */
 interface MqttAuditActor {
@@ -36,6 +38,8 @@ export async function getActiveCredentials(): Promise<MqttConnectionCredentials>
   let rawConfig: unknown = {};
   if (primaryConfig && primaryConfig.configValue) {
     rawConfig = primaryConfig.configValue;
+  } else if (deviceProfile()) {
+    throw new BusinessError('MQTT_PRIMARY_CONFIG_REQUIRED');
   } else {
     // 降级使用第一个存在的配置，或者默认 EMQX 配置
     const configs = await baseSysConfigRepository.findByNamespace('mqtt');
@@ -45,7 +49,15 @@ export async function getActiveCredentials(): Promise<MqttConnectionCredentials>
   }
 
   // 依赖 driver 计算 EMQX 直接凭证或 阿里云 HmacSHA1 动态签名凭证
-  return getMqttConnectionInfo(rawConfig);
+  const credentials = getMqttConnectionInfo(rawConfig);
+  if (
+    deviceProfile() &&
+    (!credentials.username ||
+      !credentials.password ||
+      !/^(?:mqtts|wss):\/\//.test(credentials.brokerUrl))
+  )
+    throw new BusinessError('MQTT_SECURE_CREDENTIALS_REQUIRED');
+  return credentials;
 }
 
 /**
@@ -60,13 +72,21 @@ async function connectMqttWithFallback(
     requireTls?: boolean;
   },
 ): Promise<MqttClient> {
-  const { connectTimeout = 4000, timeoutMs = 5000, clientIdPrefix = '', requireTls = false } = opts;
+  const { connectTimeout = 4000, timeoutMs = 5000, clientIdPrefix = '' } = opts;
+  const profile = deviceProfile();
+  const requireTls = opts.requireTls || Boolean(profile);
   const connectAsync = resolveMqttConnectAsync();
   const edgeWebSocketOnly = isEdgeWebSocketOnlyRuntime();
   const clientId = `${credentials.clientId}_${clientIdPrefix}${Date.now().toString(36)}${requireTls ? `_${crypto.randomUUID()}` : ''}`;
 
   const urlsToTry: string[] = [];
-  if (credentials.brokerUrl.startsWith('mqtts://') || credentials.brokerUrl.startsWith('mqtt://')) {
+  if (profile && !edgeWebSocketOnly) {
+    // On Node the publisher and listener must use the same configured broker endpoint.
+    urlsToTry.push(credentials.brokerUrl);
+  } else if (
+    credentials.brokerUrl.startsWith('mqtts://') ||
+    credentials.brokerUrl.startsWith('mqtt://')
+  ) {
     try {
       const parsed = new URL(
         credentials.brokerUrl.replace('mqtts://', 'https://').replace('mqtt://', 'http://'),
@@ -142,6 +162,9 @@ export async function publishDeviceManagementCommand(input: {
   commandType: string;
   requireTls?: true;
 }): Promise<{ traceId: string }> {
+  const profile = deviceProfile();
+  if (profile) assertCommandTarget(input);
+  const requireTls = input.requireTls || Boolean(profile);
   const traceId = `mqtt_ops_${Date.now()}_${crypto.randomUUID().substring(0, 8)}`;
   const credentials = await getActiveCredentials();
   let client: MqttClient | null = null;
@@ -152,13 +175,13 @@ export async function publishDeviceManagementCommand(input: {
       connectTimeout: 7000,
       timeoutMs: 8000,
       clientIdPrefix: 'ops_',
-      requireTls: input.requireTls,
+      requireTls,
     });
     const publishing = client.publishAsync(input.topic, JSON.stringify(input.payload), {
       qos: 1,
       retain: false,
     });
-    await (input.requireTls
+    await (requireTls
       ? Promise.race([
           publishing,
           new Promise<never>((_, reject) => {
@@ -167,7 +190,12 @@ export async function publishDeviceManagementCommand(input: {
         ])
       : publishing);
   } catch (error) {
-    errorMessage = input.requireTls
+    // Once publishAsync has been called a transport failure cannot prove non-delivery.
+    if (profile && client) {
+      errorMessage = 'MQTT_PUBLISH_OUTCOME_UNKNOWN';
+      throw new BusinessError(errorMessage);
+    }
+    errorMessage = requireTls
       ? 'SECURE_DEVICE_COMMAND_TRANSPORT_FAILED'
       : error instanceof Error
         ? error.message
@@ -188,6 +216,7 @@ export async function publishDeviceManagementCommand(input: {
         creatorName: input.actor.username,
         logValue: {
           traceId,
+          ...(profile ? { deviceProfile: profile } : {}),
           topic: input.topic,
           qos: 1,
           retain: false,
@@ -214,6 +243,11 @@ async function onPublish(
   params: FromSchema<typeof MqttPublishReqSchema>,
   userObj?: MqttAuditActor,
 ) {
+  const profile = deviceProfile();
+  // Registry and console inputs must never bypass the typed device publisher.
+  if (profile && (params.topic.startsWith('$') || /(^|\/)autojs6(\/|$)/.test(params.topic))) {
+    throw new BusinessError('PERMISSION_DENIED');
+  }
   const qos = (params.qos ?? 0) as 0 | 1 | 2;
   const retain = params.retain ?? false;
   const traceId = `mqtt_${Date.now()}_${crypto.randomUUID().substring(0, 8)}`;
@@ -262,6 +296,7 @@ async function onPublish(
       creatorName: userObj?.username || 'System',
       logValue: {
         traceId,
+        ...(profile ? { deviceProfile: profile } : {}),
         topic: params.topic,
         payload: params.payload,
         qos,
@@ -368,6 +403,7 @@ export const testConnectionApi = {
  * @returns 包含计算出的 Username/Password 签名凭证
  */
 async function onGetCredentials() {
+  if (deviceProfile()) throw new BusinessError('PERMISSION_DENIED');
   return await getActiveCredentials();
 }
 

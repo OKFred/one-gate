@@ -1,4 +1,5 @@
 import type { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import { assertDeviceOwned } from '../common/device-scope.js';
 
 import { bodyAdapter, bodyUserContextAdapter } from '@hodor/core/middleware/encapsulation/adapter';
 import { listReqBase } from '@hodor/core/middleware/encapsulation/common.schema';
@@ -352,6 +353,7 @@ export function createClientDeploymentService(overrides?: Partial<ClientDeployme
       user: UserObj,
       context: Context,
     ) => {
+      assertDeviceOwned(params.clientId);
       const device = await ports.repository.getDevice(params.clientId);
       if (!device?.isEnabled) invalid('目标设备不存在或已停用');
       const release = await ports.repository.getReleaseByVersion(params.releaseVersion);
@@ -464,6 +466,7 @@ export function createClientDeploymentService(overrides?: Partial<ClientDeployme
       ) {
         invalid('部署记录没有可回滚的健康组合');
       }
+      assertDeviceOwned(source.clientId);
       const release = await ports.repository.getReleaseByVersion(source.previousReleaseVersion);
       if (!release) invalid('回滚制品记录不存在');
       const environmentRow = await ports.repository.getEnvironment(source.previousEnvironment);

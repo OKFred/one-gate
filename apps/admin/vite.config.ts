@@ -5,6 +5,7 @@ import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import childProcess from 'child_process';
 import babel from '@rolldown/plugin-babel';
 import { federation } from '@module-federation/vite';
+import { menuIcons } from '../../tooling/frontend/menu-icons.mjs';
 
 const pathUiSrc = path.resolve(__dirname, '../../packages/ui');
 
@@ -33,22 +34,27 @@ export default defineConfig(({ mode }) => {
   // 加载当前根目录下的环境变量配置
   env = { ...env, ...loadEnv(mode, path.resolve(__dirname, '../../')) };
   const combinedLayout = process.env.VITE_COMBINED_LAYOUT === 'true';
+  const icons = menuIcons(pathUiSrc);
 
   const result = {
     root: __dirname,
     base: '/',
-    define: combinedLayout
-      ? {
-          'import.meta.env.VITE_APP_SCOPE': JSON.stringify('admin'),
-          'import.meta.env.VITE_SERVER_URL': JSON.stringify(''),
-          'import.meta.env.VITE_ADMIN_URL': 'window.location.origin',
-          'import.meta.env.VITE_ENTERPRISE_URL': JSON.stringify('/enterprise'),
-          'import.meta.env.VITE_PERSONAL_URL': JSON.stringify('/personal'),
-        }
-      : {},
+    define: {
+      ...icons.define,
+      ...(combinedLayout
+        ? {
+            'import.meta.env.VITE_APP_SCOPE': JSON.stringify('admin'),
+            'import.meta.env.VITE_SERVER_URL': JSON.stringify(''),
+            'import.meta.env.VITE_ADMIN_URL': 'window.location.origin',
+            'import.meta.env.VITE_ENTERPRISE_URL': JSON.stringify('/enterprise'),
+            'import.meta.env.VITE_PERSONAL_URL': JSON.stringify('/personal'),
+          }
+        : {}),
+    },
     publicDir: path.resolve(__dirname, '../../public'),
     resolve: {
       alias: {
+        ...icons.alias,
         '@/': pathUiSrc + '/',
       },
     },

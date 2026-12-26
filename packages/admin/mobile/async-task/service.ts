@@ -11,6 +11,7 @@ import {
 import type { API } from '@hodor/core/middleware/encapsulation';
 import { BusinessError } from '@hodor/core/middleware/errorHandler/businessError';
 import { verifyDeviceReportToken } from '../device/facade.js';
+import { assertDeviceOwned } from '../common/device-scope.js';
 import { adaptDeviceHttpError } from '../device/interfaces/http/error.js';
 import {
   MobileAsyncTaskVO,
@@ -103,6 +104,7 @@ async function onDispatch(
   userObj: UserObj,
   context: Context,
 ): Promise<FromSchema<typeof dispatchRes>> {
+  assertDeviceOwned(params.clientId);
   if (String(params.scriptId).startsWith('device.network.routing.')) {
     throw new BusinessError('网络分流指令必须通过专用 network-routing 控制面下发');
   }

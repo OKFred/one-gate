@@ -1,3 +1,4 @@
+import { deviceScopeFilter } from '../../common/device-scope-filter.js';
 import { postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
 import { postgresNowMilliseconds } from '@hodor/core/db/postgresql/sql';
 import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
@@ -45,7 +46,7 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
             ...update,
             updateTimeUtc: postgresNowMilliseconds(),
           })
-          .where(eq(mobileDeviceTable.id, id));
+          .where(and(deviceScopeFilter(mobileDeviceTable.clientId), eq(mobileDeviceTable.id, id)));
       },
       { write: true },
     );
@@ -75,7 +76,9 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
         await db
           .delete(mobileDeviceEventTable)
           .where(eq(mobileDeviceEventTable.clientId, row.clientId));
-        await db.delete(mobileDeviceTable).where(eq(mobileDeviceTable.id, id));
+        await db
+          .delete(mobileDeviceTable)
+          .where(and(deviceScopeFilter(mobileDeviceTable.clientId), eq(mobileDeviceTable.id, id)));
       },
       { write: true },
     );
@@ -88,7 +91,7 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
       const [result] = await db
         .select()
         .from(mobileDeviceTable)
-        .where(eq(mobileDeviceTable.id, id));
+        .where(and(deviceScopeFilter(mobileDeviceTable.clientId), eq(mobileDeviceTable.id, id)));
       return result;
     }, {});
   }
@@ -120,6 +123,7 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
         lt(mobileDeviceTable.lastHeartbeatTimeUtc, params.onlineCutoff),
       );
       const whereCondition = and(
+        deviceScopeFilter(mobileDeviceTable.clientId),
         params.keyword
           ? or(
               like(mobileDeviceTable.clientId, `%${params.keyword}%`),
@@ -185,6 +189,7 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
       const db = getPostgresDb();
 
       const whereCondition = and(
+        deviceScopeFilter(mobileDeviceEventTable.clientId),
         eq(mobileDeviceEventTable.clientId, params.clientId),
         params.eventType ? eq(mobileDeviceEventTable.eventType, params.eventType) : undefined,
         params.startTimeUtc !== undefined
@@ -223,7 +228,12 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
       const [row] = await db
         .select()
         .from(mobileDeviceEventTable)
-        .where(eq(mobileDeviceEventTable.id, id));
+        .where(
+          and(
+            deviceScopeFilter(mobileDeviceEventTable.clientId),
+            eq(mobileDeviceEventTable.id, id),
+          ),
+        );
       return row;
     }, {});
   }
@@ -243,6 +253,7 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
           .where(
             and(
               eq(mobileDeviceTable.reportedStatus, 'ONLINE'),
+              deviceScopeFilter(mobileDeviceTable.clientId),
               lt(mobileDeviceTable.lastHeartbeatTimeUtc, cutoff),
             ),
           )
@@ -260,7 +271,12 @@ export class DrizzleDeviceRepository implements DeviceRepositoryPort {
 
         const rows = await db
           .delete(mobileDeviceEventTable)
-          .where(lt(mobileDeviceEventTable.createTimeUtc, cutoff))
+          .where(
+            and(
+              deviceScopeFilter(mobileDeviceEventTable.clientId),
+              lt(mobileDeviceEventTable.createTimeUtc, cutoff),
+            ),
+          )
           .returning({ id: mobileDeviceEventTable.id });
         return rows.length;
       },

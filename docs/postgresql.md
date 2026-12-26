@@ -52,10 +52,10 @@ From the repository root, inspect the migration and seed status before applying 
 
 ```sh
 pnpm run db:generate:postgresql
-pnpm exec tsx --env-file=C:/private/postgresql.env tooling/backend/postgresql/migrate.ts
-pnpm exec tsx --env-file=C:/private/postgresql.env tooling/backend/postgresql/migrate.ts --apply
-pnpm exec tsx --env-file=C:/private/postgresql.env tooling/backend/postgresql/seed.ts
-pnpm exec tsx --env-file=C:/private/postgresql.env tooling/backend/postgresql/seed.ts --apply
+pnpm exec tsx --tsconfig tsconfig.backend.json --env-file=C:/private/postgresql.env tooling/backend/postgresql/migrate.ts
+pnpm exec tsx --tsconfig tsconfig.backend.json --env-file=C:/private/postgresql.env tooling/backend/postgresql/migrate.ts --apply
+pnpm exec tsx --tsconfig tsconfig.backend.json --env-file=C:/private/postgresql.env tooling/backend/postgresql/seed.ts
+pnpm exec tsx --tsconfig tsconfig.backend.json --env-file=C:/private/postgresql.env tooling/backend/postgresql/seed.ts --apply
 ```
 
 The migration requires an explicit schema, applies DDL and its marker in one
@@ -67,9 +67,42 @@ The seed inserts missing metadata without deleting custom rows or overwriting
 existing accounts, passwords, disabled states or translations. To bootstrap
 the first administrator, add `PG_SEED_ADMIN_USERNAME` and
 `PG_SEED_ADMIN_PASSWORD` to the private file and run seed with both `--apply`
-and `--create-admin`. Remove these bootstrap values after use. Administrator
-creation is never implicit. Do not run the SQLite `db:init` command against
+and `--create-admin`. Use a nonblank single-line username up to 100 characters
+and a nonblank password of 12–75 printable ASCII characters. The browser
+uses `btoa` and the API accepts up to 100 Base64 characters. Remove both
+bootstrap values after use. Administrator creation is never implicit.
+Do not run the SQLite `db:init` command against
 an existing PostgreSQL database.
+
+## Personal Node instance
+
+Use a separate local database and account. Set `ONE_GATE_PROFILE=personal`
+and `PG_SCHEMA=one_gate_personal` in both the private seed environment and
+the Node runtime environment. Use independent JWT, encryption and TOTP
+secrets. Run the migration and seed previews above before applying each
+step. The first administrator still requires the explicit `--create-admin`
+option and private bootstrap credentials.
+
+The personal seed includes Swarm, object storage, mobile devices, RPA and
+MQTT menus and permissions. It creates the versioned TOTP state table in
+`one_gate_personal_auth` in the same transaction as the seed. If the
+migration account lacks database-wide schema creation rights, have the
+database administrator prepare both schemas in the new database first.
+For an application role named `one_gate_personal`, use the following SQL.
+
+```sql
+CREATE SCHEMA one_gate_personal AUTHORIZATION one_gate_personal;
+CREATE SCHEMA one_gate_personal_auth AUTHORIZATION one_gate_personal;
+REVOKE ALL ON SCHEMA one_gate_personal, one_gate_personal_auth FROM PUBLIC;
+```
+
+Back up and restore the two schemas together. A separate runtime role needs
+schema usage and SELECT, INSERT, UPDATE and DELETE on the TOTP state table.
+Readiness fails if the table or these privileges are missing. After a
+restore keep access closed until the previous login window has expired,
+then verify a new password and TOTP login from a fresh browser with WAN
+access blocked. Confirm that reusing the same code is rejected after
+restarting Node. The public profile keeps its existing coordination service.
 
 ## Node.js
 

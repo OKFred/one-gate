@@ -4,6 +4,7 @@ import path from 'path';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
 import { federation } from '@module-federation/vite';
+import { menuIcons } from '../../tooling/frontend/menu-icons.mjs';
 
 const pathUiSrc = path.resolve(__dirname, '../../packages/ui');
 
@@ -19,11 +20,13 @@ export default defineConfig(({ mode }) => {
 
   env = { ...env, ...loadEnv(mode, path.resolve(__dirname, '../../')) };
   const combinedLayout = process.env.VITE_COMBINED_LAYOUT === 'true';
+  const icons = menuIcons(pathUiSrc);
 
   const result = {
     root: __dirname,
     base: combinedLayout ? '/enterprise/' : '/',
     define: {
+      ...icons.define,
       'import.meta.env.VITE_APP_SCOPE': JSON.stringify('enterprise'),
       ...(combinedLayout
         ? {
@@ -37,6 +40,7 @@ export default defineConfig(({ mode }) => {
     publicDir: path.resolve(__dirname, '../../public'),
     resolve: {
       alias: {
+        ...icons.alias,
         '@/': pathUiSrc + '/',
       },
     },

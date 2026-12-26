@@ -1,7 +1,8 @@
-import { setEnv } from '@hodor/core/utils/env.js';
+import { bindWorkerEnvironment } from './worker-profile.js';
 import { authenticateBackplaneRequest, readBackplaneJson } from '@hodor/core/runtime/backplane.js';
 import { isTotpAttemptInput } from '@hodor/admin/system/auth/totp-gate/infrastructure/http-coordinator.js';
 import { verifyDeviceReportToken } from '@hodor/admin/mobile/device/facade.js';
+import { isDeviceOwned } from '@hodor/admin/mobile/common/device-scope.js';
 import { CloudflareTotpAttemptCoordinator, TotpGateCoordinator } from './totp-gate-coordinator.js';
 import { withMobileOpsPersistence, type MobileOpsEnvironment } from './mobile-ops-persistence.js';
 
@@ -77,6 +78,8 @@ async function internalControl(request: Request, env: BackplaneBindings): Promis
   const [, sessionId, action] = mobile;
   const payload = mobileControlBody(body, sessionId, action);
   if (!payload) return failure(400, 'BACKPLANE_INVALID_BODY');
+  if (typeof payload.clientId === 'string' && !isDeviceOwned(payload.clientId))
+    return failure(403, 'BACKPLANE_CONTROL_REJECTED');
   const response = await env.MOBILE_OPS.getByName(sessionId).fetch(
     `https://mobile-ops.internal/${action}`,
     {
@@ -100,10 +103,14 @@ async function websocketUpgrade(request: Request, env: BackplaneBindings): Promi
   if (request.method !== 'GET' || request.headers.get('upgrade')?.toLowerCase() !== 'websocket')
     return new Response('Expected WebSocket upgrade', { status: 426 });
   return withMobileOpsPersistence(env, async (persistence) => {
-    setEnv(env);
     const sessionId = match[1];
     const row = await persistence.findSession(sessionId);
-    if (!row || !row.activeClientId || row.expiresAtUtc <= Date.now())
+    if (
+      !row ||
+      row.activeClientId !== row.clientId ||
+      !isDeviceOwned(row.clientId) ||
+      row.expiresAtUtc <= Date.now()
+    )
       return new Response('Operations session is unavailable', { status: 410 });
     const headers = new Headers(request.headers);
     for (const name of ['x-ops-internal', 'x-ops-role', 'x-ops-client-id', 'x-ops-ticket'])
@@ -142,7 +149,11 @@ export default {
   async fetch(request: Request, env: BackplaneBindings): Promise<Response> {
     if (env.ONE_GATE_MAINTENANCE === '1') return failure(503, 'SERVICE_MAINTENANCE');
     try {
-      return await (new URL(request.url).pathname.startsWith('/internal/')
+      const devices = bindWorkerEnvironment(env);
+      const path = new URL(request.url).pathname;
+      if (devices?.length === 0 && path !== '/internal/totp/verify')
+        return failure(403, 'BACKPLANE_CONTROL_REJECTED');
+      return await (path.startsWith('/internal/')
         ? internalControl(request, env)
         : websocketUpgrade(request, env));
     } catch {

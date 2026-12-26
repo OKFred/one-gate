@@ -1,4 +1,5 @@
-import mqttService from '../../../mqtt/service.js';
+import mqttService, { publishDeviceManagementCommand } from '../../../mqtt/service.js';
+import { deviceProfile } from '../../common/device-scope.js';
 import type { DeviceTaskDispatchMessage } from '../domain/task.js';
 import type { DeviceTaskActor, DeviceTaskPublisher } from '../application/ports.js';
 
@@ -7,6 +8,18 @@ export class MqttDeviceTaskPublisher implements DeviceTaskPublisher {
   /** 发布到单台设备的隔离任务 Topic。 */
   async publish(message: DeviceTaskDispatchMessage, actor: DeviceTaskActor): Promise<void> {
     const topic = `autojs6/v2/devices/${message.deviceId}/tasks`;
+    if (deviceProfile()) {
+      await publishDeviceManagementCommand({
+        topic,
+        payload: { ...message },
+        actor,
+        sessionId: message.taskId,
+        clientId: message.deviceId,
+        commandType: 'TASK_DISPATCH',
+        requireTls: true,
+      });
+      return;
+    }
     await mqttService.publish.service(
       {
         topic,

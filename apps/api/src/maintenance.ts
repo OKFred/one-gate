@@ -15,8 +15,11 @@ import { runRetentionMaintenance, runScheduledMaintenance } from './soft-delete-
 
 /** Both runtimes execute the same bounded tasks inside their ownership lease. */
 export async function runMaintenance(): Promise<void> {
+  const personal = getEnv('ONE_GATE_PROFILE') === 'personal';
   await runScheduledMaintenance([
-    { name: 'cron_jobs', run: runPendingJobs },
+    ...(!personal || getEnv('ONE_GATE_PERSONAL_CRON') === '1'
+      ? [{ name: 'cron_jobs' as const, run: runPendingJobs }]
+      : []),
     { name: 'device_task_timeouts', run: timeoutExpiredDeviceTasks },
     {
       name: 'client_deployment_timeouts',
@@ -27,8 +30,10 @@ export async function runMaintenance(): Promise<void> {
     { name: 'device_ops_sessions', run: expireDeviceOpsSessions },
     { name: 'device_ops_audits', run: cleanupDeviceOpsAudits },
     { name: 'retention', run: runRetentionMaintenance },
-    { name: 'cloudflare_usage', run: runCloudflareUsageMaintenance },
-    ...(getEnv('MAIL_READ_ACCOUNTS')
+    ...(personal
+      ? []
+      : [{ name: 'cloudflare_usage' as const, run: runCloudflareUsageMaintenance }]),
+    ...(!personal && getEnv('MAIL_READ_ACCOUNTS')
       ? [
           {
             name: 'mail_read' as const,

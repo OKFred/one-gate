@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events';
+import { createHash } from 'node:crypto';
 import type { MqttClient } from 'mqtt';
 import { DeviceApplicationError } from '../mobile/device/application/error.js';
 
@@ -34,6 +35,8 @@ import { getEnv } from '@hodor/core/utils/env';
 import { initializeMobileTaskResultHandlers } from '../mobile/bootstrap.js';
 import { parseNetworkRoutingStatusEvent } from '../mobile/network-routing/domain.js';
 import { processNetworkRoutingStatus } from '../mobile/network-routing/facade.js';
+import { allowedDeviceIds, deviceProfile } from '../mobile/common/device-scope.js';
+import { deviceTopics } from './device-topics.js';
 
 /** 兼容旧订阅者的设备事件结构。 */
 export interface DeviceEventPayload {
@@ -343,16 +346,25 @@ export async function startMqttEventListener(
   initializeMobileTaskResultHandlers();
   started = true;
   try {
+    const ids = allowedDeviceIds();
+    if (ids?.length === 0) return true;
+    const topics = ids ? ids.flatMap(deviceTopics) : deviceTopics('+');
+    const permittedTopics = ids ? new Set(topics) : undefined;
     const credentials = await runOperation(getActiveCredentials);
     if (!started || generation !== listenerGeneration) return false;
     const configuredClientId = String(getEnv('AUTOJS6_MQTT_RESULT_CLIENT_ID') || '').trim();
-    const clientId = configuredClientId || `${credentials.clientId}_autojs6_result_listener`;
+    // A changed owner or device set must not inherit another persistent subscription.
+    const baseId = configuredClientId || `${credentials.clientId}_autojs6_result_listener`;
+    const clientId = ids
+      ? `${baseId}_${deviceProfile()}_${createHash('sha256').update(ids.join(',')).digest('hex').slice(0, 16)}`
+      : baseId;
     const connectMqtt = resolveMqttConnect();
     mqttClient = connectMqtt(credentials.brokerUrl, {
       protocolVersion: 5,
       clientId,
       username: credentials.username,
       password: credentials.password,
+      rejectUnauthorized: true,
       clean: false,
       properties: { sessionExpiryInterval: 86_400 },
       reconnectPeriod: 5000,
@@ -361,24 +373,21 @@ export async function startMqttEventListener(
 
     mqttClient.on('connect', () => {
       if (!started || generation !== listenerGeneration) return;
-      const topics = [
-        'autojs6/v2/devices/+/events',
-        'autojs6/v2/devices/+/results',
-        'autojs6/v2/devices/+/presence',
-        'autojs6/v2/devices/+/info',
-        'autojs6/deploy/v1/devices/+/events',
-        'autojs6/ops/v1/devices/+/events',
-        'autojs6/v2/devices/+/network-routing/status',
-      ];
-      mqttClient?.subscribe(topics, { qos: 1 }, (error) => {
-        if (error) logMqttFailure('mqtt.subscribe.failed');
-        else console.log(`[MQTT_LISTENER] Subscribed ${topics.join(', ')}`);
+      mqttClient?.subscribe(topics, { qos: 1 }, (error, granted) => {
+        if (error || granted?.some(({ qos }) => qos === 128))
+          logMqttFailure('mqtt.subscribe.failed');
+        else console.log(`[MQTT_LISTENER] Subscribed ${topics.length} topics`);
       });
     });
     // MQTT.js sends PUBACK only after this callback; events cannot await database work.
     mqttClient.handleMessage = (packet, done) => {
       if (!started || generation !== listenerGeneration) {
         done(new Error('MQTT_LISTENER_RETIRED'));
+        return;
+      }
+      if (permittedTopics && !permittedTopics.has(packet.topic)) {
+        logMqttFailure('mqtt.message.rejected');
+        done();
         return;
       }
       let rejected = false;

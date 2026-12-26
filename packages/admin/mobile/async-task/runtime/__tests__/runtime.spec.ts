@@ -178,7 +178,83 @@ describe('mobile task runtime HTTP and atomic storage (SQLite and D1)', () => {
       reportTokenHash: await hashDeviceToken(token),
     });
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setEnv({
+      ONE_GATE_PROFILE: undefined,
+      ONE_GATE_DEVICE_IDS: undefined,
+      APP_PUBLIC_ORIGIN: undefined,
+    });
+  });
+
+  it('denies a known private device even for super administrators and valid old report tokens', async () => {
+    await addTask();
+    await addTask({ taskId: 'work-task', clientId: 'work' });
+    state.actor = { ...actor(), isSuperAdmin: true };
+    setEnv({
+      ONE_GATE_PROFILE: 'business',
+      ONE_GATE_DEVICE_IDS: 'work',
+      APP_PUBLIC_ORIGIN: 'https://business.example.test',
+    });
+    expect((await report()).status).toBe(403);
+    expect((await readState()).status).toBe(403);
+    expect((await cancel()).status).toBe(403);
+    const denied = await request('async-task/dispatch', {
+      clientId,
+      scriptId: 'device.apps.list',
+      params: {},
+    });
+    expect(denied.status).toBe(403);
+    expect(state.publish).not.toHaveBeenCalled();
+    expect(state.dispatchPublish).not.toHaveBeenCalled();
+    const noDetail = await request('async-task/get', { taskId: 'synthetic-task-1' });
+    expect(await noDetail.json()).toMatchObject({ ok: false });
+    const visible = await request('async-task/list', { pageNo: 1, pageSize: 1 });
+    expect(await visible.json()).toMatchObject({
+      ok: true,
+      data: { total: 1, list: [{ taskId: 'work-task' }] },
+    });
+    setEnv({ ONE_GATE_DEVICE_IDS: '' });
+    const empty = await request('async-task/list', { pageNo: 1, pageSize: 20 });
+    expect(await empty.json()).toMatchObject({ ok: true, data: { total: 0, list: [] } });
+    expect((await report()).status).toBe(403);
+    for (const id of [clientId, 'work']) {
+      const result = await request('async-task/dispatch', {
+        clientId: id,
+        scriptId: 'device.apps.list',
+        params: {},
+      });
+      expect(result.status).toBe(403);
+    }
+    expect(state.publish).not.toHaveBeenCalled();
+    expect(state.dispatchPublish).not.toHaveBeenCalled();
+    expect(await db.select().from(mobileAsyncTaskTable)).toHaveLength(2);
+  });
+
+  it('uses the configured HTTPS callback for authorized tasks behind an HTTP proxy', async () => {
+    setEnv({
+      ONE_GATE_PROFILE: 'personal',
+      ONE_GATE_DEVICE_IDS: clientId,
+      APP_PUBLIC_ORIGIN: 'https://personal.example.test',
+    });
+    expect((await report()).status).toBe(200);
+    const response = await request('async-task/dispatch', {
+      clientId,
+      scriptId: 'device.apps.list',
+      params: {},
+    });
+    expect(await response.json()).toMatchObject({ ok: true, data: { status: 'PENDING' } });
+    expect(state.publish).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        topic: `autojs6/v2/devices/${clientId}/tasks`,
+        payload: expect.objectContaining({
+          deviceId: clientId,
+          callbackUrl: 'https://personal.example.test/api/v1/admin/mobile/async-task/callback',
+        }),
+      }),
+    );
+    expect(state.dispatchPublish).not.toHaveBeenCalled();
+  });
 
   it('dispatches built-in device.screen.lock and validates dynamic scenario scripts against R2 registry and fresh runtime', async () => {
     state.dispatchPublish.mockResolvedValue({ traceId: 'mqtt-dispatch-trace' });

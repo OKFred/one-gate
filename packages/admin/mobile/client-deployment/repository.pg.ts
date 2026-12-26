@@ -1,3 +1,4 @@
+import { deviceScopeFilter } from '../common/device-scope-filter.js';
 import { postgresSafeInteger } from '@hodor/core/db/postgresql/sql';
 import { getPostgresDb, withPostgresTransaction } from '@hodor/core/db/postgresql/runtime';
 import { and, desc, eq, lte, sql } from 'drizzle-orm';
@@ -398,7 +399,12 @@ export class ClientDeploymentRepository {
       const [row] = await db
         .select()
         .from(mobileClientDeploymentTable)
-        .where(eq(mobileClientDeploymentTable.deploymentId, deploymentId));
+        .where(
+          and(
+            deviceScopeFilter(mobileClientDeploymentTable.clientId),
+            eq(mobileClientDeploymentTable.deploymentId, deploymentId),
+          ),
+        );
       return row;
     }, {});
   }
@@ -494,6 +500,7 @@ export class ClientDeploymentRepository {
           })
           .where(
             and(
+              deviceScopeFilter(mobileClientDeploymentTable.clientId),
               lte(mobileClientDeploymentTable.expiresAtUtc, now),
               sql`${mobileClientDeploymentTable.activeClientId} is not null`,
             ),
@@ -515,9 +522,10 @@ export class ClientDeploymentRepository {
     return withPostgresTransaction(async () => {
       const db = getPostgresDb();
 
-      const where = params.clientId
-        ? eq(mobileClientDeploymentTable.clientId, params.clientId)
-        : undefined;
+      const where = and(
+        deviceScopeFilter(mobileClientDeploymentTable.clientId),
+        params.clientId ? eq(mobileClientDeploymentTable.clientId, params.clientId) : undefined,
+      );
       const [{ count }] = await db
         .select({ count: sql<number>`count(*)`.mapWith(postgresSafeInteger) })
         .from(mobileClientDeploymentTable)
