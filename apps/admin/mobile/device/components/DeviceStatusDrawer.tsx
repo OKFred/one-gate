@@ -46,7 +46,7 @@ import { ClientDeploymentPanel } from './ClientDeploymentPanel';
 import { DeviceOpsPanel } from './DeviceOpsPanel';
 import { NetworkRoutingPanel } from './NetworkRoutingPanel';
 import { DeviceTaskPanel } from './DeviceTaskPanel';
-import type { PendingPreview } from './iphone/tasks';
+import type { PendingScenario } from './scenario-task';
 
 const THIS_PERMISSION = permissions.admin.mobile.device;
 
@@ -117,16 +117,16 @@ export function DeviceStatusDrawer({ open, deviceId, clientId, onClose }: Device
   const [revealed, setRevealed] = useState<unknown>(null);
   const [revealTitle, setRevealTitle] = useState('');
   const [token, setToken] = useState<string | null>(null);
-  const [previews] = useState(() => new Map<string, PendingPreview>());
+  const [attempts] = useState(() => new Map<string, PendingScenario>());
   useEffect(
     () =>
       subscribeAuthChanges(() => {
         const { revision } = captureAuthSession();
-        for (const [key, preview] of previews) {
-          if (preview.revision !== revision) previews.delete(key);
+        for (const [key, attempt] of attempts) {
+          if (attempt.revision !== revision) attempts.delete(key);
         }
       }),
-    [previews],
+    [attempts],
   );
 
   const loadDetail = useCallback(
@@ -522,7 +522,7 @@ export function DeviceStatusDrawer({ open, deviceId, clientId, onClose }: Device
             <DeviceTaskPanel
               key={clientId}
               clientId={clientId}
-              previews={previews}
+              attempts={attempts}
               deviceOnline={
                 detail?.id === deviceId &&
                 detail.clientId === clientId &&

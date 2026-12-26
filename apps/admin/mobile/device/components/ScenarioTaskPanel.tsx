@@ -1,461 +1,437 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
+  Button,
   Chip,
-  FormControlLabel,
+  Divider,
   LinearProgress,
   MenuItem,
   Stack,
-  Switch,
   TextField,
   Typography,
 } from '@mui/material';
-import { Link } from 'react-router-dom';
+import { matchesScenarioBinding } from '@this-time-tech/rpa-mobile-protocol';
 import * as TaskAPI from '@/api/admin/mobile/async-task';
 import {
   listScenarioBundles,
   type PublishedScenarioBundle,
-  type ScenarioScriptItem,
 } from '@/api/admin/mobile/client-deployment';
-import { classifyApiFailure } from '@/api/config';
 import { ResponsiveButton } from '@/components/Responsive';
 import { permissions, usePermission } from '@/hooks/usePermission';
 import { useTranslation } from '@/hooks/useTranslation';
 import { captureAuthSession, isCurrentAuthSession, subscribeAuthChanges } from '@/utils/auth';
 import { ScenarioParamFieldInput } from './ScenarioParamFieldInput';
 import {
+  reviewFields,
   buildScenarioParams,
   createInitialScenarioFormValues,
   parseScenarioParamsSchema,
-  type ScenarioFormValues,
 } from './scenario-params';
+import {
+  collectScenarioOptions,
+  matchesTask,
+  type ScenarioOption,
+  type ScenarioTask,
+  type ReportedScript,
+} from './scenario-task';
+import { TheScenarioReceipt, TheScenarioValues } from './TheScenarioReceipt';
+import { useScenarioRun, type ScenarioHost } from './useScenarioRun';
 
-interface ScenarioScriptOption {
-  optionKey: string;
-  bundleId: string;
-  bundleVersion: string;
-  script: ScenarioScriptItem;
-}
+const mobile = permissions.admin.mobile;
+const taskPermission = mobile.async_task;
 
-type Feedback =
-  { kind: 'accepted'; taskId: string } | { kind: 'rejected' } | { kind: 'unknown' } | null;
-
-const RELEASE_PERMISSION = permissions.admin.mobile.client_release;
-const TASK_PERMISSION = permissions.admin.mobile.async_task;
-
-function collectScriptOptions(bundles: readonly PublishedScenarioBundle[]): ScenarioScriptOption[] {
-  const seen = new Set<string>();
-  const options: ScenarioScriptOption[] = [];
-  for (const bundle of bundles) {
-    for (const script of bundle.manifest.scripts) {
-      // The checkout preview requires a reviewed order. Its local lock must never be dispatched.
-      if (script.scriptId.startsWith('iph-order.')) continue;
-      const identity = `${script.scriptId}@v${String(script.version)}`;
-      if (seen.has(identity)) continue;
-      seen.add(identity);
-      options.push({
-        optionKey: `${bundle.bundleId}@${bundle.bundleVersion}::${script.scriptId}`,
-        bundleId: bundle.bundleId,
-        bundleVersion: bundle.bundleVersion,
-        script,
-      });
-    }
-  }
-  return options;
-}
-
-export function ScenarioTaskPanel({
-  clientId,
-  deviceOnline,
-  runtimeFresh,
-  reportedScripts,
-  busy,
-  acquireAction,
-  releaseAction,
-  onDispatched,
+function TheScenarioForm({
+  host,
+  option,
+  check,
+  onLock,
 }: {
-  clientId: string;
-  deviceOnline: boolean;
-  runtimeFresh: boolean;
-  reportedScripts: ReadonlyArray<{ scriptId: string; version: number }>;
-  busy: boolean;
-  acquireAction: (scriptId: string) => boolean;
-  releaseAction: () => void;
-  onDispatched: () => void;
+  host: ScenarioHost;
+  option: ScenarioOption;
+  check?: ScenarioOption;
+  onLock: (locked: boolean) => void;
 }) {
   const t = useTranslation();
-  const { hasAllPermissions } = usePermission();
-  const canReadScenarios = hasAllPermissions([RELEASE_PERMISSION.read]);
-  const [bundles, setBundles] = useState<PublishedScenarioBundle[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [selectedKey, setSelectedKey] = useState('');
-  const [jsonMode, setJsonMode] = useState(false);
-  const [rawJson, setRawJson] = useState('{}');
-  const [values, setValues] = useState<ScenarioFormValues>({});
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [formErrorKey, setFormErrorKey] = useState<string | null>(null);
-  const [schemaError, setSchemaError] = useState<string | null>(null);
-  const [dispatching, setDispatching] = useState(false);
-  const [feedback, setFeedback] = useState<Feedback>(null);
-  const scope = useRef({ active: true, auth: captureAuthSession(), generation: 0 });
-  const reportedScriptsRef = useRef(reportedScripts);
-  const loadController = useRef<AbortController | null>(null);
-  const dispatchController = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    reportedScriptsRef.current = reportedScripts;
-  }, [reportedScripts]);
-
-  const current = useCallback(
-    () => scope.current.active && isCurrentAuthSession(scope.current.auth),
-    [],
+  const schema = option.script.paramsSchema;
+  const parsed = useMemo(
+    () => parseScenarioParamsSchema(schema, option.control.requestIdField),
+    [schema, option],
   );
-
-  const options = useMemo(() => collectScriptOptions(bundles), [bundles]);
-  const selectedOption = useMemo(
-    () => options.find((item) => item.optionKey === selectedKey) ?? options[0] ?? null,
-    [options, selectedKey],
-  );
-  const parsedSchema = useMemo(
-    () => parseScenarioParamsSchema(selectedOption?.script.paramsSchema),
-    [selectedOption],
-  );
-
-  const resetFormForOption = useCallback((option: ScenarioScriptOption | null) => {
-    const schemaInfo = parseScenarioParamsSchema(option?.script.paramsSchema);
-    setValues(createInitialScenarioFormValues(schemaInfo.fields));
-    setJsonMode(schemaInfo.requiresRawJsonFallback);
-    setRawJson('{}');
-    setFieldErrors({});
-    setFormErrorKey(null);
-    setSchemaError(null);
-    setFeedback(null);
-  }, []);
-
-  useEffect(() => {
-    const session = scope.current;
-    session.active = true;
-    const invalidate = () => {
-      session.generation += 1;
-      loadController.current?.abort();
-      dispatchController.current?.abort();
-    };
-    const unsubscribe = subscribeAuthChanges(() => {
-      if (isCurrentAuthSession(session.auth)) return;
-      session.active = false;
-      invalidate();
-      setBundles([]);
-      setSelectedKey('');
-      setDispatching(false);
-      setFeedback(null);
-    });
-    return () => {
-      session.active = false;
-      invalidate();
-      unsubscribe();
-    };
-  }, [clientId]);
-
-  useEffect(() => {
-    if (!canReadScenarios) {
-      setBundles([]);
-      setLoadFailed(false);
-      setLoading(false);
-      return;
-    }
-    const generation = scope.current.generation;
-    loadController.current?.abort();
-    const abort = new AbortController();
-    loadController.current = abort;
-    const live = () =>
-      current() && generation === scope.current.generation && !abort.signal.aborted;
-    setLoading(true);
-    setLoadFailed(false);
-    void listScenarioBundles({
-      signal: abort.signal,
-      ignoreAbort: true,
-      errorPresentation: 'local',
-      shouldPresentError: live,
-    })
-      .then(
-        (response) => {
-          if (!live()) return;
-          if (response.data.ok !== true || !Array.isArray(response.data.data)) {
-            setLoadFailed(true);
-            return;
-          }
-          const nextBundles = response.data.data;
-          setBundles(nextBundles);
-          const nextOptions = collectScriptOptions(nextBundles);
-          const preferred =
-            nextOptions.find((opt) =>
-              reportedScriptsRef.current.some(
-                (rep) => rep.scriptId === opt.script.scriptId && rep.version === opt.script.version,
-              ),
-            ) ??
-            nextOptions[0] ??
-            null;
-          setSelectedKey(preferred?.optionKey ?? '');
-          resetFormForOption(preferred);
-        },
-        (error: unknown) => {
-          if (!live() || classifyApiFailure(error).kind === 'session') return;
-          setLoadFailed(true);
-        },
-      )
-      .finally(() => {
-        if (live()) setLoading(false);
-      });
-  }, [canReadScenarios, clientId, current, resetFormForOption]);
-
-  const handleSelectOption = (nextKey: string) => {
-    setSelectedKey(nextKey);
-    const nextOption = options.find((item) => item.optionKey === nextKey) ?? null;
-    resetFormForOption(nextOption);
-  };
-
-  const handleFieldValueChange = (name: string, nextValue: string | boolean) => {
-    setValues((prev) => ({ ...prev, [name]: nextValue }));
-    setFieldErrors((prev) => ({ ...prev, [name]: '' }));
-  };
-
-  const deviceHasCapability =
-    selectedOption !== null &&
-    reportedScripts.some(
-      (item) =>
-        item.scriptId === selectedOption.script.scriptId &&
-        item.version === selectedOption.script.version,
-    );
-  const canSubmit =
-    selectedOption !== null &&
-    deviceOnline &&
-    runtimeFresh &&
-    deviceHasCapability &&
-    !busy &&
-    !dispatching;
-
-  const submitScenarioTask = async () => {
-    if (!selectedOption || !canSubmit || !current() || document.visibilityState !== 'visible') {
-      return;
-    }
+  const [values, setValues] = useState(() => createInitialScenarioFormValues(parsed.fields));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const runner = useScenarioRun(host, option, check);
+  const { run, action, review } = runner;
+  const locked = Boolean(run || review);
+  useEffect(() => onLock(locked), [locked, onLock]);
+  const submit = () => {
     const built = buildScenarioParams({
-      schema: selectedOption.script.paramsSchema,
-      fields: parsedSchema.fields,
+      schema,
+      fields: parsed.fields,
       values,
-      jsonMode,
-      rawJson,
+      requestIdField: option.control.requestIdField,
     });
     if (!built.ok) {
-      setFieldErrors(built.fieldErrors);
-      setFormErrorKey(built.formErrorKey ?? null);
-      setSchemaError(built.schemaError ?? null);
+      setErrors(built.fieldErrors);
       return;
     }
-    if (!acquireAction(selectedOption.script.scriptId)) return;
-
-    setFieldErrors({});
-    setFormErrorKey(null);
-    setSchemaError(null);
-    setFeedback(null);
-    setDispatching(true);
-    const generation = scope.current.generation;
-    const abort = new AbortController();
-    dispatchController.current = abort;
-    const live = () =>
-      current() && generation === scope.current.generation && !abort.signal.aborted;
-
-    try {
-      const response = await TaskAPI.dispatchFn({
-        data: {
-          clientId,
-          scriptId: selectedOption.script.scriptId,
-          params: built.params,
-        },
-        signal: abort.signal,
-        ignoreAbort: true,
-        errorPresentation: 'local',
-        shouldPresentError: live,
-      });
-      if (!live()) return;
-      const accepted = response.data.data;
-      if (
-        response.data.ok !== true ||
-        accepted.status !== 'PENDING' ||
-        typeof accepted.taskId !== 'string' ||
-        !accepted.taskId
-      ) {
-        setFeedback({ kind: 'unknown' });
-        return;
-      }
-      setFeedback({ kind: 'accepted', taskId: accepted.taskId });
-      onDispatched();
-    } catch (error: unknown) {
-      if (!live()) return;
-      const failure = classifyApiFailure(error);
-      if (failure.kind === 'session') return;
-      setFeedback({ kind: failure.kind === 'business' ? 'rejected' : 'unknown' });
-    } finally {
-      releaseAction();
-      if (current()) setDispatching(false);
-    }
+    setErrors({});
+    runner.submit(built.params);
   };
-
-  if (bundles.length > 0 && !options.length) return null;
+  const pending = run?.phase === 'sending' || runner.reading;
   return (
-    <Stack
-      spacing={1.5}
-      data-testid="scenario-task-panel"
-      sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}
-    >
-      <Typography variant="subtitle1" component="h3">
-        {t('mobile.scenario.title')}
-      </Typography>
-      {loading && <LinearProgress aria-label={t('common.loading')} />}
-      {loadFailed && <Alert severity="error">{t('mobile.scenario.loadFailed')}</Alert>}
-      {!loading && !loadFailed && options.length === 0 && (
-        <Alert severity="info">{t('mobile.scenario.empty')}</Alert>
+    <Stack spacing={2}>
+      <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+        <Chip size="small" label={option.binding.bundleId + '@' + option.binding.bundleVersion} />
+        <Chip
+          size="small"
+          color={option.active ? 'success' : 'default'}
+          label={
+            option.active
+              ? t('mobile.scenario.capabilityReady')
+              : t('mobile.scenario.capabilityMissing')
+          }
+        />
+      </Stack>
+      {option.script.description && (
+        <Typography variant="body2" color="text.secondary">
+          {option.script.description}
+        </Typography>
       )}
-      {!loading && !loadFailed && selectedOption && (
-        <>
-          <TextField
-            select
-            size="small"
-            label={t('mobile.scenario.selectScript')}
-            value={selectedOption.optionKey}
-            disabled={dispatching}
-            onChange={(event) => handleSelectOption(event.target.value)}
+      {!parsed.supported && <Alert severity="warning">{t('mobile.scenario.unsupported')}</Alert>}
+      {runner.allowForm && option.control.preflight && !review && parsed.supported && (
+        <Stack spacing={1}>
+          <ResponsiveButton
+            permissionCodes={[taskPermission.dispatch]}
+            variant="outlined"
+            disabled={!runner.canCheck}
+            onClick={runner.runCheck}
           >
-            {options.map((opt) => (
-              <MenuItem key={opt.optionKey} value={opt.optionKey}>
-                {`${opt.script.title} (${opt.script.scriptId} v${String(opt.script.version)})`}
-              </MenuItem>
-            ))}
-          </TextField>
-
-          <Stack
-            direction="row"
-            spacing={1}
-            useFlexGap
-            sx={{ flexWrap: 'wrap', alignItems: 'center' }}
-          >
-            <Chip
-              size="small"
-              label={`${selectedOption.bundleId}@${selectedOption.bundleVersion}`}
-            />
-            <Chip
-              size="small"
-              color={deviceHasCapability ? 'success' : 'default'}
-              label={
-                deviceHasCapability
-                  ? t('mobile.scenario.capabilityReady')
-                  : t('mobile.scenario.capabilityMissing')
+            {t('mobile.scenario.preflight')}
+          </ResponsiveButton>
+          {run?.task && (
+            <Alert severity={runner.checked ? 'success' : 'warning'}>
+              {runner.checked ? t('mobile.scenario.ready') : t('mobile.scenario.notReady')}
+            </Alert>
+          )}
+        </Stack>
+      )}
+      {run && (
+        <Stack spacing={1.5}>
+          {pending && <LinearProgress aria-label={t('common.loading')} />}
+          {run.task && action ? (
+            <TheScenarioReceipt task={run.task} option={action} />
+          ) : (
+            <Alert
+              role="status"
+              severity={
+                run.phase === 'rejected' ? 'error' : run.phase === 'unknown' ? 'warning' : 'info'
               }
-            />
-          </Stack>
-
-          {selectedOption.script.description && (
-            <Typography variant="body2" color="text.secondary">
-              {selectedOption.script.description}
+            >
+              {t('mobile.scenario.' + run.phase)}
+            </Alert>
+          )}
+          {run.phase === 'unknown' && !run.task && run.attempt.identity && (
+            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+              {run.attempt.identity.taskId}
             </Typography>
           )}
-
-          {(parsedSchema.fields.length > 0 || parsedSchema.requiresRawJsonFallback) && (
-            <FormControlLabel
-              control={
-                <Switch
-                  size="small"
-                  checked={jsonMode}
-                  disabled={dispatching || parsedSchema.requiresRawJsonFallback}
-                  onChange={(event) => {
-                    setJsonMode(event.target.checked);
-                    setFieldErrors({});
-                    setFormErrorKey(null);
-                    setSchemaError(null);
-                  }}
-                />
-              }
-              label={t('mobile.scenario.jsonMode')}
-            />
+          {run.phase === 'unknown' && (run.attempt.identity || action?.control.requestIdField) && (
+            <Button disabled={runner.reading} onClick={runner.refresh}>
+              {t('mobile.scenario.read')}
+            </Button>
           )}
-
-          {jsonMode ? (
-            <TextField
-              size="small"
-              label={t('mobile.scenario.rawJson')}
-              multiline
-              minRows={4}
-              disabled={dispatching}
-              value={rawJson}
-              error={Boolean(formErrorKey || schemaError)}
-              helperText={formErrorKey ? t(formErrorKey) : (schemaError ?? undefined)}
-              onChange={(event) => {
-                setRawJson(event.target.value);
-                setFormErrorKey(null);
-                setSchemaError(null);
-              }}
-            />
-          ) : (
-            parsedSchema.fields.length > 0 && (
-              <Stack spacing={1.5}>
-                {parsedSchema.fields.map((field) => (
-                  <ScenarioParamFieldInput
-                    key={field.name}
-                    field={field}
-                    values={values}
-                    errorKey={fieldErrors[field.name]}
-                    disabled={dispatching}
-                    onChangeValue={handleFieldValueChange}
-                  />
-                ))}
+          {(run.phase === 'finished' ||
+            run.phase === 'rejected' ||
+            (run.phase === 'unknown' && run.attempt.check && !run.attempt.identity)) &&
+            !review && (
+              <Button
+                color="inherit"
+                disabled={runner.reading}
+                onClick={() => {
+                  runner.clear();
+                  setValues(createInitialScenarioFormValues(parsed.fields));
+                  setErrors({});
+                }}
+              >
+                {t('mobile.scenario.reset')}
+              </Button>
+            )}
+        </Stack>
+      )}
+      {runner.allowForm && parsed.supported && (
+        <Stack spacing={2}>
+          {review ? (
+            <Stack spacing={2} data-testid="scenario-review">
+              <Alert severity="warning">{option.control.confirm}</Alert>
+              <TheScenarioValues fields={reviewFields(parsed.fields)} data={review} review />
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}
+                useFlexGap
+              >
+                <Button onClick={runner.back}>{t('mobile.scenario.edit')}</Button>
+                <ResponsiveButton
+                  permissionCodes={[taskPermission.dispatch]}
+                  variant="contained"
+                  disabled={!runner.canSubmit}
+                  onClick={runner.confirm}
+                >
+                  {t('mobile.scenario.confirm')}
+                </ResponsiveButton>
               </Stack>
-            )
+            </Stack>
+          ) : (
+            <>
+              <ScenarioParamFieldInput
+                fields={parsed.fields}
+                disabled={!option.active}
+                errors={errors}
+                values={values}
+                onChange={(next) => {
+                  setValues(next);
+                  setErrors({});
+                }}
+              />
+              {errors.form && <Alert severity="error">{t(errors.form)}</Alert>}
+              <ResponsiveButton
+                variant="contained"
+                permissionCodes={[taskPermission.dispatch]}
+                disabled={!runner.canSubmit}
+                onClick={submit}
+              >
+                {option.control.confirm
+                  ? t('mobile.scenario.review')
+                  : t('mobile.scenario.dispatch')}
+              </ResponsiveButton>
+            </>
           )}
-
-          {!jsonMode && (formErrorKey || schemaError) && (
-            <Alert severity="error">{formErrorKey ? t(formErrorKey) : schemaError}</Alert>
-          )}
-
-          <ResponsiveButton
-            variant="outlined"
-            permissionCodes={[TASK_PERMISSION.dispatch]}
-            disabled={!canSubmit}
-            onClick={() => void submitScenarioTask()}
-          >
-            {dispatching ? t('common.loading') : t('mobile.scenario.dispatch')}
-          </ResponsiveButton>
-
-          {!canSubmit && !dispatching && (
+          {!host.available && (
             <Typography variant="caption" color="text.secondary">
               {t('mobile.scenario.unavailable')}
             </Typography>
           )}
+        </Stack>
+      )}
+    </Stack>
+  );
+}
 
-          {dispatching && <LinearProgress aria-label={t('common.loading')} />}
+function TheScenarioHistory({
+  clientId,
+  options,
+}: {
+  clientId: string;
+  options: ScenarioOption[];
+}) {
+  const t = useTranslation();
+  const [reading, setReading] = useState(false);
+  const [tasks, setTasks] = useState<ScenarioTask[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const activeRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => activeRequest.current?.abort(), []);
+  function readHistory() {
+    activeRequest.current?.abort();
+    const request = new AbortController();
+    activeRequest.current = request;
+    setFailed(false);
+    setTasks(null);
+    setReading(true);
+    const session = captureAuthSession();
+    const live = () => !request.signal.aborted && isCurrentAuthSession(session);
+    void TaskAPI.listFn({
+      ignoreAbort: true,
+      errorPresentation: 'local',
+      signal: request.signal,
+      data: { clientId, pageNo: 1, pageSize: 20, orderBy: 'id', descend: true },
+    })
+      .then(
+        ({ data }) => {
+          if (!live()) return;
+          if (!data.ok || !Array.isArray(data.data?.list)) {
+            setFailed(true);
+            return;
+          }
+          setTasks(
+            data.data.list.filter((task) =>
+              options.some((opt) => matchesTask(task, clientId, opt)),
+            ),
+          );
+        },
+        () => {
+          if (live()) setFailed(true);
+        },
+      )
+      .finally(() => {
+        if (live()) setReading(false);
+      });
+  }
+  return (
+    <Stack spacing={1.5} data-testid="scenario-history">
+      <Button disabled={reading} onClick={readHistory}>
+        {t('mobile.scenario.history')}
+      </Button>
+      {reading && <LinearProgress aria-label={t('common.loading')} />}
+      {failed && <Alert severity="warning">{t('mobile.scenario.readFailed')}</Alert>}
+      {tasks?.length === 0 && (
+        <Typography variant="body2" color="text.secondary">
+          {t('mobile.scenario.noHistory')}
+        </Typography>
+      )}
+      {tasks?.map((task) => {
+        const opt = options.find((candidate) => matchesTask(task, clientId, candidate));
+        return (
+          opt && (
+            <Stack key={task.taskId} spacing={1}>
+              <Divider />
+              <Typography variant="subtitle2">
+                {opt.control.title ?? opt.script.title} · {opt.binding.bundleVersion}
+              </Typography>
+              <TheScenarioReceipt task={task} option={opt} />
+            </Stack>
+          )
+        );
+      })}
+    </Stack>
+  );
+}
 
-          <Box role="status" aria-live="polite" aria-atomic="true">
-            {feedback?.kind === 'accepted' && (
-              <Alert severity="success">{t('mobile.scenario.accepted')}</Alert>
-            )}
-            {feedback?.kind === 'rejected' && (
-              <Alert severity="error">{t('mobile.scenario.rejected')}</Alert>
-            )}
-            {feedback?.kind === 'unknown' && (
-              <Alert severity="warning">{t('mobile.scenario.unknown')}</Alert>
-            )}
-          </Box>
+export function ScenarioTaskPanel({
+  reportedScripts,
+  ...host
+}: ScenarioHost & { reportedScripts: readonly ReportedScript[] }) {
+  const t = useTranslation();
+  const { hasAllPermissions } = usePermission();
+  const canRead = hasAllPermissions([mobile.client_release.read, taskPermission.read]);
+  const canDispatch = hasAllPermissions([taskPermission.dispatch]);
+  const [bundles, setBundles] = useState<PublishedScenarioBundle[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [selectedKey, setSelectedKey] = useState('');
+  const [locked, setLocked] = useState(false);
+  const [auth] = useState(captureAuthSession);
+  const [authorized, setAuthorized] = useState(true);
+  const options = useMemo(
+    () => collectScenarioOptions(bundles ?? [], reportedScripts),
+    [bundles, reportedScripts],
+  );
+  const active = options.filter(
+    (opt) =>
+      opt.active &&
+      !options.some(
+        (parent) =>
+          parent.control.preflight?.scriptId === opt.script.scriptId &&
+          matchesScenarioBinding(parent.binding, opt.binding),
+      ),
+  );
+  const saved = host.attempts.get(host.clientId);
+  const original =
+    saved?.revision === auth.revision ? options.find((o) => o.key === saved.optionKey) : undefined;
+  const option =
+    saved?.revision === auth.revision
+      ? original
+      : (active.find((opt) => opt.key === selectedKey) ?? active[0]);
+  const check = option?.control.preflight
+    ? options.find(
+        (opt) =>
+          opt.script.scriptId === option.control.preflight?.scriptId &&
+          matchesScenarioBinding(opt.binding, option.binding),
+      )
+    : undefined;
 
-          {feedback?.kind === 'accepted' && (
-            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-              {t('mobile.asyncTask.taskId')}: {feedback.taskId}
-            </Typography>
-          )}
-          {feedback && (
-            <Typography variant="body2">
-              <Link to="/admin/mobile/async-task">{t('mobile.asyncTask.title')}</Link>
-            </Typography>
-          )}
+  useEffect(() => {
+    if (!canRead) return;
+    const controller = new AbortController();
+    const unsubscribe = subscribeAuthChanges(() => {
+      if (isCurrentAuthSession(auth)) return;
+      controller.abort();
+      setAuthorized(false);
+      setBundles(null);
+    });
+    const live = () => !controller.signal.aborted && isCurrentAuthSession(auth);
+    void listScenarioBundles({
+      signal: controller.signal,
+      ignoreAbort: true,
+      errorPresentation: 'local',
+    }).then(
+      ({ data }) => {
+        if (!live()) return;
+        if (data.ok && Array.isArray(data.data)) setBundles(data.data);
+        else setFailed(true);
+      },
+      () => {
+        if (live()) setFailed(true);
+      },
+    );
+    return () => {
+      controller.abort();
+      unsubscribe();
+    };
+  }, [auth, canRead, host.clientId]);
+  if (!canRead || !authorized) return null;
+  return (
+    <Stack
+      spacing={2}
+      data-testid="scenario-task-panel"
+      sx={{
+        border: 1,
+        borderColor: 'divider',
+        borderRadius: 2,
+        p: { xs: 1.5, sm: 2 },
+        minWidth: 0,
+        overflowWrap: 'anywhere',
+      }}
+    >
+      <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>
+        {t('mobile.scenario.title')}
+      </Typography>
+      {failed ? (
+        <Alert severity="error">{t('mobile.scenario.loadFailed')}</Alert>
+      ) : !bundles ? (
+        <LinearProgress aria-label={t('common.loading')} />
+      ) : (
+        <>
+          {canDispatch &&
+            (!option ? (
+              <Alert severity="info">
+                {saved?.revision === auth.revision
+                  ? t('mobile.scenario.unknown')
+                  : t('mobile.scenario.empty')}
+              </Alert>
+            ) : (
+              <>
+                {active.length > 1 && option.active ? (
+                  <TextField
+                    select
+                    size="small"
+                    label={t('mobile.scenario.selectScript')}
+                    value={option.key}
+                    disabled={locked || host.busy}
+                    onChange={(e) => setSelectedKey(e.target.value)}
+                  >
+                    {active.map((opt) => (
+                      <MenuItem key={opt.key} value={opt.key}>
+                        {opt.control.title ?? opt.script.title}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                ) : (
+                  <Box>
+                    <Typography variant="subtitle2">
+                      {option.control.title ?? option.script.title}
+                    </Typography>
+                  </Box>
+                )}
+                <TheScenarioForm
+                  key={option.key}
+                  host={host}
+                  option={option}
+                  check={check}
+                  onLock={setLocked}
+                />
+              </>
+            ))}
+          {options.length > 0 && <TheScenarioHistory clientId={host.clientId} options={options} />}
         </>
       )}
     </Stack>

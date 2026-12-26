@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { Alert, Box, Chip, LinearProgress, Stack, Typography } from '@mui/material';
 import { Lock as LockIcon, Refresh } from '@mui/icons-material';
@@ -12,9 +12,7 @@ import { permissions, usePermission } from '@/hooks/usePermission';
 import { useTranslation } from '@/hooks/useTranslation';
 import { captureAuthSession, isCurrentAuthSession, subscribeAuthChanges } from '@/utils/auth';
 import { ScenarioTaskPanel } from './ScenarioTaskPanel';
-import type { PendingPreview } from './iphone/tasks';
-
-const TheIphonePanel = lazy(() => import('./iphone/TheIphonePanel'));
+import type { PendingScenario } from './scenario-task';
 
 type TaskSnapshot = NonNullable<DeviceTaskState['snapshot']>;
 type TaskItem = NonNullable<TaskSnapshot['running']>;
@@ -39,12 +37,12 @@ function isFresh(value: DeviceTaskState | null, observedAt: number) {
 /** Device-reported runtime, built-in screen lock shortcut, and dynamic scenario task dispatch. */
 export function DeviceTaskPanel({
   clientId,
-  previews,
+  attempts,
   deviceOnline = false,
   reportedScripts = [],
 }: {
   clientId: string;
-  previews: Map<string, PendingPreview>;
+  attempts: Map<string, PendingScenario>;
   deviceOnline?: boolean;
   reportedScripts?: ReadonlyArray<{ scriptId: string; version: number }>;
 }) {
@@ -481,28 +479,7 @@ export function DeviceTaskPanel({
       {canRead && state?.snapshot === null && (
         <Alert severity="info">{t('mobile.taskRuntime.noSnapshot')}</Alert>
       )}
-      {canRead &&
-        canDispatch &&
-        reportedScripts.some(({ scriptId }) => scriptId.startsWith('iph-order.')) && (
-          <Suspense fallback={<LinearProgress aria-label={t('common.loading')} />}>
-            <TheIphonePanel
-              clientId={clientId}
-              previews={previews}
-              online={deviceOnline}
-              scripts={reportedScripts}
-              snapshot={runtimeFresh ? (state?.snapshot ?? null) : null}
-              busy={busy}
-              acquire={(scriptId) =>
-                !failedRead.current &&
-                data.current?.snapshot === state?.snapshot &&
-                isFresh(data.current, observedAt.current) &&
-                acquireDispatchAction(scriptId)
-              }
-              release={releaseDispatchAction}
-              t={t}
-            />
-          </Suspense>
-        )}
+
       {canRead && canDispatch && (
         <Stack spacing={1} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}>
           <Typography variant="subtitle1" component="h3">
@@ -529,14 +506,20 @@ export function DeviceTaskPanel({
           )}
         </Stack>
       )}
-      {canRead && canDispatch && (
+      {canRead && (
         <ScenarioTaskPanel
           clientId={clientId}
-          deviceOnline={deviceOnline}
-          runtimeFresh={runtimeFresh}
+          attempts={attempts}
+          available={runtimeFresh && deviceOnline && state?.snapshot?.deviceId === clientId}
+          sessionId={state?.snapshot?.sessionId}
           reportedScripts={reportedScripts}
           busy={busy}
-          acquireAction={acquireDispatchAction}
+          acquireAction={(scriptId) =>
+            !failedRead.current &&
+            data.current?.snapshot === state?.snapshot &&
+            isFresh(data.current, observedAt.current) &&
+            acquireDispatchAction(scriptId)
+          }
           releaseAction={releaseDispatchAction}
           onDispatched={() => refresh()}
         />

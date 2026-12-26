@@ -47,6 +47,7 @@ export function createFixtureScenarioBundle(): ScenarioBundleItem {
         {
           scriptId: 'acme.demo.run',
           title: 'Demo Workflow',
+          control: { mode: 'remote' },
           description: 'Execute generic demo automation workflow',
           kind: 'autojs',
           entryFile: 'scripts/demo.js',
@@ -182,14 +183,26 @@ export async function installMobileTaskRuntimeFixture(
   });
   const devices = [device(1, 'fixture-device-one'), device(2, 'fixture-device-two')];
   const scenarioBundles = options.scenarioBundles ?? [];
-  const trustedScripts: Array<{ scriptId: string; version: number }> = [];
+  const trustedScripts: Array<{
+    scriptId: string;
+    version: number;
+    scenario?: DispatchRequest['scenario'];
+  }> = [];
   if (options.screenLock) {
     trustedScripts.push({ scriptId: 'device.screen.lock', version: 1 });
   }
   if (options.advertiseScenarioCapabilities !== false) {
     for (const bundle of scenarioBundles) {
       for (const script of bundle.manifest.scripts) {
-        trustedScripts.push({ scriptId: script.scriptId, version: script.version });
+        trustedScripts.push({
+          scriptId: script.scriptId,
+          version: script.version,
+          scenario: {
+            bundleId: bundle.bundleId,
+            bundleVersion: bundle.bundleVersion,
+            artifactSha256: bundle.artifactSha256,
+          },
+        });
       }
     }
   }
