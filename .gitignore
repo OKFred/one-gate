@@ -15,6 +15,10 @@ node_modules/
 package-lock.json
 midscene_run/
 *.db
+gate-p3.sqlite
+gate-p3.sqlite-journal
+gate-p3.sqlite-wal
+gate-p3.sqlite-shm
 
 code-reviews/
 tsconfig.tsbuildinfo
