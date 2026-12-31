@@ -1,137 +1,41 @@
-# 工作区命令迁移
+# 开发与环境配置
 
-在仓库根运行。旧前后端的格式化操作已合并为 `pnpm run format`，覆盖整个工作区的受支持源文件。只检查格式可运行 `pnpm run format:check`。旧目录入口已停用，数据库初始化仅由显式命令触发。
+| 环境变量 | 含义 |
+| --- | --- |
+| GATEWAY_PROJECT_FILE | 组合工具生成的私有清单路径 |
+| GATEWAY_PROJECT 与 GATEWAY_ROUTES | 可选的内联方式，分别传入项目 ID 和 JSON 数组。与清单文件互斥 |
+| GATEWAY_DATABASE_URL | 独立 PostgreSQL 连接串。首次启动需有建 schema 和表的权限。请勿使用原业务库 |
+| GATEWAY_ADMIN_KEY | 用安全随机数生成 32 字节后编码为无填充 Base64URL，保存在密钥管理器 |
+| GATEWAY_TOTP_SECRET | 为管理员生成独立的 20 字节随机值，编码为 32 字符大写 Base32，在验证器设置 SHA1、6 位、30 秒 |
+| HOST 与 PORT | 开发使用 127.0.0.1 和 0。PORT 必填，记录实际地址、端口、PID。遇到占用立即退出，只停止本轮启动的进程 |
+| GATEWAY_ORIGIN | 访问管理台的精确来源，不带路径和结尾斜杠。固定端口必填。仅回环允许 HTTP。动态端口本地开发时省略 |
 
-| 原命令 | 根命令 |
-|---|---|
-| `pnpm --dir server run dev` | `pnpm run dev:api` |
-| `pnpm --dir server run debug` | `pnpm run debug` |
-| `pnpm --dir server run build` | `pnpm run build:api` |
-| `pnpm --dir server run start` | `pnpm run start` |
-| `pnpm --dir server run worker:dev` | `pnpm run worker:dev` |
-| `pnpm --dir server run worker:types` | `pnpm run worker:types` |
-| `pnpm --dir server run totp:enroll` | `pnpm run totp:enroll` |
-| `pnpm --dir server run db:init` | `pnpm run db:init` |
-| `pnpm --dir server run db:migrate:worker:local` | `pnpm run db:migrate:worker:local` |
-| `pnpm --dir server run db:migrate:worker:remote` | `pnpm run db:migrate:worker:remote` |
-| `pnpm --dir server run db:migrate:department:node` | `pnpm run db:migrate:department:node` |
-| `pnpm --dir server run db:migrate:role:node` | `pnpm run db:migrate:role:node` |
-| `pnpm --dir server run db:migrate:assets:node` | `pnpm run db:migrate:assets:node` |
-| `pnpm --dir server run db:migrate:cloudflare-usage:node` | `pnpm run db:migrate:cloudflare-usage:node` |
-| `pnpm --dir server run db:migrate:calendar:node` | `pnpm run db:migrate:calendar:node` |
-| `pnpm --dir server run db:migrate:calendar-subscription:node` | `pnpm run db:migrate:calendar-subscription:node` |
-| `pnpm --dir server run db:migrate:personal-assets:node` | `pnpm run db:migrate:personal-assets:node` |
-| `pnpm --dir server run db:migrate:mobile-task-runtime:node` | `pnpm run db:migrate:mobile-task-runtime:node` |
-| `pnpm --dir server run db:preflight:role:worker:local` | `pnpm run db:preflight:role:worker:local` |
-| `pnpm --dir server run db:preflight:role:worker:remote` | `pnpm run db:preflight:role:worker:remote` |
-| `pnpm --dir server run db:check:worker:local` | `pnpm run db:check:worker:local` |
-| `pnpm --dir server run db:check:worker:remote` | `pnpm run db:check:worker:remote` |
-| `pnpm --dir server run db:generate` | `pnpm run db:generate` |
-| `pnpm --dir server run db:generate:assets` | `pnpm run db:generate:assets` |
-| `pnpm --dir server run db:generate:cloudflare-usage` | `pnpm run db:generate:cloudflare-usage` |
-| `pnpm --dir server run db:generate:calendar` | `pnpm run db:generate:calendar` |
-| `pnpm --dir server run db:generate:calendar-subscription` | `pnpm run db:generate:calendar-subscription` |
-| `pnpm --dir server run db:generate:personal-assets` | `pnpm run db:generate:personal-assets` |
-| `pnpm --dir server run db:generate:mobile-task-runtime` | `pnpm run db:generate:mobile-task-runtime` |
-| `pnpm --dir server run sync:permissions` | `pnpm run sync:business`（同时校正业务键、补齐权限种子并生成前端权限树） |
-| `pnpm --dir server run sync:business` | `pnpm run sync:business` |
-| `pnpm --dir server run sync:schemas` | `pnpm run sync:schemas` |
-| `pnpm --dir server run format` | `pnpm run format` |
-| `pnpm --dir server run lint` | `pnpm run lint:backend:fix` |
-| `pnpm --dir server run lint:check` | `pnpm run lint:backend` |
-| `pnpm --dir server run db:generate:postgresql` | `pnpm run db:generate:postgresql` |
-| `pnpm --dir server run db:migrate:postgresql` | `pnpm run db:migrate:postgresql` |
-| `pnpm --dir server run db:seed:postgresql` | `pnpm run db:seed:postgresql` |
-| `pnpm --dir server run db:import:d1` | `pnpm run db:import:d1` |
-| `pnpm --dir server run db:preflight:assets:worker` | `pnpm run db:preflight:assets:worker` |
-| `pnpm --dir server run worker:dev:postgresql` | `pnpm run worker:dev:postgresql` |
-| `pnpm --dir server run worker:types:postgresql` | `pnpm run worker:types:postgresql` |
-| `pnpm --dir platform run dev:admin` | `pnpm run dev:admin` |
-| `pnpm --dir platform run dev:enterprise` | `pnpm run dev:enterprise` |
-| `pnpm --dir platform run dev:personal` | `pnpm run dev:personal` |
-| `pnpm --dir platform run dev:all` | `pnpm run dev:all` |
-| `pnpm --dir platform run build:admin` | `pnpm run build:admin` |
-| `pnpm --dir platform run build:enterprise` | `pnpm run build:enterprise` |
-| `pnpm --dir platform run build:personal` | `pnpm run build:personal` |
-| `pnpm --dir platform run build:all` | `pnpm run build:all` |
-| `pnpm --dir platform run build:combined` | `pnpm run build:combined` |
-| `pnpm --dir platform run test:container-layout` | `pnpm run test:container-layout` |
-| `pnpm --dir platform run build` | `pnpm run build:all` |
-| `pnpm --dir platform run test:e2e:auth` | `pnpm run test:e2e:auth` |
-| `pnpm --dir platform run test:e2e` | `pnpm run test:e2e` |
-| `pnpm --dir platform run test:e2e:headed` | `pnpm run test:e2e:headed` |
-| `pnpm --dir platform run test:e2e:auth-flow` | `pnpm run test:e2e:auth-flow` |
-| `pnpm --dir platform run typecheck:e2e` | `pnpm run typecheck:e2e` |
-| `pnpm --dir platform run test:e2e:personal-assets` | `pnpm run test:e2e:personal-assets` |
-| `pnpm --dir platform run i18n:scan` | `pnpm run i18n:scan` |
-| `pnpm --dir platform run i18n:scan:json` | `pnpm run i18n:scan:json` |
-| `pnpm --dir platform run format` | `pnpm run format` |
-| `pnpm --dir platform run lint` | `pnpm run lint:frontend:fix` |
-| `pnpm --dir platform run lint:check` | `pnpm run lint:frontend` |
-| `pnpm --dir platform run check:native-dialogs` | `pnpm run check:native-dialogs` |
+由私有环境注入配置。不要在命令行参数、源码、截图、工单或日志中写入密钥或会话。管理员会话有效期 30 分钟，动态验证码只能使用一次。多次验证码错误后等待一分钟再试。
 
-## 根目录与包内命令
+## 模块接入
 
-下面补齐原根目录和各包的 57 个脚本。与前两组工作区入口合计 122 个，保留同名脚本在不同工作目录的对应关系。所有新命令都在仓库根运行。
+已有业务服务只需编写声明。以下为 `assembly.json` 和 `modules/orders.json` 两个文件的最小示例。
 
-`pnpm run visualize` 分析 Node、Worker 和 PostgreSQL Worker 三个入口，按 API 的 TypeScript 配置解析包路径。紧凑的 Mermaid 依赖图写入 `dist/api-dependencies.mmd`，同组依赖与形成环的边在图中省略。该图供导航使用，不能用来判定是否存在循环依赖。
+```json
+{"project":"north","modules":[{"module":"orders","origin":"https://orders.example.test"}]}
+```
 
-| 原命令 | 根命令 |
-|---|---|
-| `pnpm run cr:status` | `pnpm run cr:status` |
-| `pnpm run cr:review` | `pnpm run cr:review` |
-| `pnpm run contracts:generate` | `pnpm run contracts:generate` |
-| `pnpm run contracts:build` | `pnpm run contracts:build` |
-| `pnpm run contracts:check` | `pnpm run contracts:check` |
-| `pnpm run check:architecture` | `pnpm run check:architecture` |
-| `pnpm run feature-map:generate` | `pnpm run feature-map:generate` |
-| `pnpm run feature-map:check` | `pnpm run feature-map:check` |
-| `pnpm run verify:fast` | `pnpm run verify:fast` |
-| `pnpm run verify` | `pnpm run verify` |
-| `pnpm run sync:openapi` | `pnpm run sync:openapi` |
-| `pnpm run sync:all` | `pnpm run sync:all` |
-| `pnpm --dir packages/contracts run generate` | `pnpm --filter @hodor/contracts run generate` |
-| `pnpm --dir packages/contracts run build` | `pnpm --filter @hodor/contracts run build` |
-| `pnpm --dir packages/contracts run validate` | `pnpm --filter @hodor/contracts run validate` |
-| `pnpm --dir packages/contracts run test` | `pnpm --filter @hodor/contracts run test` |
-| `pnpm --dir packages/contracts run typecheck` | `pnpm --filter @hodor/contracts run typecheck` |
-| `pnpm --dir platform/apps/admin run dev` | `pnpm --filter @hodor/web-admin run dev` |
-| `pnpm --dir platform/apps/admin run build` | `pnpm --filter @hodor/web-admin run build` |
-| `pnpm --dir platform/apps/admin run preview` | `pnpm --filter @hodor/web-admin run preview` |
-| `pnpm --dir platform/apps/enterprise run dev` | `pnpm --filter @hodor/web-enterprise run dev` |
-| `pnpm --dir platform/apps/enterprise run build` | `pnpm --filter @hodor/web-enterprise run build` |
-| `pnpm --dir platform/apps/enterprise run preview` | `pnpm --filter @hodor/web-enterprise run preview` |
-| `pnpm --dir platform/apps/personal run dev` | `pnpm --filter @hodor/web-personal run dev` |
-| `pnpm --dir platform/apps/personal run build` | `pnpm --filter @hodor/web-personal run build` |
-| `pnpm --dir platform/apps/personal run preview` | `pnpm --filter @hodor/web-personal run preview` |
-| `pnpm --dir server/apps/server run dev` | `pnpm --filter @hodor/server run dev` |
-| `pnpm --dir server/apps/server run debug` | `pnpm --filter @hodor/server run debug` |
-| `pnpm --dir server/apps/server run build` | `pnpm --filter @hodor/server run build` |
-| `pnpm --dir server/apps/server run start` | `pnpm --filter @hodor/server run start` |
-| `pnpm --dir server/apps/server run visualize` | `pnpm run visualize` |
-| `pnpm --dir server/apps/server run worker:dev` | `pnpm --filter @hodor/server run worker:dev` |
-| `pnpm --dir server/apps/server run worker:types` | `pnpm --filter @hodor/server run worker:types` |
-| `pnpm --dir server/apps/server run openapi:export` | `pnpm --filter @hodor/server run openapi:export` |
-| `pnpm --dir server/apps/server run totp:enroll` | `pnpm --filter @hodor/server run totp:enroll` |
-| `pnpm --dir server/apps/server run db:init` | `pnpm --filter @hodor/server run db:init` |
-| `pnpm --dir server/apps/server run db:migrate:worker:local` | `pnpm --filter @hodor/server run db:migrate:worker:local` |
-| `pnpm --dir server/apps/server run db:migrate:worker:remote` | `pnpm --filter @hodor/server run db:migrate:worker:remote` |
-| `pnpm --dir server/apps/server run db:migrate:department:node` | `pnpm --filter @hodor/server run db:migrate:department:node` |
-| `pnpm --dir server/apps/server run db:migrate:role:node` | `pnpm --filter @hodor/server run db:migrate:role:node` |
-| `pnpm --dir server/apps/server run db:migrate:assets:node` | `pnpm --filter @hodor/server run db:migrate:assets:node` |
-| `pnpm --dir server/apps/server run db:migrate:cloudflare-usage:node` | `pnpm --filter @hodor/server run db:migrate:cloudflare-usage:node` |
-| `pnpm --dir server/apps/server run db:migrate:calendar:node` | `pnpm --filter @hodor/server run db:migrate:calendar:node` |
-| `pnpm --dir server/apps/server run db:migrate:calendar-subscription:node` | `pnpm --filter @hodor/server run db:migrate:calendar-subscription:node` |
-| `pnpm --dir server/apps/server run db:migrate:personal-assets:node` | `pnpm --filter @hodor/server run db:migrate:personal-assets:node` |
-| `pnpm --dir server/apps/server run db:migrate:mobile-task-runtime:node` | `pnpm --filter @hodor/server run db:migrate:mobile-task-runtime:node` |
-| `pnpm --dir server/apps/server run db:preflight:role:worker:local` | `pnpm --filter @hodor/server run db:preflight:role:worker:local` |
-| `pnpm --dir server/apps/server run db:preflight:role:worker:remote` | `pnpm --filter @hodor/server run db:preflight:role:worker:remote` |
-| `pnpm --dir server/apps/server run db:check:worker:local` | `pnpm --filter @hodor/server run db:check:worker:local` |
-| `pnpm --dir server/apps/server run db:check:worker:remote` | `pnpm --filter @hodor/server run db:check:worker:remote` |
-| `pnpm --dir server/apps/server run deployment:secrets:check` | `pnpm --filter @hodor/server run deployment:secrets:check` |
-| `pnpm --dir server/apps/server run sync:permissions` | `pnpm run sync:business`（同时校正业务键、补齐权限种子并生成前端权限树） |
-| `pnpm --dir server/apps/server run format` | `pnpm run format` |
-| `pnpm --dir server/apps/server run lint` | `pnpm --filter @hodor/server run lint` |
-| `pnpm --dir server/apps/server run db:preflight:assets:worker` | `pnpm --filter @hodor/server run db:preflight:assets:worker` |
-| `pnpm --dir server/apps/server run worker:dev:postgresql` | `pnpm --filter @hodor/server run worker:dev:postgresql` |
-| `pnpm --dir server/apps/server run worker:types:postgresql` | `pnpm --filter @hodor/server run worker:types:postgresql` |
+```json
+{"id":"orders","name":"订单","actions":[{"id":"list","name":"查订单","method":"GET","path":"/orders/list"}]}
+```
+
+项目、模块、动作标识使用小写字母开头，最多 24 位，其余字符可使用小写字母、数字和连字符。一个项目最多 512 个动作。只安装声明的模块。拒绝重复模块、重复目标、含参数的路径和指向其他文件的模块链接。上游地址由维护者审核，调用方无权指定目标。
+
+## 本地命令
+
+| 命令 | 结果 |
+| --- | --- |
+| `pnpm create-system <新目录> <项目> <模块...>` | 在独立目录生成演示服务、模块清单、SDK 和接入示例 |
+| `pnpm compose <assembly.json> <新的项目文件> [新的OpenAPI文件]` | 校验并生成部署清单，可选导出 OpenAPI |
+| `pnpm run sync:all` | 生成接口地图，清单或路由变更后检查内容 |
+| `pnpm run verify:fast` | 格式、静态分析、类型、架构、地图、单元与发布规则测试 |
+| `pnpm run build` 和 `pnpm start` | 构建管理台，随后运行网关 |
+| `pnpm run verify` | 在快速检查之外构建并运行 PostgreSQL 和浏览器测试 |
+| `node tooling/scripts/measure.mjs [基线提交] [目标提交]` | 用 Git 对象计算主仓应用源码行数，默认以拆分前集成提交为基线，需要完整历史 |
+
+行数按 `apps` 和 `packages` 下 TS、JS、HTML、CSS 的物理行统计，排除测试、夹具、声明文件、生成目录、内置 Swagger 资源、地区种子和权限代码表。拆出的业务仍由独立项目维护。该指标只能衡量主仓的维护范围。

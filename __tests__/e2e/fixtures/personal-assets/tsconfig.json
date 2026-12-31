@@ -1,9 +1,0 @@
-{
-  "extends": "../crud-switch/tsconfig.json",
-  "include": [
-    "main.tsx",
-    "vite.config.ts",
-    "../../../../apps/personal/asset/__tests__/personal-assets.spec.ts",
-    "../../../../apps/personal/asset/__tests__/personal-assets-model.spec.ts"
-  ]
-}

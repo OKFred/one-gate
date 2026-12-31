@@ -1,89 +1,27 @@
 services:
-  backend:
-    image: onegate-backend:${ONEGATE_IMAGE_REVISION:?Set the full source commit}
-    build:
-      context: .
-      dockerfile: tooling/deploy/backend.Dockerfile
-      args:
-        SOURCE_COMMIT: ${ONEGATE_IMAGE_REVISION:?Set the full source commit}
-    restart: unless-stopped
-    init: true
-    stop_grace_period: 6m
-    expose:
-      - '8787'
-    environment:
-      NODE_ENV: production
-      DATABASE_BACKEND: postgresql
-      HOST: 0.0.0.0
-      PORT: '8787'
-      PG_SSL_CA_FILE: /run/secrets/postgresql-ca.pem
-    volumes:
-      - type: volume
-        source: private-media
-        target: /var/lib/onegate-media
-      - type: bind
-        source: ${ONEGATE_ENV_FILE:?Set the absolute private runtime env file path}
-        target: /run/secrets/onegate.env
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${ONEGATE_PG_CA_FILE:?Set the absolute PostgreSQL CA file path}
-        target: /run/secrets/postgresql-ca.pem
-        read_only: true
-        bind:
-          create_host_path: false
-    networks:
-      - onegate
-    healthcheck:
-      test:
-        [
-          'CMD',
-          'node',
-          '-e',
-          "fetch('http://127.0.0.1:8787/readyz',{redirect:'manual',signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 15s
-
-  frontend:
-    image: onegate-frontend:${ONEGATE_IMAGE_REVISION:?Set the full source commit}
-    build:
-      context: .
-      dockerfile: tooling/deploy/frontend.Dockerfile
-      args:
-        SOURCE_COMMIT: ${ONEGATE_IMAGE_REVISION:?Set the full source commit}
-    restart: unless-stopped
+  gateway:
+    image: one-gate:${GATEWAY_IMAGE_REVISION:?Set the verified main commit SHA}
+    pull_policy: never
     ports:
-      - target: 80
-        published: ${ONEGATE_HTTP_PORT:?Set the private HTTP port}
-        host_ip: ${ONEGATE_PRIVATE_BIND:?Set the private host IP address}
-        protocol: tcp
+      - '127.0.0.1:${GATEWAY_PORT:-8080}:8080'
     environment:
-      ONEGATE_PUBLIC_HOST: ${ONEGATE_PUBLIC_HOST:?Set the canonical public hostname}
-      ONEGATE_TRUSTED_PROXY_CIDR: ${ONEGATE_TRUSTED_PROXY_CIDR:?Set the NPM source IP/CIDR}
-      NGINX_ENVSUBST_FILTER: ^ONEGATE_
-    depends_on:
-      backend:
-        condition: service_healthy
-    networks:
-      - onegate
-    healthcheck:
-      test:
-        [
-          'CMD-SHELL',
-          'test "$$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 5 --header "Host: $$ONEGATE_PUBLIC_HOST" http://127.0.0.1/readyz)" = 200',
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
-
-volumes:
-  private-media:
-
-networks:
-  onegate:
-    driver: bridge
+      HOST: '0.0.0.0'
+      PORT: '8080'
+      GATEWAY_ORIGIN: ${GATEWAY_ORIGIN:?Set the trusted origin}
+      GATEWAY_DATABASE_URL: ${GATEWAY_DATABASE_URL:?Set the external PostgreSQL URL}
+      GATEWAY_ADMIN_KEY: ${GATEWAY_ADMIN_KEY:?Set the admin key}
+      GATEWAY_TOTP_SECRET: ${GATEWAY_TOTP_SECRET:?Set the TOTP secret}
+      GATEWAY_PROJECT_FILE: '${GATEWAY_PROJECT_FILE:+/run/one-gate/project.json}'
+      GATEWAY_PROJECT: '${GATEWAY_PROJECT:-}'
+      GATEWAY_ROUTES: '${GATEWAY_ROUTES:-}'
+    volumes:
+      # Linux Compose always needs a bind source. Inline routes leave the project path unset.
+      - type: bind
+        source: ${GATEWAY_PROJECT_FILE:-/dev/null}
+        target: /run/one-gate/project.json
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]

@@ -2,6 +2,10 @@
 
 Read `.agents/AGENTS.md` and the referenced global, workflow, backend and frontend guidance before changing this repository. Code under `apps/api/` must also follow `apps/api/AGENTS.md`.
 
+## 2.0 工作范围
+
+本仓只维护网关、应用管理和项目装配工具。原业务包、页面、Worker、代码生成和相应专用命令随原应用保留。阅读通用规范后，按[接口地图](docs/feature-map.md)与[命令对照](docs/workspace-commands.md)定位当前入口。API 运行于 Node.js，使用独立 PostgreSQL。客户端 SDK 应能在独立项目运行。禁止在本仓引入客户实现、部署清单和密钥。
+
 ## Text and line endings
 
 - All text files must be UTF-8 without BOM and use LF line endings.
@@ -62,14 +66,14 @@ Read `.agents/AGENTS.md` and the referenced global, workflow, backend and fronte
 
 ## 格式化
 
-打开仓库根目录，使用推荐的 Prettier 和 ESLint 扩展。首次安装运行 pnpm hooks:install 启用本仓库钩子。保存格式化当前文件，提交前仅格式化暂存内容并检查国际化。CI 只读校验。通过 pnpm cr:review 手动审查。仅在授权的终端显式设置 ONE_GATE_AUTO_REVIEW=1、AI_BASE_URL 和 AI_KEY 后，提交才会触发外部审查。
+打开仓库根目录，使用推荐的 Prettier 和 ESLint 扩展。首次安装运行 pnpm hooks:install 启用本仓库钩子。保存格式化当前文件，提交前格式化暂存内容。CI 只读校验。外部审查须单独授权。
 
 ## 工作区定位
 
-使用 `pnpm locate /admin/system/department` 查找页面、领域包和资源契约。页面使用 `ThePage.tsx`，页面专属组件保留 `The` 前缀。参阅[根命令对照](docs/workspace-commands.md)。后端包及 API 宿主遵循 [API 规范](apps/api/AGENTS.md)。
+使用[功能地图](docs/feature-map.md)查找接口与实现。页面使用 `ThePage.tsx`，页面专属组件保留 `The` 前缀。参阅[根命令对照](docs/workspace-commands.md)。后端包及 API 宿主遵循 [API 规范](apps/api/AGENTS.md)。
 
 ## 测试与发布门禁
 
-模块内测试放在所属模块的 `__tests__/`，跨模块和全局检查放在根 `__tests__/`。参阅[测试迁移对照](docs/test-migration.md)。本地缓存耗时用 `pnpm bench:cache` 复测。生产发布要求远端 main 同一提交全部 CI 通过，Actions 不可用时须另行确认本地等价验证。模拟和生产证据分开记录。
+模块内测试放在所属模块的 `__tests__/`，跨模块和全局检查放在根 `__tests__/`。参阅[测试迁移对照](docs/test-migration.md)。生产发布要求远端 main 同一提交全部 CI 通过，Actions 不可用时须另行确认本地等价验证。模拟和生产证据分开记录。
 
 发布、登录验收和凭据要求见[受控发布手册](docs/controlled-release.md)。线上验收须显式指定受信任的目标，使用已有会话或正常登录并完成 TOTP。不得记录生产凭据或认证状态。

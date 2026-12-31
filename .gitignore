@@ -227,7 +227,15 @@ blob-report/
 test-results/
 
 !.vscode/settings.json
-!/.env.production
-!/.env.development
-!/.env.playwright.example
-!apps/api/.env.example
+
+# Local gateway and business data
+project.json
+assembly.json
+*.sqlite*
+*.key
+*.pem
+.secrets/
+apps/api/.wrangler/
+packages/contracts/src/generated/
+.env*
+.dev.vars*

@@ -1,12 +1,25 @@
 {
   "compilerOptions": {
-    "target": "ES2022",
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "esModuleInterop": true,
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "noEmit": true,
     "skipLibCheck": true,
-    "types": ["node"],
-    "typeRoots": ["./node_modules/@types"]
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "types": ["node", "vite/client"]
   },
-  "include": ["tooling/scripts/**/*"]
+  "include": [
+    "apps/admin/src",
+    "apps/api/src",
+    "packages/client",
+    "packages/contracts/catalog.ts",
+    "packages/foundation",
+    "__tests__",
+    "playwright.config.ts"
+  ]
 }

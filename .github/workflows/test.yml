@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, 'codex/**']
   workflow_dispatch:
 
 permissions:
@@ -18,222 +17,9 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 jobs:
-  # Keep all check names on every PR. Only a known, unrelated scope skips a job.
-  containers:
-    needs: secrets
-    if: ${{ !cancelled() && needs.secrets.outputs.scope != 'docs' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      DOCKER_BUILDKIT: '1'
-      GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Build the Node image from public sources
-        if: needs.secrets.outputs.scope != 'frontend'
-        run: docker build --secret id=gh_packages_token,env=GH_PACKAGES_TOKEN --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-backend:$GITHUB_SHA" --file tooling/deploy/backend.Dockerfile .
-      - name: Build the shared frontend image from public sources
-        if: needs.secrets.outputs.scope != 'backend'
-        run: docker build --secret id=gh_packages_token,env=GH_PACKAGES_TOKEN --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "onegate-frontend:$GITHUB_SHA" --file tooling/deploy/frontend.Dockerfile .
-
-  postgresql:
-    needs: secrets
-    if: ${{ !cancelled() && needs.secrets.outputs.scope != 'docs' && needs.secrets.outputs.scope != 'frontend' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_DB: one_gate_test
-          POSTGRES_USER: one_gate_test
-          POSTGRES_PASSWORD: disposable-ci-postgresql
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U one_gate_test -d one_gate_test"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      ONE_GATE_TEST_POSTGRES_URL: postgresql://one_gate_test:disposable-ci-postgresql@127.0.0.1:5432/one_gate_test
-      HODOR_AUTH_MASTER_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
-      JWT_SECRET: 'test-secret-key-for-ci-runs'
-      HODOR_TOTP_GATE_SECRET: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'
-      HODOR_ALLOWED_WEB_ORIGINS: 'http://localhost:5173'
-      BASE_API_PATH: '/api/v1'
-      LOCALE: 'zh-CN'
-      NODE_ENV: 'test'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - name: Enable pnpm
-        run: npm install -g --allow-scripts=pnpm pnpm@12.29.0
-      - name: Configure GitHub Packages registry auth
-        env:
-          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
-        run: |
-          printf '@this-time-tech:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=%s\n' "$GH_PACKAGES_TOKEN" >> "$HOME/.npmrc"
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build shared contracts
-        run: pnpm run contracts:build
-      - name: Check PostgreSQL DDL against models
-        run: pnpm run db:generate:postgresql
-      - name: Real PostgreSQL integration tests
-        run: pnpm exec vitest run --config vitest.config.postgresql.mts
-        working-directory: apps/api
-      - name: Build the shared Docker and Worker frontend artifact
-        if: needs.secrets.outputs.scope != 'backend'
-        run: pnpm run build:combined && node tooling/frontend/test-container-layout.mjs
-      # Wrangler requires the configured asset directory even for a backend-only dry run.
-      - name: Prepare empty asset directory for backend-only bundling
-        if: needs.secrets.outputs.scope == 'backend'
-        run: mkdir -p dist/web
-      - name: Bundle PostgreSQL Worker locally
-        run: pnpm exec wrangler deploy --config wrangler.postgresql.jsonc --dry-run --outdir .wrangler/ci-pg-bundle
-        working-directory: apps/api
-      - name: Bundle coordination Worker locally
-        run: pnpm exec wrangler deploy --config wrangler.backplane.jsonc --dry-run --outdir .wrangler/ci-backplane-bundle
-        working-directory: apps/api
-
-  backend:
-    needs: secrets
-    if: ${{ !cancelled() && needs.secrets.outputs.scope != 'docs' && needs.secrets.outputs.scope != 'frontend' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      HODOR_AUTH_MASTER_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
-      JWT_SECRET: 'test-secret-key-for-ci-runs'
-      BASE_API_PATH: '/api/v1'
-      LOCALE: 'zh-CN'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - name: Enable pnpm
-        run: npm install -g --allow-scripts=pnpm pnpm@12.29.0
-      - name: Configure GitHub Packages registry auth
-        env:
-          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
-        run: |
-          printf '@this-time-tech:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=%s\n' "$GH_PACKAGES_TOKEN" >> "$HOME/.npmrc"
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build shared contracts
-        run: pnpm run contracts:build
-      - name: Test and typecheck shared contracts
-        run: pnpm --filter @hodor/contracts test && pnpm --filter @hodor/contracts typecheck
-      - name: Architecture guardrails
-        run: pnpm run check:architecture
-      - name: Backend lint
-        run: pnpm run lint:backend
-      - name: Check asset DDL matches current models
-        run: |
-          pnpm exec tsc --noEmit --strict --skipLibCheck --module ESNext --moduleResolution Bundler --target ESNext --types node tooling/backend/generate-enterprise-assets.ts
-          pnpm run db:generate:assets
-          pnpm run db:generate:cloudflare-usage
-          pnpm run db:generate:calendar
-          pnpm run db:generate:mobile-task-runtime
-          pnpm run db:generate:personal-assets
-      - name: Create isolated Worker test configuration
-        working-directory: apps/api
-        run: |
-          cat > .dev.vars <<'EOF'
-          NODE_ENV=test
-          BASE_API_PATH=/api/v1
-          LOCALE=zh-CN
-          JWT_SECRET=test-secret-key-for-ci-runs
-          HODOR_AUTH_MASTER_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-          MOBILE_SENSITIVE_DATA_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-          MOBILE_RELEASE_PUBLISH_TOKEN=test-only-mobile-publish-token
-          HODOR_ALLOWED_WEB_ORIGINS=http://localhost:5173
-          HODOR_TOTP_GATE_SECRET=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
-          EOF
-      - name: Node tests
-        run: pnpm exec vitest run --config vitest.config.node.mts --maxWorkers=2
-        working-directory: apps/api
-      - name: Worker and D1 test suite
-        run: pnpm exec vitest run --config vitest.config.workers.mts --maxWorkers=2
-        working-directory: apps/api
-      - name: Backend application types
-        run: pnpm exec tsc --noEmit -p apps/api/tsconfig.json
-      - name: Build Node backend
-        run: pnpm run build:api
-      - name: Bundle Worker locally
-        run: pnpm exec wrangler deploy --dry-run --outdir .wrangler/ci-bundle
-        working-directory: apps/api
-
-  frontend:
-    needs: secrets
-    if: ${{ !cancelled() && needs.secrets.outputs.scope != 'docs' && needs.secrets.outputs.scope != 'backend' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      HODOR_E2E_BASE_URL: http://127.0.0.1:4173
-      HODOR_E2E_ALLOWED_ORIGINS: http://127.0.0.1:4173
-      HODOR_E2E_MOCK_AUTH: 'true'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - name: Enable pnpm
-        run: npm install -g --allow-scripts=pnpm pnpm@12.29.0
-      - name: Configure GitHub Packages registry auth
-        env:
-          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
-        run: |
-          printf '@this-time-tech:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=%s\n' "$GH_PACKAGES_TOKEN" >> "$HOME/.npmrc"
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build and validate shared contracts
-        run: pnpm run contracts:build && pnpm run contracts:check
-      - name: Check feature map freshness
-        run: pnpm run feature-map:check
-      - name: Architecture guardrails
-        run: pnpm run check:architecture
-      - name: Check generated permissions and framework boundaries
-        run: node --test __tests__/architecture/permission-sync.test.mjs __tests__/architecture/frontend-boundaries.test.mjs
-      - name: Frontend module tests
-        run: pnpm run test:ui
-      - name: Frontend lint
-        run: pnpm run lint:frontend
-      - name: Reject native browser dialogs
-        run: pnpm run check:native-dialogs
-      - name: Browser test types
-        run: pnpm run typecheck:e2e
-      - name: Check the combined frontend when PostgreSQL is skipped
-        if: needs.secrets.outputs.scope == 'frontend'
-        run: pnpm run build:combined && node tooling/frontend/test-container-layout.mjs
-      - name: Check the Worker bundle against the changed frontend assets
-        if: needs.secrets.outputs.scope == 'frontend'
-        run: pnpm exec wrangler deploy --config wrangler.postgresql.jsonc --dry-run --outdir .wrangler/ci-pg-bundle
-        working-directory: apps/api
-      - name: Build all frontends
-        run: pnpm run build:all
-      - name: Install Chromium
-        run: pnpm exec playwright install --with-deps --no-shell chromium
-      - name: Check release sign-in with synthetic responses
-        run: pnpm run test:acceptance:mock
-      - name: Mocked E2E test suite
-        run: pnpm exec playwright test --project=chromium --workers=2
-      - name: Personal asset spaces and evidence boundary tests
-        run: pnpm run test:e2e:personal-assets
-
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    outputs:
-      scope: ${{ steps.scope.outputs.scope }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -254,21 +40,107 @@ jobs:
           (cd "$tool_dir" && grep "  $archive$" "$checksums" | sha256sum --check --strict)
           tar -xzf "$tool_dir/$archive" -C "$tool_dir"
           "$tool_dir/gitleaks" git . --log-opts="--all --full-history -m" --redact --no-banner
-      - uses: actions/setup-node@v4
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - &checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - &setup-node
+        uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - name: Check tracked code format
-        run: npm exec --yes --package=prettier@3.10.1 -- prettier --check "**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,css,scss,html,json,jsonc,yml,yaml}"
-      - name: Test CI routing
-        run: node --test __tests__/architecture/ci-scope.test.mjs
-      - name: Exercise release safeguards offline
-        run: node --test tooling/deploy/__tests__/*.test.mjs
-      - name: Select checks using the full history already scanned
-        id: scope
+      - &install
+        name: Install frozen dependencies
+        run: |
+          npm install --global --allow-scripts=pnpm pnpm@12.29.0
+          pnpm install --frozen-lockfile
+      - run: pnpm run verify:fast
+
+  postgresql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres: &pg
+        image: postgres:17-alpine
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node tooling/scripts/ci-scope.mjs
+          POSTGRES_DB: one_gate_test
+          POSTGRES_USER: one_gate_test
+          POSTGRES_PASSWORD: disposable-ci-postgresql
+        ports: ['127.0.0.1:5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U one_gate_test -d one_gate_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env: &test-db
+      ONE_GATE_TEST_POSTGRES_URL: postgresql://one_gate_test:disposable-ci-postgresql@127.0.0.1:5432/one_gate_test
+    steps:
+      - *checkout
+      - *setup-node
+      - *install
+      - run: pnpm run test:postgresql
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres: *pg
+    env: *test-db
+    steps:
+      - *checkout
+      - *setup-node
+      - *install
+      - run: pnpm run build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run test:e2e
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - name: Check loopback-only Compose configuration
+        env:
+          GATEWAY_IMAGE_REVISION: ${{ github.sha }}
+          GATEWAY_ORIGIN: https://gateway.example.test
+          GATEWAY_DATABASE_URL: postgresql://postgres.example.test/one_gate_test
+          GATEWAY_ADMIN_KEY: example
+          GATEWAY_TOTP_SECRET: example
+          GATEWAY_PROJECT: demo
+          GATEWAY_ROUTES: '[]'
+        run: |
+          docker compose config --format json | jq -e '
+            .services | (keys == ["gateway"]) and
+            (.gateway | .image == ("one-gate:" + env.GATEWAY_IMAGE_REVISION) and
+             .pull_policy == "never" and (.ports | length == 1) and
+             .ports[0].host_ip == "127.0.0.1" and .ports[0].target == 8080 and
+             .environment.GATEWAY_PROJECT_FILE == "" and .environment.GATEWAY_ROUTES == "[]")
+          ' > /dev/null
+          unset GATEWAY_ROUTES GATEWAY_PROJECT
+          export GATEWAY_PROJECT_FILE="$RUNNER_TEMP/project.json"
+          printf '{}\n' > "$GATEWAY_PROJECT_FILE"
+          docker compose config --format json | jq -e '
+            .services.gateway | .environment.GATEWAY_PROJECT_FILE == "/run/one-gate/project.json" and
+            .volumes[0].type == "bind" and .volumes[0].read_only == true and
+            .volumes[0].source == env.GATEWAY_PROJECT_FILE and
+            .volumes[0].target == .environment.GATEWAY_PROJECT_FILE
+          ' > /dev/null
+      - name: Build and inspect the production image locally
+        run: |
+          image="one-gate:$GITHUB_SHA"
+          docker build --build-arg SOURCE_COMMIT="$GITHUB_SHA" --tag "$image" .
+          test "$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")" = "$GITHUB_SHA"
+          test "$(docker image inspect -f '{{ .Config.User }}' "$image")" = node
+          docker run --rm --network none --read-only "$image" node --check apps/api/src/node.ts
+          docker run --rm --network none --read-only "$image" node --input-type=module -e '
+            import "./packages/contracts/catalog.ts";
+            import "@hono/node-server";
+            import "pg";
+            import "otpauth";
+          '
+
   release-gate:
     needs: [secrets, frontend, backend, containers, postgresql]
     if: ${{ always() }}
@@ -283,7 +155,7 @@ jobs:
           node-version-file: .nvmrc
       - name: Check release policy and all required results
         env:
-          SCOPE: ${{ needs.secrets.outputs.scope }}
+          SCOPE: full
           SECRETS: ${{ needs.secrets.result }}
           FRONTEND: ${{ needs.frontend.result }}
           BACKEND: ${{ needs.backend.result }}
