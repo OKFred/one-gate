@@ -128,7 +128,7 @@ describe('parseGrant', () => {
 
   it('rejects missing, non-Basic, non-canonical base64, or malformed Basic credentials', async () => {
     const badUtf8 = Buffer.from([0xff, 0x3a, 0x61]).toString('base64');
-    const secretProbe = 'never_echo_this_secret_987';
+    const secretProbe = randomBytes(24).toString('base64url');
     const invalidHeaders: Array<string | null> = [
       null,
       '',

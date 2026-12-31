@@ -1,0 +1,2 @@
+# Synthetic non-echo assertion marker in the first version of the OAuth test.
+9e9cbf11e7f80416d924e88dee9d0e3b5bdcdcee:apps/api/src/__tests__/oauth.test.ts:generic-api-key:131
