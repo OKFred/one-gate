@@ -64,7 +64,7 @@ function sandbox(t) {
       return JSON.parse(value);
     }
     async function send(request) {
-      const id = ++serial;
+      const id = request.id ?? ++serial;
       child.stdin.write(JSON.stringify({ id, now, ...request }) + '\n');
       const reply = await read();
       assert.equal(reply.id, id);
@@ -78,6 +78,63 @@ function sandbox(t) {
     return { child, closed, read, send, run };
   };
 }
+
+test('replaying configuration after restart cannot re-enable a model or re-emit assignments', async (t) => {
+  const start = sandbox(t);
+  const first = start();
+  const config = { ...configure, id: 'cfg', models: [{ ...configure.models[0], busy: true }] };
+  await first.run(config);
+  assert.equal((await first.run(submit('t1'))).state, 'queued');
+  const unblock = { id: 'enable', op: 'model', modelId: 'pay', busy: false, enabled: true };
+  assert.equal((await first.run(unblock)).tasks[0].taskId, 't1');
+  await first.run({ id: 'disable', op: 'model', modelId: 'pay', enabled: false });
+  first.child.stdin.end();
+  await first.closed;
+
+  const restarted = start();
+  const reordered = { ...config, models: [{ busy: true, ...configure.models[0] }] };
+  assert.equal((await restarted.run(reordered)).duplicate, true);
+  const replay = await restarted.run({ enabled: true, busy: false, ...unblock });
+  assert.equal(replay.duplicate, true);
+  assert.equal(replay.model.enabled, false);
+  assert.deepEqual(replay.tasks, []);
+  assert.equal((await restarted.run(submit('t2'))).state, 'unavailable');
+  assert.equal((await restarted.run(ledger)).project.reserved, 10);
+});
+
+test('an old station confirmation cannot acknowledge a new switch at the same timestamp', async (t) => {
+  const start = sandbox(t);
+  const first = start();
+  await first.run(configure);
+  const station = { op: 'station', device: 'gpu' };
+  const confirm = { ...station, id: 'confirm', action: 'confirm', released: true };
+  await first.run({ ...station, action: 'wait', mode: 'game' });
+  await first.run(confirm);
+  await first.run({ ...station, action: 'wait', mode: 'paused' });
+  const replay = await start().run(confirm);
+  assert.deepEqual(replay, {
+    device: 'gpu',
+    mode: 'game',
+    target: 'paused',
+    phase: 'unconfirmed',
+    occupants: [],
+    tasks: [],
+    duplicate: true,
+  });
+  assert.equal((await first.run({ ...confirm, id: 'new' })).mode, 'paused');
+});
+
+test('command IDs are typed, only successful writes count, and older timestamps stay stale', async (t) => {
+  const client = sandbox(t)();
+  await client.run({ ...configure, id: 'cfg' });
+  const disable = { op: 'model', id: 1, modelId: 'pay', enabled: false };
+  assert.equal((await client.send({ ...disable, modelId: 'missing' })).error, 'UNKNOWN_MODEL');
+  assert.equal((await client.run(disable)).model.enabled, false);
+  assert.equal((await client.send({ ...disable, enabled: true })).error, 'CONFIGURATION_CONFLICT');
+  assert.equal((await client.run({ ...disable, id: '1', enabled: true })).model.enabled, true);
+  assert.equal((await client.run({ ...disable, now: now + 1 })).model.enabled, false);
+  assert.equal((await client.send(disable)).error, 'STALE_CONFIGURATION');
+});
 
 test('concurrent projects cannot claim the same unbound ledger', async (t) => {
   const start = sandbox(t);

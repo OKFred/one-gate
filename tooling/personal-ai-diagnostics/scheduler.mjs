@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { requireThat } from './protocol.mjs';
-import { canUse, stationControl } from './stations.mjs';
+import { canUse, stationControl, stationView } from './stations.mjs';
 
 const tiers = ['local', 'free', 'subscription', 'paid'];
 const queueWindow = 300_000;
@@ -271,6 +272,38 @@ function finish(state, t, r) {
   return view(t);
 }
 
+const configOps = new Set(['configure', 'model', 'station']);
+// Distinguish numeric and string IDs so 1 and "1" never collide in JSON-serialized objects.
+const commandIdKey = (id) => (typeof id === 'number' ? `n:${id}` : `s:${id}`);
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.keys(value)
+      .filter((key) => value[key] !== undefined)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`);
+    return `{${entries.join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function commandFingerprint(request) {
+  return createHash('sha256').update(canonicalJson(request)).digest('hex');
+}
+
+// Project current state on same-millisecond replay instead of mutating state or storing task batches.
+function replayConfig(state, r) {
+  if (r.op === 'configure') {
+    return { profile: state.config.profile, mode: state.config.mode, duplicate: true };
+  }
+  if (r.op === 'model') {
+    const model = state.config.models.find((item) => item.id === r.modelId) ?? null;
+    return { model, tasks: [], duplicate: true };
+  }
+  return { ...stationView(state, r.device, r.now), tasks: [], duplicate: true };
+}
+
 // One directory owns one ledger. Never relabel an existing, previously unnamed ledger.
 function bindProject(state, request) {
   if (state.project == null && state.tasks.length > 0) state.project = defaultProject;
@@ -286,15 +319,28 @@ export function dispatch(state, request) {
   bindProject(state, request);
   // A delayed receipt may settle an older month, but may never open a new attempt using a past budget.
   const r = { ...request, sentAt: request.now, now: Math.max(state.clock ?? 0, request.now) };
+  if (!configOps.has(request.op)) return execute(state, r);
+  requireThat(request.now >= (state.configuredAt ?? 0), 'STALE_CONFIGURATION');
+  const commands = request.now === state.configuredAt ? (state.configuredCommands ?? {}) : {};
+  const key = commandIdKey(request.id);
+  const fingerprint = commandFingerprint(request);
+  if (Object.hasOwn(commands, key)) {
+    requireThat(commands[key] === fingerprint, 'CONFIGURATION_CONFLICT');
+    return replayConfig(state, r);
+  }
+  const result = execute(state, r);
+  state.configuredAt = request.now;
+  commands[key] = fingerprint;
+  state.configuredCommands = commands;
+  return result;
+}
+
+function execute(state, r) {
   if (!state.quotas) {
     state.quotas = {};
     for (const m of state.config?.models ?? []) if (m.tier === 'free') updateQuota(state, m, m);
   }
   state.clock = r.now;
-  if (request.op === 'configure' || request.op === 'model' || request.op === 'station') {
-    requireThat(request.now >= (state.configuredAt ?? 0), 'STALE_CONFIGURATION');
-    state.configuredAt = request.now;
-  }
   if (r.op === 'configure') return configure(state, r);
   const cfg = state.config;
   requireThat(cfg, 'NOT_CONFIGURED');
@@ -339,8 +385,8 @@ export function dispatch(state, request) {
     (r.op === 'stop' || r.op === 'retry') &&
     (r.allowed !== undefined || r.allowExternal !== undefined)
   ) {
-    requireThat(request.now >= (t.authorizedAt ?? 0), 'STALE_PERMISSION');
-    if (r.op === 'retry' && request.now === t.authorizedAt && t.permissionIds?.includes(r.id))
+    requireThat(r.sentAt >= (t.authorizedAt ?? 0), 'STALE_PERMISSION');
+    if (r.op === 'retry' && r.sentAt === t.authorizedAt && t.permissionIds?.includes(r.id))
       return { ...view(t), duplicate: true };
   }
   if (r.op === 'status') return view(t);

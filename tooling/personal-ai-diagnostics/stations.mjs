@@ -12,6 +12,37 @@ export function canUse(stations, m) {
   return permits(s.mode, m) && (!s.target || permits(s.target, m));
 }
 
+function stationOccupants(state, device, target, now) {
+  const occupants = [];
+  if (!target) return occupants;
+  for (const t of state.tasks) {
+    if (!['assigned', 'unknown'].includes(t.state)) continue;
+    const a = t.attempts.at(-1);
+    const m = state.config.models.find((item) => item.id === a.modelId);
+    if (m.device !== device || permits(target, m)) continue;
+    occupants.push({
+      taskId: t.taskId,
+      attempt: t.attempts.length,
+      modelId: m.id,
+      runningMs: Math.max(0, now - a.started),
+      state: t.state,
+      reroute: t.reroute,
+    });
+  }
+  return occupants;
+}
+
+export function stationView(state, device, now) {
+  const station = state.stations[device];
+  const occupants = stationOccupants(state, device, station.target, now);
+  let phase = 'ready';
+  if (station.target) {
+    if (occupants.length) phase = station.force ? 'stopping' : 'draining';
+    else phase = 'unconfirmed';
+  }
+  return { device, mode: station.mode, target: station.target ?? null, phase, occupants };
+}
+
 // A force request is a stop intent. Only an executor acknowledgement can free an assignment.
 export function stationControl(state, r) {
   const station = state.stations[r.device];
@@ -26,21 +57,7 @@ export function stationControl(state, r) {
     station.target = r.mode;
     station.force = r.action === 'force';
   }
-  const occupants = [];
-  for (const t of state.tasks) {
-    if (!station.target || !['assigned', 'unknown'].includes(t.state)) continue;
-    const a = t.attempts.at(-1);
-    const m = state.config.models.find((m) => m.id === a.modelId);
-    if (m.device !== r.device || permits(station.target, m)) continue;
-    occupants.push({
-      taskId: t.taskId,
-      attempt: t.attempts.length,
-      modelId: m.id,
-      runningMs: Math.max(0, r.now - a.started),
-      state: t.state,
-      reroute: t.reroute,
-    });
-  }
+  const occupants = stationOccupants(state, r.device, station.target, r.now);
   let phase = 'ready';
   if (station.target) {
     if (occupants.length) {

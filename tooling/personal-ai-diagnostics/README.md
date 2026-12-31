@@ -38,7 +38,8 @@ Node 26 运行 `node <绝对路径>/tooling/personal-ai-diagnostics/gate.mjs`，
 - `{"id":"6","op":"stop","now":1800000060000,"taskId":"t2","attempt":1,"actual":0,"allowed":["cf","pay"],"allowExternal":true}`
 - `{"id":"7","op":"retry","now":1800000060000,"taskId":"t3","allowed":["pay"],"allowExternal":true}`
 - 未登记字段、正文、凭据和非匿名数据禁止输入。未知任务或尝试返回错误，错误不回显原始内容。未知执行结果用 outcome=unknown，不传 actual，原额度保留，后续同一 attempt 的确定回执可结算一次。此时恢复取消会标记 cancelRequested=true，待回执后完成取消，期间不转派。
-- 同一目录用当前已见最大时间推进超时和计费。权限更新按该任务原始 now 排序，早于最近更新返回 STALE_PERMISSION，同毫秒的 retry 以请求 ID 去重。配置类请求按原始 now 排序，过期返回 STALE_CONFIGURATION。
+- 同一目录用当前已见最大时间推进超时和计费。权限更新按该任务原始 now 排序，早于最近更新返回 STALE_PERMISSION，同毫秒的 retry 以请求 ID 去重。
+- 配置类请求（configure、model、station）按原始 now 排序，过期返回 STALE_CONFIGURATION。同毫秒仅记录当前 configuredAt 成功写入的命令 ID（严格区分数字与字符串）与字段顺序无关的稳定请求指纹。重放同一请求（含重启后与字段换序）返回当前状态视图并带 duplicate=true（model 和 station 的 tasks 为空数组，已移除的模型返回 model=null），不会再次变更配置、恢复已禁用模型、误确认工作站切换或重复发出 tasks。同毫秒同一 ID 对应不同请求内容返回 CONFIGURATION_CONFLICT。
 
 ## 独立工作站
 
@@ -52,4 +53,4 @@ Node 26 运行 `node <绝对路径>/tooling/personal-ai-diagnostics/gate.mjs`，
 
 - `gate.mjs` 用 Node 内置 SQLite 在当前临时目录创建 `gate-p3.sqlite`。每次事务先取得写锁，再处理状态变更，提交后才回包。多进程共用同一目录时只会预留一次。停止全部测试进程后可移除该轮临时目录。不要在仓库根目录、生产目录或真实数据目录启动。
 - `protocol.mjs` 只接受列出的匿名元数据，`scheduler.mjs` 从同一份尝试记录汇总三层账本，`stations.mjs` 控制两台工作站的接单条件。采用独立函数和单事务快照，便于小规模故障重放。每轮会读入完整历史，未设计为生产存储、真实授权或计费接口。保留既有聊天和模型配置逻辑，不引入新的提供商连接。
-- 在仓库根运行 `node --test "tooling/personal-ai-diagnostics/__tests__/*.test.mjs"`。策略测试用内存，进程测试自行创建并清理临时目录，覆盖重启、并发、超时、恢复取消、工作站释放、权限重算与账本结算。
+- 在仓库根运行 `node --test "tooling/personal-ai-diagnostics/__tests__/*.test.mjs"`。策略测试用内存，进程测试自行创建并清理临时目录，覆盖重启、并发、超时、恢复取消、工作站释放、权限重算与账本结算。 旧快照没有去重记录时仍可打开，从首次成功写入开始记录配置请求。
