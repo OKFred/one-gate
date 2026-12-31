@@ -13,6 +13,15 @@ Back up your database and use the documented migration for an existing schema.
 See [database migration commands](database-migrations.md) for the supported entry
 points and retained legacy SQL. Initialization does not replace migration.
 
+Set `PORT` to an explicit decimal integer without leading zeros in `1..65535` for fixed-port deployments.
+Missing, empty, non-decimal or out-of-range values fail before opening PostgreSQL
+or starting timers, and fixed ports never silently switch to another port. For
+same-host isolated harnesses, `PORT=0` is accepted only when `HOST` is explicitly
+`127.0.0.1` or `::1` so the OS assigns a free loopback port at `listen` time.
+Omitting `HOST` or using wildcard/non-loopback addresses rejects `PORT=0`. The
+server logs the actual bound address and port, attaches local mobile ops, and
+starts schedulers and MQTT listeners only after listening succeeds.
+
 The frontend Dockerfile defaults to `VITE_OFFLINE_ICONS=1`. To generate the same
 offline menu in direct Vite or `pnpm run build:combined` builds, set this variable
 in the build environment. The bundled Material Symbols cover the initial menu and
