@@ -1,3 +1,5 @@
+import { parseScenarioBinding, type ScenarioBinding } from '@this-time-tech/rpa-mobile-protocol';
+
 export const DEVICE_EVENT_TYPES = ['battery', 'network', 'sms', 'notification'] as const;
 
 export type DeviceEventType = (typeof DEVICE_EVENT_TYPES)[number];
@@ -68,7 +70,7 @@ export interface DeviceEventInput {
 
 export interface TrustedDeviceCapabilities {
   root: boolean;
-  trustedScripts: Array<{ scriptId: string; version: number }>;
+  trustedScripts: Array<{ scriptId: string; version: number; scenario?: ScenarioBinding }>;
   deployment?: { protocolVersion: 1; supervisorVersion: string };
   ops?: {
     protocolVersion: 1;
@@ -137,7 +139,13 @@ export function validateCapabilities(value: Record<string, unknown>): TrustedDev
     ) {
       fail('Invalid trusted script capability');
     }
-    return { scriptId: item.scriptId, version: item.version };
+    const script = { scriptId: item.scriptId, version: item.version };
+    if (!('scenario' in item)) return script;
+    try {
+      return { ...script, scenario: parseScenarioBinding(item.scenario) };
+    } catch {
+      return fail('Invalid scenario binding');
+    }
   });
   let deployment: TrustedDeviceCapabilities['deployment'];
   if (value.deployment !== undefined) {

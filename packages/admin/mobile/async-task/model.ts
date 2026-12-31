@@ -46,7 +46,7 @@ const MobileAsyncTaskBasePO = {
   },
   script: {
     type: 'string',
-    description: '兼容字段；v2 任务仅保存 scriptId，不保存脚本源码',
+    description: '内置任务保存脚本标识，场景任务保存不可变包引用，不保存脚本源码',
   },
   protocolVersion: {
     type: ['integer', 'null'],
@@ -278,6 +278,18 @@ export const MobileAsyncTaskDispatchReqVO = {
     additionalProperties: true,
     description: '传递给设备脚本的结构化 JSON 参数',
   },
+  scenario: {
+    type: 'object',
+    required: ['bundleId', 'bundleVersion', 'artifactSha256'],
+    additionalProperties: false,
+    properties: {
+      bundleId: { type: 'string', minLength: 2, maxLength: 64 },
+      bundleVersion: { type: 'string', minLength: 1, maxLength: 64 },
+      artifactSha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+    },
+  },
+  confirmed: { type: 'boolean' },
+  preflightTaskId: { type: 'string', pattern: '^[A-Za-z0-9_-]{8,90}$' },
   timeoutMs: {
     type: 'integer',
     minimum: 1000,

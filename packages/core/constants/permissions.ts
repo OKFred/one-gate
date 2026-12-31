@@ -12,6 +12,9 @@ export type PermissionAction =
   | "sync"
   | "install"
   | "dispatch"
+  | "watch"
+  | "replay"
+  | "erase"
   | "restore"
   | "purge";
 
@@ -229,7 +232,7 @@ export const permissionSeeds = {
     app: ["read", "add", "edit", "delete"],
     app_version: ["read", "add", "edit", "delete"],
     device_app: ["read", "sync", "install"],
-    async_task: ["read", "dispatch"],
+    async_task: ["read", "dispatch", "watch", "replay", "erase"],
     network_routing: ["read", "edit"],
     client_release: ["read", "dispatch"],
     client_environment: ["read", "dispatch"],

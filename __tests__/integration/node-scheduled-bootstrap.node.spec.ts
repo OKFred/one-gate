@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RecycleBinResourceAdapter } from '@hodor/core/db/recycle-bin.js';
 
+async function emptyPurge() {
+  return { deletedCount: 0, remainingExpired: 0, oldestExpiredTimeUtc: null };
+}
+
 const mocks = vi.hoisted(() => ({
   cloudflareUsage: vi.fn(async () => undefined),
   createApp: vi.fn(() => ({ fetch: vi.fn() })),
@@ -9,23 +13,13 @@ const mocks = vi.hoisted(() => ({
   databaseActive: false,
   databaseRun: vi.fn(),
   cron: vi.fn(async () => undefined),
-  departmentCleanup: vi.fn(async () => ({
-    deletedCount: 0,
-    remainingExpired: 0,
-    oldestExpiredTimeUtc: null,
-  })),
-  roleCleanup: vi.fn(async () => ({
-    deletedCount: 0,
-    remainingExpired: 0,
-    oldestExpiredTimeUtc: null,
-  })),
-  archiveCleanup: vi.fn(async () => ({
-    deletedCount: 0,
-    remainingExpired: 0,
-    oldestExpiredTimeUtc: null,
-  })),
+  departmentCleanup: vi.fn(emptyPurge),
+  roleCleanup: vi.fn(emptyPurge),
+  archiveCleanup: vi.fn(emptyPurge),
   environment: {} as Record<string, string>,
+  createPostgres: vi.fn(),
   databaseClose: vi.fn(),
+  serve: vi.fn(),
   schedulerStop: vi.fn(),
   mqttStop: vi.fn(),
   mqttConsumer: vi.fn(),
@@ -58,7 +52,7 @@ vi.mock('@hodor/core/utils/env.js', () => ({
     Object.assign(mocks.environment, environment);
   },
   getEnv: (key: string) => {
-    if (key === 'PORT') return '8787';
+    if (key === 'PORT') return mocks.environment.PORT ?? '8787';
     if (key === 'DATABASE_URL' && mocks.postgresql) return 'postgresql://example.invalid';
     return mocks.environment[key];
   },
@@ -68,13 +62,10 @@ vi.mock('@hodor/core/db/postgresql/runtime.js', () => ({
   validatePostgresSchema: (v: string) => v,
 }));
 vi.mock('@hodor/core/db/postgresql/drivers.js', () => ({
-  createNodePostgresRuntime: () => ({
-    run: mocks.databaseRun,
-    close: mocks.databaseClose,
-  }),
+  createNodePostgresRuntime: mocks.createPostgres,
 }));
 vi.mock('@hono/node-server', () => ({
-  serve: vi.fn(() => ({ on: mocks.serverOn, close: mocks.serverClose })),
+  serve: mocks.serve,
 }));
 vi.mock('../../apps/api/src/background-ownership.js', () => ({
   runOwnedMaintenance: mocks.owned,
@@ -156,6 +147,14 @@ describe('Node scheduled bootstrap', () => {
     mocks.closed = undefined;
     mocks.signals.clear();
     mocks.closeOrder = [];
+    mocks.createPostgres.mockReturnValue({
+      run: mocks.databaseRun,
+      close: mocks.databaseClose,
+    });
+    mocks.serve.mockImplementation((opts, cb) => {
+      queueMicrotask(() => cb({ address: opts.hostname, port: opts.port }));
+      return { on: mocks.serverOn, once: vi.fn(), off: vi.fn(), close: mocks.serverClose };
+    });
     mocks.serverOn.mockImplementation((event: string, callback: () => void) => {
       if (event === 'close') mocks.closed = callback;
     });
@@ -208,25 +207,16 @@ describe('Node scheduled bootstrap', () => {
 
   it('initializes the app and invokes retention on the existing minute driver', async () => {
     await import('../../apps/api/src/node.js');
+    expect(mocks.legacyMqttStart).toHaveBeenCalledExactlyOnceWith({ maintenance: 'scheduler' });
     expect(mocks.schedule).toHaveBeenCalledExactlyOnceWith('* * * * *', expect.any(Function));
-    const tick: () => Promise<void> = mocks.schedule.mock.calls[0][1];
-    await tick();
+    await mocks.schedule.mock.calls[0][1]();
     expect(mocks.cron).toHaveBeenCalledTimes(1);
     expect(mocks.cloudflareUsage).toHaveBeenCalledExactlyOnceWith({
       runId: expect.any(String),
     });
-    expect(mocks.departmentCleanup).toHaveBeenCalledExactlyOnceWith({
-      now: expect.any(Number),
-      batchSize: 100,
-    });
-    expect(mocks.roleCleanup).toHaveBeenCalledExactlyOnceWith({
-      now: expect.any(Number),
-      batchSize: 100,
-    });
-    expect(mocks.archiveCleanup).toHaveBeenCalledExactlyOnceWith({
-      now: expect.any(Number),
-      batchSize: 100,
-    });
+    for (const cleanup of [mocks.departmentCleanup, mocks.roleCleanup, mocks.archiveCleanup]) {
+      expect(cleanup).toHaveBeenCalledExactlyOnceWith({ now: expect.any(Number), batchSize: 100 });
+    }
     expect(mocks.createApp.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.departmentCleanup.mock.invocationCallOrder[0],
     );
@@ -240,15 +230,10 @@ describe('Node scheduled bootstrap', () => {
     });
     mocks.departmentCleanup.mockImplementationOnce(async () => {
       expect(mocks.databaseActive).toBe(true);
-      return {
-        deletedCount: 0,
-        remainingExpired: 0,
-        oldestExpiredTimeUtc: null,
-      };
+      return emptyPurge();
     });
     await import('../../apps/api/src/node.js');
-    const tick: () => Promise<void> = mocks.schedule.mock.calls[0][1];
-    await tick();
+    await mocks.schedule.mock.calls[0][1]();
     expect(mocks.databaseRun).toHaveBeenCalledTimes(1);
     expect(mocks.cloudflareUsage).toHaveBeenCalledTimes(1);
     expect(mocks.departmentCleanup).toHaveBeenCalledTimes(1);
@@ -275,8 +260,7 @@ describe('Node scheduled bootstrap', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       await import('../../apps/api/src/node.js');
-      const tick: () => Promise<void> = mocks.schedule.mock.calls[0][1];
-      await tick();
+      await mocks.schedule.mock.calls[0][1]();
       expect(mocks.archiveCleanup).toHaveBeenCalledTimes(1);
       expect(errors).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -310,7 +294,25 @@ describe('Node scheduled bootstrap', () => {
     expect(mocks.createApp).not.toHaveBeenCalled();
     expect(mocks.schedule).not.toHaveBeenCalled();
   });
-  function personalEnvironment() {
+  it('keeps the media candidate out of MQTT ownership and global maintenance', async () => {
+    mocks.postgresql = true;
+    mocks.environment = {
+      ...personalEnvironment(),
+      HOST: '127.0.0.1',
+      PORT: '0',
+      ONE_GATE_DEVICE_IDS: 'fixture-handset',
+      ONE_GATE_PERSONAL_API_ONLY: '1',
+    };
+    await import('../../apps/api/src/node.js');
+    expect(mocks.opsAttach).toHaveBeenCalledTimes(1);
+    await mocks.schedule.mock.calls[0][1]();
+    expect(mocks.mqttManager).not.toHaveBeenCalled();
+    expect(mocks.legacyMqttStart).not.toHaveBeenCalled();
+    expect(mocks.owned).not.toHaveBeenCalled();
+    expect(mocks.cron).not.toHaveBeenCalled();
+  });
+
+  function personalEnvironment(): Record<string, string> {
     return {
       ONE_GATE_PROFILE: 'personal',
       BASE_API_PATH: '/api/v1',
@@ -324,21 +326,131 @@ describe('Node scheduled bootstrap', () => {
       BACKGROUND_EXECUTOR: 'node',
     };
   }
+  function expectNoStartupSideEffects() {
+    expect(mocks.createPostgres).not.toHaveBeenCalled();
+    expect(mocks.pgTotp).not.toHaveBeenCalled();
+    expect(mocks.createApp).not.toHaveBeenCalled();
+    expect(mocks.serve).not.toHaveBeenCalled();
+    expectNoBackgroundWork();
+  }
+  function expectNoBackgroundWork() {
+    expect(mocks.opsAttach).not.toHaveBeenCalled();
+    expect(mocks.schedule).not.toHaveBeenCalled();
+    expect(mocks.mqttManager).not.toHaveBeenCalled();
+    expect(mocks.legacyMqttStart).not.toHaveBeenCalled();
+    expect(mocks.signals.size).toBe(0);
+  }
+  it('rejects automatic ports without an explicit loopback host before opening the pool', async () => {
+    mocks.postgresql = true;
+    mocks.environment = { ...personalEnvironment(), PORT: '0' };
+    await expect(import('../../apps/api/src/node.js')).rejects.toThrow(/Env:PORT=0/);
+    expectNoStartupSideEffects();
+  });
+  it('releases the database without starting ops, timers or MQTT on bind failure', async () => {
+    mocks.postgresql = true;
+    mocks.environment = { ...personalEnvironment(), ONE_GATE_DEVICE_IDS: 'fixture' };
+    const previous = process.exitCode;
+    const logs = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const once = vi.fn();
+    mocks.serve.mockReturnValueOnce({ once });
+    try {
+      await import('../../apps/api/src/node.js');
+      expect(once).toHaveBeenCalledWith('error', expect.any(Function));
+      once.mock.calls[0][1](Object.assign(new Error('private details'), { code: 'EADDRINUSE' }));
+      await vi.waitFor(() => expect(mocks.databaseClose).toHaveBeenCalledOnce());
+      expect(process.exitCode).toBe(1);
+      expect(logs).not.toHaveBeenCalled();
+      expect(errors).toHaveBeenCalledExactlyOnceWith(
+        JSON.stringify({
+          event: 'server.listen_failed',
+          runtime: 'node',
+          code: 'EADDRINUSE',
+          level: 'error',
+        }),
+      );
+      expectNoBackgroundWork();
+    } finally {
+      process.exitCode = previous;
+    }
+  });
   it.each([
     ['BASE_API_PATH', '/other'],
     ['JWT_SECRET', ''],
     ['JWT_SECRET', ' '.repeat(32)],
     ['HODOR_AUTH_MASTER_KEY', 'abc'],
     ['MOBILE_SENSITIVE_DATA_KEY', Buffer.alloc(31).toString('base64')],
+    ['MOBILE_SENSITIVE_DATA_KEY', Buffer.alloc(33, 2).toString('base64')],
+    ['MOBILE_SENSITIVE_DATA_KEY', Buffer.alloc(32, 1).toString('base64')],
     ['HODOR_TOTP_GATE_SECRET', '0'.repeat(32)],
   ])('rejects invalid personal %s before starting a server', async (key, value) => {
     mocks.postgresql = true;
     mocks.environment = { ...personalEnvironment(), [key]: value };
-    await expect(import('../../apps/api/src/node.js')).rejects.toThrow('Invalid personal API');
-    expect(mocks.createApp).not.toHaveBeenCalled();
-    expect(mocks.schedule).not.toHaveBeenCalled();
+    await expect(import('../../apps/api/src/node.js')).rejects.toThrow(
+      'Invalid personal API or authentication configuration',
+    );
+    expectNoStartupSideEffects();
+  });
+  it('rejects identical 32-byte personal keys across base64 and base64url', async () => {
+    mocks.postgresql = true;
+    mocks.environment = {
+      ...personalEnvironment(),
+      HODOR_AUTH_MASTER_KEY: Buffer.alloc(32, 0xfb).toString('base64'),
+      MOBILE_SENSITIVE_DATA_KEY: Buffer.alloc(32, 0xfb).toString('base64url'),
+    };
+    await expect(import('../../apps/api/src/node.js')).rejects.toThrow(
+      'Invalid personal API or authentication configuration',
+    );
+    expectNoStartupSideEffects();
+  });
+  it('accepts distinct 32-byte base64url and base64 keys in personal mode', async () => {
+    mocks.postgresql = true;
+    mocks.environment = {
+      ...personalEnvironment(),
+      HODOR_AUTH_MASTER_KEY: Buffer.alloc(32, 0xfb).toString('base64url'),
+      MOBILE_SENSITIVE_DATA_KEY: Buffer.alloc(32, 0xfe).toString('base64'),
+    };
+    await import('../../apps/api/src/node.js');
+    expect(mocks.createPostgres).toHaveBeenCalledOnce();
+    expect(mocks.serve).toHaveBeenCalledOnce();
     expect(mocks.mqttManager).not.toHaveBeenCalled();
   });
+  it.each([undefined, '', '   ', ',', ' , , \t , '])(
+    'keeps personal MQTT disabled for empty or comma-only device list (%j)',
+    async (deviceList) => {
+      mocks.postgresql = true;
+      mocks.environment = personalEnvironment();
+      if (deviceList !== undefined) mocks.environment.ONE_GATE_DEVICE_IDS = deviceList;
+      await import('../../apps/api/src/node.js');
+      expect(mocks.createPostgres).toHaveBeenCalledOnce();
+      expect(mocks.serve).toHaveBeenCalledOnce();
+      expect(mocks.schedule).toHaveBeenCalledOnce();
+      expect(mocks.mqttManager).not.toHaveBeenCalled();
+      expect(mocks.legacyMqttStart).not.toHaveBeenCalled();
+    },
+  );
+  it('starts owned MQTT in personal mode when valid device IDs are configured', async () => {
+    mocks.postgresql = true;
+    mocks.environment = {
+      ...personalEnvironment(),
+      ONE_GATE_DEVICE_IDS: ' , dev-alpha_1 , dev.beta:2 , ',
+    };
+    await import('../../apps/api/src/node.js');
+    expect(mocks.createPostgres).toHaveBeenCalledOnce();
+    expect(mocks.serve).toHaveBeenCalledOnce();
+    expect(mocks.mqttManager).toHaveBeenCalledOnce();
+  });
+  it.each(['bad/device', 'dev space', 'dev-1, bad$device', 'x'.repeat(101)])(
+    'rejects invalid personal device IDs before side effects without echoing (%s)',
+    async (deviceList) => {
+      mocks.postgresql = true;
+      mocks.environment = { ...personalEnvironment(), ONE_GATE_DEVICE_IDS: deviceList };
+      await expect(import('../../apps/api/src/node.js')).rejects.toThrow(
+        /^Invalid One Gate device scope$/,
+      );
+      expectNoStartupSideEffects();
+    },
+  );
   it('uses local TOTP, operations and retention without cloud or shared jobs', async () => {
     mocks.postgresql = true;
     mocks.environment = personalEnvironment();
@@ -370,13 +482,8 @@ describe('Node scheduled bootstrap', () => {
   it('does not reenter a minute tick and drains it before stopping MQTT and DB', async () => {
     mocks.postgresql = true;
     mocks.environment.BACKGROUND_EXECUTOR = 'node';
-    let finish: () => void = () => {};
-    mocks.cloudflareUsage.mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    );
+    const { promise, resolve: finish } = Promise.withResolvers<void>();
+    mocks.cloudflareUsage.mockImplementationOnce(() => promise);
     await import('../../apps/api/src/node.js');
     const tick: () => Promise<void> = mocks.schedule.mock.calls[0][1];
     const pending = tick();

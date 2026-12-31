@@ -24,7 +24,7 @@
 
 - 未在普通 Cloudflare Worker 中维护常驻 MQTT WebSocket，也未绑定新的 Durable Object 作为部署事件消费者。
 - 未修改 Broker ACL；MQTT 保留为 Node 运行时和并行管理通道，Worker 依赖经过设备令牌鉴权的 HTTPS 回传。
-- 未执行 TikTok 发布、音量设置、静音、任意 Shell 或终端操作。
+- 未执行 业务操作、音量设置、静音、任意 Shell 或终端操作。
 
 ## 验证证据
 

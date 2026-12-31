@@ -91,10 +91,17 @@ export async function renewBackgroundLease(lease: BackgroundLease): Promise<bool
   return withPostgresTransaction(
     async (db) => {
       const now = postgresNowMilliseconds();
+      // Only a finite maintenance run has a fixed cutoff. A healthy MQTT
+      // subscription must keep its generation across successive scan cycles.
+      const continuous = lease.leaseKey === 'mqtt';
+      const nextExpiry = sql`${now} + ${BACKGROUND_LEASE_MS}`;
       const rows = await db
         .update(leases)
         .set({
-          expiresAtUtc: sql`LEAST(${now} + ${BACKGROUND_LEASE_MS}, ${leases.deadlineAtUtc})`,
+          expiresAtUtc: continuous
+            ? nextExpiry
+            : sql`LEAST(${nextExpiry}, ${leases.deadlineAtUtc})`,
+          deadlineAtUtc: continuous ? sql`${now} + ${BACKGROUND_MAX_RUN_MS}` : undefined,
           updateTimeUtc: now,
         })
         .where(and(identity(lease), gt(leases.expiresAtUtc, now), gt(leases.deadlineAtUtc, now)))

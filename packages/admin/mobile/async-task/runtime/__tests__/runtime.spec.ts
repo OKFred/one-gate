@@ -280,10 +280,16 @@ describe('mobile task runtime HTTP and atomic storage (SQLite and D1)', () => {
     });
     expect(state.dispatchPublish).toHaveBeenCalledTimes(1);
 
+    const scenario = {
+      bundleId: 'acme-demo',
+      bundleVersion: 'v1.0.0',
+      artifactSha256: 'a'.repeat(64),
+    };
     // Unregistered dynamic scenario script fails with HTTP 422 VALIDATION_FAILED
     const unregistered = await request('async-task/dispatch', {
       clientId,
       scriptId: 'acme.demo.run',
+      scenario,
       params: { keyword: 'hello' },
     });
     expect(unregistered.status).toBe(422);
@@ -296,6 +302,7 @@ describe('mobile task runtime HTTP and atomic storage (SQLite and D1)', () => {
     state.scenarioCatalog.set('acme.demo.run', {
       scriptId: 'acme.demo.run',
       title: 'Demo Scenario',
+      control: { mode: 'remote' },
       kind: 'autojs',
       entryFile: 'scripts/demo.js',
       version: 1,
@@ -317,7 +324,7 @@ describe('mobile task runtime HTTP and atomic storage (SQLite and D1)', () => {
         reportedStatus: 'ONLINE',
         lastHeartbeatTimeUtc: now,
         capabilitiesJson: JSON.stringify({
-          trustedScripts: [{ scriptId: 'acme.demo.run', version: 1 }],
+          trustedScripts: [{ scriptId: 'acme.demo.run', version: 1, scenario }],
         }),
       })
       .where(eq(mobileDeviceTable.clientId, clientId));
@@ -326,6 +333,7 @@ describe('mobile task runtime HTTP and atomic storage (SQLite and D1)', () => {
     const staleScenario = await request('async-task/dispatch', {
       clientId,
       scriptId: 'acme.demo.run',
+      scenario,
       params: { keyword: 'hello' },
     });
     expect(staleScenario.status).toBe(422);
@@ -340,6 +348,7 @@ describe('mobile task runtime HTTP and atomic storage (SQLite and D1)', () => {
     const badParams = await request('async-task/dispatch', {
       clientId,
       scriptId: 'acme.demo.run',
+      scenario,
       params: { keyword: 'x' },
     });
     expect(badParams.status).toBe(422);
@@ -348,6 +357,7 @@ describe('mobile task runtime HTTP and atomic storage (SQLite and D1)', () => {
     const acceptedResp = await request('async-task/dispatch', {
       clientId,
       scriptId: 'acme.demo.run',
+      scenario,
       params: { keyword: 'hello' },
     });
     expect(acceptedResp.status).toBe(200);

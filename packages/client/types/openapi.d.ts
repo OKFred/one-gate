@@ -15926,6 +15926,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/mobile/async-task/watch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 申请单次任务观看权限 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["admin.mobile.async_task.watch.req"];
+                };
+            };
+            responses: {
+                /** @description 成功 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["admin.mobile.async_task.watch.res"];
+                    };
+                };
+                /** @description 校验失败 */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+                /** @description 未知异常 */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/mobile/async-task/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 查看任务时间轴或读取指定关键帧 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["admin.mobile.async_task.replay.req"];
+                };
+            };
+            responses: {
+                /** @description 成功 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["admin.mobile.async_task.replay.res"];
+                    };
+                };
+                /** @description 校验失败 */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+                /** @description 未知异常 */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/mobile/async-task/erase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 删除已结束任务的回放 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["admin.mobile.async_task.erase.req"];
+                };
+            };
+            responses: {
+                /** @description 成功 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["admin.mobile.async_task.erase.res"];
+                    };
+                };
+                /** @description 校验失败 */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+                /** @description 未知异常 */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorInvalidRequest"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/mobile/device-ops/session/open": {
         parameters: {
             query?: never;
@@ -33273,6 +33447,13 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+            scenario?: {
+                bundleId: string;
+                bundleVersion: string;
+                artifactSha256: string;
+            };
+            confirmed?: boolean;
+            preflightTaskId?: string;
             /** @description 设备执行超时时间（毫秒）；受内置脚本目录或场景包 maxTimeoutMs 约束 */
             timeoutMs?: number;
             /**
@@ -33313,7 +33494,7 @@ export interface components {
                 clientId: string;
                 /** @description 任务分类 (shell, autojs6 等) */
                 cat: string;
-                /** @description 兼容字段；v2 任务仅保存 scriptId，不保存脚本源码 */
+                /** @description 内置任务保存脚本标识，场景任务保存不可变包引用，不保存脚本源码 */
                 script: string;
                 /** @description 设备任务协议版本 */
                 protocolVersion: ((number | null) | null) | null;
@@ -33452,6 +33633,45 @@ export interface components {
                 /** @constant */
                 status: "CANCEL_REQUESTED";
             };
+            message: string;
+        };
+        "admin.mobile.async_task.watch.req": {
+            taskId: string;
+        };
+        "admin.mobile.async_task.watch.res": {
+            ok: boolean;
+            data: {
+                ticket: string;
+                url: string;
+            };
+            message: string;
+        };
+        "admin.mobile.async_task.replay.req": {
+            taskId: string;
+            seq?: number;
+        };
+        "admin.mobile.async_task.replay.res": {
+            ok: boolean;
+            data: {
+                expired: boolean;
+                expiresAt: ((number | null) | null) | null;
+                image?: string;
+                events: {
+                    seq: number;
+                    elapsedMs: number;
+                    step: string;
+                    /** @enum {string} */
+                    type: "step" | "frame" | "exception" | "missed";
+                }[];
+            };
+            message: string;
+        };
+        "admin.mobile.async_task.erase.req": {
+            taskId: string;
+        };
+        "admin.mobile.async_task.erase.res": {
+            ok: boolean;
+            data: boolean;
             message: string;
         };
         "admin.mobile.device.session.open.req": {
@@ -33725,6 +33945,9 @@ export interface components {
                         paramsSchema?: {
                             [key: string]: unknown;
                         };
+                        control?: {
+                            [key: string]: unknown;
+                        };
                         uiCategory?: string;
                     }[];
                     files: {
@@ -33764,6 +33987,9 @@ export interface components {
                         maxTimeoutMs: number;
                         cancellable?: boolean;
                         paramsSchema?: {
+                            [key: string]: unknown;
+                        };
+                        control?: {
                             [key: string]: unknown;
                         };
                         uiCategory?: string;

@@ -231,7 +231,10 @@ function createTestContext(): TestContext {
   const center = new DeviceTaskCenter({
     repository,
     devices,
-    getRuntimeReceivedTimeUtc: async () => runtime.receivedTimeUtc,
+    getRuntime: async () =>
+      runtime.receivedTimeUtc === undefined
+        ? undefined
+        : { sessionId: 'session-1', receivedTimeUtc: runtime.receivedTimeUtc },
     publisher,
     clock,
     ids: new FakeIds(),
@@ -551,9 +554,15 @@ describe('DeviceTaskCenter 应用服务', () => {
 });
 
 describe('内置通用锁屏与私有场景包动态脚本调度', () => {
+  const scenario = {
+    bundleId: 'acme-demo',
+    bundleVersion: 'v1.0.0',
+    artifactSha256: 'a'.repeat(64),
+  };
   const scenarioScript: ScenarioScriptDefinition = {
     scriptId: 'acme.demo.run',
     title: 'Acme Demo Workflow',
+    control: { mode: 'remote' },
     kind: 'autojs',
     entryFile: 'scripts/demo.js',
     version: 2,
@@ -582,10 +591,133 @@ describe('内置通用锁屏与私有场景包动态脚本调度', () => {
       isOnline: true,
       trustedScripts: [
         { scriptId: DEVICE_SCREEN_LOCK_SCRIPT_ID, version: 1 },
-        { scriptId: scenarioScript.scriptId, version: 2 },
+        { scriptId: scenarioScript.scriptId, scenario, version: 2 },
       ],
     };
     context.devices.devices.set('device-01', target);
+  });
+
+  it('requires an explicit remote grant for the exact active artifact', async () => {
+    const request = {
+      clientId: 'device-01',
+      scriptId: scenarioScript.scriptId,
+      params: { target: 'feed', repeat: 1 },
+      scenario,
+    };
+    for (const bad of [
+      { scenario: undefined },
+      { scenario: { ...scenario, artifactSha256: 'b'.repeat(64) } },
+      { scenario: { ...scenario, bundleVersion: 'v1.0.1' } },
+      { preemptRunning: true },
+      { priority: 'HIGH' as const },
+      { timeoutMs: 5_000 },
+    ])
+      await expect(
+        context.center.dispatchTrustedTask({ ...request, ...bad }, actor),
+      ).rejects.toBeInstanceOf(DeviceTaskValidationError);
+    for (const control of [undefined, { mode: 'local' as const }]) {
+      context.scenarios.catalog.set(request.scriptId, { ...scenarioScript, control });
+      await expect(context.center.dispatchTrustedTask(request, actor)).rejects.toBeInstanceOf(
+        DeviceTaskValidationError,
+      );
+    }
+    expect(context.publisher.messages).toHaveLength(0);
+  });
+
+  it('accepts a new runtime report received during catalog lookup without using up the task timeout', async () => {
+    vi.spyOn(context.scenarios, 'resolve').mockImplementationOnce(async () => {
+      context.runtime.receivedTimeUtc = 102_000;
+      context.clock.value = 103_000;
+      return scenarioScript;
+    });
+    const dispatched = await context.center.dispatchTrustedTask(
+      {
+        clientId: 'device-01',
+        scriptId: scenarioScript.scriptId,
+        params: { target: 'feed', repeat: 1 },
+        scenario,
+      },
+      actor,
+    );
+    expect(dispatched.expiresAtUtc).toBe(148_000);
+    expect(context.publisher.messages[0]).toMatchObject({ createdAt: 103_000, expiresAt: 148_000 });
+  });
+
+  it('requires the same device session, operator, a fresh positive preflight and explicit confirmation', async () => {
+    const preflight = { scriptId: 'acme.demo.check', path: 'count', equals: 1 };
+    const checkScript: ScenarioScriptDefinition = {
+      ...scenarioScript,
+      scriptId: preflight.scriptId,
+      version: 1,
+      paramsSchema: { type: 'object', properties: {} },
+      control: { mode: 'remote', success: [{ path: 'verified', equals: true }] },
+    };
+    const resolve = vi.spyOn(context.scenarios, 'resolve');
+    context.scenarios.catalog.set(scenarioScript.scriptId, {
+      ...scenarioScript,
+      control: { mode: 'remote', confirm: 'Review', preflight },
+    });
+    const request = {
+      clientId: 'device-01',
+      scriptId: scenarioScript.scriptId,
+      params: { target: 'feed', repeat: 1 },
+      scenario,
+      confirmed: true,
+      preflightTaskId: 'check-12345678',
+    };
+    const check = createTask({
+      taskId: request.preflightTaskId,
+      scriptId: preflight.scriptId,
+      script: JSON.stringify({ scenario, sessionId: 'session-1' }),
+      status: 'SUCCESS',
+      resultDataJson: '{"count":1,"verified":true}',
+      finishedAtUtc: 90_000,
+      creatorId: actor.id,
+    });
+    context.repository.tasks.set(check.taskId, check);
+    await expect(context.center.dispatchTrustedTask(request, actor)).rejects.toThrow('场景预检');
+    context.scenarios.catalog.set(preflight.scriptId, checkScript);
+    for (const patch of [
+      { status: 'FAILURE' as const },
+      { clientId: 'device-02' },
+      { creatorId: 41 },
+      { scriptVersion: 2 },
+      { resultDataJson: '{"count":2,"verified":true}' },
+      { resultDataJson: '{"count":1,"verified":false}' },
+      { resultDataJson: '{"count":1}' },
+      {
+        script: JSON.stringify({
+          scenario: { ...scenario, artifactSha256: 'b'.repeat(64) },
+          sessionId: 'session-1',
+        }),
+      },
+      { script: JSON.stringify({ scenario, sessionId: 'session-2' }) },
+      { script: '{}' },
+      { finishedAtUtc: 100_001 },
+    ]) {
+      context.repository.tasks.set(check.taskId, { ...check, ...patch });
+      await expect(context.center.dispatchTrustedTask(request, actor)).rejects.toBeInstanceOf(
+        DeviceTaskValidationError,
+      );
+    }
+    context.repository.tasks.set(check.taskId, check);
+    context.clock.value = 209_000;
+    context.runtime.receivedTimeUtc = 209_000;
+    resolve.mockImplementation(async (id) => {
+      if (id === preflight.scriptId) context.clock.value = 210_001;
+      return context.scenarios.catalog.get(id);
+    });
+    await expect(context.center.dispatchTrustedTask(request, actor)).rejects.toThrow('场景预检');
+    expect(context.repository.addCalls).toHaveLength(0);
+    context.repository.tasks.set(check.taskId, { ...check, finishedAtUtc: 210_000 });
+    await expect(
+      context.center.dispatchTrustedTask({ ...request, confirmed: false }, actor),
+    ).rejects.toBeInstanceOf(DeviceTaskValidationError);
+    const dispatched = await context.center.dispatchTrustedTask(request, actor);
+    expect(resolve).toHaveBeenCalledWith(preflight.scriptId, expect.objectContaining({ scenario }));
+    context.repository.tasks.set(dispatched.taskId, createTask({ taskId: dispatched.taskId }));
+    await expect(context.center.dispatchTrustedTask(request, actor)).rejects.toThrow('请求已接收');
+    expect(context.publisher.messages).toHaveLength(1);
   });
 
   it('下发内置锁屏脚本 device.screen.lock 并拒绝非空参数', async () => {
@@ -631,7 +763,7 @@ describe('内置通用锁屏与私有场景包动态脚本调度', () => {
 
     await expect(
       context.center.dispatchTrustedTask(
-        { clientId: 'device-01', scriptId: 'acme.unregistered.job', params: {} },
+        { clientId: 'device-01', scriptId: 'acme.unregistered.job', scenario, params: {} },
         actor,
       ),
     ).rejects.toThrow('未注册的场景脚本: acme.unregistered.job');
@@ -645,6 +777,7 @@ describe('内置通用锁屏与私有场景包动态脚本调度', () => {
         {
           clientId: 'device-01',
           scriptId: scenarioScript.scriptId,
+          scenario,
           params: { target: 'feed', repeat: 99 },
         },
         actor,
@@ -656,6 +789,7 @@ describe('内置通用锁屏与私有场景包动态脚本调度', () => {
         {
           clientId: 'device-01',
           scriptId: scenarioScript.scriptId,
+          scenario,
           params: { target: 'feed', repeat: 2 },
           timeoutMs: 90_001,
         },
@@ -671,6 +805,7 @@ describe('内置通用锁屏与私有场景包动态脚本调度', () => {
     const validInput = {
       clientId: 'device-01',
       scriptId: scenarioScript.scriptId,
+      scenario,
       params: { target: 'feed', repeat: 2 },
     };
 
@@ -680,11 +815,11 @@ describe('内置通用锁屏与私有场景包动态脚本调度', () => {
     );
     target.isOnline = true;
 
-    target.trustedScripts = [{ scriptId: scenarioScript.scriptId, version: 1 }];
+    target.trustedScripts = [{ scriptId: scenarioScript.scriptId, scenario, version: 1 }];
     await expect(context.center.dispatchTrustedTask(validInput, actor)).rejects.toThrow(
       '目标设备未上报场景脚本能力: acme.demo.run@v2',
     );
-    target.trustedScripts = [{ scriptId: scenarioScript.scriptId, version: 2 }];
+    target.trustedScripts = [{ scriptId: scenarioScript.scriptId, scenario, version: 2 }];
 
     for (const staleTime of [undefined, 39_999, 100_001]) {
       context.runtime.receivedTimeUtc = staleTime;
@@ -709,13 +844,14 @@ describe('内置通用锁屏与私有场景包动态脚本调度', () => {
         taskId: 'task-12345678',
         deviceId: 'device-01',
         scriptId: 'acme.demo.run',
+        scenario,
         scriptVersion: 2,
         params: { target: 'feed', repeat: 2 },
         timeoutMs: 45_000,
         createdAt: 100_000,
         expiresAt: 145_000,
         traceId: 'trace-12345678',
-        priority: 'NORMAL',
+        priority: 'LOW',
         preemptRunning: false,
         callbackUrl: 'https://api.example.com/callback',
       },

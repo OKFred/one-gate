@@ -31,7 +31,7 @@
     "@mui/x-tree-view": "^9.1.0",
     "@this-time-tech/contracts-core": "0.2.0",
     "@this-time-tech/rpa-core": "0.2.0",
-    "@this-time-tech/rpa-mobile-protocol": "0.2.0",
+    "@this-time-tech/rpa-mobile-protocol": "0.4.0",
     "@this-time-tech/web-core": "0.1.0",
     "@this-time-tech/web-react": "0.1.0",
     "ajv": "^8.20.0",

@@ -24,6 +24,38 @@ const relay = lan || sampled || process.argv.includes('--relay');
 const fallback = process.argv.includes('--frames');
 const fixture = process.argv.includes('--pixel-fixture');
 const expire = process.argv.includes('--expire');
+const measure = process.argv.includes('--timecode');
+if (measure) assert.ok(!lan && !sampled && !fallback && !expire);
+
+function reportPlayback(samples, route, capabilityMs) {
+  const p95 = (values) => values.toSorted((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1];
+  const distinct = samples.filter((s, i) => !i || s.sequence !== samples[i - 1].sequence);
+  const gaps = distinct.slice(1).map((s, i) => s.time - distinct[i].time);
+  const first = distinct[0];
+  const last = distinct.at(-1);
+  assert.ok(distinct.length >= 20, 'No continuous decoded timecode sequence');
+  assert.ok(distinct.every((s, i) => !i || s.sequence > distinct[i - 1].sequence));
+  if (fixture) assert.ok(last.sequence < 60);
+  const latency = fixture ? undefined : p95(distinct.map((s) => s.latency));
+  console.log(
+    JSON.stringify({
+      source: fixture ? 'encoded' : 'canvas',
+      route,
+      received: samples.length,
+      distinct: distinct.length,
+      missed: last.sequence - first.sequence + 1 - distinct.length,
+      coldFirstMs: Math.round(first.time + capabilityMs),
+      afterProbeFirstMs: Math.round(first.time),
+      fps: Math.round((10000 * gaps.length) / (last.time - first.time)) / 10,
+      gapP95Ms: Math.round(p95(gaps)),
+      maxGapMs: Math.round(Math.max(...gaps)),
+      latencyP95Ms: latency === undefined ? undefined : Math.round(latency),
+    }),
+  );
+  assert.ok(p95(gaps) < 250, 'Presentation is too sparse for continuous playback');
+  if (!fixture)
+    assert.ok(latency >= 0 && latency <= 600, 'Canvas presentation latency above target');
+}
 
 // Opt in only with a trusted local build and a verified synthetic MediaBridge sample.
 // Nothing in this runner connects to a device or grants the viewer access to a file.
@@ -204,6 +236,27 @@ async function run() {
       (grant) => {
         const { loseLease, ...tickets } = grant;
         window.previewGrant = tickets;
+        if (grant.clock) {
+          const start = performance.now();
+          window.milestones = {};
+          const mark = (step) =>
+            (window.milestones[step] ??= Math.round(performance.now() - start));
+          window.WebSocket = class extends WebSocket {
+            constructor(...args) {
+              super(...args);
+              const role = new URL(this.url).pathname;
+              mark(role + '.join');
+              this.addEventListener('message', (e) => {
+                const { type } = JSON.parse(e.data);
+                if (['ready', 'offer', 'answer'].includes(type)) mark(role + '.' + type);
+              });
+            }
+            send(message) {
+              mark(new URL(this.url).pathname + '.send');
+              super.send(message);
+            }
+          };
+        }
         if (!loseLease) return;
         let dropped = false;
         window.addEventListener(
@@ -237,6 +290,7 @@ async function run() {
         frameViewer,
         framePublisher,
         pauseMs: fallback ? 5500 : undefined,
+        clock: measure ? (fixture ? 'fixture' : 'canvas') : undefined,
         loseLease: expire,
       },
     );
@@ -280,6 +334,16 @@ async function run() {
       await publication;
       await page.waitForFunction(() => document.querySelector('video')?.srcObject === null);
       assert.equal(await page.getByTestId('rtc-shot').count(), 0);
+    }
+    if (measure) {
+      console.log(
+        await page.evaluate(() => ({ capabilityMs: window.capabilityMs, ...window.milestones })),
+      );
+      const { samples, capabilityMs } = await page.evaluate(() => ({
+        samples: window.samples,
+        capabilityMs: window.capabilityMs,
+      }));
+      reportPlayback(samples, route, capabilityMs);
     }
     if (fallback) {
       const before = await frames();

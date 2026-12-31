@@ -32,6 +32,7 @@ import { buildTaskCallbackUrl } from './interfaces/http/callback-url.js';
 import { adaptDeviceTaskHttpError } from './interfaces/http/error.js';
 import { networkRoutingRepository } from '../network-routing/repository.js';
 import { taskRuntimeCenter } from './runtime/index.js';
+import { mediaApis } from './media-api.js';
 import {
   MobileTaskRuntimeStateReqSchema,
   MobileTaskRuntimeStateResSchema,
@@ -120,6 +121,9 @@ async function onDispatch(
         clientId: params.clientId,
         scriptId: params.scriptId,
         params: params.params,
+        scenario: params.scenario,
+        confirmed: params.confirmed,
+        preflightTaskId: params.preflightTaskId,
         timeoutMs: params.timeoutMs,
         priority: params.priority as MobileTaskPriority | undefined,
         preemptRunning: params.preemptRunning,
@@ -254,5 +258,6 @@ export default createCrudApis(S, {
     callback: callbackApi,
     state: stateApi,
     cancel: cancelApi,
+    ...mediaApis,
   },
 });

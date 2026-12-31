@@ -54,3 +54,18 @@ export const cancelFn = (
 
 export type DeviceTaskState = Awaited<ReturnType<typeof stateFn>>['data']['data'];
 export type DeviceTaskDetail = Awaited<ReturnType<typeof getFn>>['data']['data'];
+
+export const watchFn = (
+  config: Omit<AxiosConfig<'/api/v1/admin/mobile/async-task/watch', 'post'>, 'url' | 'method'>,
+) => axiosPlus({ url: '/api/v1/admin/mobile/async-task/watch', method: 'post', ...config });
+
+export const replayFn = (
+  config: Omit<AxiosConfig<'/api/v1/admin/mobile/async-task/replay', 'post'>, 'url' | 'method'>,
+) => axiosPlus({ url: '/api/v1/admin/mobile/async-task/replay', method: 'post', ...config });
+
+export const eraseFn = (
+  config: Omit<AxiosConfig<'/api/v1/admin/mobile/async-task/erase', 'post'>, 'url' | 'method'>,
+) => axiosPlus({ url: '/api/v1/admin/mobile/async-task/erase', method: 'post', ...config });
+
+export type TaskTimeline = Awaited<ReturnType<typeof replayFn>>['data']['data'];
+export type TaskMediaEvent = TaskTimeline['events'][number];

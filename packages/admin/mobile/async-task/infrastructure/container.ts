@@ -14,7 +14,7 @@ const runtime = new TaskRuntimeRepository();
 export const deviceTaskCenter = new DeviceTaskCenter({
   repository: new DrizzleDeviceTaskRepository(),
   devices: { getByClientId: findDeviceTaskTarget },
-  getRuntimeReceivedTimeUtc: async (clientId) => (await runtime.get(clientId))?.receivedTimeUtc,
+  getRuntime: (clientId) => runtime.get(clientId),
   publisher: new MqttDeviceTaskPublisher(),
   clock: { now: () => Date.now() },
   ids: { next: () => crypto.randomUUID() },

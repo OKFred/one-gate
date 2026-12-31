@@ -9,11 +9,41 @@ export type VideoStats = {
   route: string;
   codec: string;
 };
+export type TimelineEvent = {
+  type: 'step' | 'frame' | 'exception' | 'missed';
+  seq: number;
+  elapsedMs: number;
+  step: string;
+};
 export type PeerEvents = {
   phase: (phase: MediaPhase) => void;
   stats: (stats: VideoStats) => void;
   presented?: (seconds: number) => void;
+  taskUrl?: string;
+  taskId?: string;
+  timeline?: (event: TimelineEvent, image?: string) => void;
+  mode?: (mode: 'live' | 'frames') => void;
 };
+
+function acceptEvent(event: TimelineEvent | undefined, type: string, image: unknown, seq: number) {
+  return (
+    event &&
+    event.type === type &&
+    Number.isSafeInteger(event.seq) &&
+    event.seq > seq &&
+    event.seq <= 1_000_000 &&
+    Number.isSafeInteger(event.elapsedMs) &&
+    event.elapsedMs >= 0 &&
+    event.elapsedMs <= 3600_000 &&
+    typeof event.step === 'string' &&
+    /^[a-zA-Z0-9._-]{1,64}$/.test(event.step) &&
+    (type === 'step'
+      ? image === undefined
+      : typeof image === 'string' &&
+        image.length < 350000 &&
+        /^data:image\/(?:jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(image))
+  );
+}
 
 function localDescription(peer: RTCPeerConnection): Promise<RTCSessionDescription> {
   return new Promise((resolve, reject) => {
@@ -55,7 +85,27 @@ export function connectMedia(
 ) {
   const viewer = target instanceof HTMLVideoElement;
   const role = viewer ? 'view' : 'publish';
-  const socket = new WebSocket('wss://' + location.host + '/' + role, 'ticket.' + ticket);
+  const task = events.taskUrl !== undefined || events.taskId !== undefined;
+  const base = 'wss://' + location.host;
+  if (
+    task &&
+    (!viewer ||
+      frames ||
+      document.hidden ||
+      !/^[\w-]{43}$/.test(ticket) ||
+      !events.taskId ||
+      !/^[\w-]{8,100}$/.test(events.taskId) ||
+      events.taskUrl !== base + '/api/v1/mobile-media/view/' + events.taskId)
+  )
+    throw Error('MEDIA_GRANT_INVALID');
+  // Cold codec enumeration can block the main thread. Do this before consuming the
+  // grant, so a slow decoder cannot start device capture while we cannot renew it.
+  const codecs =
+    viewer && typeof RTCRtpReceiver !== 'undefined'
+      ? (RTCRtpReceiver.getCapabilities?.('video')?.codecs ?? [])
+      : [];
+  if (task && document.hidden) throw Error('MEDIA_HIDDEN');
+  const socket = new WebSocket(events.taskUrl ?? base + '/' + role, 'ticket.' + ticket);
   let peer: RTCPeerConnection | undefined;
   let expiry = performance.now() + 5000;
   let closed = false;
@@ -64,6 +114,14 @@ export function connectMedia(
   let lastVideo = 0;
   let lastWebP = 0;
   let fallback = false;
+  let lastSeq = 0;
+  const switchToFrames = () => {
+    if (closed || fallback) return;
+    fallback = true;
+    events.mode?.('frames');
+    events.phase('fallback');
+  };
+  const videoUnavailable = () => (task ? switchToFrames() : stop('lost'));
   let closeFrames: (() => void) | undefined;
   let receivedDescription = false;
   let leaseTimer = window.setTimeout(() => stop('lost'), 5000);
@@ -75,7 +133,8 @@ export function connectMedia(
 
   const watchdog = window.setInterval(async () => {
     if (performance.now() >= expiry) return stop('lost');
-    if (fallback && performance.now() - lastWebP >= 1800) return stop('lost');
+    if (task && lastVideo && performance.now() - lastVideo >= 1600) switchToFrames();
+    if (!task && fallback && performance.now() - lastWebP >= 1800) return stop('lost');
     if (!viewer || !peer || querying || peer.connectionState !== 'connected') return;
     querying = true;
     try {
@@ -96,7 +155,7 @@ export function connectMedia(
     clearTimeout(leaseTimer);
     closeFrames?.();
     if (viewer) {
-      target.cancelVideoFrameCallback(videoCallback);
+      target.cancelVideoFrameCallback?.(videoCallback);
       target.srcObject = null;
     } else {
       target.stop();
@@ -121,17 +180,34 @@ export function connectMedia(
       sdp?: string;
       relay?: boolean;
       iceServers?: RTCIceServer[];
+      event?: TimelineEvent;
+      image?: string;
     };
     if (closed) return;
     if (performance.now() >= expiry) return stop('lost');
     if (msg.type === 'ended') return stop('ended');
-    if (msg.type === 'lease' && peer) {
+    if (msg.type === 'lease' && (peer || task)) {
       expiry = performance.now() + 5000;
       clearTimeout(leaseTimer);
       leaseTimer = window.setTimeout(() => stop('lost'), 5000);
       return;
     }
+    if (task && msg.type === 'frames') return switchToFrames();
+    if (task && (msg.type === 'step' || msg.type === 'frame')) {
+      if (!authorized() || !msg.event || !acceptEvent(msg.event, msg.type, msg.image, lastSeq))
+        return stop('lost');
+      lastSeq = msg.event.seq;
+      if (msg.type === 'frame' && (!lastVideo || performance.now() - lastVideo >= 1600))
+        switchToFrames();
+      events.timeline?.(msg.event, msg.image);
+      return;
+    }
     if (msg.type === 'ready' && !peer && Array.isArray(msg.iceServers)) {
+      if (
+        task &&
+        (typeof RTCPeerConnection === 'undefined' || !viewer || !target.requestVideoFrameCallback)
+      )
+        return switchToFrames();
       const pc = new RTCPeerConnection({
         iceServers: msg.iceServers,
         iceTransportPolicy: msg.relay ? 'relay' : 'all',
@@ -160,13 +236,14 @@ export function connectMedia(
         );
       }
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') stop('lost');
+        if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected')
+          videoUnavailable();
       };
       pc.ondatachannel = () => stop('lost');
       pc.ontrack = (e) => {
         if (!viewer || e.track.kind !== 'video' || target.srcObject) return stop('lost');
         target.srcObject = new MediaStream([e.track]);
-        e.track.onended = () => stop('lost');
+        e.track.onended = videoUnavailable;
         const presented: VideoFrameRequestCallback = (_, metadata) => {
           if (!authorized()) return stop('lost');
           const now = performance.now();
@@ -174,26 +251,26 @@ export function connectMedia(
           // of a frozen track must not bounce the viewer between transports.
           if (!lastVideo || (fallback && now - lastVideo < 450)) {
             fallback = false;
+            events.mode?.('live');
             events.phase('live');
           }
           lastVideo = now;
           events.presented?.(metadata.mediaTime);
-          if (!closed && (frames || events.presented))
+          if (!closed && (task || frames || events.presented))
             videoCallback = target.requestVideoFrameCallback(presented);
         };
         videoCallback = target.requestVideoFrameCallback(presented);
-        void target.play().catch(() => stop('lost'));
+        void target.play().catch(videoUnavailable);
       };
       if (viewer) {
         const rx = pc.addTransceiver('video', { direction: 'recvonly' });
-        const codecs = RTCRtpReceiver.getCapabilities('video')?.codecs ?? [];
-        rx.setCodecPreferences([
+        rx.setCodecPreferences?.([
           ...codecs.filter((c) => c.mimeType === 'video/H264'),
           ...codecs.filter((c) => c.mimeType === 'video/VP8'),
         ]);
         await pc.setLocalDescription(await pc.createOffer());
         const offer = await localDescription(pc);
-        if (!closed) socket.send(JSON.stringify(offer));
+        if (authorized()) socket.send(JSON.stringify(offer));
       }
       return;
     }
@@ -211,7 +288,12 @@ export function connectMedia(
     }
   }
 
-  socket.onmessage = (event) => void negotiate(event.data).catch(() => stop('lost'));
-  socket.onclose = socket.onerror = () => stop('lost');
+  socket.onmessage = (event) =>
+    void negotiate(event.data).catch((error: unknown) => {
+      if (task && !(error instanceof SyntaxError) && authorized()) switchToFrames();
+      else stop('lost');
+    });
+  socket.onclose = (event) => stop(task && event.code === 1000 ? 'ended' : 'lost');
+  socket.onerror = () => stop('lost');
   return leave;
 }

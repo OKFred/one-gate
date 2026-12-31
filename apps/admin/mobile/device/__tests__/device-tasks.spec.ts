@@ -369,7 +369,7 @@ test('built-in screen lock action respects capability/online guards and dispatch
   const lockButton = page.getByRole('button', { name: 'Lock screen', exact: true });
   await expect(lockButton).toBeDisabled();
   await expect(
-    page.getByText('No private scenario bundles installed.', { exact: true }),
+    page.getByText('This device has no available remote scenarios.', { exact: true }),
   ).toBeVisible();
 
   fixture.devices[0].isOnline = true;
@@ -397,6 +397,27 @@ test('ScenarioTaskPanel renders dynamic schema form and dispatches validated sce
   const fixture = await installMobileTaskRuntimeFixture(page, {
     scenarioBundles: [createFixtureScenarioBundle()],
   });
+  await page.route('**/api/v1/admin/mobile/async-task/get', (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        data: {
+          taskId: '00000000-0000-4000-8000-000000000001',
+          traceId: '00000000-0000-4000-9000-000000000001',
+          clientId: 'fixture-device-one',
+          scriptId: 'acme.demo.run',
+          scriptVersion: 1,
+          protocolVersion: 2,
+          status: 'PENDING',
+          script: JSON.stringify({
+            scenario: fixture.dispatchRequests[0].scenario,
+            sessionId: 'fixture-process-session',
+          }),
+          paramsJson: JSON.stringify(fixture.dispatchRequests[0].params),
+        },
+      },
+    }),
+  );
   await openTasks(page);
 
   const scenarioPanel = page.getByTestId('scenario-task-panel');
@@ -423,6 +444,10 @@ test('ScenarioTaskPanel renders dynamic schema form and dispatches validated sce
     {
       clientId: 'fixture-device-one',
       scriptId: 'acme.demo.run',
+      priority: 'LOW',
+      preemptRunning: false,
+      timeoutMs: 30_000,
+      scenario: { bundleId: 'acme-ops', bundleVersion: 'v1.0.0', artifactSha256: 'a'.repeat(64) },
       params: {
         keyword: 'automation',
         repeat: 3,

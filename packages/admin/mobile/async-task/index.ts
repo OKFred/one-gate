@@ -11,6 +11,9 @@ function createApp() {
       callback: service.callback,
       state: service.state,
       cancel: service.cancel,
+      watch: service.watch,
+      replay: service.replay,
+      erase: service.erase,
     },
     'admin.mobile.async_task' satisfies BusinessKey,
   );

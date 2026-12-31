@@ -87,7 +87,8 @@ export async function startOwnedMqttListener(
         if (lost) await stopMqttEventListener();
       }
     };
-    if (!(await startMqttEventListener({ runOperation })) || stopped) await retire();
+    const started = await startMqttEventListener({ runOperation, maintenance: 'scheduler' });
+    if (!started || stopped) await retire();
   }
 
   function tick(): Promise<void> {
