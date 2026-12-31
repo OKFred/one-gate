@@ -202,3 +202,74 @@ test('a later ledger read cannot discard a revocation or make same-millisecond r
   assert.equal(run({ op: 'status', taskId }, 4001).state, 'queued');
   assert.equal(run({ op: 'ledger' }, 4002).project.reserved, 0);
 });
+
+test('stop and cancel reject conflicting actuals without affecting replacements or late receipts', () => {
+  const run = scenario([paid, fallback]);
+  run({ ...submit, allowed: ['pay', 'fallback'], allowExternal: true });
+  const stop = { id: 'stop-1', op: 'stop', taskId, actual: 3 };
+  const rerouted = run(stop, 1000);
+  assert.equal(rerouted.modelId, 'fallback');
+  assert.equal(rerouted.attempt, 2);
+  assert.deepEqual(run(stop, 1001), { ...rerouted, duplicate: true });
+  assert.deepEqual(run({ op: 'stop', taskId, attempt: 1, actual: 3 }, 1002), {
+    ...rerouted,
+    duplicate: true,
+  });
+  assert.throws(() => run({ ...stop, actual: 5 }, 1003), /RECEIPT_CONFLICT/);
+  assert.throws(() => run({ op: 'stop', taskId, attempt: 1, actual: 5 }, 1004), /RECEIPT_CONFLICT/);
+  assert.deepEqual(
+    run({ op: 'receipt', taskId, attempt: 1, outcome: 'success', actual: 8 }, 1005),
+    { ...rerouted, duplicate: true },
+  );
+  assert.deepEqual(run({ op: 'status', taskId }, 1006), rerouted);
+  assert.deepEqual(run({ op: 'ledger' }, 1007).project, { limit: 50, spent: 3, reserved: 10 });
+
+  const cancelRun = scenario([paid]);
+  cancelRun({ ...submit, allowed: ['pay'], allowExternal: true });
+  const cancelled = cancelRun({ op: 'cancel', taskId, attempt: 1, actual: 4 }, 1000);
+  assert.equal(cancelled.state, 'cancelled');
+  assert.deepEqual(cancelRun({ op: 'cancel', taskId, attempt: 1, actual: 4 }, 1001), {
+    ...cancelled,
+    duplicate: true,
+  });
+  assert.deepEqual(cancelRun({ op: 'cancel', taskId, actual: 4 }, 1002), {
+    ...cancelled,
+    duplicate: true,
+  });
+  assert.throws(
+    () => cancelRun({ op: 'cancel', taskId, attempt: 1, actual: 6 }, 1003),
+    /RECEIPT_CONFLICT/,
+  );
+  assert.throws(() => cancelRun({ op: 'cancel', taskId, attempt: 1 }, 1004), /RECEIPT_CONFLICT/);
+  assert.throws(() => cancelRun({ op: 'cancel', taskId, actual: 0 }, 1005), /RECEIPT_CONFLICT/);
+  assert.deepEqual(cancelRun({ op: 'cancel', taskId, reason: 'recovered' }, 1006), {
+    ...cancelled,
+    duplicate: true,
+  });
+  assert.deepEqual(
+    cancelRun({ op: 'receipt', taskId, attempt: 1, outcome: 'failed', actual: 9 }, 1007),
+    { ...cancelled, duplicate: true },
+  );
+  assert.deepEqual(cancelRun({ op: 'ledger' }, 1008).project, { limit: 50, spent: 4, reserved: 0 });
+});
+
+test('configure(off) expires tasks at 300000ms before disabling newer queued tasks', () => {
+  const busyLocal = { ...local, busy: true };
+  const run = scenario([busyLocal]);
+  assert.equal(run(submit, 0).state, 'queued');
+  assert.equal(run({ ...submit, taskId: 'fresh' }, 1000).state, 'queued');
+  run(
+    {
+      op: 'configure',
+      profile: 'personal',
+      mode: 'off',
+      models: [busyLocal],
+      projectLimit: 50,
+      taskLimit: 20,
+    },
+    300000,
+  );
+  assert.equal(run({ op: 'status', taskId }, 300000).state, 'timed_out');
+  assert.equal(run({ op: 'status', taskId: 'fresh' }, 300000).state, 'disabled');
+  assert.deepEqual(run({ op: 'tick' }, 300001).tasks, []);
+});

@@ -79,7 +79,12 @@ function configure(state, r) {
     taskLimit: r.taskLimit ?? 0,
     models,
   };
-  if (r.mode === 'off') for (const t of state.tasks) if (t.state === 'queued') t.state = 'disabled';
+  if (r.mode === 'off') {
+    for (const t of state.tasks) {
+      expire(t, r.now);
+      if (t.state === 'queued') t.state = 'disabled';
+    }
+  }
   return { profile, mode: r.mode };
 }
 
@@ -221,19 +226,19 @@ function submit(state, r) {
   return view(t);
 }
 function finish(state, t, r) {
+  let attempt = r.attempt ?? t.attempts.length;
   if (r.op === 'stop' && r.attempt === undefined && t.attempts.length > 1) {
-    if (t.attempts.some((a) => a.stopId === r.id)) return { ...view(t), duplicate: true };
-    requireThat(false, 'ATTEMPT_REQUIRED');
+    const index = t.attempts.findIndex((item) => item.stopId === r.id);
+    requireThat(index >= 0, 'ATTEMPT_REQUIRED');
+    attempt = index + 1;
   }
-  const attempt = r.attempt ?? t.attempts.length;
   const a = t.attempts[attempt - 1];
   requireThat(a, 'UNKNOWN_ATTEMPT');
   const outcome = r.op === 'receipt' ? r.outcome : r.op;
   if (!holds(a)) {
     // Stop confirmations and late receipts must not affect a replacement attempt.
-    const same = a.outcome === outcome && a.actual === (r.actual ?? 0);
-    if (!same && a.outcome !== 'stop' && a.outcome !== 'cancel')
-      requireThat(false, 'RECEIPT_CONFLICT');
+    if (a.outcome === outcome) requireThat(a.actual === (r.actual ?? 0), 'RECEIPT_CONFLICT');
+    else requireThat(a.outcome === 'stop' || a.outcome === 'cancel', 'RECEIPT_CONFLICT');
     return { ...view(t), duplicate: true };
   }
   requireThat(attempt === t.attempts.length, 'STALE_ATTEMPT');
@@ -402,7 +407,12 @@ function execute(state, r) {
     t.state = 'cancelled';
     return view(t);
   }
-  if (r.op === 'cancel' && !['assigned', 'unknown'].includes(t.state))
+  if (r.op === 'cancel' && !['assigned', 'unknown'].includes(t.state)) {
+    const a = t.attempts[(r.attempt ?? t.attempts.length) - 1];
+    // A recovery notice without an attempt or amount is not a new settlement.
+    if (a?.outcome === 'cancel' && (r.attempt !== undefined || r.actual !== undefined))
+      return finish(state, t, r);
     return { ...view(t), duplicate: true };
+  }
   return finish(state, t, r);
 }
