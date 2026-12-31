@@ -203,6 +203,67 @@ test('a later ledger read cannot discard a revocation or make same-millisecond r
   assert.equal(run({ op: 'ledger' }, 4002).project.reserved, 0);
 });
 
+test('legacy snapshots without configuredCommands reject same-ms config until newer now', () => {
+  const state = initialState();
+  const call = (request) => {
+    validate(request);
+    return dispatch(state, request);
+  };
+  const cfg = {
+    id: 'cfg-0',
+    op: 'configure',
+    now: 0,
+    profile: 'personal',
+    mode: 'auto',
+    models: [local, paid],
+    projectLimit: 50,
+    taskLimit: 20,
+  };
+  assert.deepEqual(call(cfg), { profile: 'personal', mode: 'auto' });
+  assert.equal(call(cfg).duplicate, true);
+
+  const enable = { id: 'm-on', op: 'model', now: start, modelId: 'local', enabled: true };
+  call(enable);
+  call({ ...submit, id: 'sub-1', now: start, allowed: ['pay'], allowExternal: true });
+  call({ id: 'm-off', op: 'model', now: start, modelId: 'local', enabled: false });
+
+  delete state.configuredCommands;
+  const snapshot = structuredClone(state);
+  const reconfig = { ...cfg, id: 'cfg-same', now: start };
+  const station = {
+    id: 'st-same',
+    op: 'station',
+    now: start,
+    device: 'gpu',
+    action: 'wait',
+    mode: 'game',
+  };
+  assert.throws(() => call({ ...reconfig, project: 'other' }), /PROJECT_MISMATCH/);
+  for (const stale of [enable, reconfig, station]) {
+    assert.throws(() => call(stale), /STALE_CONFIGURATION/);
+  }
+  assert.deepEqual(state, snapshot);
+  assert.equal(call({ id: 'led-1', op: 'ledger', now: start }).project.reserved, 10);
+  const receipt = {
+    id: 'rec-1',
+    op: 'receipt',
+    now: start,
+    taskId,
+    attempt: 1,
+    outcome: 'success',
+    actual: 3,
+  };
+  assert.equal(call(receipt).state, 'succeeded');
+
+  const nextNow = start + 1;
+  const reenable = { id: 'm2', op: 'model', now: nextNow, modelId: 'local', enabled: true };
+  assert.equal(call(reenable).model.enabled, true);
+  assert.equal(call(reenable).duplicate, true);
+  const busy = { id: 'm3', op: 'model', now: nextNow, modelId: 'local', busy: true };
+  assert.equal(call(busy).model.busy, true);
+  assert.throws(() => call({ ...busy, busy: false }), /CONFIGURATION_CONFLICT/);
+});
+
 test('stop and cancel reject conflicting actuals without affecting replacements or late receipts', () => {
   const run = scenario([paid, fallback]);
   run({ ...submit, allowed: ['pay', 'fallback'], allowExternal: true });

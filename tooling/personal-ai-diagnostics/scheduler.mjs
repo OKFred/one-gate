@@ -310,23 +310,31 @@ function replayConfig(state, r) {
 }
 
 // One directory owns one ledger. Never relabel an existing, previously unnamed ledger.
-function bindProject(state, request) {
-  if (state.project == null && state.tasks.length > 0) state.project = defaultProject;
+function resolveProject(state, request) {
+  let project = state.project ?? (state.tasks.length > 0 ? defaultProject : null);
   if (request.op === 'configure' || request.op === 'submit') {
-    state.project ??= request.project ?? (request.op === 'submit' ? defaultProject : null);
+    project ??= request.project ?? (request.op === 'submit' ? defaultProject : null);
   }
   if (request.project !== undefined) {
-    requireThat(request.project === state.project, 'PROJECT_MISMATCH');
+    requireThat(request.project === project, 'PROJECT_MISMATCH');
   }
+  return project;
 }
 
 export function dispatch(state, request) {
-  bindProject(state, request);
+  const project = resolveProject(state, request);
   // A delayed receipt may settle an older month, but may never open a new attempt using a past budget.
   const r = { ...request, sentAt: request.now, now: Math.max(state.clock ?? 0, request.now) };
-  if (!configOps.has(request.op)) return execute(state, r);
-  requireThat(request.now >= (state.configuredAt ?? 0), 'STALE_CONFIGURATION');
-  const commands = request.now === state.configuredAt ? (state.configuredCommands ?? {}) : {};
+  if (!configOps.has(request.op)) {
+    const result = execute(state, r);
+    state.project = project;
+    return result;
+  }
+  const legacyTimestamp = state.configuredAt != null && state.configuredCommands == null;
+  const minNow = state.configuredAt ?? 0;
+  const fresh = legacyTimestamp ? request.now > minNow : request.now >= minNow;
+  requireThat(fresh, 'STALE_CONFIGURATION');
+  const commands = request.now === state.configuredAt ? state.configuredCommands : {};
   const key = commandIdKey(request.id);
   const fingerprint = commandFingerprint(request);
   if (Object.hasOwn(commands, key)) {
@@ -334,6 +342,7 @@ export function dispatch(state, request) {
     return replayConfig(state, r);
   }
   const result = execute(state, r);
+  state.project = project;
   state.configuredAt = request.now;
   commands[key] = fingerprint;
   state.configuredCommands = commands;
