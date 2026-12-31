@@ -358,4 +358,49 @@ describe('MQTT listener operation scopes', () => {
     expect(await starting).toBe(false);
     expect(fixture.connect).not.toHaveBeenCalled();
   });
+  it('skips maintenance in scheduler mode across messages and restarts', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const run: MqttOperationRunner = vi.fn(async (operation) => operation());
+    const schedulerMode = { runOperation: run, maintenance: 'scheduler' as const };
+    const listenerMode = { runOperation: run, maintenance: 'listener' as const };
+    try {
+      expect(await startMqttEventListener(schedulerMode)).toBe(true);
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(fixture.cleanup).not.toHaveBeenCalled();
+      expect(fixture.timeout).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+
+      fixture.handlers.get('connect')!();
+      expect(fixture.subscribe).toHaveBeenCalledTimes(1);
+      const ack = vi.fn();
+      fixture.client!.handleMessage(presencePacket(), ack);
+      await vi.waitFor(() => expect(ack).toHaveBeenCalledExactlyOnceWith());
+      expect(fixture.presence).toHaveBeenCalledTimes(1);
+      expect(run).toHaveBeenCalledTimes(2);
+
+      await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+      expect(fixture.cleanup).not.toHaveBeenCalled();
+      expect(fixture.timeout).not.toHaveBeenCalled();
+
+      await stopMqttEventListener();
+      expect(fixture.end).toHaveBeenCalledTimes(1);
+
+      expect(await startMqttEventListener(listenerMode)).toBe(true);
+      expect(fixture.cleanup).toHaveBeenCalledTimes(2);
+      expect(vi.getTimerCount()).toBe(2);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(fixture.timeout).toHaveBeenCalledTimes(4);
+
+      await stopMqttEventListener();
+      expect(await startMqttEventListener(schedulerMode)).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(fixture.cleanup).toHaveBeenCalledTimes(2);
+      const nextAck = vi.fn();
+      fixture.client!.handleMessage(presencePacket(), nextAck);
+      await vi.waitFor(() => expect(nextAck).toHaveBeenCalledExactlyOnceWith());
+      expect(fixture.presence).toHaveBeenCalledTimes(2);
+    } finally {
+      log.mockRestore();
+    }
+  });
 });

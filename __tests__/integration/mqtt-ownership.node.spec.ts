@@ -84,6 +84,8 @@ describe('Node MQTT ownership', () => {
     };
     const controller = await startOwnedMqttListener({ run });
     expect(fixture.claim).toHaveBeenCalledWith('node', 'mqtt');
+    const expectedOptions = { runOperation: fixture.runner, maintenance: 'scheduler' };
+    expect(fixture.start).toHaveBeenCalledExactlyOnceWith(expectedOptions);
     expect(await fixture.runner!(async () => 'first')).toBe('first');
     expect(await fixture.runner!(async () => 'second')).toBe('second');
     expect(runs).toBe(3);
@@ -103,6 +105,8 @@ describe('Node MQTT ownership', () => {
     expect(fixture.stop).toHaveBeenCalled();
     expect(fixture.claim).toHaveBeenCalledTimes(2);
     expect(fixture.start).toHaveBeenCalledTimes(2);
+    const restartedOptions = { runOperation: fixture.runner, maintenance: 'scheduler' };
+    expect(fixture.start).toHaveBeenLastCalledWith(restartedOptions);
     const operation = vi.fn();
     await expect(oldRunner(operation)).rejects.toThrow();
     expect(operation).not.toHaveBeenCalled();

@@ -11,7 +11,7 @@ import {
 } from '@hodor/core/db/postgresql/runtime';
 import { readBackplaneConfiguration } from '@hodor/core/runtime/backplane';
 import { desiredBackgroundRuntime } from './background-ownership';
-import { isPersonalRuntime } from './deployment-profile';
+import { isPersonalRuntime, validatedDeviceIds } from './deployment-profile';
 import { assertPostgresTotpReady } from '@hodor/admin/system/auth/totp-gate/index';
 
 export { READY_MIGRATION_ID };
@@ -36,7 +36,10 @@ function validateConfiguration(runtime: 'worker' | 'node'): boolean {
   if (!/^[A-Z2-7]{32}$/i.test(required('HODOR_TOTP_GATE_SECRET').replace(/=+$/, '')))
     throw new Error('Invalid authentication configuration');
   desiredBackgroundRuntime();
-  if (isPersonalRuntime(runtime, true)) return true;
+  if (isPersonalRuntime(runtime, true)) {
+    validatedDeviceIds();
+    return true;
+  }
   if (runtime === 'node') {
     const configuration = readBackplaneConfiguration({
       BACKPLANE_ORIGIN: required('BACKPLANE_ORIGIN'),
