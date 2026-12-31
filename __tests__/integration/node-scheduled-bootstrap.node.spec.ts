@@ -212,6 +212,7 @@ describe('Node scheduled bootstrap', () => {
 
   it('initializes the app and invokes retention on the existing minute driver', async () => {
     await import('../../apps/api/src/node.js');
+    expect(mocks.legacyMqttStart).toHaveBeenCalledExactlyOnceWith({ maintenance: 'scheduler' });
     expect(mocks.schedule).toHaveBeenCalledExactlyOnceWith('* * * * *', expect.any(Function));
     const tick: () => Promise<void> = mocks.schedule.mock.calls[0][1];
     await tick();

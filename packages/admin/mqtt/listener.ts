@@ -57,6 +57,7 @@ let listenerGeneration = 0;
 let stopping: Promise<void> | undefined;
 
 export type MqttOperationRunner = <T>(operation: () => Promise<T>) => Promise<T>;
+type MqttMaintenanceOwner = 'listener' | 'scheduler';
 
 class InvalidMqttMessageError extends Error {}
 
@@ -335,7 +336,7 @@ async function routeMessage(topic: string, payload: Buffer | string): Promise<vo
 
 /** 启动后端 MQTT 设备事件、任务结果、Info 与 Presence 长连接监听。 */
 export async function startMqttEventListener(
-  options: { runOperation?: MqttOperationRunner } = {},
+  options: { runOperation?: MqttOperationRunner; maintenance?: MqttMaintenanceOwner } = {},
 ): Promise<boolean> {
   const requestedGeneration = listenerGeneration;
   await stopping;
@@ -415,6 +416,7 @@ export async function startMqttEventListener(
       );
     };
     mqttClient.on('error', () => logMqttFailure('mqtt.connection.failed'));
+    if (options.maintenance === 'scheduler') return true;
 
     timeoutScanner ??= setInterval(() => {
       void runOperation(async () => {

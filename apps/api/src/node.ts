@@ -70,7 +70,7 @@ function main() {
   });
   console.log(`🚀 Server started: http://localhost:${PORT}`);
   const operations = personal && database ? attachLocalMobileOps(server, database) : undefined;
-  if (!postgresql) void startMqttEventListener();
+  if (!postgresql) void startMqttEventListener({ maintenance: 'scheduler' });
   const mqtt = database && deviceIds?.length !== 0 ? startOwnedMqttListener(database) : undefined;
   void mqtt?.catch(() =>
     console.error(JSON.stringify({ event: 'mqtt.start_failed', level: 'error' })),
