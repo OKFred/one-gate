@@ -1,6 +1,0 @@
-#!/bin/sh
-set -eu
-# External review requires an explicit per-shell opt-in.
-if [ "${ONE_GATE_AUTO_REVIEW:-}" = 1 ] && [ -n "${AI_BASE_URL:-}" ] && [ -n "${AI_KEY:-}" ]; then
-  nohup pnpm run cr:review >/dev/null 2>&1 &
-fi
