@@ -172,4 +172,41 @@ describe('runtime readiness', () => {
     delete fixture.env.BACKPLANE_TOKEN;
     expect((await request()).status).toBe(503);
   });
+  it('enforces distinct 32-byte personal keys and valid device scope', async () => {
+    fixture.schema = 'one_gate_personal';
+    fixture.env = {
+      ONE_GATE_PROFILE: 'personal',
+      PG_SCHEMA: fixture.schema,
+      BASE_API_PATH: '/api/v1',
+      JWT_SECRET: 'x'.repeat(32),
+      HODOR_AUTH_MASTER_KEY: Buffer.alloc(32, 0xfb).toString('base64url'),
+      MOBILE_SENSITIVE_DATA_KEY: Buffer.alloc(32, 0xfe).toString('base64'),
+      HODOR_TOTP_GATE_SECRET: 'A'.repeat(32),
+      APP_PUBLIC_ORIGIN: 'https://gate.example.test',
+      HODOR_ALLOWED_WEB_ORIGINS: 'https://gate.example.test',
+      BACKGROUND_EXECUTOR: 'node',
+      ONE_GATE_DEVICE_IDS: ' , ',
+      VERSION: 'fixture-release',
+    };
+    expect((await request()).status).toBe(200);
+
+    fixture.execute.mockClear();
+    fixture.env.MOBILE_SENSITIVE_DATA_KEY = Buffer.alloc(32, 0xfb).toString('base64');
+    expect((await request()).status).toBe(503);
+    expect(fixture.execute).not.toHaveBeenCalled();
+
+    fixture.env.MOBILE_SENSITIVE_DATA_KEY = Buffer.alloc(32, 0xfe).toString('base64');
+    fixture.env.ONE_GATE_DEVICE_IDS = 'bad/device';
+    const invalidScope = await request();
+    expect(invalidScope.status).toBe(503);
+    expect(await invalidScope.json()).toEqual({
+      ok: false,
+      runtime: 'node',
+      release: 'fixture-release',
+    });
+    expect(fixture.execute).not.toHaveBeenCalled();
+
+    fixture.env.ONE_GATE_DEVICE_IDS = 'dev-1, dev_2.a:b';
+    expect((await request()).status).toBe(200);
+  });
 });

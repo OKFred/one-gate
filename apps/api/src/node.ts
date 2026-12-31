@@ -7,7 +7,7 @@ import { runMaintenance } from './maintenance.js';
 import { runOwnedMaintenance } from './background-ownership.js';
 import { startMqttEventListener, stopMqttEventListener } from '@hodor/admin/mqtt/listener.js';
 import { startOwnedMqttListener } from './mqtt-ownership.js';
-import { isPersonalRuntime } from './deployment-profile.js';
+import { isPersonalRuntime, validatedDeviceIds } from './deployment-profile.js';
 import { attachLocalMobileOps } from './mobile-ops-node.js';
 import { isPostgresBackend } from '@hodor/core/db/postgresql/runtime.js';
 import { createNodePostgresRuntime } from '@hodor/core/db/postgresql/drivers.js';
@@ -28,6 +28,7 @@ const totpCoordinator = new InMemoryTotpAttemptCoordinator();
 function main() {
   const postgresql = isPostgresBackend();
   const personal = isPersonalRuntime('node', postgresql);
+  const deviceIds = personal ? validatedDeviceIds() : undefined;
   const connectionString = getEnv('DATABASE_URL');
   const caFile = getEnv('PG_SSL_CA_FILE');
   if (postgresql && !connectionString) throw new Error('DATABASE_URL is required for PostgreSQL');
@@ -70,10 +71,7 @@ function main() {
   console.log(`🚀 Server started: http://localhost:${PORT}`);
   const operations = personal && database ? attachLocalMobileOps(server, database) : undefined;
   if (!postgresql) void startMqttEventListener();
-  const mqtt =
-    database && (!personal || getEnv('ONE_GATE_DEVICE_IDS')?.trim())
-      ? startOwnedMqttListener(database)
-      : undefined;
+  const mqtt = database && deviceIds?.length !== 0 ? startOwnedMqttListener(database) : undefined;
   void mqtt?.catch(() =>
     console.error(JSON.stringify({ event: 'mqtt.start_failed', level: 'error' })),
   );

@@ -24,20 +24,26 @@ frontend, leave the variable unset or use Docker build argument
 
 Use an explicit `ONE_GATE_PROFILE` on every participating service. Keep the business
 Worker and its coordination Worker on `business`. Set `ONE_GATE_DEVICE_IDS` to a
-comma-separated list of exact device IDs owned by that instance. An empty list
-denies all devices. Omitting both variables retains legacy behavior. Prevent old
-broker credentials from reaching newly assigned devices by restricting both
-publish and subscribe permissions on the broker before the device handover.
+comma-separated list of exact device IDs owned by that instance (each 1-100
+characters matching `[A-Za-z0-9._:-]`). An empty or comma/whitespace-only list
+denies all devices, and personal Node startup rejects invalid device IDs
+without echoing the invalid value. Omitting both variables retains
+legacy behavior. Prevent old broker credentials from reaching newly assigned
+devices by restricting both publish and subscribe permissions on the broker before
+the device handover.
 
 The `personal` profile runs a single Node process with a [local PostgreSQL
 database](postgresql.md#personal-node-instance), `BACKGROUND_EXECUTOR=node`,
 `BASE_API_PATH=/api/v1` and no backplane URL or token. Set `APP_PUBLIC_ORIGIN`
 and `HODOR_ALLOWED_WEB_ORIGINS` to the same HTTPS origin without a trailing slash.
 Use an independent random JWT secret of at least 32 non-whitespace characters,
-a 32-character Base32 `HODOR_TOTP_GATE_SECRET` and two separate Base64-encoded
-32-byte keys for `HODOR_AUTH_MASTER_KEY` and `MOBILE_SENSITIVE_DATA_KEY`.
-Keep bootstrap credentials out of the runtime environment. Start with an empty
-device list and verify local login and readiness before enabling device traffic.
+a 32-character Base32 `HODOR_TOTP_GATE_SECRET` and two Base64 or Base64url keys
+for `HODOR_AUTH_MASTER_KEY` and `MOBILE_SENSITIVE_DATA_KEY` that decode to
+different 32-byte values. Pre-startup validation runs before opening PostgreSQL,
+binding the listening port or starting timers. Keep bootstrap credentials out of
+the runtime environment. Start with an unset, empty or comma/whitespace-only
+device list (which keeps the personal MQTT listener disabled) and verify local
+login and readiness before enabling device traffic.
 
 ## Cloudflare Workers
 
